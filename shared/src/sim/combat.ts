@@ -18,9 +18,10 @@ export function fight(a: number, aMult: number, b: number, bMult: number): Fight
 }
 
 /** Multiplicateur défensif d'une force à la position donnée. */
-export function defenseMult(world: World, owner: PlayerId, x: number, y: number, inGarrison: boolean): number {
+/** `base` : bonus propre à la position (garnison d'un château, d'un village…). */
+export function defenseMult(world: World, owner: PlayerId, x: number, y: number, base = 1): number {
   const d = CONFIG.defense;
-  let m = inGarrison ? d.garrison : 1;
+  let m = base;
   if (typeAt(world.terrain, x, y) === T.mountain) m *= d.mountain;
   let tower = false, wall = false;
   for (const b of world.buildings.values()) {

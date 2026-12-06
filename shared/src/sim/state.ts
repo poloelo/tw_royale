@@ -1,7 +1,7 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
 import type { GameEvent } from '../messages';
 import { Rng } from '../rng';
-import type { BuildingKind, EntityId, GamePhase, PlayerId, Vec } from '../types';
+import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, Vec } from '../types';
 import { NavGrid } from '../world/nav';
 import { generateTerrain, type Terrain } from '../world/terrain';
 
@@ -10,6 +10,10 @@ export interface PlayerStats {
   soldiersProduced: number;
   soldiersKilled: number;
   castleSpot: Vec | null;
+  /** Tick de la première chute du château (null si jamais tombé). */
+  firstFallTick: number | null;
+  goldEarned: number;
+  castlesTaken: number;
 }
 
 export interface Player {
@@ -25,6 +29,12 @@ export interface Player {
   killedBy: PlayerId | null;
   rank: number | null;
   allies: Set<PlayerId>;
+  /** Seigneur (si vassal). */
+  overlord: PlayerId | null;
+  vassalSince: number | null;
+  /** Nombre de chutes du château (2e chute = élimination). */
+  falls: number;
+  personality: Personality | null;
   stats: PlayerStats;
 }
 
@@ -50,6 +60,10 @@ export interface Building {
   shotAcc: number;
   lastHitBy: PlayerId | null;
   lastHitCount: number;
+  /** Champ : tick de construction (pousse), or produit récemment (pillable), nombre de champs voisins. */
+  builtTick: number;
+  recent: number;
+  competitors: number;
 }
 
 export type Target =
@@ -86,6 +100,8 @@ export interface World {
   /** Cellule de navigation → murs qui la couvrent. */
   wallCells: Map<number, EntityId[]>;
   nextId: number;
+  /** Les voisinages de champs sont à recalculer. */
+  fieldsDirty: boolean;
   events: GameEvent[];
   winners: PlayerId[];
 }
@@ -104,13 +120,23 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     armies: new Map(),
     wallCells: new Map(),
     nextId: 1,
+    fieldsDirty: false,
     events: [],
     winners: [],
   };
 }
 
+/** Royaume d'un joueur : son seigneur s'il est vassal, sinon lui-même. */
+export function kingdomOf(world: World, id: PlayerId): PlayerId {
+  return world.players.get(id)?.overlord ?? id;
+}
+
+/** Même camp : soi-même, allié de pacte, ou même royaume (seigneur et vassaux). Jamais les neutres. */
 export function allied(world: World, a: PlayerId, b: PlayerId): boolean {
-  return a === b || (world.players.get(a)?.allies.has(b) ?? false);
+  if (a === b) return true;
+  const pa = world.players.get(a), pb = world.players.get(b);
+  if (!pa || !pb) return false;
+  return pa.allies.has(b) || kingdomOf(world, a) === kingdomOf(world, b);
 }
 
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);

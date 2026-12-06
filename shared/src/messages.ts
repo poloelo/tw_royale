@@ -1,5 +1,5 @@
 // Messages échangés entre la simulation (serveur / hôte local) et les clients.
-import type { BuildableKind, BuildingKind, EntityId, GamePhase, PlayerId, Vec } from './types';
+import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, Vec } from './types';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
@@ -16,7 +16,9 @@ export type Command =
   | { t: 'move'; army: EntityId; x: number; y: number; target?: TargetRef }
   | { t: 'split'; army: EntityId }
   | { t: 'recall'; army: EntityId }
-  | { t: 'hold'; army: EntityId };
+  | { t: 'hold'; army: EntityId }
+  /** Le vassal se libère de son seigneur. */
+  | { t: 'rebel' };
 
 // ---- Événements ------------------------------------------------------------
 
@@ -27,6 +29,10 @@ export type GameEvent =
   | { e: 'destroyed'; x: number; y: number; kind: BuildingKind; owner: PlayerId; by: PlayerId | null }
   | { e: 'captured'; x: number; y: number; id: EntityId; from: PlayerId; by: PlayerId }
   | { e: 'shot'; x: number; y: number; tx: number; ty: number; owner: PlayerId }
+  | { e: 'raided'; x: number; y: number; owner: PlayerId; by: PlayerId; gold: number }
+  | { e: 'neutralTaken'; x: number; y: number; kind: BuildingKind; by: PlayerId; gold: number }
+  | { e: 'conquered'; x: number; y: number; loser: PlayerId; by: PlayerId; gold: number; soldiers: number; buildings: number; vassals: PlayerId[] }
+  | { e: 'rebellion'; player: PlayerId; lord: PlayerId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[] }
   | { e: 'error'; player: PlayerId; msg: string };
@@ -49,6 +55,8 @@ export interface BuildingView {
   y2: number;
   /** Or/s produit (champs du joueur uniquement). */
   income: number;
+  /** Champ : avancement de la pousse (0..1, 1 = productif). */
+  growth: number;
 }
 
 export interface ArmyView {
@@ -72,12 +80,30 @@ export interface PlayerView {
   isBot: boolean;
   rank: number | null;
   allies: PlayerId[];
+  overlord: PlayerId | null;
+  /** Personnalité (bots, pour l'étiquette de débogage). */
+  personality: Personality | null;
+}
+
+export interface IncomeView {
+  castle: number;
+  fields: number;
+  holdings: number;
+  tributeIn: number;
+  tributeOut: number;
+  upkeep: number;
 }
 
 export interface MeView {
   id: PlayerId;
   gold: number;
+  /** Revenu net par seconde et son détail. */
   income: number;
+  breakdown: IncomeView;
+  /** Prix du prochain champ. */
+  fieldCost: number;
+  overlord: PlayerId | null;
+  falls: number;
   alive: boolean;
   castleId: EntityId | null;
   soldiers: number;

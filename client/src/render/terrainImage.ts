@@ -1,21 +1,22 @@
 // Dessine la carte dans un canvas (contours organiques, relief ombré). Aucun quadrillage.
 import { CONFIG, classifyNatural, T, type Terrain } from '@tdr/shared';
 
+// Même palette parchemin que le rendu principal (utilisé pour la minimap).
 const COLORS: Record<number, [number, number, number]> = {
-  [T.plain]: [116, 158, 84],
-  [T.forest]: [52, 101, 58],
-  [T.mountain]: [138, 128, 112],
-  [T.peak]: [214, 210, 202],
-  [T.lake]: [56, 102, 160],
+  [T.plain]: [206, 207, 160],
+  [T.forest]: [128, 152, 104],
+  [T.mountain]: [184, 168, 146],
+  [T.peak]: [240, 236, 226],
+  [T.lake]: [120, 158, 172],
 };
-const WATER = 'rgb(62,110,168)';
-const SAND: [number, number, number] = [196, 184, 132];
+const WATER = 'rgb(112,150,168)';
+const SAND: [number, number, number] = [222, 204, 160];
 
 /**
  * Les champs de bruit sont échantillonnés sur une grille moyenne puis interpolés
  * à haute résolution : les contours (lacs, forêts, montagnes) restent courbes et doux.
  */
-export function renderTerrain(t: Terrain, px = 1800, sample = 560): HTMLCanvasElement {
+export function renderTerrain(t: Terrain, px = 400, sample = 300): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = px;
   const ctx = canvas.getContext('2d')!;
@@ -53,9 +54,9 @@ export function renderTerrain(t: Terrain, px = 1800, sample = 560): HTMLCanvasEl
         const ex = bil(E, Math.min(sample - 1.001, fx + d * f), fy) - bil(E, Math.max(0, fx - d * f), fy);
         const ey = bil(E, fx, Math.min(sample - 1.001, fy + d * f)) - bil(E, fx, Math.max(0, fy - d * f));
         const relief = type === T.mountain || type === T.peak ? 1 : 0.35;
-        const sh = 1 - (ex + ey) * 160 * relief;
+        const sh = Math.max(0.75, Math.min(1.2, 1 - (ex + ey) * 25 * relief));
         r *= sh; g *= sh; b *= sh;
-        if (type === T.forest && ((i * 7 + j * 13) % 23 === 0 || (i * 3 + j * 5) % 29 === 0)) { r *= 0.72; g *= 0.78; b *= 0.72; }
+        
       }
       img.data[k * 4] = r; img.data[k * 4 + 1] = g; img.data[k * 4 + 2] = b; img.data[k * 4 + 3] = 255;
     }
@@ -74,7 +75,7 @@ export function renderTerrain(t: Terrain, px = 1800, sample = 560): HTMLCanvasEl
     }
     const last = river[river.length - 1];
     ctx.lineTo(last.x / s, last.y / s);
-    ctx.strokeStyle = 'rgb(170,160,110)';
+    ctx.strokeStyle = 'rgb(200,184,140)';
     ctx.lineWidth = (CONFIG.terrain.riverWidth + 8) / s;
     ctx.stroke();
     ctx.strokeStyle = WATER;

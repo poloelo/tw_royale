@@ -1,9 +1,9 @@
-import { BotRunner, CONFIG, Match, PassiveBot, generateTerrain, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import { BotRunner, CONFIG, Match, botSpecs, generateTerrain, makeBots, type Command, type Terrain, type WorldView } from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
 
-/** Phase 1 : la simulation tourne dans le navigateur, contre un bot passif. */
+/** Partie locale : la simulation tourne dans le navigateur, contre des bots à personnalités. */
 export class LocalHost implements GameHost {
   onSnapshot: (view: WorldView) => void = () => {};
   speed = 1;
@@ -14,13 +14,12 @@ export class LocalHost implements GameHost {
   private last = 0;
   private acc = 0;
 
-  constructor(private seed: number) {
+  constructor(private seed: number, botCount = CONFIG.bots.defaultCount) {
     this.terrain = generateTerrain(seed);
-    this.match = new Match(seed, [
-      { id: ME, name: 'Vous', isBot: false },
-      { id: 'bot1', name: 'Aldric (passif)', isBot: true },
-    ], this.terrain);
-    this.runner = new BotRunner(this.match, [new PassiveBot('bot1', this.terrain, seed + 1)]);
+    const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
+    const specs = botSpecs(n, seed);
+    this.match = new Match(seed, [{ id: ME, name: 'Vous', isBot: false }, ...specs], this.terrain);
+    this.runner = new BotRunner(this.match, makeBots(specs, this.terrain, seed));
   }
 
   async init(): Promise<HostInfo> {
@@ -45,12 +44,11 @@ export class LocalHost implements GameHost {
         steps++;
         this.runner.tick();
         this.match.step();
-        events.push(...this.match.viewFor(ME).events);
+        for (const e of this.match.world.events) events.push(e);
       }
       if (steps >= 40) this.acc = 0;
       if (steps > 0) {
-        const view = this.match.viewFor(ME);
-        view.events = events;
+        const view = this.match.viewFor(ME, events);
         this.onSnapshot(view);
       }
     }, tickMs / 2);

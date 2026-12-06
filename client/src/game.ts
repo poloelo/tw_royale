@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
-import { Container, type Application } from 'pixi.js';
+import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, buildCheck, type ArmyView, type BuildingView, type Command, type PlayerId,
+  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, type ArmyView, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -11,6 +11,8 @@ import { SnapshotBuffer } from './render/interp';
 import { BuildingMemory } from './render/memory';
 import { Minimap } from './render/minimap';
 import { renderTerrain } from './render/terrainImage';
+import { ArmyAnimator } from './render/armyAnimator';
+import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
@@ -33,7 +35,10 @@ export class GameClient {
   private minimap: Minimap;
   private hud: Hud;
   private panel: SelectionPanel;
-  private players = new PlayersPanel();
+  private players: PlayersPanel;
+  private animator = new ArmyAnimator();
+  private displayed: ArmyDisplay[] = [];
+  private debugLabels: boolean;
   private tooltip: Tooltip;
   private toasts = new Toasts();
   private nav: ClientNav;
@@ -48,17 +53,21 @@ export class GameClient {
   private castleHp = Infinity;
   private lastAlert = 0;
 
-  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}) {
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean } = {}) {
     this.me = me;
+    this.debugLabels = opts.debugLabels ?? CONFIG.bots.debugLabels;
+    this.players = new PlayersPanel(this.debugLabels);
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
-    this.renderer = new WorldRenderer(renderTerrain(terrain), this.cam);
+    this.renderer = new WorldRenderer(terrain, this.cam);
     worldLayer.addChild(this.renderer.world);
-    this.minimap = new Minimap(this.renderer.terrainTexture, this.renderer.fog.texture, this.cam);
+    const mini = Texture.from(renderTerrain(terrain));
+    mini.source.scaleMode = 'linear';
+    this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam);
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, ...extra }, seed);
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), ...extra }, seed);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
@@ -75,9 +84,17 @@ export class GameClient {
     host.start();
   }
 
-  private colorOf(p: PlayerId) { return this.colors.get(p) ?? 0x999999; }
-  private nameOf(p: PlayerId) { return this.names.get(p) ?? p; }
-  private isFriend = (p: PlayerId) => p === this.me || (this.buffer.latest?.players.find((o) => o.id === this.me)?.allies.includes(p) ?? false);
+  private colorOf(p: PlayerId) { return p === NEUTRAL ? 0x8c8070 : this.colors.get(p) ?? 0x999999; }
+  private nameOf(p: PlayerId) { return p === NEUTRAL ? 'neutre' : this.names.get(p) ?? p; }
+  /** Même camp : allié de pacte ou même royaume (seigneur et vassaux). */
+  private isFriend = (p: PlayerId) => {
+    if (p === this.me) return true;
+    const players = this.buffer.latest?.players;
+    if (!players || p === NEUTRAL) return false;
+    const mine = players.find((o) => o.id === this.me), other = players.find((o) => o.id === p);
+    if (!mine || !other) return false;
+    return mine.allies.includes(p) || (mine.overlord ?? mine.id) === (other.overlord ?? other.id);
+  };
 
   private layout() {
     const { width, height } = this.app.screen;
@@ -97,7 +114,7 @@ export class GameClient {
       this.centered = true;
       const c = view.buildings.find((b) => b.id === view.me.castleId);
       if (c) this.cam.centerOn(c.x, c.y, 0.7);
-      this.toasts.show('Le brouillard tombe ! Développez-vous et protégez votre château.', 'big');
+      if (view.tick <= view.placementLeft + 40 * CONFIG.tickRate) this.toasts.show('Le brouillard tombe ! Développez-vous et protégez votre château.', 'big');
     }
     this.handleEvents(view);
     this.hud.update(view, this.ui);
@@ -131,6 +148,33 @@ export class GameClient {
           if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.by)} a capturé votre village !`, 'error');
           if (ev.by === this.me) this.toasts.show('Village capturé !');
           break;
+        case 'raided':
+          fx.ring(ev.x, ev.y, 8, 70, 0xd9493a, 700);
+          fx.text(ev.x, ev.y, `Pillé ! −${ev.gold} or`, 0xd9493a, 15);
+          if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} a pillé un de vos champs (−${ev.gold} or)`, 'error');
+          if (ev.by === this.me) this.toasts.show(`Champ pillé : +${ev.gold} or`);
+          break;
+        case 'neutralTaken':
+          fx.ring(ev.x, ev.y, 10, 90, this.colorOf(ev.by), 800);
+          if (ev.gold) fx.text(ev.x, ev.y, `+${ev.gold} or`, 0xe8c04a, 16);
+          if (ev.by === this.me) this.toasts.show(`${BUILDING_DEFS[ev.kind].name} pris${ev.gold ? ` : +${ev.gold} or` : ''} !`);
+          break;
+        case 'conquered': {
+          const msg = ev.loser === this.me
+            ? `Votre château est tombé ! Vous devenez vassal de ${this.nameOf(ev.by)} et repartez d’un petit camp.`
+            : ev.by === this.me
+              ? `Château de ${this.nameOf(ev.loser)} pris : +${ev.gold} or, ${ev.soldiers} soldats, ${ev.buildings} bâtiments. Il devient votre vassal.`
+              : `${this.nameOf(ev.by)} a pris le château de ${this.nameOf(ev.loser)}`;
+          this.toasts.show(msg, ev.loser === this.me ? 'error big' : ev.by === this.me ? 'big' : '');
+          if (ev.loser === this.me) this.centered = false;
+          fx.ring(ev.x, ev.y, 20, 160, this.colorOf(ev.by), 1200);
+          break;
+        }
+        case 'rebellion':
+          if (ev.lord === this.me) this.toasts.show(`⚠ ${this.nameOf(ev.player)} se rebelle contre vous !`, 'error big');
+          else if (ev.player === this.me) this.toasts.show('Vous êtes libre ! Votre ancien seigneur est prévenu.', 'big');
+          else this.toasts.show(`${this.nameOf(ev.player)} se rebelle contre ${this.nameOf(ev.lord)}`);
+          break;
         case 'eliminated':
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
@@ -157,7 +201,8 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view) return;
     const now = performance.now();
-    const armies = this.buffer.armies(now);
+    const armies = this.animator.update(this.buffer.armies(now), dtMs);
+    this.displayed = armies;
     if (now - this.lastFog > 120) {
       this.lastFog = now;
       this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend));
@@ -165,7 +210,7 @@ export class GameClient {
     this.updatePlannedPath(view, now);
     const preview = this.preview(view);
     const scene: Scene = {
-      view, armies, ghosts: this.memory.ghosts(view), me: this.me,
+      view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
       previewError: preview.error, previewPos: preview.pos,
     };
@@ -201,7 +246,8 @@ export class GameClient {
       return { pos: end, error: err ?? (view.me.gold < cost ? 'Pas assez d’or' : null) };
     }
     const err = buildCheck(ctx, this.me, tool.kind, h.x, h.y);
-    return { pos: h, error: err ?? (view.me.gold < CONFIG.buildings[tool.kind].cost ? 'Pas assez d’or' : null) };
+    const price = tool.kind === 'field' ? view.me.fieldCost : CONFIG.buildings[tool.kind].cost;
+    return { pos: h, error: err ?? (view.me.gold < price ? 'Pas assez d’or' : null) };
   }
 
   private selectedSource(view: WorldView): { x: number; y: number; owner: PlayerId } | null {
@@ -209,7 +255,7 @@ export class GameClient {
     if (!sel) return null;
     if (sel.t === 'army') return view.armies.find((a) => a.id === sel.id) ?? null;
     const b = view.buildings.find((o) => o.id === sel.id);
-    return b && (b.kind === 'castle' || b.kind === 'village') ? b : null;
+    return b && canSendFrom(b.kind) ? b : null;
   }
 
   private updatePlannedPath(view: WorldView, now: number) {
@@ -231,6 +277,7 @@ export class GameClient {
         const end = this.wallEnd(this.ui.wallStart, w);
         html += ` · coût ${Math.ceil(Math.hypot(end.x - this.ui.wallStart.x, end.y - this.ui.wallStart.y) * CONFIG.wall.costPerUnit)}`;
       }
+      if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}`;
       html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'field' || tool.kind === 'castle')}`;
       return this.tooltip.show(s.x, s.y, html);
     }
@@ -282,7 +329,7 @@ export class GameClient {
       if (!shift) this.ui.tool = { type: 'none' };
       return;
     }
-    const p = this.pick(view, this.buffer.armies(), w);
+    const p = this.pick(view, this.displayed, w);
     this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
   }
 
@@ -301,7 +348,7 @@ export class GameClient {
     if (this.ui.tool.type !== 'none' && view.phase !== 'placement') { this.ui.tool = { type: 'none' }; this.ui.wallStart = null; return; }
     const sel = this.ui.selected;
     if (!sel) return;
-    const p = this.pick(view, this.buffer.armies(), w, sel);
+    const p = this.pick(view, this.displayed, w, sel);
     const target: TargetRef | undefined = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : undefined;
     const dest = p ? (p.t === 'army' ? p.a : p.b) : w;
     const x = Math.round(dest.x), y = Math.round(dest.y);
@@ -311,7 +358,7 @@ export class GameClient {
       return;
     }
     const b = view.buildings.find((o) => o.id === sel.id);
-    if (b && b.owner === this.me && (b.kind === 'castle' || b.kind === 'village')) {
+    if (b && b.owner === this.me && canSendFrom(b.kind)) {
       const count = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));
       this.host.send({ t: 'send', from: b.id, count, x, y, target });
     }

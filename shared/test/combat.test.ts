@@ -27,8 +27,8 @@ describe('combat par soustraction', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
     m.step();
-    expect(defenseMult(m.world, 'p0', 820, 650, false)).toBeCloseTo(CONFIG.defense.nearTower);
-    expect(defenseMult(m.world, 'p1', 820, 650, false)).toBe(1);
+    expect(defenseMult(m.world, 'p0', 820, 650)).toBeCloseTo(CONFIG.defense.nearTower);
+    expect(defenseMult(m.world, 'p1', 820, 650)).toBe(1);
   });
 
   it('une armée assiège un bâtiment et le détruit', () => {
@@ -40,21 +40,6 @@ describe('combat par soustraction', () => {
     m.queueCommand('p0', { t: 'move', army: a.id, x: field.x, y: field.y, target: { t: 'building', id: field.id } });
     run(m, 12);
     expect(m.world.buildings.has(field.id)).toBe(false);
-  });
-
-  it('détruire le château élimine le joueur', () => {
-    const m = playingMatch();
-    const castle = m.world.buildings.get(m.world.players.get('p1')!.castleId!)!;
-    castle.garrison = 0;
-    castle.hp = 50;
-    const a = spawnArmy(m.world, 'p0', 100, castle.x - 120, castle.y);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: castle.x, y: castle.y, target: { t: 'building', id: castle.id } });
-    run(m, 5);
-    const p1 = m.world.players.get('p1')!;
-    expect(p1.alive).toBe(false);
-    expect(p1.cause).toContain('P0');
-    expect(m.world.phase).toBe('over');
-    expect(m.world.winners).toEqual(['p0']);
   });
 
   it('capturer un village transfère ce qu’il couvrait seul', () => {

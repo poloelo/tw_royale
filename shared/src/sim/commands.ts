@@ -4,8 +4,8 @@ import type { Command } from '../messages';
 import { BUILDABLE_KINDS, type PlayerId } from '../types';
 import { holdArmy, nearestGarrison, orderArmy, setCount, spawnArmy } from './armies';
 import { buildCheck, buildCost } from './build';
-import { createBuilding, hasGarrison, removeBuilding } from './buildings';
-import { placeCastle } from './lifecycle';
+import { canSendFrom, createBuilding, fieldsOwned, removeBuilding } from './buildings';
+import { placeCastle, rebel } from './lifecycle';
 import type { World } from './state';
 import { distToSegment } from '../world/terrain';
 
@@ -23,7 +23,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
       const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values() }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
       if (err) return err;
-      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, fieldsOwned(world, pid));
       if (p.gold < cost) return 'Pas assez d’or';
       if (cmd.kind === 'wall' && world.armies.size > 0) {
         // pas de mur posé sur une armée
@@ -58,13 +58,13 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'demolish': {
       const b = world.buildings.get(cmd.id);
       if (!b || b.owner !== pid || b.kind === 'castle') return 'Impossible de démolir';
-      p.gold += Math.floor(buildCost(b.kind, b.x, b.y, b.x2, b.y2) * CONFIG.economy.demolishRefund);
+      p.gold += Math.floor(buildCost(b.kind, b.x, b.y, b.x2, b.y2, fieldsOwned(world, pid) - 1) * CONFIG.economy.demolishRefund);
       removeBuilding(world, b, pid);
       return null;
     }
     case 'send': {
       const b = world.buildings.get(cmd.from);
-      if (!b || b.owner !== pid || !hasGarrison(b.kind)) return 'Garnison introuvable';
+      if (!b || b.owner !== pid || !canSendFrom(b.kind)) return 'Garnison introuvable';
       const n = Math.min(Math.floor(cmd.count), Math.floor(b.garrison));
       if (!(n >= 1)) return 'Garnison vide';
       const dx = cmd.x - b.x, dy = cmd.y - b.y;
@@ -76,6 +76,8 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       b.garrison -= n;
       return null;
     }
+    case 'rebel':
+      return rebel(world, pid);
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';

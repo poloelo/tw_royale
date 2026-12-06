@@ -1,9 +1,19 @@
-export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village'] as const;
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village', 'camp', 'hamlet', 'mine', 'city'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
 /** Bâtiments que le joueur peut poser depuis la barre (le château se pose une seule fois). */
 export const BUILDABLE_KINDS = ['field', 'market', 'tower', 'wall', 'village'] as const;
 export type BuildableKind = (typeof BUILDABLE_KINDS)[number];
+
+/** Sites neutres répartis sur la carte. */
+export const NEUTRAL_KINDS = ['camp', 'hamlet', 'mine', 'city'] as const;
+export type NeutralKind = (typeof NEUTRAL_KINDS)[number];
+
+/** Propriétaire des sites neutres non conquis. */
+export const NEUTRAL = 'neutral';
+
+export const PERSONALITIES = ['seigneur', 'tortue', 'pillard', 'rusher', 'avide', 'opportuniste'] as const;
+export type Personality = (typeof PERSONALITIES)[number];
 
 export interface Vec { x: number; y: number }
 

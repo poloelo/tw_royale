@@ -11,7 +11,8 @@
     "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "test": "vitest run",
     "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "sim": "npm run sim -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

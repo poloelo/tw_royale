@@ -1,18 +1,24 @@
 // Barre du haut (or, revenus, soldats, phase) et barre de construction.
-import { BUILDING_DEFS, BUILDING_KINDS, CONFIG, type BuildingKind, type WorldView } from '@tdr/shared';
+import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, type BuildableKind, type BuildingKind, type Command, type WorldView } from '@tdr/shared';
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
 
 export interface HudCallbacks {
   selectTool(tool: Tool): void;
+  send(cmd: Command): void;
+  nameOf(p: string): string;
   setSpeed?(speed: number): void;
 }
 
-const ICON: Record<BuildingKind, string> = { castle: '♜', field: '▤', market: '⛺', tower: '◉', wall: '▬', village: '⌂' };
+const ICON: Partial<Record<BuildingKind, string>> = { castle: '♜', field: '▤', market: '⛺', tower: '♖', wall: '▬', village: '⌂' };
+const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2);
 
 export class Hud {
   private gold = el('b', 'gold');
-  private income = el('span', 'muted');
+  private income = el('span', 'income');
+  private incomeTip = el('div', 'income-tip hidden');
+  private vassal = el('span', 'vassal hidden');
+  private rebel = el('button', 'rebel hidden', 'Se rebeller');
   private soldiers = el('b');
   private phase = el('span', 'phase');
   private time = el('span', 'muted');
@@ -21,11 +27,15 @@ export class Hud {
 
   constructor(private cb: HudCallbacks, seed: number) {
     const top = document.getElementById('topbar')!;
-    const goldBox = el('span', 'stat', '<span class="label">Or</span> ');
-    goldBox.append(this.gold, ' ', this.income);
+    const goldBox = el('span', 'stat gold-box', '<span class="label">Or</span> ');
+    goldBox.append(this.gold, ' ', this.income, this.incomeTip);
+    goldBox.onmouseenter = () => this.incomeTip.classList.remove('hidden');
+    goldBox.onmouseleave = () => this.incomeTip.classList.add('hidden');
+    this.rebel.title = 'Rompre la vassalité : plus de tribut, mais votre seigneur est prévenu et pourra vous attaquer.';
+    this.rebel.onclick = () => { if (confirm('Se rebeller contre votre seigneur ? Il sera prévenu.')) cb.send({ t: 'rebel' }); };
     const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
     solBox.append(this.soldiers);
-    top.append(goldBox, solBox, this.phase, el('span', 'spacer'), this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
@@ -36,12 +46,12 @@ export class Hud {
       }
     }
     const bar = document.getElementById('buildbar')!;
-    for (const kind of BUILDING_KINDS) {
+    for (const kind of ['castle', ...BUILDABLE_KINDS] as BuildingKind[]) {
       const def = BUILDING_DEFS[kind];
       const cost = kind === 'castle' ? 'placement' : kind === 'wall' ? `${CONFIG.wall.costPerUnit}/unité` : String(CONFIG.buildings[kind].cost);
       const b = el('button', 'btn', `<span class="key">${def.key}</span><span class="icon">${ICON[kind]}</span><span class="name">${def.name}</span><span class="cost">${cost}</span>`);
       b.title = def.description;
-      b.onclick = () => this.cb.selectTool({ type: 'build', kind });
+      b.onclick = () => this.cb.selectTool({ type: 'build', kind: kind as 'castle' | BuildableKind });
       bar.appendChild(b);
       this.buttons.set(kind, b);
     }
@@ -49,7 +59,16 @@ export class Hud {
 
   update(view: WorldView, ui: UiState) {
     setText(this.gold, String(view.me.gold));
-    setText(this.income, `+${view.me.income}/s`);
+    const me = view.me;
+    setText(this.income, `${me.income >= 0 ? '+' : ''}${f2(me.income)}/s`);
+    this.income.classList.toggle('neg', me.income < 0);
+    const b = me.breakdown;
+    const row = (label: string, v: number, sign = 1) => v ? `<div class="r"><span>${label}</span><b class="${sign < 0 ? 'neg' : ''}">${sign < 0 ? '−' : '+'}${f2(v)}</b></div>` : '';
+    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs', b.fields)}${row('Sites conquis', b.holdings)}${row('Tribut reçu', b.tributeIn)}${row('Tribut versé', b.tributeOut, -1)}${row(`Entretien (${me.soldiers} soldats)`, b.upkeep, -1)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>${me.gold <= 0 ? '<div class="warn">Caisse vide : plus aucun soldat n’est produit.</div>' : ''}`;
+    if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
+    this.vassal.classList.toggle('hidden', !me.overlord);
+    this.rebel.classList.toggle('hidden', !me.overlord || !me.alive);
+    if (me.overlord) setText(this.vassal, `Vassal de ${this.cb.nameOf(me.overlord)} (tribut ${Math.round(CONFIG.conquest.tribute * 100)} %)`);
     setText(this.soldiers, String(view.me.soldiers));
     const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
     setText(this.phase, view.phase === 'placement'
@@ -61,7 +80,9 @@ export class Hud {
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';
       const usable = kind === 'castle' ? placement : !placement;
-      const affordable = kind === 'castle' || kind === 'wall' || view.me.gold >= CONFIG.buildings[kind].cost;
+      const price = kind === 'field' ? view.me.fieldCost : CONFIG.buildings[kind].cost;
+      const affordable = kind === 'castle' || kind === 'wall' || view.me.gold >= price;
+      if (kind === 'field') setText(b.querySelector('.cost') as HTMLElement, String(price));
       b.disabled = !usable;
       b.classList.toggle('poor', !affordable);
       b.classList.toggle('active', ui.tool.type === 'build' && ui.tool.kind === kind);

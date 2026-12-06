@@ -1,19 +1,22 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
-import { AlphaFilter, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import {
-  CONFIG, type ArmyView, type BuildingView, type PlayerId, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { Labels } from './labels';
-import { darken, drawArmy, drawBuilding, hpBar } from './shapes';
+import { darken, drawArmy, drawBuilding, hpBar, INK, lighten, type ArmyDisplay } from './shapes';
+import { TerrainMesh } from './terrainShader';
 
 export interface Scene {
   view: WorldView;
-  armies: ArmyView[];
+  armies: ArmyDisplay[];
   ghosts: BuildingView[];
+  /** Étiquette de débogage (personnalité des bots). */
+  debugLabels: boolean;
   me: PlayerId;
   colorOf(p: PlayerId): number;
   nameOf(p: PlayerId): string;
@@ -27,7 +30,7 @@ export class WorldRenderer {
   readonly labels = new Labels();
   readonly fog = new Fog();
   readonly effects: Effects;
-  readonly terrainTexture: Texture;
+  readonly terrain: TerrainMesh;
   private zone = new Graphics();
   private ghostsG = new Graphics();
   private buildingsG = new Graphics();
@@ -37,13 +40,9 @@ export class WorldRenderer {
   private previewG = new Graphics();
   private fxTexts = new Container();
 
-  constructor(terrainCanvas: HTMLCanvasElement, private cam: Camera) {
-    this.terrainTexture = Texture.from(terrainCanvas);
-    this.terrainTexture.source.scaleMode = 'linear';
-    const terrain = new Sprite(this.terrainTexture);
-    terrain.width = terrain.height = CONFIG.world.size;
-    this.zone.filters = [new AlphaFilter({ alpha: 0.16 })];
-    this.world.addChild(terrain, this.zone, this.ghostsG, this.buildingsG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.previewG);
+  constructor(terrain: Terrain, private cam: Camera) {
+    this.terrain = new TerrainMesh(terrain);
+    this.world.addChild(this.terrain.mesh, this.zone, this.ghostsG, this.buildingsG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
   }
@@ -51,22 +50,23 @@ export class WorldRenderer {
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
+    this.terrain.update(now / 1000);
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
 
     this.ghostsG.clear();
-    for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.75), 0.45);
+    for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
 
     const g = this.buildingsG;
     g.clear();
     const sel = ui.selected;
     for (const b of view.buildings) {
-      drawBuilding(g, b, s.colorOf(b.owner));
+      drawBuilding(g, b, s.colorOf(b.owner), 1, now / 100);
       if (b.kind !== 'wall' && b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
       const selected = sel?.t === 'building' && sel.id === b.id;
       if (selected) {
         if (b.kind === 'wall') g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: CONFIG.wall.thickness + 10, color: 0xffffff, alpha: 0.35, cap: 'round' });
-        else g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xffffff });
+        else g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
       if (b.kind === 'tower' && (selected || this.hovered(ui, b))) {
         g.circle(b.x, b.y, CONFIG.tower.range).fill({ color: 0xff5050, alpha: 0.06 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
@@ -76,9 +76,9 @@ export class WorldRenderer {
     const ag = this.armiesG;
     ag.clear();
     for (const a of s.armies) {
-      drawArmy(ag, a, s.colorOf(a.owner));
-      if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 6).stroke({ width: 3 / z, color: 0xffffff });
-      if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xff3030, alpha: 0.9 });
+      drawArmy(ag, a, s.colorOf(a.owner), 1, now / 1000);
+      if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
+      if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
     }
 
     this.drawPaths(s, ui);
@@ -98,13 +98,14 @@ export class WorldRenderer {
     if (ui.tool.kind === 'castle') {
       // pendant le placement : les zones interdites autour des autres châteaux
       for (const b of s.view.buildings) {
-        if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill(0xff3030);
+        if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill({ color: 0xc0392b, alpha: 0.13 });
+        if (b.owner === NEUTRAL) g.circle(b.x, b.y, CONFIG.placement.neutralClearance).fill({ color: 0xc0392b, alpha: 0.13 });
       }
       return;
     }
     for (const b of s.view.buildings) {
       const r = CONFIG.buildings[b.kind].buildRadius;
-      if (b.owner === s.me && r > 0) g.circle(b.x, b.y, r).fill(0xffffff);
+      if (b.owner === s.me && r > 0) g.circle(b.x, b.y, r).fill({ color: 0xfff8e0, alpha: 0.12 });
     }
   }
 
@@ -137,9 +138,9 @@ export class WorldRenderer {
     for (const a of s.armies) {
       if (a.owner !== s.me || !a.path || a.path.length === 0) continue;
       const selected = ui.selected?.t === 'army' && ui.selected.id === a.id;
-      polyline([{ x: a.x, y: a.y }, ...a.path], 0xffffff, selected ? 0.8 : 0.25, false);
+      polyline([{ x: a.x, y: a.y }, ...a.path], INK, selected ? 0.75 : 0.25, false);
     }
-    if (ui.plannedPath) polyline(ui.plannedPath, 0xfff2a0, 0.9, true);
+    if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
   }
 
   private drawPreview(s: Scene, ui: UiState) {
@@ -156,12 +157,12 @@ export class WorldRenderer {
         g.circle(p.x, p.y, 8).fill({ color, alpha: 0.8 });
         return;
       }
-      const fake: BuildingView = { id: -1, owner: s.me, kind, x: ui.wallStart.x, y: ui.wallStart.y, x2: p.x, y2: p.y, r: 0, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0 };
+      const fake: BuildingView = { id: -1, owner: s.me, kind, x: ui.wallStart.x, y: ui.wallStart.y, x2: p.x, y2: p.y, r: 0, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0, growth: 1 };
       drawBuilding(g, fake, s.colorOf(s.me), 0.6);
       g.moveTo(fake.x, fake.y).lineTo(p.x, p.y).stroke({ width: 4 / z, color, alpha: 0.9 });
       return;
     }
-    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0 };
+    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
     const br = CONFIG.buildings[kind].buildRadius;
@@ -174,17 +175,28 @@ export class WorldRenderer {
     const cam = this.cam;
     const v = cam.view;
     const inView = (x: number, y: number) => x > v.x - 50 && y > v.y - 50 && x < v.x + v.w + 50 && y < v.y + v.h + 50;
+    const players = new Map(s.view.players.map((p) => [p.id, p]));
     L.begin();
+    const garrisoned = new Set(['castle', 'village', 'camp', 'hamlet', 'mine', 'city']);
     for (const b of s.view.buildings) {
-      if ((b.kind !== 'castle' && b.kind !== 'village') || !inView(b.x, b.y)) continue;
+      if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const p = cam.toScreen(b.x, b.y);
-      L.add(String(b.garrison), p.x, p.y + b.r * cam.zoom + 12, 0xffffff, 14);
-      if (b.kind === 'castle' && cam.zoom > 0.25) L.add(s.nameOf(b.owner), p.x, p.y - b.r * cam.zoom - 22, s.colorOf(b.owner), 13);
+      const neutral = b.owner === NEUTRAL;
+      L.add(String(b.garrison), p.x, p.y + b.r * cam.zoom + 12, neutral ? 0xf0e2c0 : 0xffffff, 14);
+      if (cam.zoom < 0.22) continue;
+      if (b.kind === 'castle') {
+        const o = players.get(b.owner);
+        const lord = o?.overlord ? players.get(o.overlord) : null;
+        L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * cam.zoom - 16, lighten(s.colorOf(b.owner), 0.25), 13);
+        if (s.debugLabels && o?.personality) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * cam.zoom - 32, 0xd8ccb0, 11);
+      } else if (neutral && b.kind !== 'village') {
+        L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * cam.zoom - 14, 0xf0e2c0, 12);
+      }
     }
     for (const a of s.armies) {
       if (!inView(a.x, a.y)) continue;
       const p = cam.toScreen(a.x, a.y);
-      L.add(String(a.count), p.x, p.y - a.r * cam.zoom - 10, a.owner === s.me ? 0xffffff : s.colorOf(a.owner), 15);
+      L.add(String(a.count), p.x, p.y - a.r * cam.zoom - 11, a.owner === s.me ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15);
     }
     L.end();
   }

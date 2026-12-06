@@ -1,15 +1,49 @@
-// Brouillard de guerre côté affichage : sombre partout, atténué là où l'on a déjà vu, clair là où l'on voit.
+// Brouillard de guerre côté affichage : lavis d'encre sépia texturé sur l'inconnu, voile léger sur ce qui
+// a déjà été exploré, clair là où l'on voit. Bords doux (dégradés + lissage à l'affichage).
 import { Sprite, Texture } from 'pixi.js';
 import { CONFIG, type VisionCircle } from '@tdr/shared';
 
-/** Résolution du brouillard (pixels de côté) ; lissé à l'affichage, donc bords doux. */
-const PX = 600;
+/** Résolution du brouillard (pixels de côté). */
+const PX = 720;
+
+/** Lavis d'encre irrégulier (bruit de valeur multi-échelle), calculé une fois. */
+function inkWash(px: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = px;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(px, px);
+  const grid = (n: number) => {
+    const g = new Float32Array((n + 1) * (n + 1));
+    for (let i = 0; i < g.length; i++) g[i] = Math.random();
+    return (x: number, y: number) => {
+      const fx = (x / px) * n, fy = (y / px) * n;
+      const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+      const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+      const k = j * (n + 1) + i;
+      return (g[k] * (1 - su) + g[k + 1] * su) * (1 - sv) + (g[k + n + 1] * (1 - su) + g[k + n + 2] * su) * sv;
+    };
+  };
+  const octaves = [grid(6), grid(17), grid(48), grid(140)];
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      const n = octaves[0](x, y) * 0.45 + octaves[1](x, y) * 0.3 + octaves[2](x, y) * 0.17 + octaves[3](x, y) * 0.08;
+      const k = (y * px + x) * 4;
+      img.data[k] = 46 + n * 26;
+      img.data[k + 1] = 36 + n * 20;
+      img.data[k + 2] = 28 + n * 14;
+      img.data[k + 3] = Math.round((0.8 + n * 0.17) * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
 
 export class Fog {
   readonly sprite: Sprite;
   readonly texture: Texture;
   private canvas = document.createElement('canvas');
   private explored = document.createElement('canvas');
+  private wash: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private ectx: CanvasRenderingContext2D;
   private scale: number;
@@ -20,6 +54,7 @@ export class Fog {
     for (const c of [this.canvas, this.explored]) c.width = c.height = px;
     this.ctx = this.canvas.getContext('2d')!;
     this.ectx = this.explored.getContext('2d')!;
+    this.wash = inkWash(px);
     this.texture = Texture.from(this.canvas);
     this.texture.source.scaleMode = 'linear';
     this.sprite = new Sprite(this.texture);
@@ -29,24 +64,29 @@ export class Fog {
   update(circles: VisionCircle[]) {
     const { ctx, ectx, scale } = this;
     const px = this.canvas.width;
-    ectx.fillStyle = '#fff';
+    // mémoire de l'exploré : disques aux bords doux
     for (const c of circles) {
+      const x = c.x * scale, y = c.y * scale, r = c.r * scale;
+      const g = ectx.createRadialGradient(x, y, r * 0.6, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ectx.fillStyle = g;
       ectx.beginPath();
-      ectx.arc(c.x * scale, c.y * scale, c.r * scale, 0, Math.PI * 2);
+      ectx.arc(x, y, r, 0, Math.PI * 2);
       ectx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, px, px);
-    ctx.fillStyle = 'rgba(6,8,16,0.93)';
-    ctx.fillRect(0, 0, px, px);
+    ctx.drawImage(this.wash, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.62;
     ctx.drawImage(this.explored, 0, 0);
     ctx.globalAlpha = 1;
     for (const c of circles) {
       const x = c.x * scale, y = c.y * scale, r = c.r * scale;
-      const g = ctx.createRadialGradient(x, y, r * 0.75, x, y, r);
+      const g = ctx.createRadialGradient(x, y, r * 0.62, x, y, r);
       g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.7, 'rgba(0,0,0,0.75)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -60,6 +100,6 @@ export class Fog {
   /** Zone déjà explorée ? (pour l'infobulle) */
   explored01(x: number, y: number): boolean {
     const d = this.ectx.getImageData(Math.floor(x * this.scale), Math.floor(y * this.scale), 1, 1).data;
-    return d[3] > 0;
+    return d[3] > 40;
   }
 }

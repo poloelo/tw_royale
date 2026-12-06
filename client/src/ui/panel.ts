@@ -1,5 +1,5 @@
 // Panneau de la sélection : garnison (curseur d'effectif), armée, bâtiment.
-import { BUILDING_DEFS, CONFIG, type Command, type WorldView } from '@tdr/shared';
+import { BUILDING_DEFS, CONFIG, NEUTRAL, type Command, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 
 export class SelectionPanel {
@@ -55,9 +55,9 @@ export class SelectionPanel {
     const mine = b.owner === me;
     const def = BUILDING_DEFS[b.kind];
     let body = `<div class="row"><span>PV</span><b>${b.hp} / ${b.maxHp}</b></div>`;
-    if (b.kind === 'castle' || b.kind === 'village') {
+    if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) {
       body += `<div class="row"><span>Garnison</span><b>${b.garrison}</b></div>`;
-      if (mine) {
+      if (mine && b.kind !== 'camp') {
         const n = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));
         body += `<div class="send">
           <div class="row"><span>Envoyer</span><b data-out>${this.ui.sendPercent} %</b></div>
@@ -72,11 +72,13 @@ export class SelectionPanel {
           <div class="hint">Niveau ${b.level + 1} : ${CONFIG.castle.production[b.level]} soldats/s, vision ${CONFIG.castle.vision[b.level]}.</div>`;
       }
     }
-    if (b.kind === 'field' && mine) body += `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
+    if (b.kind === 'field' && mine) {
+      body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
+    }
     if (b.kind === 'wall' && mine) body += `<div class="actions"><button data-action="gate" data-id="${b.id}">${b.gate ? 'Fermer la porte' : 'Ouvrir une porte'}</button></div>`;
-    if (mine && b.kind !== 'castle') body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
+    if (mine && !['castle', 'hamlet', 'mine', 'city'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
     this.render(`b|${b.id}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}`, `
-      <h3>${def.name}${mine ? '' : ` de ${this.nameOf(b.owner)}`}</h3>
+      <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }
 

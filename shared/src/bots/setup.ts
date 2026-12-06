@@ -1,0 +1,26 @@
+// Composition d'une partie avec bots : noms, personnalités (réparties équitablement), instances.
+import { BOT_NAMES } from '../defs';
+import { Rng } from '../rng';
+import type { PlayerSpec } from '../sim/match';
+import { PERSONALITIES, type Personality } from '../types';
+import type { Terrain } from '../world/terrain';
+import { StrategicBot } from './strategic';
+
+/** `n` joueurs bots, chaque personnalité représentée à tour de rôle dans un ordre mélangé. */
+export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: Personality })[] {
+  const rng = new Rng(seed ^ 0x5eed);
+  const names = [...BOT_NAMES];
+  const out: (PlayerSpec & { personality: Personality })[] = [];
+  let pool: Personality[] = [];
+  for (let i = 0; i < n; i++) {
+    if (pool.length === 0) pool = [...PERSONALITIES].sort(() => rng.next() - 0.5);
+    const personality = pool.pop()!;
+    const name = names.splice(Math.floor(rng.next() * names.length), 1)[0] ?? `Bot ${i + 1}`;
+    out.push({ id: `bot${i + 1}`, name, isBot: true, personality });
+  }
+  return out;
+}
+
+export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number): StrategicBot[] {
+  return specs.map((s, i) => new StrategicBot(s.id, terrain, seed * 31 + i * 977, s.personality));
+}

@@ -46,7 +46,13 @@ export function computeVision(world: World, pid: PlayerId): Vision {
   return v;
 }
 
-export function armyVisible(world: World, vision: Vision, x: number, y: number, r: number): boolean {
-  if (typeAt(world.terrain, x, y) === T.forest) return vision.seesWithin(x, y, CONFIG.army.forestRevealRange);
-  return vision.sees(x, y, r);
+/** Les grosses armées se voient de plus loin (soulèvent de la poussière). */
+export function armyVisibilityBonus(count: number): number {
+  return Math.min(CONFIG.army.visibilityMax, count * CONFIG.army.visibilityPerSoldier);
+}
+
+export function armyVisible(world: World, vision: Vision, x: number, y: number, r: number, count = 0): boolean {
+  const extra = armyVisibilityBonus(count);
+  if (typeAt(world.terrain, x, y) === T.forest) return vision.seesWithin(x, y, CONFIG.army.forestRevealRange + extra * 0.5);
+  return vision.sees(x, y, r + extra);
 }

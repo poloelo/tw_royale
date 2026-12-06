@@ -1,6 +1,6 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, TERRAIN_NAMES, fieldWaterBonusAt, typeAt, type ArmyView, type BuildingView, type Terrain,
+  BUILDING_DEFS, CONFIG, NEUTRAL, TERRAIN_NAMES, fieldWaterBonusAt, typeAt, type ArmyView, type BuildingView, type Terrain,
 } from '@tdr/shared';
 
 const TERRAIN_HINTS = ['', 'ralentit, cache les armées', 'lente, +30 % en défense', 'infranchissable', 'franchissable aux gués', 'passage de la rivière', 'infranchissable'];
@@ -20,9 +20,11 @@ export class Tooltip {
   }
 
   building(b: BuildingView, ghost: boolean, me: string): string {
-    const owner = b.owner === me ? 'à vous' : `de ${this.nameOf(b.owner)}`;
+    const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
     let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}<br>PV ${b.hp} / ${b.maxHp}`;
-    if (b.kind === 'castle' || b.kind === 'village') s += `<br>Garnison : ${b.garrison}`;
+    if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
+    if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
+    if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
     if (b.kind === 'field' && b.income) s += `<br>+${b.income} or/s`;
     if (b.kind === 'tower') s += `<br>Portée ${CONFIG.tower.range}, tire ${CONFIG.tower.dps} soldats/s`;
     if (b.kind === 'wall' && b.gate) s += '<br>Porte';

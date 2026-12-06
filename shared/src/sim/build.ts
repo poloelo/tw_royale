@@ -1,7 +1,7 @@
 // Règles de construction : terrain, collisions, zone constructible.
 // Utilisable côté client (aperçu) avec les bâtiments connus.
-import { CONFIG } from '../config';
-import type { BuildingKind, PlayerId } from '../types';
+import { CONFIG, fieldCost } from '../config';
+import { NEUTRAL_KINDS, type BuildingKind, type PlayerId } from '../types';
 import { distToSegment, inWorld, isBuildableTerrain, typeAt, type Terrain } from '../world/terrain';
 
 export interface BuildingShape {
@@ -59,8 +59,10 @@ export function wallCost(len: number): number {
   return Math.ceil(len * CONFIG.wall.costPerUnit);
 }
 
-export function buildCost(kind: BuildingKind, x: number, y: number, x2?: number, y2?: number): number {
+/** Prix d'un bâtiment ; `fieldsOwned` sert au prix croissant des champs. */
+export function buildCost(kind: BuildingKind, x: number, y: number, x2?: number, y2?: number, fieldsOwned = 0): number {
   if (kind === 'wall') return wallCost(Math.hypot((x2 ?? x) - x, (y2 ?? y) - y));
+  if (kind === 'field') return fieldCost(fieldsOwned);
   return CONFIG.buildings[kind].cost;
 }
 
@@ -72,6 +74,14 @@ function terrainOkCircle(t: Terrain, x: number, y: number, r: number): boolean {
     if (!isBuildableTerrain(typeAt(t, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8))) return false;
   }
   return true;
+}
+
+/** Terrain praticable et aucun chevauchement (sans règle de zone). */
+export function siteCheck(ctx: { terrain: Terrain; buildings: BuildingShape[] }, kind: BuildingKind, x: number, y: number): string | null {
+  const r = CONFIG.buildings[kind].radius;
+  if (!terrainOkCircle(ctx.terrain, x, y, r)) return 'Terrain impossible';
+  for (const b of ctx.buildings) if (shapeCircleGap(b, x, y, r) < GAP) return 'Chevauche un bâtiment';
+  return null;
 }
 
 /** Vérifie qu'un bâtiment peut être posé. Renvoie un message d'erreur ou null. */
@@ -97,15 +107,13 @@ export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKin
     }
     return null;
   }
-  const r = CONFIG.buildings[kind].radius;
-  if (!terrainOkCircle(t, x, y, r)) return 'Terrain impossible';
-  for (const b of ctx.buildings) {
-    if (shapeCircleGap(b, x, y, r) < GAP) return 'Chevauche un bâtiment';
-  }
+  const siteErr = siteCheck(ctx, kind, x, y);
+  if (siteErr) return siteErr;
   if (kind === 'castle') {
     if (x < 120 || y < 120 || x > t.size - 120 || y > t.size - 120) return 'Trop près du bord';
     for (const b of ctx.buildings) {
       if (b.kind === 'castle' && b.owner !== owner && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.minCastleDistance) return 'Trop près d’un autre château';
+      if ((NEUTRAL_KINDS as readonly string[]).includes(b.kind) && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.neutralClearance) return 'Trop près d’un site neutre';
     }
     return null;
   }

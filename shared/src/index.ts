@@ -22,3 +22,5 @@ export * from './sim/match';
 export * from './bots/bot';
 export * from './bots/passive';
 export * from './bots/runner';
+export * from './bots/strategic';
+export * from './bots/setup';

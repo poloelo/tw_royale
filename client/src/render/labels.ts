@@ -11,7 +11,7 @@ export class Labels {
   add(text: string, x: number, y: number, color = 0xffffff, size = 14) {
     let t = this.pool[this.used];
     if (!t) {
-      t = new Text({ text, style: { fontFamily: 'system-ui, sans-serif', fontWeight: '800', fontSize: size, fill: color, stroke: { color: 0x000000, width: 4 } } });
+      t = new Text({ text, style: { fontFamily: 'system-ui, sans-serif', fontWeight: '800', fontSize: size, fill: color, stroke: { color: 0x22170d, width: 4, join: "round" } } });
       t.anchor.set(0.5);
       this.pool.push(t);
       this.root.addChild(t);
