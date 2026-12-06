@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, fieldCost, garrisonMult, incomeOf, kingdomPowers, cellOf, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeCost, routeGold } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
@@ -61,7 +61,7 @@ describe('économie', () => {
     expect(c.garrison).toBe(g);
   });
 
-  it('une armée ennemie pille un champ : son grain et une part du trésor sont volés, il prend feu', () => {
+  it('une armée ennemie pille un champ : son grain et une part du trésor sont volés, il est détruit', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p1', 'field', 2700, 3000);
     f.grain = 30;
@@ -69,7 +69,8 @@ describe('économie', () => {
     const a = spawnArmy(m.world, 'p0', 5, 2600, 3000);
     m.queueCommand('p0', { t: 'move', army: a.id, x: f.x, y: f.y, target: { t: 'building', id: f.id } });
     run(m, 4);
-    expect(m.world.fire.burning[cellOf(m.world, f.x, f.y)]).toBeGreaterThanOrEqual(0);
+    expect(m.world.buildings.has(f.id)).toBe(false); // feu désactivé : détruit sur le coup
+    expect(m.world.fire.active.size).toBe(0);
     expect(p0.gold).toBeCloseTo(10000 + 30 + CONFIG.economy.raidMaxGold, -1);
     expect(p1.gold).toBeLessThan(10000);
   });
@@ -574,7 +575,10 @@ describe('mercenaires', () => {
   });
 });
 
-describe('pillage et feu', () => {
+describe('pillage et feu (feu activé)', () => {
+  const fire = CONFIG.fire as { enabled: boolean };
+  beforeEach(() => { fire.enabled = true; });
+  afterEach(() => { fire.enabled = false; });
   const burning = (m: ReturnType<typeof playingMatch>, b: { x: number; y: number }) => m.world.fire.burning[cellOf(m.world, b.x, b.y)] >= 0;
 
   it('le pillard emporte une part du trésor, le champ prend feu et gagne ses voisins', () => {

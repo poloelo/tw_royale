@@ -162,7 +162,7 @@ export function resolveContacts(world: World) {
 }
 
 /** Une armée ennemie au contact d'un champ le pille : elle emporte le grain stocké et une part du trésor
- *  du propriétaire, et le champ prend feu (le feu gagne les champs voisins). */
+ *  du propriétaire. Le champ est détruit (ou, si le feu est activé, il prend feu et le feu gagne ses voisins). */
 function raidFields(world: World, hash: SpatialHash<Army>) {
   const e = CONFIG.economy;
   for (const f of [...world.buildings.values()]) {
@@ -176,8 +176,8 @@ function raidFields(world: World, hash: SpatialHash<Army>) {
     const steal = taken + f.grain;
     f.grain = 0;
     addGold(world, raider.owner, steal);
-    if (f.resource === 'fish') removeBuilding(world, f, raider.owner); // une pêcherie ne brûle pas : elle est détruite
-    else igniteAt(world, raider.owner, f.x, f.y);
+    if (CONFIG.fire.enabled && f.resource !== 'fish') igniteAt(world, raider.owner, f.x, f.y);
+    else removeBuilding(world, f, raider.owner);
     world.events.push({ e: 'raided', x: f.x, y: f.y, owner: f.owner, by: raider.owner, gold: Math.round(steal) });
     if (raider.target?.t === 'building' && raider.target.id === f.id) holdArmy(raider);
   }

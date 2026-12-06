@@ -53,8 +53,11 @@ export function kingdomSizes(world: World): Map<PlayerId, number> {
   return out;
 }
 
-/** Membres nécessaires pour la domination. */
-export const dominationNeeded = (alive: number) => Math.ceil(alive * CONFIG.domination.share);
+/** Membres nécessaires pour la domination (seuil abaissé, si configuré, quand il reste peu de royaumes). */
+export function dominationNeeded(alive: number, kingdoms = Infinity): number {
+  const d = CONFIG.domination;
+  return Math.ceil(alive * (kingdoms <= d.lateKingdoms ? d.lateShare : d.share));
+}
 
 export function checkDomination(world: World) {
   if (world.phase !== 'play') return;
@@ -62,7 +65,7 @@ export function checkDomination(world: World) {
   const alive = [...sizes.values()].reduce((s, n) => s + n, 0);
   if (alive < 3) return; // à deux, c'est la victoire ordinaire (un seul royaume)
   const [k, n] = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (n >= dominationNeeded(alive) && sizes.size > 1) endWith(world, k, 'domination');
+  if (n >= dominationNeeded(alive, sizes.size) && sizes.size > 1) endWith(world, k, 'domination');
 }
 
 /** Les propositions périmées disparaissent. */

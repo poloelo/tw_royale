@@ -376,7 +376,7 @@ export class StrategicBot implements Bot {
         const depot = depots.reduce((m, g) => Math.min(m, Math.hypot(g.x - x, g.y - y)), 1e9);
         s -= depot * 0.25;
         const nb = fieldNeighbors(myFields, x, y);
-        if (nb > CONFIG.bots.fieldCluster) s -= (nb - CONFIG.bots.fieldCluster) * 120;
+        if (CONFIG.fire.enabled && nb > CONFIG.bots.fieldCluster) s -= (nb - CONFIG.bots.fieldCluster) * 120;
         // loin des voisins : un champ est pillé par la première armée ennemie qui le touche
         for (const k of this.memory.values()) {
           if (this.friendly(k.owner) || k.owner === NEUTRAL && k.kind !== 'camp') continue;

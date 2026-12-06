@@ -73,6 +73,7 @@ function putOut(world: World, k: number) {
 
 /** Un champ pillé prend feu (le feu appartient au pillard). */
 export function igniteAt(world: World, by: PlayerId, x: number, y: number) {
+  if (!CONFIG.fire.enabled) return;
   const f = world.fire, k = cellOf(world, x, y);
   if (f.burning[k] >= 0) return;
   f.bareUntil[k] = 0;
@@ -86,6 +87,7 @@ export function igniteAt(world: World, by: PlayerId, x: number, y: number) {
 const STEP = 5;
 
 export function stepFire(world: World) {
+  if (!CONFIG.fire.enabled) return;
   const f = world.fire;
   if (f.active.size === 0 || world.tick % STEP !== 0) return;
   const c = CONFIG.fire, tr = CONFIG.tickRate, dt = STEP / tr;

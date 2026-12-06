@@ -228,8 +228,12 @@ export const CONFIG = {
   },
 
   /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie. */
+  /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie gagne. */
   domination: {
     share: 0.6,
+    /** Quand il ne reste que `lateKingdoms` royaumes ou moins, le seuil devient `lateShare` (égal à `share` : pas de changement). */
+    lateKingdoms: 7,
+    lateShare: 0.6,
   },
 
   /** Diplomatie : allégeance volontaire. */
@@ -257,6 +261,8 @@ export const CONFIG = {
 
   /** Feu : un champ pillé prend feu, et le feu gagne les champs voisins (l'entassement se paie). */
   fire: {
+    /** Interrupteur : false = pas de feu du tout (un champ pillé est simplement détruit) ; le code reste en place. */
+    enabled: false,
     /** Taille d'une case de feu (unités monde). */
     cell: 40,
     /** Durée de combustion d'une case (s). */

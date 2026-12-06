@@ -456,7 +456,7 @@ export class WorldRenderer {
       for (const b of s.view.buildings) if (b.kind === 'tower' && b.owner === s.me) g.circle(b.x, b.y, CONFIG.tower.minSpacing).fill({ color: 0xc0392b, alpha: 0.1 }).stroke({ width: 2 / this.cam.zoom, color: 0xc0392b, alpha: 0.6 });
     }
     // champs : portée de propagation du feu autour de ses champs (l'entassement se paie)
-    if (ui.tool.kind === 'field') {
+    if (ui.tool.kind === 'field' && CONFIG.fire.enabled) {
       for (const b of s.view.buildings) if (b.kind === 'field' && b.owner === s.me && b.resource !== 'fish') g.circle(b.x, b.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / this.cam.zoom, color: 0xff7a1a, alpha: 0.45 });
     }
   }
@@ -545,7 +545,7 @@ export class WorldRenderer {
       g.circle(p.x, p.y, CONFIG.tower.range).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.6 });
       g.circle(p.x, p.y, CONFIG.tower.minSpacing).stroke({ width: 1.5 / z, color: 0xc0392b, alpha: 0.5 });
     }
-    if (kind === 'field') g.circle(p.x, p.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / z, color: 0xff7a1a, alpha: 0.6 });
+    if (kind === 'field' && CONFIG.fire.enabled) g.circle(p.x, p.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / z, color: 0xff7a1a, alpha: 0.6 });
   }
 
   /**

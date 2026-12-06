@@ -3,7 +3,7 @@
 Stratégie médiévale temps réel, jusqu'à 50 joueurs (humains + bots) sur une grande carte libre (sans cases).
 Posez votre château où vous voulez, développez-vous, protégez-le : s'il tombe, vous devenez le **vassal**
 du vainqueur (une seconde chute vous élimine). Victoire par **domination** : un royaume (seigneur + vassaux) rassemble
-60 % des joueurs en vie (ou il ne reste qu'un royaume). Filet de sécurité : au score à 30 min (royaume le plus puissant).
+60 % des joueurs en vie (`domination.share` ; `lateShare` en fin de partie, voir `config.ts`), ou il ne reste qu'un royaume. Filet de sécurité : au score à 30 min (royaume le plus puissant).
 
 ## Lancer le jeu
 
@@ -48,10 +48,9 @@ le multijoueur réseau, sans changer le format des données du client.
   lac) : revenu continu, sans charrette, ne brûle pas. **Pâturage** (plaine fertile) : +30 % de production de
   soldats pour votre château ou village le plus proche (affiché « 🐑 +30 % soldats » sous le bâtiment).
 - **Pillage** : une armée ennemie qui touche un champ emporte son grain stocké et 8 % du trésor du propriétaire
-  (20 à 250 or), et **le champ prend feu**.
-- **Feu** (seulement par le pillage) : un champ en feu enflamme en 1,5 s tous les champs à moins de 110 ; il brûle en
-  une dizaine de secondes. Une armée du propriétaire au contact l'éteint (en y perdant quelques soldats) ; le pillard,
-  lui, laisse brûler. L'infobulle donne le **risque d'incendie** du groupe ; l'entassement se paie.
+  (20 à 250 or) ; le champ est détruit.
+- **Feu** : désactivé pour l'instant (`fire.enabled: false` dans `config.ts`). Activé, un champ pillé prend feu et
+  le feu gagne les champs voisins ; le code reste en place.
 - **Armées** : plus elles sont grosses, plus elles sont lentes et visibles de loin.
 - **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent et perdent des soldats en continu ; le
   résultat reste celui de la soustraction (40 contre 25 → 15). Compteurs, barre d'équilibre et poussière pendant la
@@ -67,7 +66,7 @@ le multijoueur réseau, sans changer le format des données du client.
   (détail dans l'infobulle). **Siège** : après 15 s, les engins entrent en action et l'assiégeant ignore peu à peu le
   bonus défensif — une **jauge** autour du bâtiment assiégé montre leur avancement.
 - **Fin de partie** : pas d'accélération ; c'est l'entretien et la désertion qui bornent les armées.
-  La barre du haut montre le **plus grand royaume** et le seuil de domination (« 9 / 12 »). À 30 min, victoire au score.
+  La barre du haut montre « Domination : n / N joueurs nécessaires » et votre rang de puissance. À 30 min, victoire au score.
 - **Allégeance** : un seigneur libre peut proposer son allégeance à un autre (bouton ⚑ au survol de la liste des
   royaumes) ; s'il accepte (bandeau en haut à droite), le proposant et ses vassaux rejoignent son royaume.
   Les bots faibles menacés par un voisin bien plus fort le font d'eux-mêmes. Un seigneur est prévenu quand un vassal est attaqué.
@@ -173,7 +172,7 @@ shared/src/sim/     logique pure et déterministe, sans réseau ni rendu
   economy.ts  visibility.ts (brouillard, index spatial)  view.ts (vue filtrée par joueur)
   commands.ts  lifecycle.ts (placement, élimination, victoire)  match.ts
   endgame.ts (engins de siège, trêve, score)
-  diplomacy.ts (allégeance, alerte des vassaux, domination)  pacts.ts (pactes)  trade.ts (routes, convois de commerce)  mercs.ts (mercenaires)  fire.ts (feu des champs pillés)
+  diplomacy.ts (allégeance, alerte des vassaux, domination)  pacts.ts (pactes)  trade.ts (routes, convois de commerce)  mercs.ts (mercenaires)  fire.ts (feu des champs pillés, désactivable)
 shared/src/bots/    strategic.ts (bot à personnalité, mémoire de ce qu'il a vu) · setup.ts · runner.ts
                     les bots ne reçoivent que leur vue filtrée et envoient des commandes normales
 server/             serveur ws (à venir : simulation autoritaire, filtrage réseau, diffs) · sim.ts (partie sans affichage) · diag.ts / diagReport.ts (diagnostic)

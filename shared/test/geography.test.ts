@@ -133,13 +133,15 @@ describe('ressources spéciales et feu', () => {
     expect(cartLoad(gold)).toBe(CONFIG.carts.capacity * CONFIG.resources.gold.cartLoad);
   });
 
-  it('le feu passe vite d’un champ à ses voisins', () => {
+  it('le feu (activé) passe vite d’un champ à ses voisins', () => {
+    (CONFIG.fire as { enabled: boolean }).enabled = true;
     const m = playingMatch();
     const fs = [[800, 750], [880, 750], [960, 750]].map(([x, y]) => createBuilding(m.world, 'p0', 'field', x, y));
     expect(fieldGroup(fs, 800, 750).length).toBe(3);
     igniteAt(m.world, 'p1', 800, 750);
     run(m, 5);
     const burning = fs.filter((f) => m.world.fire.burning[Math.floor(f.y / CONFIG.fire.cell) * m.world.fire.n + Math.floor(f.x / CONFIG.fire.cell)] >= 0 || !m.world.buildings.has(f.id));
+    (CONFIG.fire as { enabled: boolean }).enabled = false;
     expect(burning.length).toBe(3);
   });
 });

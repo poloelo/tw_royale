@@ -3,7 +3,7 @@ import { formatTime, hex } from './dom';
 import type { MatchJournal } from './journal';
 import { kingdomRanking } from './players';
 
-const HOW = { kingdom: 'Un seul royaume subsiste.', domination: `Domination : un royaume rassemble ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie.`, score: `${CONFIG.score.at} min écoulées : victoire du royaume le plus puissant.` };
+const HOW = { kingdom: 'Un seul royaume subsiste.', domination: 'Domination : un royaume rassemble assez de joueurs en vie.', score: `${CONFIG.score.at} min écoulées : victoire du royaume le plus puissant.` };
 
 const playTime = (tick: number) => formatTime(Math.max(0, tick - CONFIG.placement.duration * CONFIG.tickRate), CONFIG.tickRate);
 
@@ -28,7 +28,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   const causes: [number, string][] = [];
   if (j.desertSec >= 20) causes.push([j.desertSec, `Votre caisse est restée vide ${Math.round(j.desertSec)} s : vos soldats impayés ont déserté. Gardez des revenus au-dessus de l’entretien.`]);
   else if (j.brokeSec >= 30) causes.push([j.brokeSec * 0.8, `Votre caisse a été vide ${Math.round(j.brokeSec)} s : sans or, aucun soldat n’est produit.`]);
-  if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} de vos champs ont été pillés (${j.raidGold} or volés) et ont brûlé : espacez-les et couvrez-les d’une tour.`]);
+  if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} de vos champs ont été pillés et détruits (${j.raidGold} or volés) : une tour ou une garnison proche les protège.`]);
   if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une route proche d’une garnison ou une escorte les protège.`]);
   if (!won && j.neutrals === 0) causes.push([60, 'Vous n’avez pris aucun camp ni site : c’est l’or et le revenu les plus faciles du début.']);
   else if (!won && j.firstNeutralTick !== null && j.firstNeutralTick - CONFIG.placement.duration * CONFIG.tickRate > 4 * 60 * CONFIG.tickRate) causes.push([30, 'Votre premier camp ou site n’a été pris qu’après 4 min : les voisins ont grandi plus vite.']);

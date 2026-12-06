@@ -233,7 +233,7 @@ function dominationView(world: World) {
   const sizes = kingdomSizes(world);
   const alive = [...sizes.values()].reduce((s, n) => s + n, 0);
   const top = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0];
-  return { lord: top?.[0] ?? null, members: top?.[1] ?? 0, needed: dominationNeeded(alive) };
+  return { lord: top?.[0] ?? null, members: top?.[1] ?? 0, needed: dominationNeeded(alive, sizes.size) };
 }
 
 function fireView(world: World) {

@@ -118,7 +118,7 @@ export class Hud {
     } else if (view.phase === 'play' && d.lord && d.members > 1) domTxt = `Domination : ${this.cb.nameOf(d.lord)} ${d.members} / ${d.needed} joueurs nécessaires`;
     setText(this.dom, domTxt);
     this.dom.classList.toggle('urgent', d.members >= d.needed - 2);
-    this.dom.title = `But du jeu : réunir dans votre royaume (vous et vos vassaux) ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie, soit ${d.needed} aujourd’hui. On gagne des membres en prenant des châteaux (le vaincu devient votre vassal, avec ses propres vassaux) ou en recevant des allégeances.\n`
+    this.dom.title = `But du jeu : réunir dans votre royaume (vous et vos vassaux) ${Math.round((view.kingdoms <= CONFIG.domination.lateKingdoms ? CONFIG.domination.lateShare : CONFIG.domination.share) * 100)} % des joueurs en vie, soit ${d.needed} aujourd’hui. On gagne des membres en prenant des châteaux (le vaincu devient votre vassal, avec ses propres vassaux) ou en recevant des allégeances.\n`
       + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne. Puissance = soldats + revenu + vassaux + niveau du château, la même que dans le classement.`
       + (me.overlord ? `\nVassal : votre seigneur gagne, vous gagnez avec lui.` : '');
     // Mercenaires

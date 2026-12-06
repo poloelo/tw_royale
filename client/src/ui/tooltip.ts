@@ -40,7 +40,7 @@ export class Tooltip {
     if (b.kind === 'field') {
       const R = CONFIG.resources;
       if (b.resource === 'gold') s += `<br><b>Filon d’or</b> : +${R.gold.yield} or/s de minerai`;
-      else if (b.resource === 'fish') s += `<br><b>Pêcherie</b> : +${R.fish.income} or/s en continu, ne brûle pas`;
+      else if (b.resource === 'fish') s += `<br><b>Pêcherie</b> : +${R.fish.income} or/s en continu`;
       else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche`;
       else if (b.fertility !== undefined) s += `<br>Fertilité du sol ×${b.fertility}`;
       if (b.income) s += ` · +${b.income} or/s de grain`;
@@ -124,7 +124,7 @@ export class Tooltip {
     const R = CONFIG.resources;
     const txt = {
       gold: `<b>Filon d’or</b> : posez un champ dessus (dans votre zone) : +${R.gold.yield} or/s, gros convois à protéger`,
-      fish: `<b>Pêcherie</b> : posez un champ dessus (dans votre zone) : +${R.fish.income} or/s en continu, sans convoi, ne brûle pas`,
+      fish: `<b>Pêcherie</b> : posez un champ dessus (dans votre zone) : +${R.fish.income} or/s en continu, sans convoi`,
       pasture: `<b>Pâturage</b> : posez un champ dessus (dans votre zone) : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche`,
     };
     return txt[kind] + '<br><span class="muted">Ressource unique, disputée</span>';

@@ -426,7 +426,8 @@ export class GameClient {
       if (b.kind === 'field') {
         const mineF = view.buildings.filter((o) => o.kind === 'field' && o.owner === b.owner && o.resource !== 'fish');
         const group = b.resource === 'fish' ? 1 : fieldGroup(mineF, b.x, b.y).length;
-        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + this.tooltip.fireRisk(group, b.resource === 'fish'));
+        const risk = CONFIG.fire.enabled ? this.tooltip.fireRisk(group, b.resource === 'fish') : '';
+        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + risk);
       }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
       return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + this.attackEstimate(view, b) + card);
@@ -456,13 +457,13 @@ export class GameClient {
     return `<br><b>Bataille</b> : ${b.a.count} (${this.nameOf(b.a.owner)}) ⚔ ${b.b.count} (${this.nameOf(b.b.owner)}) · ${b.since.toFixed(0)} s<br><span class="muted">Engagée : un ordre de marche est une retraite (−${Math.round(CONFIG.battle.retreatLoss * 100)} % de soldats). Des renforts peuvent la faire basculer.</span>`;
   }
 
-  /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des convois, risque d'incendie. */
+  /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des convois (et risque d'incendie si le feu est activé). */
   private fieldPreview(view: WorldView, p: Vec): string {
     const res = view.resources.find((r) => Math.hypot(r.x - p.x, r.y - p.y) < 1);
     const R = CONFIG.resources;
     let html: string;
     if (res?.kind === 'gold') html = `<b>Filon d’or</b> : <b>+${R.gold.yield} or/s</b> de minerai (convois ×${R.gold.cartLoad})`;
-    else if (res?.kind === 'fish') html = `<b>Pêcherie</b> : <b>+${R.fish.income} or/s</b> en continu, sans convoi, ne brûle pas`;
+    else if (res?.kind === 'fish') html = `<b>Pêcherie</b> : <b>+${R.fish.income} or/s</b> en continu, sans convoi`;
     else if (res?.kind === 'pasture') html = `<b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche (affiché dessus)`;
     else {
       const f = fertilityAt(this.terrain, p.x, p.y);
@@ -472,7 +473,7 @@ export class GameClient {
     const depots = view.buildings.filter((b) => b.owner === this.me && (b.kind === 'castle' || b.kind === 'village'));
     const d = depots.reduce((m, b) => Math.min(m, Math.hypot(b.x - p.x, b.y - p.y)), Infinity);
     if (res?.kind !== 'fish' && res?.kind !== 'pasture' && Number.isFinite(d)) html += `<br><span class="muted">Convoi jusqu’à la garnison la plus proche : ${Math.round(d)} u (≈ ${Math.round(d / CONFIG.carts.speed)} s hors route, ${Math.round(d / CONFIG.carts.roadSpeed)} s sur route)</span>`;
-    if (res?.kind !== 'fish') {
+    if (res?.kind !== 'fish' && CONFIG.fire.enabled) {
       const mine = view.buildings.filter((b) => b.kind === 'field' && b.owner === this.me && b.resource !== 'fish');
       const group = fieldGroup([...mine, p], p.x, p.y).length;
       html += this.tooltip.fireRisk(group, false);
