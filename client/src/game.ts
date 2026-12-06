@@ -77,6 +77,8 @@ export class GameClient {
       blocked: (x, y) => this.minimap.contains(x, y),
     });
     host.onSnapshot = (v) => this.onSnapshot(v);
+    window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; });
+    window.addEventListener('blur', () => (this.renderer.labels.showAll = false));
     app.renderer.on('resize', () => this.layout());
     this.layout();
     this.ui.tool = { type: 'build', kind: 'castle' };
@@ -379,6 +381,9 @@ export class GameClient {
       e.preventDefault();
       const c = view?.buildings.find((b) => b.id === view.me.castleId);
       if (c) { this.cam.centerOn(c.x, c.y); this.ui.selected = { t: 'building', id: c.id }; }
+    } else if (code === 'Tab') {
+      e.preventDefault();
+      this.renderer.labels.showAll = true;
     } else if (code === 'KeyX') army('split');
     else if (code === 'KeyR') army('recall');
     else if (code === 'KeyH') army('hold');

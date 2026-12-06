@@ -13,6 +13,7 @@ async function main() {
   const bots = params.has('bots') ? Number(params.get('bots')) : undefined;
   const host = new LocalHost(seed, Number.isFinite(bots) ? bots : undefined);
   const info = await host.init();
+  if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) }, { debugLabels: params.get('debug') !== '0' });
 }
 

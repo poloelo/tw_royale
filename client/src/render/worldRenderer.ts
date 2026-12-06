@@ -84,7 +84,7 @@ export class WorldRenderer {
     this.drawPaths(s, ui);
     this.effects.draw(now);
     this.drawPreview(s, ui);
-    this.drawLabels(s);
+    this.drawLabels(s, ui);
   }
 
   private hovered(ui: UiState, b: BuildingView) {
@@ -170,33 +170,55 @@ export class WorldRenderer {
     if (kind === 'tower') g.circle(p.x, p.y, CONFIG.tower.range).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.6 });
   }
 
-  private drawLabels(s: Scene) {
+  /**
+   * Étiquettes : garnisons en pastilles (couleur du propriétaire), armées en gros chiffres.
+   * Niveau de détail selon le zoom, priorité en cas de chevauchement ; Tab maintenu : tout afficher.
+   */
+  private drawLabels(s: Scene, ui: UiState) {
     const L = this.labels;
     const cam = this.cam;
+    const z = cam.zoom;
     const v = cam.view;
+    const all = L.showAll;
     const inView = (x: number, y: number) => x > v.x - 50 && y > v.y - 50 && x < v.x + v.w + 50 && y < v.y + v.h + 50;
     const players = new Map(s.view.players.map((p) => [p.id, p]));
+    const sel = ui.selected;
+    // seuils de zoom : très loin (châteaux + armées), moyen (villages), proche (tout)
+    const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
     const garrisoned = new Set(['castle', 'village', 'camp', 'hamlet', 'mine', 'city']);
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
-      const p = cam.toScreen(b.x, b.y);
+      const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
       const neutral = b.owner === NEUTRAL;
-      L.add(String(b.garrison), p.x, p.y + b.r * cam.zoom + 12, neutral ? 0xf0e2c0 : 0xffffff, 14);
-      if (cam.zoom < 0.22) continue;
-      if (b.kind === 'castle') {
+      const mine = b.owner === s.me;
+      const castle = b.kind === 'castle';
+      const rich = b.kind === 'mine' || b.kind === 'city';
+      if (!focus && far && !castle && !rich) continue;
+      if (!focus && mid && neutral && !rich) continue;
+      const p = cam.toScreen(b.x, b.y);
+      const small = !castle && !focus;
+      const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
+      const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
+      L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      if (far && !focus) continue;
+      if (castle) {
         const o = players.get(b.owner);
         const lord = o?.overlord ? players.get(o.overlord) : null;
-        L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * cam.zoom - 16, lighten(s.colorOf(b.owner), 0.25), 13);
-        if (s.debugLabels && o?.personality) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * cam.zoom - 32, 0xd8ccb0, 11);
-      } else if (neutral && b.kind !== 'village') {
-        L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * cam.zoom - 14, 0xf0e2c0, 12);
+        L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
+        if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
+      } else if (neutral && (!mid || focus)) {
+        L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);
       }
     }
     for (const a of s.armies) {
       if (!inView(a.x, a.y)) continue;
+      const focus = sel?.t === 'army' && sel.id === a.id;
+      const mine = a.owner === s.me;
+      if (far && !mine && !focus && a.count < 10) continue;
       const p = cam.toScreen(a.x, a.y);
-      L.add(String(a.count), p.x, p.y - a.r * cam.zoom - 11, a.owner === s.me ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15);
+      const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
+      L.add(String(a.count), p.x, p.y - a.r * z - 11, mine ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15, prio);
     }
     L.end();
   }

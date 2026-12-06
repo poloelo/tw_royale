@@ -49,6 +49,7 @@ le multijoueur réseau, sans changer le format des données du client.
 | Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
 | Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop |
 | Recentrer sur le château | `Espace` |
+| Afficher toutes les étiquettes (sinon masquées selon le zoom et les chevauchements) | `Tab` maintenu |
 | Vitesse de la partie locale | boutons ×1 / ×2 / ×4 |
 | Annuler | `Échap` ou clic droit |
 
