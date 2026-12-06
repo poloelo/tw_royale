@@ -99,17 +99,6 @@ export class SelectionPanel {
           <div class="hint">Cliquez ensuite sur un autre marché : le vôtre, celui d’un allié (immédiat) ou d’un autre joueur (il doit accepter, vous payez). Prix : ${R.base} + ${R.perUnit} or par unité de longueur. Un convoi part toutes les ${T.caravanEvery} s ; chaque arrivée paie les deux bouts, et une longue route rapporte bien plus. Une armée ennemie au contact pille les convois, sauf escorte. Toute armée va plus vite sur une route.</div>`;
       }
     }
-    if (!mine && b.owner !== NEUTRAL && ['castle', 'village'].includes(b.kind)) {
-      const m = CONFIG.mercs;
-      const me2 = view.players.find((p) => p.id === me);
-      const friend = me2 && (me2.allies.includes(b.owner) || (me2.overlord ?? me2.id) === (view.players.find((p) => p.id === b.owner)?.overlord ?? b.owner));
-      if (!friend) {
-        const offers = [m.minSoldiers, 100, m.maxSoldiers].map((n) => n * m.costPerSoldier);
-        const wait = view.mercsIn;
-        body += `<div class="actions">${offers.map((g) => `<button data-action="mercs" data-id="${b.id}" data-gold="${g}" ${wait !== 0 || view.me.gold < g ? 'disabled' : ''}>⚔ ${g / m.costPerSoldier} merc. (${g} or)</button>`).join('')}</div>
-          <div class="hint">${wait === null ? `Mercenaires disponibles à partir de ${m.fromMinute} min.` : wait > 0 ? `Mercenaires de nouveau disponibles dans ${wait} s.` : `Ils arrivent du bord de carte le plus proche (la cible est prévenue) et repartent après ${m.lifetime} s.`}</div>`;
-      }
-    }
     if (mine && !['castle', 'site'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
     this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.hp}|${b.garrison}|${b.pasture ?? 0}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
       <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>

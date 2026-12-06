@@ -342,9 +342,13 @@ describe('fin de partie garantie', () => {
 
 describe('couleurs', () => {
   it('49 joueurs : voisins proches de couleurs bien distinctes, jamais même couleur et même motif', () => {
-    const specs = [...Array(49).keys()].map((i) => ({ id: `p${i}`, name: `P${i}`, isBot: false }));
+    const specs = [...Array(49).keys()].map((i) => ({ id: `p${i}`, name: `P${i}`, isBot: i > 0 }));
     const m = new Match(11, specs, flatTerrain());
+    const humanColor = m.world.players.get('p0')!.color;
     run(m, CONFIG.placement.duration + 1);
+    // l'humain garde sa couleur d'arrivée, et aucun bot ne la porte
+    expect(m.world.players.get('p0')!.color).toBe(humanColor);
+    expect([...m.world.players.values()].filter((p) => p.color === humanColor)).toHaveLength(1);
     const ps = [...m.world.players.values()].map((p) => ({ p, c: m.world.buildings.get(p.castleId!)! }));
     let minClose = Infinity;
     for (const a of ps) for (const b of ps) {

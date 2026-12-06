@@ -29,16 +29,21 @@ export function colorDistance(a: number, b: number): number {
  */
 export function assignColors(world: World) {
   const P = CONFIG.colors, R = P.neighborRadius;
-  const players = [...world.players.values()].filter((p) => p.castleId !== null && world.buildings.has(p.castleId));
+  const placed = [...world.players.values()].filter((p) => p.castleId !== null && world.buildings.has(p.castleId));
+  // les humains gardent leur couleur ; elle est retirée de la palette des bots
+  const humans = placed.filter((p) => !p.isBot);
+  const reserved = new Set(world.players.size ? [...world.players.values()].filter((p) => !p.isBot).map((p) => p.color) : []);
+  const palette = PLAYER_COLORS.filter((c) => !reserved.has(c));
+  const players = placed;
   const pos = new Map(players.map((p) => { const c = world.buildings.get(p.castleId!)!; return [p.id, { x: c.x, y: c.y }]; }));
   const near = (a: string, b: string) => { const p = pos.get(a)!, q = pos.get(b)!; return Math.hypot(p.x - q.x, p.y - q.y); };
   const crowd = new Map(players.map((p) => [p.id, players.filter((o) => o !== p && near(p.id, o.id) < R).length]));
-  const order = [...players].sort((a, b) => crowd.get(b.id)! - crowd.get(a.id)! || (a.id < b.id ? -1 : 1));
-  const done: typeof players = [];
+  const order = players.filter((p) => p.isBot).sort((a, b) => crowd.get(b.id)! - crowd.get(a.id)! || (a.id < b.id ? -1 : 1));
+  const done: typeof players = [...humans];
   const uses = new Map<number, number>();
   for (const p of order) {
-    let best = PLAYER_COLORS[0], bs = Infinity;
-    for (const c of PLAYER_COLORS) {
+    let best = palette[0], bs = Infinity;
+    for (const c of palette) {
       let penalty = (uses.get(c) ?? 0) * P.reusePenalty;
       for (const o of done) {
         const d = near(p.id, o.id);
@@ -50,15 +55,12 @@ export function assignColors(world: World) {
     }
     p.color = best;
     uses.set(best, (uses.get(best) ?? 0) + 1);
-    // motif : le moins présent chez les voisins, surtout chez ceux de couleur proche
+    // motif : seulement si un voisin a une couleur proche (sinon uni) ; alors le moins présent chez ces voisins-là
+    const close = done.filter((o) => near(p.id, o.id) < R && colorDistance(best, o.color) < P.patternBelow);
     let pat = 0, ps = Infinity;
-    for (let k = 0; k < PATTERN_COUNT; k++) {
-      let pen = k === 0 ? 0.05 : 0;
-      for (const o of done) {
-        const d = near(p.id, o.id);
-        if (d >= R || o.pattern !== k) continue;
-        pen += (1 - d / R) * (1 + 3 * Math.exp(-colorDistance(best, o.color) / P.contrast));
-      }
+    for (let k = close.length ? 1 : 0; k < (close.length ? PATTERN_COUNT : 1); k++) {
+      let pen = 0;
+      for (const o of close) if (o.pattern === k) pen += 1 - near(p.id, o.id) / R;
       if (pen < ps) { ps = pen; pat = k; }
     }
     p.pattern = pat;

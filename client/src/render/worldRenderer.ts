@@ -7,10 +7,10 @@ import type { UiState } from '../ui/state';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
-import { Labels } from './labels';
+import { Labels, type Box } from './labels';
 import { darken, drawArmy, drawBuilding, hpBar, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
-import { PoliticalMap } from './politics';
+import { contours, PoliticalMap } from './politics';
 import { fertilitySprite } from './fertility';
 
 export interface Scene {
@@ -89,10 +89,10 @@ export class WorldRenderer {
 
   /** Frontières : liseré de la couleur du royaume à l'intérieur de sa zone, posé sur un trait sombre fin qui suit
    *  la frontière exacte ; deux voisins se lisent donc côte à côte. Les vassaux ont un liseré fin en nuance du seigneur. */
-  private drawBorders(show: boolean) {
+  private drawBorders(show: boolean, myLord: string | null) {
     const z = this.cam.zoom, P = CONFIG.politics;
     const zq = Math.round(Math.log2(z) * 6);
-    const key = show ? `${this.politics.version}:${zq}` : 'off';
+    const key = show ? `${this.politics.version}:${zq}:${myLord}` : 'off';
     if (key === this.bordersKey) return;
     this.bordersKey = key;
     const g = this.bordersG;
@@ -100,8 +100,9 @@ export class WorldRenderer {
     if (!show) return;
     const px = 1 / Math.pow(2, zq / 6); // un pixel écran, en unités du monde
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
+    // limites intérieures des vassaux : seulement de près (de loin, un royaume = une couleur)
     for (const b of this.politics.borders) {
-      if (!b.vassal) continue;
+      if (!b.vassal || z < CONFIG.politics.vassalBorderZoom) continue;
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.vassalBorderPx * px, color: b.color, alpha: 0.85, alignment: inner(l.hole), join: 'round' });
     }
     for (const b of this.politics.borders) {
@@ -111,6 +112,11 @@ export class WorldRenderer {
     for (const b of this.politics.borders) {
       if (b.vassal) continue;
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: 0.55, join: 'round' });
+    }
+    // mon royaume : un liseré blanc à l'intérieur, contre ma couleur
+    for (const b of this.politics.borders) {
+      if (b.vassal || b.id !== myLord) continue;
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: 1.4 * px, color: 0xffffff, alpha: 0.9, alignment: inner(l.hole), join: 'round' });
     }
   }
 
@@ -122,7 +128,7 @@ export class WorldRenderer {
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
     this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
-    this.drawBorders(view.phase !== 'placement');
+    this.drawBorders(view.phase !== 'placement', view.me.overlord ?? view.me.id);
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -131,6 +137,8 @@ export class WorldRenderer {
     g.clear();
     const sel = ui.selected;
     for (const b of view.buildings) {
+      // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
+      if (b.owner === s.me && b.kind !== 'wall' && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
       drawBuilding(g, b, s.colorOf(b.owner), 1, now / 100);
       if (b.kind !== 'wall' && b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
       const selected = sel?.t === 'building' && sel.id === b.id;
@@ -164,6 +172,7 @@ export class WorldRenderer {
     const ag = this.armiesG;
     ag.clear();
     for (const a of s.armies) {
+      if (a.owner === s.me) ag.circle(a.x, a.y, a.r + 3).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.9 });
       drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000);
       if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
@@ -173,10 +182,10 @@ export class WorldRenderer {
 
     this.drawPaths(s, ui);
     this.drawOver(s);
-    this.drawNames(s);
     this.effects.draw(now);
     this.drawPreview(s, ui);
     this.drawLabels(s, ui);
+    this.drawNames(s);
   }
 
   /**
@@ -248,7 +257,7 @@ export class WorldRenderer {
       cg.rect(k.x - sz * 0.8, k.y - sz * 0.35, sz, sz * 0.7).fill({ color: col, alpha: 0.9 });
     }
     // charrettes de grain : caisse de bois, tas de blé doré si chargée
-    const cs = Math.max(4, 3.6 / z);
+    const cs = Math.max(4, 3.6 / z, z < 0.35 ? 6.5 / z : 0); // de loin : icône de 13 px au moins
     for (const c of s.view.carts) {
       cg.roundRect(c.x - cs, c.y - cs * 0.6, cs * 2, cs * 1.2, cs * 0.2).fill({ color: 0x8a5a2b }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.85 });
       if (c.loaded) cg.ellipse(c.x, c.y - cs * 0.6, cs * 0.85, cs * 0.55).fill({ color: 0xf0c64a }).stroke({ width: Math.max(0.8, 0.6 / z), color: INK, alpha: 0.6 });
@@ -260,7 +269,7 @@ export class WorldRenderer {
   private drawResources(s: Scene, ui: UiState) {
     const g = this.resourcesG, z = this.cam.zoom;
     g.clear();
-    const k = Math.max(1, 0.45 / Math.max(z, 0.05)); // reste lisible de loin
+    const k = Math.max(1, 0.45 / Math.max(z, 0.05)) * (s.view.phase === 'placement' ? 1.6 : 1); // lisible de loin, plus gros au placement
     const R = (CONFIG.resources.snap + 6) * Math.min(k, 3);
     const fieldTool = ui.tool.type === 'build' && ui.tool.kind === 'field';
     for (const r of s.view.resources) {
@@ -406,8 +415,14 @@ export class WorldRenderer {
         const sp = this.cam.toScreen(a.x, a.y);
         // anti-chevauchement : le royaume le plus puissant garde sa place
         const hw = lord.name.length * px * 0.5 + 6, hh = px * 0.6;
-        const box = { x0: sp.x - hw, y0: sp.y - hh, x1: sp.x + hw, y1: sp.y + hh };
-        if (placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) continue;
+        const hit = (b: Box, list: Box[]) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+        // le nom se décale pour ne toucher aucune étiquette (château, garnison, armée) ; sinon il est masqué
+        let box: Box | null = null;
+        for (const dy of [0, 1.6, -1.6, 3.2, -3.2]) {
+          const y = sp.y + dy * px, b = { x0: sp.x - hw, y0: y - hh, x1: sp.x + hw, y1: y + hh };
+          if (!hit(b, placed) && !hit(b, this.labels.placed)) { box = b; sp.y = y; break; }
+        }
+        if (!box) continue;
         placed.push(box);
         let t = this.namePool[used];
         if (!t) {
@@ -444,8 +459,10 @@ export class WorldRenderer {
     if (ui.tool.kind === 'castle') {
       // pendant le placement : les zones interdites autour des autres châteaux
       for (const b of s.view.buildings) {
-        if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill({ color: 0xc0392b, alpha: 0.13 });
-        if (b.owner === NEUTRAL) g.circle(b.x, b.y, CONFIG.placement.neutralClearance).fill({ color: 0xc0392b, alpha: 0.13 });
+        // disques neutres (gris, légende en bas d'écran) : on ne les confond ni avec un royaume ni avec une alerte
+        const z = this.cam.zoom;
+        if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
+        if (b.owner === NEUTRAL) g.circle(b.x, b.y, CONFIG.placement.neutralClearance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
       }
       return;
     }
@@ -468,18 +485,10 @@ export class WorldRenderer {
     const g = this.ownZone, n = t.n, c = t.cell, me = t.ids.indexOf(s.me);
     g.clear();
     if (me < 0) return;
-    const own = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && t.owner[j * n + i] === me;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (own(i, j)) g.rect(i * c, j * c, c, c);
-    g.fill({ color: 0xfff8e0, alpha: 0.1 });
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        if (!own(i, j)) continue;
-        if (!own(i - 1, j)) g.moveTo(i * c, j * c).lineTo(i * c, (j + 1) * c);
-        if (!own(i + 1, j)) g.moveTo((i + 1) * c, j * c).lineTo((i + 1) * c, (j + 1) * c);
-        if (!own(i, j - 1)) g.moveTo(i * c, j * c).lineTo((i + 1) * c, j * c);
-        if (!own(i, j + 1)) g.moveTo(i * c, (j + 1) * c).lineTo((i + 1) * c, (j + 1) * c);
-      }
-    }
+    // contour lissé (le même tracé que la carte politique) : plus de créneaux le long des rivières
+    const loops = contours(n, c, (k) => t.owner[k] === me);
+    for (const l of loops) if (!l.hole) g.poly(l.pts, true).fill({ color: 0xfff8e0, alpha: 0.1 });
+    for (const l of loops) g.poly(l.pts, true);
     g.stroke({ width: 4, color: 0xfff1c8, alpha: 0.7 });
   }
 
@@ -561,7 +570,7 @@ export class WorldRenderer {
     const inView = (x: number, y: number) => x > v.x - 50 && y > v.y - 50 && x < v.x + v.w + 50 && y < v.y + v.h + 50;
     const players = new Map(s.view.players.map((p) => [p.id, p]));
     const sel = ui.selected;
-    // seuils de zoom : très loin (châteaux + armées), moyen (villages), proche (tout)
+    // seuils de zoom : très loin (châteaux, sites riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
     const garrisoned = new Set(['castle', 'village', 'camp', 'site']);
@@ -573,7 +582,7 @@ export class WorldRenderer {
       const castle = b.kind === 'castle';
       const rich = b.kind === 'site' && b.level > 0;
       if (!focus && far && !castle && !rich) continue;
-      if (!focus && mid && neutral && !rich) continue;
+      if (!focus && mid && !castle && !rich) continue;
       const p = cam.toScreen(b.x, b.y);
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
@@ -608,12 +617,13 @@ export class WorldRenderer {
       if (!inView(a.x, a.y)) continue;
       const focus = sel?.t === 'army' && sel.id === a.id;
       const mine = a.owner === s.me;
-      if (far && !mine && !focus && a.count < 10) continue;
+      if (far && !focus && a.count < (mine ? 30 : 100)) continue;
       // de loin, seules les grosses troupes estimées gardent leur chiffre (le macro visible, le micro caché)
       if (a.approx && !focus && ((far && a.count < 100) || (mid && a.count < 50))) continue;
       const p = cam.toScreen(a.x, a.y);
       const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
-      L.add(a.approx ? `~${a.count}` : String(a.count), p.x, p.y - a.r * z - 11, mine ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15, a.approx ? prio - 10 : prio);
+      // armée = bannière à la couleur de son camp (une garnison = une pastille)
+      L.add(a.approx ? `~${a.count}` : String(a.count), p.x + 4, p.y - a.r * z - 14, 0xffffff, a.count >= 100 ? 15 : 13, a.approx ? prio - 10 : prio, darken(s.colorOf(a.owner), a.approx ? 0.55 : 0.78), 'banner');
     }
     // batailles : compteurs en direct au-dessus de la barre d'équilibre
     for (const b of s.view.battles) {
@@ -627,7 +637,7 @@ export class WorldRenderer {
     for (const m of s.view.marches) {
       if (shown.has(m.id) || !inView(m.x, m.y)) continue;
       const p = cam.toScreen(m.x, m.y);
-      L.add(`~${m.count}`, p.x, p.y - 14, lighten(s.colorOf(m.owner), 0.35), 16, 70);
+      L.add(`~${m.count}`, p.x + 4, p.y - 16, 0xffffff, 15, 70, darken(s.colorOf(m.owner), 0.55), 'banner');
     }
     L.end();
   }

@@ -21,10 +21,10 @@ export const PERSONALITY_NAMES: Record<Personality, string> = {
 /** Couleurs des joueurs, bien distinctes et lisibles sur fond parchemin. */
 /** Palette très contrastée (inspirée des 22 couleurs de Kelly, sans les gris et beiges qui se confondent avec
  *  le parchemin), attribuée selon le voisinage à la fin du placement (voir sim/colors.ts). */
+/** 12 teintes de seigneur très distinctes (écart perceptif ≥ 0,13) ; la première, bleu vif, est réservée au joueur
+ *  humain dès son arrivée (les bots ne la prennent jamais). Les vassaux s'affichent en nuances de leur seigneur. */
 export const PLAYER_COLORS = [
-  0x2f6fe0, 0xd62828, 0x1e9e4a, 0xf3c300, 0x7b3fb8, 0x00a3ad, 0xf38400, 0xe0569a,
-  0x8db600, 0x1f2f8f, 0x882d17, 0x40e0c0, 0xb3446c, 0xa1caf1, 0x654522, 0xff6f61,
-  0x2b3d26, 0xdcd300, 0x5b2a86, 0xe25822, 0x0b6e4f, 0xc71585,
+  0x2f6fe0, 0xd62828, 0x1e9e4a, 0xf3c300, 0x7b3fb8, 0x00b8c8, 0xf38400, 0xf032e6, 0x882d17, 0xdcbeff, 0x2a2a2a, 0x8db600,
 ];
 export const NEUTRAL_COLOR = 0x8c8070;
 

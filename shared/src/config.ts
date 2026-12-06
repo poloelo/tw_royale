@@ -350,6 +350,8 @@ export const CONFIG = {
     contrast: 0.12,
     /** Pénalité de réutilisation d'une couleur (répartit la palette sur toute la carte). */
     reusePenalty: 0.02,
+    /** Motif de zone seulement si un voisin a une couleur plus proche que cet écart (sinon zone unie). */
+    patternBelow: 0.2,
   },
 
   /** Territoire : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
@@ -460,8 +462,10 @@ export const CONFIG = {
     borderPx: 3.5,
     vassalBorderPx: 1.6,
     inkPx: 1,
-    /** Les vassaux : couleur du seigneur mêlée de leur couleur dans cette proportion. */
-    vassalTint: 0.35,
+    /** Part de la nuance du vassal dans le remplissage de sa zone (1 : la nuance telle quelle, déjà dérivée du seigneur). */
+    vassalTint: 1,
+    /** Limite intérieure entre un vassal et son seigneur : affichée seulement à partir de ce zoom. */
+    vassalBorderZoom: 0.4,
     /** Rafraîchissement (s). */
     refresh: 1,
     /** Nom du royaume au centre de sa zone (pixels à l'écran), selon sa puissance relative au plus fort. */
@@ -500,7 +504,7 @@ export const CONFIG = {
     defaultCount: 15,
     maxCount: 49,
     /** Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). */
-    debugLabels: true,
+    debugLabels: false,
     /** Une menace ne fait rentrer les troupes que si elle dépasse cette part de la défense du château. */
     threatShare: 0.5,
     /** Les armées en marche ne sont rappelées que si la menace dépasse la défense (× N) et qu'elles sont à moins de… */

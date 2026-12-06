@@ -1,6 +1,6 @@
 import type { BuildableKind, EntityId, Vec } from '@tdr/shared';
 
-export type Tool = { type: 'none' } | { type: 'build'; kind: 'castle' | BuildableKind } | { type: 'route'; from: EntityId };
+export type Tool = { type: 'none' } | { type: 'build'; kind: 'castle' | BuildableKind } | { type: 'route'; from: EntityId } | { type: 'mercs'; gold: number };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 
 /** État d'interface partagé entre saisie, rendu et panneaux. */

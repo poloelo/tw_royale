@@ -48,7 +48,7 @@ export interface KingdomBorder {
  * des arêtes entre centres de cases, d'où des lignes continues (diagonales comprises) et identiques des deux
  * côtés d'une frontière commune. Les boucles sont ensuite lissées (Chaikin).
  */
-function contours(n: number, cell: number, inside: (c: number) => boolean): BorderLoop[] {
+export function contours(n: number, cell: number, inside: (c: number) => boolean): BorderLoop[] {
   const W = n + 2;
   const at = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && inside(j * n + i);
   // points sur les arêtes : clé = (sens, i + 1, j + 1)
@@ -226,8 +226,8 @@ export class PoliticalMap {
       for (let i = 0; i < n; i++) {
         const c = j * n + i, k = this.kingdom[c], q = c * 4;
         if (k < 0) { data[q + 3] = 0; continue; }
-        const ownerId = this.owners[this.owner[c]];
-        const col = ownerId === this.lords[k] ? lordCol[k] : mix(lordCol[k], colorOf(ownerId), P.vassalTint);
+        // un royaume se remplit d'une seule couleur, celle du seigneur (enclaves des vassaux comprises)
+        const col = lordCol[k];
         const edge = (i > 0 && this.kingdom[c - 1] !== k) || (i < n - 1 && this.kingdom[c + 1] !== k) || (j > 0 && this.kingdom[c - n] !== k) || (j < n - 1 && this.kingdom[c + n] !== k);
         const fade = Math.min(1, this.best[c] * 4);
         data[q] = (col >> 16) & 255; data[q + 1] = (col >> 8) & 255; data[q + 2] = col & 255;
@@ -262,9 +262,9 @@ export class PoliticalMap {
       }
     };
     const css = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
-    this.owners.forEach((_, o) => {
-      path(ownerLoops[o]);
-      B.fillStyle = css(ownerCol[o], P.alpha);
+    this.lords.forEach((_, k) => {
+      path(this.borders[k].loops);
+      B.fillStyle = css(lordCol[k], P.alpha);
       B.fill('evenodd');
     });
     // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches

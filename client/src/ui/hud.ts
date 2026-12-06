@@ -28,6 +28,8 @@ export class Hud {
   private desert = el('span', 'stat desert hidden', '⚠ Désertion : caisse vide');
   private dom = el('span', 'stat dom');
   private mercs = el('span', 'muted mercs hidden');
+  private mercsKey = '-';
+  private legend = el('div', 'placement-legend hidden', '<span class="lg-forbid"></span> trop près d’un autre château ou d’un camp neutre · <span class="lg-res"></span> ressource (filon, poisson, pâturage) : un champ posé dessus produit plus');
   private offers = el('div', 'offers hidden');
   private offersKey = '';
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
@@ -39,6 +41,7 @@ export class Hud {
     goldBox.onmouseenter = () => this.incomeTip.classList.remove('hidden');
     goldBox.onmouseleave = () => this.incomeTip.classList.add('hidden');
     this.rebel.title = `Rompre la vassalité : plus de tribut, mais votre seigneur est prévenu et pourra vous attaquer. Possible ${CONFIG.rebellion.lockSeconds / 60} min après être devenu vassal, si votre armée atteint ${Math.round(CONFIG.rebellion.minArmyShare * 100)} % de celle de votre seigneur. Un rebelle dont le château retombe est éliminé.`;
+    this.mercs.onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-gold]'); if (b && !b.disabled) cb.selectTool({ type: 'mercs', gold: Number(b.dataset.gold) }); };
     this.rebel.onclick = () => { if (confirm('Se rebeller contre votre seigneur ? Il sera prévenu.')) cb.send({ t: 'rebel' }); };
     const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
     solBox.append(this.soldiers);
@@ -49,6 +52,7 @@ export class Hud {
       if (b?.dataset.route) cb.send({ t: 'acceptRoute', from: b.dataset.route });
     });
     document.body.appendChild(this.offers);
+    document.body.appendChild(this.legend);
     top.append(goldBox, this.desert, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.endgame, this.mercs, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
@@ -102,6 +106,7 @@ export class Hud {
       ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)
       : view.phase === 'over' ? 'Partie terminée' : '');
     this.phase.classList.toggle('urgent', view.phase === 'placement');
+    this.legend.classList.toggle('hidden', view.phase !== 'placement');
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
     // Domination : où en est mon royaume, et qui en est le plus proche ; rang de puissance de mon royaume
@@ -122,10 +127,16 @@ export class Hud {
       + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne. Puissance = soldats + revenu + vassaux + niveau du château, la même que dans le classement.`
       + (me.overlord ? `\nVassal : votre seigneur gagne, vous gagnez avec lui.` : '');
     // Mercenaires
-    const mi = view.mercsIn;
-    setText(this.mercs, mi === null ? '' : mi > 0 ? `Mercenaires dans ${mi} s` : 'Mercenaires disponibles');
-    this.mercs.classList.toggle('hidden', mi === null || view.phase !== 'play');
-    this.mercs.title = `Sélectionnez un château ou village ennemi pour engager des mercenaires (${CONFIG.mercs.costPerSoldier} or par soldat).`;
+    // Mercenaires : trois tailles ici, puis clic sur un château ou village ennemi (plus de boutons dans son panneau)
+    const mi = view.mercsIn, m = CONFIG.mercs;
+    const mkey = mi === null ? '' : mi > 0 ? `w${mi}` : `ok${Math.floor(me.gold / 50)}`;
+    if (mkey !== this.mercsKey) {
+      this.mercsKey = mkey;
+      this.mercs.innerHTML = mi === null ? '' : mi > 0 ? `Mercenaires dans ${mi} s`
+        : `⚔ Mercenaires ${[m.minSoldiers, 100, m.maxSoldiers].map((n) => `<button data-gold="${n * m.costPerSoldier}" ${me.gold < n * m.costPerSoldier ? 'disabled' : ''} title="${n} mercenaires pour ${n * m.costPerSoldier} or : cliquez ensuite sur un château ou village ennemi">${n}</button>`).join('')}`;
+    }
+    this.mercs.classList.toggle('hidden', mi === null || view.phase !== 'play' || !me.alive);
+    this.mercs.title = `Engager des mercenaires (${m.costPerSoldier} or par soldat) : choisissez une taille, puis cliquez sur la cible. Ils arrivent du bord de carte le plus proche (la cible est prévenue) et repartent après ${m.lifetime} s.`;
     // Désertion : caisse vide, les soldats impayés s'en vont
     this.desert.classList.toggle('hidden', !me.deserting);
     this.desert.title = `Votre caisse est vide et l’entretien dépasse vos revenus : chaque seconde, ${Math.round(CONFIG.economy.desertion * 100)} % des soldats impayés désertent (les plus gros groupes d’abord). Gagnez de l’or ou réduisez votre armée.`;

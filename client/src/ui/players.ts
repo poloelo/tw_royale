@@ -1,5 +1,6 @@
 import { CONFIG, PERSONALITY_NAMES, type Command, type PlayerView, type WorldView } from '@tdr/shared';
 import { hex } from './dom';
+import { displayColors } from './colors';
 
 export interface KingdomRow {
   lord: PlayerView;
@@ -52,6 +53,7 @@ export class PlayersPanel {
     this.key = key;
     this.last = now;
     const ranking = kingdomRanking(view);
+    const shades = displayColors(view.players);
     const leader = ranking[0]?.lord.id ?? null;
     const max = Math.max(1, ranking[0]?.power ?? 1);
     const myLord = me ? (me.overlord ?? me.id) : null;
@@ -71,9 +73,9 @@ export class PlayersPanel {
         : free && allyOfMine ? ' <button data-breakpact="1" class="fealty" title="Rompre vos pactes (étiquette « Traître »)">✂</button>' : '';
       const badge = l.id === leader ? ` <span class="leader" title="1er en puissance : il gagne au score à ${CONFIG.score.at} min si aucun royaume ne domine">👑</span>` : allyOfMine ? ' <span class="ally" title="Pacte avec vous">🤝</span>' : '';
       let html = `<div class="krow ${mine ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
-        `<span class="kn">${l.name}${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span><span>${fealty}${pact}</span>` +
+        `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span><span>${fealty}${pact}</span>` +
         `<div class="bar" title="Puissance ≈ ${r.power} = soldats + revenu × ${CONFIG.power.perIncome} + vassaux × ${CONFIG.power.perVassal} + niveau du château × ${CONFIG.power.perCastleLevel}. C’est elle qui classe les royaumes et décide de la victoire au score à ${CONFIG.score.at} min."><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
-      if (mine) for (const v of r.members.filter((m) => m.id !== l.id)) html += `<div class="kvassal"><span class="sw" style="background:${hex(v.color)}"></span>${v.name}${v.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(v)}</div>`;
+      if (mine) for (const v of r.members.filter((m) => m.id !== l.id)) html += `<div class="kvassal"><span class="sw" style="background:${hex(shades.get(v.id) ?? v.color)}"></span>${v.name}${v.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(v)}</div>`;
       return html;
     };
     let html = `<div class="title" title="Classement par puissance (soldats, revenu, vassaux, niveau du château). À ${CONFIG.score.at} min, le 1er gagne si aucun royaume ne domine.">Royaumes · ${ranking.length} <span class="muted">· par puissance</span></div>`;

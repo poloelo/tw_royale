@@ -17,6 +17,7 @@ import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
 import { MatchJournal } from './ui/journal';
+import { displayColors } from './ui/colors';
 import { Onboarding } from './ui/onboarding';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
@@ -116,7 +117,8 @@ export class GameClient {
   // ---- réception des états ------------------------------------------------
 
   private onSnapshot(view: WorldView) {
-    for (const p of view.players) { this.colors.set(p.id, p.color); this.names.set(p.id, p.name); }
+    for (const p of view.players) this.names.set(p.id, p.name);
+    this.colors = displayColors(view.players);
     this.buffer.push(view);
     const circles = visionCircles(view.buildings, view.armies, this.isFriend);
     this.memory.update(view, circles);
@@ -143,6 +145,7 @@ export class GameClient {
     if ((!this.overShown && !view.me.alive) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;
+      this.toasts.clear();
       showGameOver(view, this.journal, (p) => this.nameOf(p), () => {});
     }
   }
@@ -382,6 +385,7 @@ export class GameClient {
     const s = this.ui.hoverScreen, w = this.ui.hover;
     if (!s || !w) return this.tooltip.hide();
     const tool = this.ui.tool;
+    if (tool.type === 'mercs') return this.tooltip.show(s.x, s.y, `<b>${tool.gold / CONFIG.mercs.costPerSoldier} mercenaires</b> (${tool.gold} or) : cliquez sur un château ou un village ennemi — clic droit : annuler`);
     if (tool.type === 'route') {
       const target = this.routeTarget(view, tool.from, w);
       const fromB = view.buildings.find((b) => b.id === tool.from);
@@ -546,6 +550,14 @@ export class GameClient {
       const at = tool.kind === 'field' ? this.snapResource(view, w) : w;
       if (tool.kind !== 'castle') this.host.send({ t: 'build', kind: tool.kind, x: Math.round(at.x), y: Math.round(at.y) });
       if (!shift) this.ui.tool = { type: 'none' };
+      return;
+    }
+    if (tool.type === 'mercs') {
+      const p = this.pick(view, this.displayed, w);
+      const b = p?.t === 'building' && !p.ghost ? p.b : undefined;
+      if (b && (b.kind === 'castle' || b.kind === 'village') && b.owner !== this.me && b.owner !== NEUTRAL && !this.isFriend(b.owner)) this.host.send({ t: 'mercs', target: b.id, gold: tool.gold });
+      else this.toasts.show('Cliquez sur un château ou un village ennemi', 'error');
+      this.ui.tool = { type: 'none' };
       return;
     }
     if (tool.type === 'route') {

@@ -39,8 +39,11 @@ export class Match {
 
   addPlayer(spec: PlayerSpec) {
     const w = this.world;
+    // joueur humain : couleur fixée dès l'arrivée (la première libre, bleu vif d'abord), jamais réattribuée
+    const taken = new Set([...w.players.values()].filter((p) => !p.isBot).map((p) => p.color));
+    const color = spec.isBot ? PLAYER_COLORS[1 + (w.players.size % (PLAYER_COLORS.length - 1))] : PLAYER_COLORS.find((c) => !taken.has(c)) ?? PLAYER_COLORS[0];
     w.players.set(spec.id, {
-      id: spec.id, name: spec.name, isBot: spec.isBot, color: PLAYER_COLORS[w.players.size % PLAYER_COLORS.length],
+      id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
       rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, desertAcc: 0, rebelled: false, mark: null,
       fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: spec.personality ?? null,

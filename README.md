@@ -18,7 +18,7 @@ Ouvrir http://localhost:5173. Options d'URL :
 |---|---|
 | `?seed=123` | rejoue la même carte et la même partie |
 | `?bots=N` | nombre de bots (défaut 15, max 49) |
-| `?debug=0` | masque l'étiquette de personnalité au-dessus des bots |
+| `?debug=1` | affiche l'étiquette de personnalité des bots (masquée par défaut) |
 | `?auto=seigneur` | un bot (personnalité au choix) joue à votre place — démonstration, captures |
 
 La simulation tourne pour l'instant dans le navigateur (`LocalHost`) ; le serveur autoritaire arrive avec
@@ -90,8 +90,8 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Tours de guet** : grande vision, et une **alerte** quand une troupe ennemie passe en vue. Tir lent (1 soldat toutes
   les 2,5 s), moins loin qu'elles ne voient, et jamais sur les groupes de moins de 15 soldats. Prix fixe ;
   deux de vos tours sont à 225 u au moins l'une de l'autre (cercles affichés pendant la pose).
-- **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : sélectionnez un château ou village ennemi et
-  achetez une compagnie (taille selon le prix). Elle apparaît au bord de carte le plus proche de la cible et marche
+- **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : choisissez une taille dans la barre du haut
+  (« ⚔ Mercenaires 30 · 100 · 250 »), puis cliquez sur un château ou village ennemi. Elle apparaît au bord de carte le plus proche de la cible et marche
   dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
 - **Murs** : bloquent les ennemis (qui doivent les abattre), laissent passer vos troupes et celles de vos alliés.
 - **Lisibilité** (le macro visible, le micro caché) : le terrain de toute la carte est lisible (voile léger hors vision),
@@ -122,7 +122,7 @@ le multijoueur réseau, sans changer le format des données du client.
 | Sélectionner | clic gauche sur une garnison (château, village), une armée ou un bâtiment |
 | Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
 | Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop  |
-| Mercenaires | sélectionner un château ou village ennemi → boutons « merc. » |
+| Mercenaires | barre du haut « ⚔ Mercenaires » → une taille, puis clic sur un château ou village ennemi |
 | Allégeance / pacte | survol d'un seigneur dans la liste des royaumes → ⚑ / 🤝 (✂ rompre) ; accepter : bandeau en haut à droite |
 | Route commerciale / simple | sélectionner un de vos bâtiments → `T` ou « Tracer une route » → clic sur un autre marché (commerciale) ou bâtiment (simple) |
 | Calque de fertilité | `F` (aussi affiché avec l'outil Champ) |
