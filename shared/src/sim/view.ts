@@ -5,7 +5,8 @@ import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned } from './buildings';
 import { incomeOf } from './economy';
 import type { Army, Building, World } from './state';
-import { allied } from './state';
+import { allied, kingdomOf } from './state';
+import { playSeconds } from './endgame';
 import { armyVisible, computeVision, type Vision } from './visibility';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -28,7 +29,7 @@ function armyView(a: Army, mine: boolean): ArmyView {
 function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision | null): boolean {
   switch (e.e) {
     case 'error': return e.player === pid;
-    case 'eliminated': case 'victory': case 'conquered': case 'rebellion': return true;
+    case 'eliminated': case 'victory': case 'conquered': case 'rebellion': case 'crown': return true;
     case 'raided': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'neutralTaken': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'captured': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
@@ -71,10 +72,21 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       castleId: p.castleId, soldiers, rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
     },
-    players: [...world.players.values()].map((o) => ({ id: o.id, name: o.name, color: o.color, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], overlord: o.overlord, personality: o.personality })),
+    players: [...world.players.values()].map((o) => {
+      const mb = o.mark !== null && kingdomOf(world, o.id) === kingdomOf(world, pid) ? world.buildings.get(o.mark) : undefined;
+      return { id: o.id, name: o.name, color: o.color, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], overlord: o.overlord, personality: o.personality, mark: mb ? { id: mb.id, x: mb.x, y: mb.y } : null };
+    }),
     buildings,
     armies,
     events: events.filter((e) => eventVisible(world, e, pid, vision)),
     winners: world.winners,
+    kingdoms: new Set([...world.players.values()].filter((o) => o.alive).map((o) => kingdomOf(world, o.id))).size,
+    crown: {
+      active: world.phase === 'play' && playSeconds(world) >= CONFIG.crown.from * 60,
+      holder: world.crown?.holder ?? null,
+      held: world.crown?.held ?? 0,
+      contested: world.crown?.contested ?? false,
+    },
+    victory: world.victory,
   };
 }

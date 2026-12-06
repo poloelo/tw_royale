@@ -78,6 +78,13 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     }
     case 'rebel':
       return rebel(world, pid);
+    case 'mark': {
+      const p = world.players.get(pid);
+      if (!p) return 'Joueur inconnu';
+      if (cmd.id !== null && !world.buildings.has(cmd.id)) return 'Cible introuvable';
+      p.mark = cmd.id;
+      return null;
+    }
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';

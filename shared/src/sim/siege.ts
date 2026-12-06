@@ -5,6 +5,7 @@ import { buildRadiusOf } from './build';
 import { garrisonBattle, holdArmy, creditKills, setCount } from './armies';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
+import { siegeDamageMult } from './endgame';
 import { eliminate, respawnVassal } from './lifecycle';
 import { SpatialHash } from './spatial';
 import { allied, kingdomOf, type Army, type Building, type World } from './state';
@@ -22,7 +23,7 @@ export function stepSieges(world: World, dt: number) {
       garrisonBattle(world, a, b);
       if (a.dead || b.garrison >= 1) continue;
     }
-    b.hp -= a.count * CONFIG.army.siegeDamagePerSoldier * dt;
+    b.hp -= a.count * CONFIG.army.siegeDamagePerSoldier * siegeDamageMult(world, a) * dt;
     b.lastHitBy = a.owner;
     b.lastHitCount = a.count;
     if (b.hp <= 0) buildingFalls(world, b, a);
@@ -103,9 +104,9 @@ export function conquer(world: World, castle: Building, a: Army) {
 
   world.events.push({ e: 'conquered', x: castle.x, y: castle.y, loser: loserId, by: winnerId, gold: Math.round(gold), soldiers, buildings, vassals: vassals.map((v) => v.id) });
 
-  if (loser.falls >= 2) {
-    // déjà tombé une fois : élimination définitive
-    eliminate(world, loserId, winnerId, `Château pris une seconde fois par ${winner.name}`);
+  if (loser.falls >= 2 || loser.rebelled) {
+    // déjà tombé une fois (ou rebelle repris) : élimination définitive
+    eliminate(world, loserId, winnerId, loser.rebelled ? `Rebelle repris par ${winner.name}` : `Château pris une seconde fois par ${winner.name}`);
     return;
   }
   loser.overlord = lord;

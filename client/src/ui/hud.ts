@@ -23,6 +23,7 @@ export class Hud {
   private phase = el('span', 'phase');
   private time = el('span', 'muted');
   private alive = el('span', 'muted');
+  private crown = el('span', 'crown hidden');
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
 
   constructor(private cb: HudCallbacks, seed: number) {
@@ -35,7 +36,7 @@ export class Hud {
     this.rebel.onclick = () => { if (confirm('Se rebeller contre votre seigneur ? Il sera prévenu.')) cb.send({ t: 'rebel' }); };
     const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
     solBox.append(this.soldiers);
-    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
@@ -76,7 +77,21 @@ export class Hud {
       : view.phase === 'over' ? 'Partie terminée' : '');
     this.phase.classList.toggle('urgent', view.phase === 'placement');
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
-    setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie`);
+    setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
+    // Couronne et pression de fin de partie
+    const playSec = view.phase === 'play' ? (view.tick - (CONFIG.placement.duration * CONFIG.tickRate)) / CONFIG.tickRate : 0;
+    const c = view.crown;
+    let crown = '';
+    if (c.active) {
+      crown = c.holder ? `👑 ${this.cb.nameOf(c.holder)} tient le centre : ${Math.floor(c.held)} / ${CONFIG.crown.hold} s${c.contested ? ' (disputé)' : ''}` : '👑 Centre libre : tenez-le pour gagner';
+    } else if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60 - 60) {
+      crown = `👑 Couronne dans ${formatTime(Math.max(0, CONFIG.crown.from * 60 - playSec) * CONFIG.tickRate, CONFIG.tickRate)}`;
+    }
+    if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60) crown += ` · ⚔ fin de partie (score à ${CONFIG.score.at} min)`;
+    setText(this.crown, crown);
+    this.crown.classList.toggle('hidden', crown === '');
+    this.crown.classList.toggle('urgent', !!c.holder && c.held > CONFIG.crown.hold * 0.5);
+    this.crown.title = `À partir de ${CONFIG.crown.from} min, le royaume qui domine le centre (× ${CONFIG.crown.dominance} le plus fort rival présent, ${CONFIG.crown.minSoldiers} soldats minimum) pendant ${CONFIG.crown.hold} s gagne (le compteur se fige si le centre est disputé, repart de zéro si un rival prend le dessus). Dès ${CONFIG.endgame.from} min, les défenses faiblissent et la production augmente. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';
       const usable = kind === 'castle' ? placement : !placement;

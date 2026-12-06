@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, createBuilding, fieldCost, incomeOf, sizeSpeed, spawnArmy, type Match } from '../src';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, productionMult, sizeSpeed, spawnArmy, type Match } from '../src';
 import { playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -103,18 +103,49 @@ describe('prise de château : absorption et vassalité', () => {
     expect(m.world.winners.sort()).toEqual(['p0', 'p1']);
   });
 
-  it('le vassal paie un tribut ; la rébellion l’arrête et prévient le seigneur', () => {
+  it('le vassal paie un tribut ; la rébellion est encadrée, l’arrête et prévient le seigneur', () => {
     const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
     takeCastle(m, 'p0', 'p1');
     const inc = incomeOf(m.world, 'p1');
     expect(inc.tributeOut).toBeCloseTo(inc.castle * CONFIG.conquest.tribute, 5);
     expect(incomeOf(m.world, 'p0').tributeIn).toBeCloseTo(inc.tributeOut, 5);
+    const rebels = () => m.world.events.some((e) => e.e === 'rebellion' && e.player === 'p1' && e.lord === 'p0');
+    // trop tôt : refusé
     m.queueCommand('p1', { t: 'rebel' });
     m.step();
-    expect(m.world.events.some((e) => e.e === 'rebellion' && e.player === 'p1' && e.lord === 'p0')).toBe(true);
+    expect(rebels()).toBe(false);
+    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p1')).toBe(true);
+    // délai écoulé mais armée trop faible face au seigneur : refusé
+    m.world.players.get('p1')!.vassalSince = m.world.tick - CONFIG.rebellion.lockSeconds * CONFIG.tickRate - 1;
+    castleOf(m, 'p0').garrison = 200;
+    castleOf(m, 'p1').garrison = 20;
+    m.queueCommand('p1', { t: 'rebel' });
+    m.step();
+    expect(rebels()).toBe(false);
+    // armée suffisante : la rébellion passe
+    castleOf(m, 'p1').garrison = 200 * CONFIG.rebellion.minArmyShare + 50;
+    m.queueCommand('p1', { t: 'rebel' });
+    m.step();
+    expect(rebels()).toBe(true);
     expect(m.world.players.get('p1')!.overlord).toBeNull();
+    expect(m.world.players.get('p1')!.rebelled).toBe(true);
     expect(incomeOf(m.world, 'p1').tributeOut).toBe(0);
     expect(allied(m.world, 'p0', 'p1')).toBe(false);
+    // le rebelle repris est éliminé définitivement
+    takeCastle(m, 'p2', 'p1', 400);
+    expect(m.world.players.get('p1')!.alive).toBe(false);
+  });
+
+  it('le tribut allège l’entretien du seigneur', () => {
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
+    castleOf(m, 'p0').garrison = 100;
+    const before = incomeOf(m.world, 'p0').upkeep;
+    takeCastle(m, 'p0', 'p1');
+    castleOf(m, 'p0').garrison = 100;
+    const after = incomeOf(m.world, 'p0');
+    const soldiers = after.soldiers * CONFIG.economy.upkeepPerSoldier;
+    expect(after.upkeep).toBeCloseTo(soldiers * (1 - CONFIG.conquest.upkeepReliefPerVassal), 5);
+    expect(before).toBeGreaterThan(0);
   });
 
   it('un vassal ne peut pas attaquer son seigneur ; une seconde chute l’élimine', () => {
@@ -196,5 +227,83 @@ describe('armées et sites neutres', () => {
     for (const b of m.world.buildings.values()) if (b.kind === 'mine' || b.kind === 'city') {
       expect(Math.hypot(b.x - 2400, b.y - 2400)).toBeLessThan(CONFIG.neutrals.centerSpread * 1.6);
     }
+  });
+});
+
+describe('fin de partie garantie', () => {
+  const at = (m: Match, minutes: number) => { m.world.tick = m.world.placementEnds + Math.round(minutes * 60 * CONFIG.tickRate); };
+
+  it('les engins de siège réduisent peu à peu le bonus défensif de la garnison', () => {
+    const m = playingMatch();
+    const c = castleOf(m, 'p1');
+    const a = spawnArmy(m.world, 'p0', 10, c.x - 60, c.y);
+    a.sieging = c.id;
+    a.siegeSince = m.world.tick;
+    const full = garrisonMult(m.world, c, a);
+    expect(full).toBeGreaterThan(1);
+    m.world.tick += (CONFIG.siege.assaultDelay + CONFIG.siege.assaultRamp / 2) * CONFIG.tickRate;
+    expect(assaultK(m.world, a)).toBeCloseTo(0.5, 1);
+    expect(garrisonMult(m.world, c, a)).toBeLessThan(full);
+    m.world.tick += CONFIG.siege.assaultRamp * CONFIG.tickRate;
+    expect(garrisonMult(m.world, c, a)).toBeCloseTo(1, 5);
+  });
+
+  it('la pression de fin de partie baisse les défenses et augmente la production', () => {
+    const m = playingMatch();
+    const c = castleOf(m, 'p1');
+    at(m, CONFIG.endgame.from - 1);
+    expect(endgameK(m.world)).toBe(0);
+    const base = garrisonMult(m.world, c);
+    at(m, CONFIG.endgame.full);
+    expect(endgameK(m.world)).toBe(1);
+    expect(garrisonMult(m.world, c)).toBeCloseTo(1 + (base - 1) * (1 - CONFIG.endgame.defenseLoss), 5);
+    expect(productionMult(m.world)).toBeCloseTo(1 + CONFIG.endgame.productionBoost, 5);
+  });
+
+  it('Couronne : tenir le centre assez longtemps donne la victoire ; disputé il se fige, un rival dominant le remet à zéro', () => {
+    const m = playingMatch(undefined, [[600, 600], [4200, 4200], [600, 4200]]);
+    const mid = CONFIG.world.size / 2;
+    at(m, CONFIG.crown.from);
+    const a = spawnArmy(m.world, 'p0', 100, mid, mid);
+    run(m, 30);
+    expect(m.world.crown?.holder).toBe('p0');
+    const held = m.world.crown!.held;
+    expect(held).toBeGreaterThan(25);
+    // un rival presque aussi fort : le centre est disputé, le compteur se fige
+    const b = spawnArmy(m.world, 'p1', 80, mid + 200, mid);
+    run(m, 5);
+    expect(m.world.crown?.contested).toBe(true);
+    expect(m.world.crown!.held).toBeCloseTo(held, 0);
+    // le rival devient dominant : interruption, il prend la main à zéro
+    b.count = 400;
+    run(m, 1);
+    expect(m.world.crown?.holder).toBe('p1');
+    expect(m.world.crown!.held).toBeLessThan(2);
+    b.dead = true;
+    run(m, 1);
+    expect(m.world.crown?.holder).toBe('p0');
+    run(m, CONFIG.crown.hold + 2);
+    expect(a.dead).toBe(false);
+    expect(m.world.phase).toBe('over');
+    expect(m.world.victory).toBe('crown');
+    expect(m.world.winners).toEqual(['p0']);
+  });
+
+  it('à la minute du score, le royaume le plus puissant gagne', () => {
+    const m = playingMatch(undefined, [[600, 600], [4200, 4200], [600, 4200]]);
+    castleOf(m, 'p2').garrison = 300;
+    at(m, CONFIG.score.at);
+    m.step();
+    expect(m.world.phase).toBe('over');
+    expect(m.world.victory).toBe('score');
+    expect(m.world.winners).toEqual(['p2']);
+    expect(kingdomScores(m.world).size).toBe(3);
+  });
+
+  it('la vue indique le nombre de royaumes restants', () => {
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
+    expect(m.viewFor('p0').kingdoms).toBe(3);
+    takeCastle(m, 'p0', 'p1');
+    expect(m.viewFor('p0').kingdoms).toBe(2);
   });
 });

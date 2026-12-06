@@ -100,10 +100,25 @@ export function rebel(world: World, pid: PlayerId): string | null {
   const p = world.players.get(pid);
   if (!p || p.overlord === null) return 'Vous n’êtes pas vassal';
   const lord = p.overlord;
+  const r = CONFIG.rebellion;
+  if (p.vassalSince !== null && (world.tick - p.vassalSince) / CONFIG.tickRate < r.lockSeconds) {
+    return `Rébellion impossible pendant les ${Math.round(r.lockSeconds / 60)} premières minutes de vassalité`;
+  }
+  const mine = armyStrength(world, pid), theirs = armyStrength(world, lord);
+  if (mine <= theirs * r.minArmyShare) return `Armée trop faible : il faut plus de ${Math.round(r.minArmyShare * 100)} % de celle de votre seigneur`;
+  p.rebelled = true;
   p.overlord = null;
   p.vassalSince = null;
   world.events.push({ e: 'rebellion', player: pid, lord });
   return null;
+}
+
+/** Armée totale d'un joueur : garnisons et armées en campagne. */
+export function armyStrength(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const b of world.buildings.values()) if (b.owner === pid) n += Math.floor(b.garrison);
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead) n += a.count;
+  return n;
 }
 
 export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, cause: string) {
@@ -131,9 +146,10 @@ export function checkVictory(world: World) {
   if (alive.length <= 1 || oneSide) {
     if (world.players.size < 2 && alive.length === 1) return; // partie solo de test : pas de victoire immédiate
     world.phase = 'over';
+    world.victory = 'kingdom';
     world.winners = alive.map((p) => p.id);
     for (const p of alive) p.rank = 1;
-    world.events.push({ e: 'victory', players: world.winners });
+    world.events.push({ e: 'victory', players: world.winners, how: 'kingdom' });
   }
 }
 

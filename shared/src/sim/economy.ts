@@ -2,6 +2,7 @@
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { fieldIncome, garrisonCap, holdingIncome, production, refreshFieldCompetition } from './buildings';
+import { productionMult } from './endgame';
 import type { World } from './state';
 
 export interface IncomeBreakdown {
@@ -50,6 +51,13 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     }
     r.upkeep = r.soldiers * CONFIG.economy.upkeepPerSoldier;
   }
+  // le tribut des vassaux allège l'entretien de l'armée du seigneur
+  const vassals = new Map<PlayerId, number>();
+  for (const p of world.players.values()) if (p.alive && p.overlord) vassals.set(p.overlord, (vassals.get(p.overlord) ?? 0) + 1);
+  for (const [lord, n] of vassals) {
+    const r = out.get(lord);
+    if (r) r.upkeep *= 1 - Math.min(CONFIG.conquest.upkeepReliefMax, n * CONFIG.conquest.upkeepReliefPerVassal);
+  }
   for (const r of out.values()) r.net = r.castle + r.fields + r.holdings + r.tributeIn - r.tributeOut - r.upkeep;
   return out;
 }
@@ -69,13 +77,14 @@ export function stepEconomy(world: World, dt: number) {
   }
   // or récent des champs (ce qu'un pillard peut voler)
   const decay = Math.exp(-dt / CONFIG.economy.raidWindow);
+  const boost = productionMult(world);
   for (const b of world.buildings.values()) {
     if (b.kind === 'field') b.recent = b.recent * decay + fieldIncome(b, world.tick) * dt;
     const p = world.players.get(b.owner);
     const rate = production(b);
     // à court d'or (entretien impayé), la production de soldats s'arrête
     if (!p || !p.alive || rate <= 0 || p.gold <= 0 || b.garrison >= garrisonCap(b)) continue;
-    b.prodAcc += rate * dt;
+    b.prodAcc += rate * boost * dt;
     const n = Math.floor(b.prodAcc);
     if (n > 0) {
       b.prodAcc -= n;

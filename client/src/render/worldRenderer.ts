@@ -94,6 +94,14 @@ export class WorldRenderer {
   private drawZone(s: Scene, ui: UiState) {
     const g = this.zone;
     g.clear();
+    // Couronne : la zone centrale à tenir, aux couleurs du royaume qui la domine
+    const c = s.view.crown;
+    if (c.active) {
+      const mid = CONFIG.world.size / 2;
+      const col = c.holder ? s.colorOf(c.holder) : 0xe8c15a;
+      g.circle(mid, mid, CONFIG.crown.radius).fill({ color: col, alpha: c.holder ? 0.1 + 0.15 * (c.held / CONFIG.crown.hold) : 0.06 })
+        .stroke({ width: 3 / this.cam.zoom, color: col, alpha: 0.85 });
+    }
     if (ui.tool.type !== 'build') return;
     if (ui.tool.kind === 'castle') {
       // pendant le placement : les zones interdites autour des autres châteaux

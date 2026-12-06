@@ -1,0 +1,63 @@
+######## logs/diag/apres — 20 parties ########
+
+— Par tranche de 2 minutes (moyennes sur les parties encore en cours) —
+min    joueurs royaumes | attaques réussies chutes vassal. rébell. élimin. | armée moy/max | soldats/joueur | défense eff. niv1  niv2  niv3 | revenu brut  entretenable
+ 0- 2    49.0     49.0 |      0.0      0.0    0.0     0.0     0.0     0.0 |    17 /   27 |             71 |                68   116     — |         4.1           408
+ 2- 4    47.5     41.6 |     37.1      9.4    8.9     7.4     0.0     1.5 |    28 /   96 |             77 |                62    53    41 |         5.7           570
+ 4- 6    44.6     37.6 |     37.0      8.3    6.9     4.0     0.0     2.9 |    21 /  167 |             88 |                38    47    51 |         7.1           710
+ 6- 8    41.0     35.0 |     28.3      7.8    6.3     2.8     0.2     3.5 |    15 /   67 |             93 |                41    47    52 |         8.5           852
+ 8-10    40.0     34.1 |     12.0      2.6    1.9     0.9     0.1     1.0 |    14 /   99 |            119 |                42    52    59 |         9.6           960
+10-12    39.2     33.5 |     13.1      1.8    1.6     0.8     0.1     0.8 |    16 /  149 |            151 |                49    58    64 |        10.5          1048
+12-14    38.9     33.1 |     14.8      1.4    0.9     0.6     0.1     0.3 |    18 /  219 |            203 |                50    64    73 |        10.7          1072
+14-16    38.3     32.5 |     18.4      2.0    1.4     0.8     0.2     0.6 |    20 /  404 |            269 |                57    65    81 |        10.9          1093
+16-18    37.2     32.1 |     24.4      1.6    1.1     0.7     0.1     0.4 |    24 /  532 |            346 |                59    78    90 |        10.9          1094
+18-20    36.6     31.2 |     30.2      2.2    1.2     0.8     0.2     0.5 |    29 /  934 |            445 |                65    87   102 |        10.9          1094
+20-22    36.4     30.9 |     39.4      3.6    2.0     1.1     0.0     0.9 |    32 / 1304 |            523 |                74    94   112 |        10.6          1057
+22-24    35.4     29.1 |     43.3      3.6    2.3     1.7     0.0     0.6 |    38 / 2116 |            640 |                64   114   130 |        10.6          1061
+
+— Attaques de châteaux : 5001 envois (250.1 par partie), dont 2799 nouvelles attaques (hors relances < 1 min sur la même cible) —
+  battue_au_siege          1950  39 %
+  detruite_en_route         806  16 %
+  succes                    805  16 %
+  interceptee_devant_la_cible    740  15 %
+  rappel_maison             337  7 %
+  pris_par_un_autre         211  4 %
+  en_cours                  150  3 %
+  cible_devenue_alliee        2  0 %
+  arrivées au siège : 1172 ; rapport effectif / (garnison × bonus) à l'arrivée : réussies 4.2, battues 0.7
+  armées détruites avant le siège : distance moyenne au départ 1286, à la mort 576
+  rappels : après 3 s de marche en moyenne
+  effectif moyen au départ : 56 ; au départ des attaques réussies : 84
+  par niveau de la cible : niv1 1736 lancées / 515 réussies ; niv2 1121 lancées / 157 réussies ; niv3 2144 lancées / 133 réussies
+
+— Temps pour traverser une demi-carte (2400 unités, chemins réels) —
+  10 soldats : 43 s | 25 soldats : 53 s | 50 soldats : 64 s | 100 soldats : 89 s | 200 soldats : 116 s | 400 soldats : 142 s
+
+— Par personnalité —
+  rusher        sans attaque : 20 % des tranches (à partir de 2 min) ; 3155 attaques, 478 réussies ; rappels défensifs d'armées en marche : 1315
+                décisions : force_insuffisante 44 %, menace 15 %, trop_tot 12 %, hesitation 10 %, deja_engage 7 %, pas_de_troupes 6 %, attaque 4 %, rejoint_seigneur 2 %, trop_loin 1 %, couronne 0 %
+                quand la force manque : besoin / disponible médian 6.5
+  pillard       sans attaque : 82 % des tranches (à partir de 2 min) ; 499 attaques, 97 réussies ; rappels défensifs d'armées en marche : 1337
+                décisions : attaque 24 %, force_insuffisante 20 %, trop_tot 19 %, pas_de_troupes 18 %, hesitation 10 %, menace 9 %, rejoint_seigneur 1 %, deja_engage 0 %, couronne 0 %, trop_loin 0 %
+                quand la force manque : besoin / disponible médian 13.4
+  opportuniste  sans attaque : 83 % des tranches (à partir de 2 min) ; 501 attaques, 105 réussies ; rappels défensifs d'armées en marche : 1288
+                décisions : attaque 27 %, pas_de_troupes 20 %, trop_tot 13 %, force_insuffisante 12 %, opportuniste_difficile 11 %, hesitation 10 %, menace 6 %, deja_engage 0 %, rejoint_seigneur 0 %, couronne 0 %, trop_loin 0 %
+                quand la force manque : besoin / disponible médian 16.0
+  tortue        sans attaque : 92 % des tranches (à partir de 2 min) ; 274 attaques, 57 réussies ; rappels défensifs d'armées en marche : 1171
+                décisions : trop_tot 30 %, force_insuffisante 23 %, attaque 23 %, pas_de_troupes 10 %, hesitation 10 %, menace 4 %, deja_engage 0 %, rejoint_seigneur 0 %, couronne 0 %, trop_loin 0 %
+                quand la force manque : besoin / disponible médian 14.5
+  seigneur      sans attaque : 91 % des tranches (à partir de 2 min) ; 261 attaques, 40 réussies ; rappels défensifs d'armées en marche : 1619
+                décisions : attaque 26 %, pas_de_troupes 21 %, force_insuffisante 17 %, trop_tot 17 %, hesitation 10 %, menace 9 %, rejoint_seigneur 0 %, trop_loin 0 %, couronne 0 %, deja_engage 0 %
+                quand la force manque : besoin / disponible médian 14.1
+  avide         sans attaque : 92 % des tranches (à partir de 2 min) ; 311 attaques, 28 réussies ; rappels défensifs d'armées en marche : 1097
+                décisions : trop_tot 27 %, force_insuffisante 22 %, attaque 18 %, pas_de_troupes 16 %, hesitation 10 %, menace 7 %, rejoint_seigneur 0 %, deja_engage 0 %, couronne 0 %
+                quand la force manque : besoin / disponible médian 13.9
+
+— Fin de partie — terminées : 100 % ; durée moyenne 21.3 min ; 1er château tombé à 2.4 min ; royaumes à la fin 29.9
+  types de victoire : {"crown":13,"score":7} ; gagnants : opportuniste 3.0, pillard 2.0, tortue 2.5, seigneur 7.4, rusher 4.2, avide 1.0
+
+######## Comparaison avant / après ########
+  parties terminées        0 % → 100 %
+  durée moyenne           25.0 → 21.3 min
+  1er château tombé        3.1 → 2.4 min
+  royaumes à la fin       26.3 → 29.9

@@ -4,13 +4,14 @@ import type { TargetRef } from '../messages';
 import type { PlayerId } from '../types';
 import { terrainSpeed, typeAt } from '../world/terrain';
 import { addGold } from './economy';
-import { armyExtraCost, blockingWall, canSendFrom, garrisonDefense, removeBuilding } from './buildings';
+import { armyExtraCost, blockingWall, canSendFrom, removeBuilding } from './buildings';
 import { defenseMult, fight } from './combat';
+import { garrisonMult } from './endgame';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -132,6 +133,7 @@ export function resolveContacts(world: World) {
       } else holdArmy(a);
     } else {
       a.sieging = b.id;
+      a.siegeSince = world.tick;
     }
   }
 }
@@ -177,7 +179,7 @@ export function creditKills(world: World, owner: PlayerId, n: number) {
 /** Combat d'une armée contre la garnison d'un bâtiment. */
 export function garrisonBattle(world: World, a: Army, b: Building) {
   const before = { a: { owner: a.owner, count: a.count }, b: { owner: b.owner, count: b.garrison } };
-  const r = fight(a.count, defenseMult(world, a.owner, a.x, a.y), b.garrison, defenseMult(world, b.owner, b.x, b.y, garrisonDefense(b)));
+  const r = fight(a.count, defenseMult(world, a.owner, a.x, a.y), b.garrison, garrisonMult(world, b, a));
   setCount(a, r.aLeft);
   b.garrison = r.bLeft;
   creditKills(world, a.owner, before.b.count - r.bLeft);

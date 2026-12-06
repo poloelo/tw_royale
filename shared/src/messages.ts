@@ -18,7 +18,9 @@ export type Command =
   | { t: 'recall'; army: EntityId }
   | { t: 'hold'; army: EntityId }
   /** Le vassal se libère de son seigneur. */
-  | { t: 'rebel' };
+  | { t: 'rebel' }
+  /** Marque une cible pour son royaume (seigneur et vassaux) ; null efface la marque. */
+  | { t: 'mark'; id: EntityId | null };
 
 // ---- Événements ------------------------------------------------------------
 
@@ -34,7 +36,9 @@ export type GameEvent =
   | { e: 'conquered'; x: number; y: number; loser: PlayerId; by: PlayerId; gold: number; soldiers: number; buildings: number; vassals: PlayerId[] }
   | { e: 'rebellion'; player: PlayerId; lord: PlayerId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
-  | { e: 'victory'; players: PlayerId[] }
+  | { e: 'victory'; players: PlayerId[]; how: 'kingdom' | 'crown' | 'score' }
+  /** Un royaume commence à tenir le centre seul (null : plus personne). */
+  | { e: 'crown'; kingdom: PlayerId | null }
   | { e: 'error'; player: PlayerId; msg: string };
 
 // ---- Vue envoyée à un joueur (déjà filtrée par le brouillard) ------------
@@ -83,6 +87,8 @@ export interface PlayerView {
   overlord: PlayerId | null;
   /** Personnalité (bots, pour l'étiquette de débogage). */
   personality: Personality | null;
+  /** Cible marquée (visible seulement des membres du même royaume). */
+  mark: { id: EntityId; x: number; y: number } | null;
 }
 
 export interface IncomeView {
@@ -123,4 +129,9 @@ export interface WorldView {
   armies: ArmyView[];
   events: GameEvent[];
   winners: PlayerId[];
+  /** Royaumes indépendants restants. */
+  kingdoms: number;
+  /** Couronne : royaume qui tient le centre et depuis combien de secondes (active à partir de sa minute). */
+  crown: { active: boolean; holder: PlayerId | null; held: number; contested: boolean };
+  victory: 'kingdom' | 'crown' | 'score' | null;
 }

@@ -34,6 +34,10 @@ export interface Player {
   vassalSince: number | null;
   /** Nombre de chutes du château (2e chute = élimination). */
   falls: number;
+  /** S'est rebellé : une nouvelle chute de son château l'élimine. */
+  rebelled: boolean;
+  /** Cible marquée pour son royaume (coordination seigneur / vassaux). */
+  mark: EntityId | null;
   personality: Personality | null;
   stats: PlayerStats;
 }
@@ -82,6 +86,8 @@ export interface Army {
   path: Vec[];
   target: Target | null;
   sieging: EntityId | null;
+  /** Tick du début du siège en cours (engins de siège). */
+  siegeSince: number | null;
   repathAt: number;
   dead: boolean;
 }
@@ -104,6 +110,10 @@ export interface World {
   fieldsDirty: boolean;
   events: GameEvent[];
   winners: PlayerId[];
+  /** Comment la partie s'est terminée. */
+  victory: 'kingdom' | 'crown' | 'score' | null;
+  /** Royaume qui tient le centre (Couronne), secondes de tenue cumulées, et s'il est contesté en ce moment. */
+  crown: { holder: PlayerId; held: number; contested: boolean } | null;
 }
 
 export function createWorld(seed: number, terrain = generateTerrain(seed)): World {
@@ -123,6 +133,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     fieldsDirty: false,
     events: [],
     winners: [],
+    victory: null,
+    crown: null,
   };
 }
 

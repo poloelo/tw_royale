@@ -181,7 +181,10 @@ export class GameClient {
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
         case 'victory':
-          this.toasts.show(`Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
+          this.toasts.show(`${ev.how === 'crown' ? '👑 Couronne — ' : ev.how === 'score' ? 'Au score — ' : ''}Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
+          break;
+        case 'crown':
+          if (ev.kingdom) this.toasts.show(`👑 ${this.nameOf(ev.kingdom)} prend le centre !`, ev.kingdom === this.me ? 'big' : '');
           break;
       }
     }

@@ -40,6 +40,8 @@ export interface BotProfile {
   opportunist: boolean;
   /** Probabilité (par minute de vassalité) de se rebeller quand le seigneur faiblit. */
   rebelliousness: number;
+  /** Prise de risque : attaque même avec (1 − risk) × la force jugée nécessaire. */
+  risk: number;
 }
 
 export const CONFIG = {
@@ -179,6 +181,65 @@ export const CONFIG = {
     respawnGarrison: 12,
     respawnGold: 60,
     respawnMinDistance: 600,
+    /** Le tribut allège l'entretien de l'armée du seigneur : − N par vassal, plafonné. */
+    upkeepReliefPerVassal: 0.1,
+    upkeepReliefMax: 0.5,
+  },
+
+  /** Rébellion encadrée. Un rebelle dont le château retombe est éliminé définitivement. */
+  rebellion: {
+    /** Délai (s) après la vassalisation pendant lequel la rébellion est impossible. */
+    lockSeconds: 180,
+    /** L'armée totale du vassal doit dépasser cette part de celle de son seigneur. */
+    minArmyShare: 0.6,
+  },
+
+  /** Engins de siège : un siège prolongé ignore progressivement le bonus défensif de la garnison. */
+  siege: {
+    /** Secondes de siège avant que les engins n'entrent en action. */
+    assaultDelay: 15,
+    /** Secondes pour passer de 0 à 100 % d'effet. */
+    assaultRamp: 30,
+    /** À plein effet, dégâts aux PV multipliés par (1 + N). */
+    assaultHpBonus: 1.0,
+  },
+
+  /** Pression de fin de partie (minutes de jeu) : défenses en baisse, production en hausse. */
+  endgame: {
+    from: 12,
+    /** Minute où la pression atteint son maximum. */
+    full: 22,
+    /** Part des bonus défensifs des garnisons perdue à plein effet. */
+    defenseLoss: 0.6,
+    /** Dégâts aux PV multipliés par (1 + N) à plein effet (les murailles s'effritent). */
+    hpPressure: 1.0,
+    /** Production de soldats multipliée par (1 + N) à plein effet. */
+    productionBoost: 1.0,
+  },
+
+  /** Couronne : tenir seul le centre de la carte assez longtemps donne la victoire. */
+  crown: {
+    from: 15,
+    radius: 320,
+    /** Secondes de tenue ininterrompue (le compteur se fige pendant une contestation sans vainqueur net,
+     *  et repart de zéro si un autre royaume prend le dessus ou si le tenant quitte le centre). */
+    hold: 90,
+    /** Soldats minimum présents dans la zone pour la tenir… */
+    minSoldiers: 25,
+    /** Tenir = avoir au moins N fois les soldats du plus fort autre royaume présent. */
+    dominance: 1.5,
+  },
+
+  /** Filet de sécurité : à cette minute, le royaume le plus puissant l'emporte au score. */
+  score: {
+    at: 25,
+    soldier: 1,
+    gold: 0.2,
+    castleByLevel: [100, 200, 350],
+    village: 40,
+    field: 10,
+    holding: 60,
+    vassal: 100,
   },
 
   army: {
@@ -214,13 +275,38 @@ export const CONFIG = {
     maxCount: 49,
     /** Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). */
     debugLabels: true,
+    /** Une menace ne fait rentrer les troupes que si elle dépasse cette part de la défense du château. */
+    threatShare: 0.5,
+    /** Les armées en marche ne sont rappelées que si la menace dépasse la défense (× N) et qu'elles sont à moins de… */
+    recallShare: 1.0,
+    recallDistance: 250,
+    /** Portée maximale d'une attaque de château (unités), qui s'allonge de N par minute de jeu. */
+    attackRange: 1300,
+    attackRangePerMinute: 40,
+    /** Sous le brouillard, un bot suppose au plus N secondes de production depuis sa dernière observation. */
+    fogGrowthSeconds: 45,
+    /** Secondes estimées sous le feu de chaque tour pendant l'approche d'un château. */
+    towerExposure: 8,
+    /** Plus petit contingent tiré d'une armée stationnée ou d'un village pour une campagne (pas de compte-gouttes). */
+    minContingent: 20,
+    /** Les vassaux rejoignent la cible marquée par leur seigneur avec au moins N soldats disponibles. */
+    joinLordMin: 10,
+    /** À partir de la minute de la Couronne, les bots convoitent le centre avec au moins N soldats. */
+    crownArmyMin: 60,
+    /** Nombre de royaumes (les plus nombreux) qui convoitent le centre d'eux-mêmes. */
+    crownContenders: 3,
+    /** Membres minimum du royaume pour convoiter le centre de soi-même. */
+    crownMinMembers: 2,
+    /** Un tenant installé depuis N s déclenche la ruée des bots situés à moins de `crownRushRange` du centre. */
+    crownRushAfter: 30,
+    crownRushRange: 1800,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 9, attackRatio: 1.4, attackShare: 0.7, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25 },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 12, attackRatio: 1.5, attackShare: 0.8, neutralsFrom: 8, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1 },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 10, attackRatio: 1.4, attackShare: 0.6, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4 },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.05, attackShare: 0.95, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5 },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 6, attackFrom: 11, attackRatio: 1.5, attackShare: 0.7, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2 },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.3, attackShare: 0.8, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35 },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.15 },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.05 },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.1, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.2 },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.0, attackShare: 0.95, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.3 },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 6, attackFrom: 6, attackRatio: 1.2, attackShare: 0.75, neutralsFrom: 5, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.1 },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.1, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.25 },
     } as Record<Personality, BotProfile>,
   },
 };

@@ -77,6 +77,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .income-tip .tot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 3px; }
 .income-tip .warn { color: #ff9a80; margin-top: 4px; }
 #topbar .vassal { color: #e8b06a; font-style: italic; }
+#topbar .crown { color: #e8c15a; font-weight: 600; }
+#topbar .crown.urgent { color: #ffd34d; animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { opacity: 1; } to { opacity: .55; } }
 #topbar button.rebel { background: #7a2a1c; border-color: #c2553a; font-weight: 700; }
 #players .player.vassal { padding-left: 16px; font-size: 12px; opacity: .9; }
 #players .player.vassal::before { content: '↳ '; color: var(--muted); }

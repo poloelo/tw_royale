@@ -15,6 +15,7 @@ export * from './sim/armies';
 export * from './sim/siege';
 export * from './sim/economy';
 export * from './sim/lifecycle';
+export * from './sim/endgame';
 export * from './sim/commands';
 export * from './sim/visibility';
 export * from './sim/view';
