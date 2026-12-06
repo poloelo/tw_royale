@@ -19,6 +19,9 @@ export class SelectionPanel {
         case 'split': this.send({ t: 'split', army: id }); break;
         case 'recall': this.send({ t: 'recall', army: id }); break;
         case 'hold': this.send({ t: 'hold', army: id }); break;
+        case 'ignite': this.send({ t: 'ignite', army: id }); break;
+        case 'firebreak': this.send({ t: 'firebreak', army: id }); break;
+        case 'mercs': this.send({ t: 'mercs', target: id, gold: Number(b.dataset.gold) }); break;
       }
     });
     this.root.addEventListener('input', (e) => {
@@ -41,12 +44,16 @@ export class SelectionPanel {
       const mine = a.owner === me;
       const state = a.sieging !== null ? 'assiège' : a.holding ? 'tient sa position' : 'en marche';
       this.render(`a|${a.id}|${a.count}|${state}`, `
-        <h3>Armée${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.count}</h3>
+        <h3>${a.merc ? 'Mercenaires' : 'Armée'}${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.count}</h3>
         <div class="row">${state}</div>
+        ${mine && a.merc ? '<div class="hint">Compagnie de mercenaires : elle ne tient aucune garnison et repart à la fin de son contrat.</div>' : ''}
         ${mine ? `<div class="actions">
           <button data-action="split" data-id="${a.id}">Diviser [X]</button>
           <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
           <button data-action="hold" data-id="${a.id}">Stop [H]</button></div>
+        <div class="actions">
+          <button data-action="ignite" data-id="${a.id}" title="Met le feu à la forêt ou au champ sous l'armée. Le feu suit le vent et peut toucher vos alliés et vous-même.">🔥 Incendier</button>
+          <button data-action="firebreak" data-id="${a.id}" title="Abat la forêt autour de l'armée pour arrêter un incendie.">🪓 Coupe-feu</button></div>
         <div class="hint">Clic droit : déplacer · sur un bâtiment ennemi : attaquer · sur une de vos armées : fusionner · sur votre château/village : rentrer.</div>` : ''}`);
       return;
     }
@@ -76,8 +83,19 @@ export class SelectionPanel {
       body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
     }
     if (b.kind === 'wall' && mine) body += `<div class="actions"><button data-action="gate" data-id="${b.id}">${b.gate ? 'Fermer la porte' : 'Ouvrir une porte'}</button></div>`;
+    if (!mine && b.owner !== NEUTRAL && ['castle', 'village'].includes(b.kind)) {
+      const m = CONFIG.mercs;
+      const me2 = view.players.find((p) => p.id === me);
+      const friend = me2 && (me2.allies.includes(b.owner) || (me2.overlord ?? me2.id) === (view.players.find((p) => p.id === b.owner)?.overlord ?? b.owner));
+      if (!friend) {
+        const offers = [m.minSoldiers, 100, m.maxSoldiers].map((n) => n * m.costPerSoldier);
+        const wait = view.mercsIn;
+        body += `<div class="actions">${offers.map((g) => `<button data-action="mercs" data-id="${b.id}" data-gold="${g}" ${wait !== 0 || view.me.gold < g ? 'disabled' : ''}>⚔ ${g / m.costPerSoldier} merc. (${g} or)</button>`).join('')}</div>
+          <div class="hint">${wait === null ? `Mercenaires disponibles à partir de ${m.fromMinute} min.` : wait > 0 ? `Mercenaires de nouveau disponibles dans ${wait} s.` : `Ils arrivent du bord de carte le plus proche (la cible est prévenue) et repartent après ${m.lifetime} s.`}</div>`;
+      }
+    }
     if (mine && !['castle', 'hamlet', 'mine', 'city'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}`, `
+    this.render(`b|${b.id}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
       <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }

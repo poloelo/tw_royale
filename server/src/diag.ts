@@ -11,7 +11,7 @@ import {
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
-const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 25);
+const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 31);
 const outPath = resolve(process.env.INIT_CWD ?? process.cwd(), args.out ?? `logs/diag/${seed}.json`);
 const BUCKET = 2;
 
@@ -29,6 +29,10 @@ interface Attack {
   start: number; count: number; outcome: string | null; end: number | null;
   /** Relance d'une attaque du même joueur sur la même cible lancée moins d'une minute avant. */
   relaunch: boolean; lastGarrison: number; deathDist: number | null; startDist: number;
+  /** Compagnie de mercenaires. */
+  merc: boolean;
+  /** Effectif au tick précédent (avant le premier choc du siège). */
+  lastCount: number;
   /** À l'arrivée : garnison × bonus défensif, et effectif de l'attaquant. */
   arrival: { garrison: number; mult: number; count: number } | null;
 }
@@ -48,6 +52,8 @@ const done: Attack[] = [];
 const buckets: Bucket[] = [];
 let cur = { falls: 0, vassalised: 0, rebellions: 0, eliminations: 0 };
 let firstFall: number | null = null;
+const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0 };
+const kingdomsAt: Record<number, number> = {};
 let crownChanges = 0, crownMax = 0, crownStart: number | null = null;
 const launchedBy = new Set<string>();
 const lastLaunch = new Map<string, number>();
@@ -74,7 +80,7 @@ function trackAttacks() {
     attacks.set(a.id, {
       army: a.id, owner: a.owner, pers: pers.get(a.owner)!, target: b.id, targetOwner: b.owner, level: b.level,
       start: playMin(), count: a.count, outcome: null, end: null, arrival: null,
-      relaunch: prev !== undefined && playMin() - prev < 1, lastGarrison: b.garrison, deathDist: null, startDist: Math.hypot(a.x - b.x, a.y - b.y),
+      merc: a.mercUntil !== null, lastCount: a.count, relaunch: prev !== undefined && playMin() - prev < 1, lastGarrison: b.garrison, deathDist: null, startDist: Math.hypot(a.x - b.x, a.y - b.y),
     });
     launchedBy.add(a.owner);
   }
@@ -82,8 +88,9 @@ function trackAttacks() {
     const a = w.armies.get(at.army);
     const b = w.buildings.get(at.target);
     if (a && a.sieging === at.target && !at.arrival && b) {
-      at.arrival = { garrison: at.lastGarrison, mult: defenseMult(w, b.owner, b.x, b.y, garrisonDefense(b)), count: a.count };
+      at.arrival = { garrison: at.lastGarrison, mult: defenseMult(w, b.owner, b.x, b.y, garrisonDefense(b)), count: at.lastCount };
     }
+    if (a && !at.arrival) at.lastCount = a.count;
     if (b && !at.arrival) at.lastGarrison = b.garrison;
     if (a && !a.dead) lastPos.set(at.army, { x: a.x, y: a.y });
     if (!a || a.dead) {
@@ -164,6 +171,7 @@ while (w.tick < maxTicks) {
       cur.falls++;
       firstFall ??= playMin();
       if (w.players.get(e.loser)?.alive) cur.vassalised++;
+      if (e.vassals.length > 0) { diplo.cascades++; diplo.cascadeVassals += e.vassals.length; }
       // l'attaque qui a fait tomber le château (même position, même camp)
       for (const at of [...attacks.values()]) {
         const b = w.buildings.get(at.target);
@@ -172,9 +180,16 @@ while (w.tick < maxTicks) {
     } else if (e.e === 'rebellion') cur.rebellions++;
     else if (e.e === 'crown') { crownChanges++; if (crownStart !== null) crownMax = Math.max(crownMax, playMin() - crownStart); crownStart = e.kingdom ? playMin() : null; }
     else if (e.e === 'eliminated') cur.eliminations++;
+    else if (e.e === 'fealty') diplo.fealties++;
+    else if (e.e === 'fealtyOffer') diplo.fealtyOffers++;
+    else if (e.e === 'mercs') { diplo.mercsBought++; diplo.mercSoldiers += e.count; }
+    else if (e.e === 'fire') diplo.fires++;
+    else if (e.e === 'march') diplo.marches++;
+    else if (e.e === 'vassalAttacked') diplo.vassalAlerts++;
   }
   trackAttacks();
   const t = w.tick - w.placementEnds;
+  if (t > 0 && t % (5 * 60 * CONFIG.tickRate) === 0) kingdomsAt[t / (60 * CONFIG.tickRate)] = new Set([...w.players.values()].filter((p) => p.alive).map((p) => kingdomOf(w, p.id))).size;
   if (t > 0 && t % bucketTicks === 0) snapshotBucket(t / bucketTicks * BUCKET - BUCKET);
   if (w.phase === 'over') { endMin = playMin(); break; }
 }
@@ -213,6 +228,8 @@ bots.forEach((b) => {
 });
 
 const result = {
+  diplo, fireStats: w.stats,
+  kingdomsAt,
   seed, bots: n, endMin, crown: { changes: crownChanges, maxHeldSec: Math.round(Math.max(crownMax, crownStart !== null ? playMin() - crownStart : 0) * 60) }, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
   needRatios: Object.fromEntries(Object.entries(needRatios).map(([k, v]) => {
     const s = [...v].sort((a, b) => a - b);
@@ -223,7 +240,7 @@ const result = {
   finalKingdoms: [...new Set([...w.players.values()].filter((p) => p.alive).map((p) => kingdomOf(w, p.id)))].map((k) => ({
     lord: k, pers: pers.get(k), members: [...w.players.values()].filter((p) => p.alive && kingdomOf(w, p.id) === k).length,
   })),
-  victory: (w as { victory?: string }).victory ?? (w.phase === 'over' ? 'royaume_unique' : null),
+  victory: w.victory,
   computeSec: (Date.now() - t0) / 1000,
 };
 mkdirSync(dirname(outPath), { recursive: true });

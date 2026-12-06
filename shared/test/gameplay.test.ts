@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, productionMult, sizeSpeed, spawnArmy, type Match } from '../src';
-import { playingMatch, run } from './helpers';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, type Match } from '../src';
+import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 
@@ -104,7 +104,7 @@ describe('prise de château : absorption et vassalité', () => {
   });
 
   it('le vassal paie un tribut ; la rébellion est encadrée, l’arrête et prévient le seigneur', () => {
-    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]]);
     takeCastle(m, 'p0', 'p1');
     const inc = incomeOf(m.world, 'p1');
     expect(inc.tributeOut).toBeCloseTo(inc.castle * CONFIG.conquest.tribute, 5);
@@ -149,7 +149,7 @@ describe('prise de château : absorption et vassalité', () => {
   });
 
   it('un vassal ne peut pas attaquer son seigneur ; une seconde chute l’élimine', () => {
-    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]]);
     takeCastle(m, 'p0', 'p1');
     // l'armée du vassal n'assiège pas le château de son seigneur
     const lordCastle = castleOf(m, 'p0');
@@ -165,7 +165,7 @@ describe('prise de château : absorption et vassalité', () => {
   });
 
   it('les vassaux d’un seigneur vaincu passent au nouveau seigneur', () => {
-    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]]);
     takeCastle(m, 'p1', 'p2'); // p2 vassal de p1
     expect(m.world.players.get('p2')!.overlord).toBe('p1');
     takeCastle(m, 'p0', 'p1'); // p1 tombe : p1 et p2 deviennent vassaux de p0
@@ -263,6 +263,9 @@ describe('fin de partie garantie', () => {
   it('Couronne : tenir le centre assez longtemps donne la victoire ; disputé il se fige, un rival dominant le remet à zéro', () => {
     const m = playingMatch(undefined, [[600, 600], [4200, 4200], [600, 4200]]);
     const mid = CONFIG.world.size / 2;
+    const was = CONFIG.crown.enabled;
+    CONFIG.crown.enabled = true;
+    onTestFinished(() => { CONFIG.crown.enabled = was; });
     at(m, CONFIG.crown.from);
     const a = spawnArmy(m.world, 'p0', 100, mid, mid);
     run(m, 30);
@@ -305,5 +308,173 @@ describe('fin de partie garantie', () => {
     expect(m.viewFor('p0').kingdoms).toBe(3);
     takeCastle(m, 'p0', 'p1');
     expect(m.viewFor('p0').kingdoms).toBe(2);
+  });
+});
+
+describe('conquête et diplomatie', () => {
+  const six: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]];
+
+  it('allégeance volontaire : proposition, acceptation, les vassaux suivent', () => {
+    const m = playingMatch(undefined, six);
+    takeCastle(m, 'p2', 'p3'); // p3 vassal de p2
+    m.queueCommand('p2', { t: 'fealty', to: 'p0' });
+    m.step();
+    expect(m.viewFor('p0').players.find((p) => p.id === 'p2')!.fealtyTo).toBe('p0');
+    expect(m.viewFor('p1').players.find((p) => p.id === 'p2')!.fealtyTo).toBeNull();
+    m.queueCommand('p0', { t: 'acceptFealty', from: 'p2' });
+    m.step();
+    expect(m.world.players.get('p2')!.overlord).toBe('p0');
+    expect(m.world.players.get('p3')!.overlord).toBe('p0');
+    expect(m.world.events.some((e) => e.e === 'fealty' && e.vassal === 'p2' && e.lord === 'p0')).toBe(true);
+    // sans proposition, pas d'acceptation possible
+    m.queueCommand('p0', { t: 'acceptFealty', from: 'p1' });
+    m.step();
+    expect(m.world.players.get('p1')!.overlord).toBeNull();
+  });
+
+  it('le seigneur est prévenu quand son vassal est attaqué', () => {
+    const m = playingMatch(undefined, six);
+    takeCastle(m, 'p0', 'p1');
+    const c = castleOf(m, 'p1');
+    const a = spawnArmy(m.world, 'p2', 300, c.x - 80, c.y);
+    m.queueCommand('p2', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
+    let seen = false;
+    for (let i = 0; i < 40 && !seen; i++) { m.step(); seen = m.world.events.some((e) => e.e === 'vassalAttacked' && e.lord === 'p0' && e.vassal === 'p1'); }
+    expect(seen).toBe(true);
+  });
+
+  it('chute en cascade : le royaume entier passe au vainqueur', () => {
+    const m = playingMatch(undefined, six);
+    takeCastle(m, 'p1', 'p2');
+    takeCastle(m, 'p1', 'p3'); // p1 seigneur de p2 et p3
+    takeCastle(m, 'p0', 'p1');
+    for (const id of ['p1', 'p2', 'p3']) expect(m.world.players.get(id)!.overlord).toBe('p0');
+  });
+
+  it('domination : un royaume avec 60 % des joueurs en vie gagne', () => {
+    const m = playingMatch(undefined, six);
+    takeCastle(m, 'p0', 'p1');
+    takeCastle(m, 'p0', 'p2');
+    expect(m.world.phase).toBe('play'); // 3 / 6 = 50 %
+    takeCastle(m, 'p0', 'p3'); // 4 / 6
+    expect(m.world.phase).toBe('over');
+    expect(m.world.victory).toBe('domination');
+    expect(m.world.winners.sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it('une grande armée en marche est annoncée à tous', () => {
+    const m = playingMatch(undefined, six);
+    const c = castleOf(m, 'p1');
+    const a = spawnArmy(m.world, 'p0', CONFIG.army.marchAnnounce + 10, 1000, 1000);
+    m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
+    m.step();
+    expect(m.world.events.some((e) => e.e === 'march' && e.owner === 'p0')).toBe(true);
+    expect(m.viewFor('p4').events.some((e) => e.e === 'march')).toBe(true);
+  });
+});
+
+describe('mercenaires', () => {
+  const at = (m: Match, minutes: number) => { m.world.tick = m.world.placementEnds + Math.round(minutes * 60 * CONFIG.tickRate); };
+  const four: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600]];
+
+  it('indisponibles avant leur minute, puis achat, alerte, apparition au bord, recharge', () => {
+    const m = playingMatch(undefined, four);
+    const c = castleOf(m, 'p1');
+    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
+    m.step();
+    expect(m.world.pendingMercs.length).toBe(0);
+    at(m, CONFIG.mercs.fromMinute);
+    const gold = m.world.players.get('p0')!.gold;
+    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
+    m.step();
+    const n = Math.floor(1000 / CONFIG.mercs.costPerSoldier);
+    expect(m.world.players.get('p0')!.gold).toBeCloseTo(gold - n * CONFIG.mercs.costPerSoldier, 0);
+    const alert = m.viewFor('p1').events.find((e) => e.e === 'mercs');
+    expect(alert && alert.e === 'mercs' && alert.eta > CONFIG.mercs.muster).toBe(true);
+    expect(m.viewFor('p2').events.some((e) => e.e === 'mercs')).toBe(false);
+    // recharge
+    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
+    m.step();
+    expect(m.world.pendingMercs.length).toBe(1);
+    run(m, CONFIG.mercs.muster + 1);
+    const merc = [...m.world.armies.values()].find((a) => a.mercUntil !== null)!;
+    expect(merc.count).toBe(n);
+    const s = CONFIG.world.size, e = CONFIG.mercs.edgeMargin;
+    expect(Math.min(merc.x, merc.y, s - merc.x, s - merc.y)).toBeLessThan(e + 60);
+    expect(merc.target).toEqual({ t: 'building', id: c.id });
+  });
+
+  it('n’entrent jamais en garnison et disparaissent après leur durée de vie', () => {
+    const m = playingMatch(undefined, four);
+    const own = castleOf(m, 'p0');
+    const a = spawnArmy(m.world, 'p0', 50, own.x + 80, own.y);
+    a.mercUntil = m.world.tick + 30 * CONFIG.tickRate;
+    const g = own.garrison;
+    m.queueCommand('p0', { t: 'move', army: a.id, x: own.x, y: own.y, target: { t: 'building', id: own.id } });
+    run(m, 5);
+    expect(a.dead).toBe(false);
+    expect(own.garrison).toBeLessThan(g + 50);
+    run(m, 30);
+    expect(a.dead).toBe(true);
+  });
+});
+
+describe('feu', () => {
+  /** Terrain : forêt partout, sauf une rivière verticale en x ∈ [2400, 2440[. */
+  const forestTerrain = () => flatTerrain((i) => (i * 20 >= 2400 && i * 20 < 2440 ? T.river : T.forest));
+
+  it('se propage sous le vent seulement, s’arrête à la rivière, marque l’incendiaire', () => {
+    const m = playingMatch(forestTerrain(), [[600, 600], [4200, 4200]]);
+    m.world.wind.dir = 0; // vers l'est
+    m.world.wind.changeAt = Number.MAX_SAFE_INTEGER;
+    const a = spawnArmy(m.world, 'p0', 10, 2000, 2000);
+    m.queueCommand('p0', { t: 'ignite', army: a.id });
+    m.step();
+    expect(m.world.fire.active.size).toBe(1);
+    expect(m.viewFor('p1').players.find((p) => p.id === 'p0')!.arsonist).toBe(true);
+    a.x = 300; a.y = 4500; // l'armée s'éloigne (sinon elle éteint le feu)
+    run(m, 40);
+    const f = m.world.fire, cell = CONFIG.fire.cell;
+    const xs = [...f.active].map((k) => (k % f.n) * cell);
+    const burnt = [...f.bareUntil.keys()].filter((k) => f.bareUntil[k] > 0).map((k) => (k % f.n) * cell);
+    const all = [...xs, ...burnt];
+    expect(all.length).toBeGreaterThan(5);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(2000 - cell); // rien en amont du vent
+    expect(Math.max(...all)).toBeLessThan(2400); // la rivière arrête le feu
+  });
+
+  it('une armée au contact l’éteint ; le coupe-feu l’arrête ; les bâtiments brûlent', () => {
+    const m = playingMatch(forestTerrain(), [[600, 600], [4200, 4200]]);
+    m.world.wind.dir = 0;
+    m.world.wind.changeAt = Number.MAX_SAFE_INTEGER;
+    const tower = createBuilding(m.world, 'p1', 'tower', 2300, 2010); // hors de portée de l'armée
+    const a = spawnArmy(m.world, 'p0', 10, 2000, 2000);
+    m.queueCommand('p0', { t: 'ignite', army: a.id });
+    m.step();
+    run(m, CONFIG.fire.extinguishSeconds + 1);
+    expect(m.world.fire.active.size).toBe(0); // l'armée restée sur place l'a éteint
+    expect(m.world.stats.fireSoldiersKilled).toBeGreaterThan(0);
+    // nouveau feu, l'armée part : la tour sous le vent brûle
+    m.world.fire.bareUntil.fill(0);
+    m.queueCommand('p0', { t: 'ignite', army: a.id });
+    m.step();
+    a.x = 300; a.y = 4500;
+    const hp = tower.hp;
+    run(m, 45);
+    expect(tower.hp < hp || !m.world.buildings.has(tower.id)).toBe(true);
+    // coupe-feu : abattre la forêt devant le front
+    const b = spawnArmy(m.world, 'p1', 10, 1000, 1000);
+    m.queueCommand('p1', { t: 'firebreak', army: b.id });
+    m.step();
+    expect(m.world.fire.bareUntil[cellOf(m.world, 1000, 1000)]).toBeGreaterThan(m.world.tick);
+  });
+
+  it('le vent change à des moments annoncés', () => {
+    const m = playingMatch();
+    const v = m.viewFor('p0');
+    expect(v.wind.inSec).toBeGreaterThan(0);
+    const next = v.wind.next;
+    run(m, v.wind.inSec + 1);
+    expect(m.viewFor('p0').wind.dir).toBe(next);
   });
 });

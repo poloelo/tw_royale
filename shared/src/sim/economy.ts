@@ -41,7 +41,7 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
   }
   for (const a of world.armies.values()) {
     const r = out.get(a.owner);
-    if (r && !a.dead) r.soldiers += a.count;
+    if (r && !a.dead && a.mercUntil === null) r.soldiers += a.count; // mercenaires : payés d'avance
   }
   for (const [id, r] of out) {
     const lord = world.players.get(id)?.overlord;

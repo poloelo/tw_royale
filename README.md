@@ -2,8 +2,8 @@
 
 Stratégie médiévale temps réel, jusqu'à 50 joueurs (humains + bots) sur une grande carte libre (sans cases).
 Posez votre château où vous voulez, développez-vous, protégez-le : s'il tombe, vous devenez le **vassal**
-du vainqueur (une seconde chute vous élimine). Victoire : il ne reste qu'un seul royaume (seigneur + vassaux, ou une alliance),
-**ou** la Couronne (dès 15 min, tenir le centre 90 s), **ou** au score à 25 min (royaume le plus puissant).
+du vainqueur (une seconde chute vous élimine). Victoire par **domination** : un royaume (seigneur + vassaux) rassemble
+60 % des joueurs en vie (ou il ne reste qu'un royaume). Filet de sécurité : au score à 30 min (royaume le plus puissant).
 
 ## Lancer le jeu
 
@@ -37,11 +37,25 @@ le multijoueur réseau, sans changer le format des données du client.
   éliminé. Les vassaux d'un seigneur vaincu passent au nouveau seigneur ; chaque vassal allège l'entretien de son seigneur.
 - **Siège** : après 15 s de siège, les engins entrent en action et l'assiégeant ignore peu à peu le bonus défensif.
 - **Fin de partie** : dès 12 min, les défenses faiblissent et la production de soldats augmente (plein effet à 22 min).
-  **Couronne** dès 15 min : le royaume qui domine le centre (cercle doré) pendant 90 s gagne — le compteur se fige
-  si le centre est disputé et repart de zéro si un rival prend le dessus. À 25 min, victoire au score.
-  La barre du haut affiche les joueurs en vie, les **royaumes restants** et l'état de la Couronne.
+  La barre du haut montre le **plus grand royaume** et le seuil de domination (« 9 / 12 »). À 30 min, victoire au score.
+  La Couronne (tenir le centre) existe encore mais est désactivée : `crown.enabled` dans `config.ts`.
+- **Allégeance** : un seigneur libre peut proposer son allégeance à un autre (bouton ⚑ au survol de la liste des
+  royaumes) ; s'il accepte (bandeau en haut à droite), le proposant et ses vassaux rejoignent son royaume.
+  Les bots faibles menacés par un voisin bien plus fort le font d'eux-mêmes. Un seigneur est prévenu quand un vassal est attaqué.
+- **Chute en cascade** : quand le château d'un seigneur tombe, tout son royaume passe au vainqueur.
+- **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
+  à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.
+- **Tours** : dégâts fixes par seconde — mortelles pour une petite troupe, impuissantes contre une grosse armée.
+- **Mercenaires** (dès 8 min, très chers, délai entre deux achats) : sélectionnez un château ou village ennemi et
+  achetez une compagnie (taille selon le prix). Elle apparaît au bord de carte le plus proche de la cible et marche
+  dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
+- **Feu** (sans hasard) : **Incendier** (armée sélectionnée, sur forêt ou champ) ; le feu avance à vitesse fixe dans le
+  sens du **vent** (girouette en haut, changements annoncés à l'avance), dans les forêts, champs et bâtiments.
+  Rivières, lacs, gués, murs et clairières l'arrêtent ; une armée au contact l'éteint ; **Coupe-feu** abat la forêt
+  autour d'une armée. Il s'éteint après une surface ou une durée maximales, la forêt repousse lentement. L'incendiaire
+  porte l'étiquette « Incendiaire » un moment ; le feu peut toucher alliés et incendiaire. La fumée se voit à travers le brouillard.
 - **Neutres** : camps de bandits (or immédiat), hameaux (or + petit revenu), mine d'or et ville libre au centre (riches, très défendues).
-- **Bots** : six personnalités — Seigneur (villages, vise le centre), Tortue (murs, tours, sort tard mais fort),
+- **Bots** : six personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
   Pillard (petits raids rapides), Rusher (attaque tôt le voisin), Avide (beaucoup de champs), Opportuniste
   (frappe les affaiblis). Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
 
@@ -54,7 +68,9 @@ le multijoueur réseau, sans changer le format des données du client.
 | Construire | `1`–`5` ou barre du bas, puis clic. Mur : clic début puis clic fin. Maj : enchaîner |
 | Sélectionner | clic gauche sur une garnison (château, village), une armée ou un bâtiment |
 | Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
-| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop |
+| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop ; boutons Incendier / Coupe-feu |
+| Mercenaires | sélectionner un château ou village ennemi → boutons « merc. » |
+| Allégeance | survol d'un seigneur dans la liste des royaumes → ⚑ ; accepter une offre : bandeau en haut à droite |
 | Recentrer sur le château | `Espace` |
 | Afficher toutes les étiquettes (sinon masquées selon le zoom et les chevauchements) | `Tab` maintenu |
 | Vitesse de la partie locale | boutons ×1 / ×2 / ×4 |
@@ -68,13 +84,13 @@ npm test           # combat, pathfinding, collisions, murs, visibilité, déterm
 npm run typecheck
 npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
 npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
-npm run diag -- seed=1 minutes=26 out=logs/diag/apres/1.json   # diagnostic chiffré d'une partie (JSON)
-npm run diag:report -- logs/diag/avant logs/diag/apres         # rapport par tranche de 2 min, comparaison avant/après
+npm run diag -- seed=1 out=logs/diag/v3/1.json   # diagnostic chiffré d'une partie (JSON)
+npm run diag:report -- logs/diag/apres logs/diag/v3            # rapport par tranche de 2 min, comparaison avant/après
 ```
 
 Le diagnostic (`server/src/diag.ts`) suit chaque attaque de château (issue : réussie, battue au siège,
 interceptée, détruite en route, rappelée…), les chutes, vassalisations, rébellions, éliminations, la taille
-des armées, la défense effective des châteaux par niveau, les revenus, les temps de trajet, la Couronne et,
+des armées, la défense effective des châteaux par niveau, les revenus, les temps de trajet, les royaumes restants, allégeances, cascades, mercenaires, incendies, le type de victoire et,
 pour chaque personnalité de bot, les raisons qui bloquent ses attaques. Pour 20 parties en parallèle :
 `for s in $(seq 1 20); do npm run diag -- seed=$s out=logs/diag/x/$s.json & done`.
 
@@ -100,7 +116,8 @@ shared/src/sim/     logique pure et déterministe, sans réseau ni rendu
   state.ts  build.ts (règles de construction)  buildings.ts  armies.ts  combat.ts  siege.ts
   economy.ts  visibility.ts (brouillard, index spatial)  view.ts (vue filtrée par joueur)
   commands.ts  lifecycle.ts (placement, élimination, victoire)  match.ts
-  endgame.ts (engins de siège, pression de fin de partie, Couronne, score)
+  endgame.ts (engins de siège, pression de fin de partie, Couronne désactivable, score)
+  diplomacy.ts (allégeance, alerte des vassaux, domination)  mercs.ts (mercenaires)  fire.ts (feu, vent)
 shared/src/bots/    strategic.ts (bot à personnalité, mémoire de ce qu'il a vu) · setup.ts · runner.ts
                     les bots ne reçoivent que leur vue filtrée et envoient des commandes normales
 server/             serveur ws (à venir : simulation autoritaire, filtrage réseau, diffs) · sim.ts (partie sans affichage) · diag.ts / diagReport.ts (diagnostic)

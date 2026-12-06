@@ -84,3 +84,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #players .player.vassal { padding-left: 16px; font-size: 12px; opacity: .9; }
 #players .player.vassal::before { content: '↳ '; color: var(--muted); }
 #players .pers { color: var(--muted); font-size: 10px; font-style: italic; }
+/* domination, vent, mercenaires, allégeance, feu */
+#topbar .dom { color: #e8d9b0; }
+#topbar .dom.urgent { color: #ffd34d; animation: pulse 1s infinite alternate; }
+#topbar .wind { display: inline-flex; align-items: center; gap: 6px; }
+#topbar .wind .vane { display: inline-block; color: #9fd0ff; font-size: 15px; transition: transform .8s; }
+#topbar .wind .wind-txt { font-size: 12px; color: var(--muted); }
+.offers { position: fixed; top: calc(var(--top-h) + 10px); right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.offers .offer { background: var(--panel); border: 1px solid #e8c15a; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.offers .offer button { margin-left: 8px; }
+#players button.fealty { font-size: 10px; padding: 0 5px; margin-left: 4px; }
+#players .arson { color: #ff8a3a; font-size: 10px; font-weight: 600; }
+#players button.fealty:not(.on) { visibility: hidden; }
+#players .player:hover button.fealty { visibility: visible; }

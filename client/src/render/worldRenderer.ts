@@ -38,11 +38,15 @@ export class WorldRenderer {
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
+  private ashG = new Graphics();
+  private flamesG = new Graphics();
+  private smokeG = new Graphics();
   private fxTexts = new Container();
 
   constructor(terrain: Terrain, private cam: Camera) {
     this.terrain = new TerrainMesh(terrain);
-    this.world.addChild(this.terrain.mesh, this.zone, this.ghostsG, this.buildingsG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.previewG);
+    // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
+    this.world.addChild(this.terrain.mesh, this.ashG, this.zone, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
   }
@@ -73,10 +77,13 @@ export class WorldRenderer {
       }
     }
 
+    this.drawFire(s, now);
+
     const ag = this.armiesG;
     ag.clear();
     for (const a of s.armies) {
       drawArmy(ag, a, s.colorOf(a.owner), 1, now / 1000);
+      if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
     }
@@ -85,6 +92,46 @@ export class WorldRenderer {
     this.effects.draw(now);
     this.drawPreview(s, ui);
     this.drawLabels(s, ui);
+  }
+
+  /** Incendies : cases brûlées (cendres), flammes animées, panaches de fumée au-dessus du brouillard. */
+  private drawFire(s: Scene, now: number) {
+    const cell = CONFIG.fire.cell, n = Math.ceil(CONFIG.world.size / cell);
+    const ash = this.ashG, fl = this.flamesG, sm = this.smokeG;
+    ash.clear(); fl.clear(); sm.clear();
+    const { burning, bare } = s.view.fire;
+    const v = this.cam.view;
+    const vis = (x: number, y: number, m: number) => x > v.x - m && y > v.y - m && x < v.x + v.w + m && y < v.y + v.h + m;
+    for (const k of bare) {
+      const x = (k % n) * cell, y = Math.floor(k / n) * cell;
+      if (vis(x, y, cell)) ash.rect(x, y, cell, cell);
+    }
+    if (bare.length) ash.fill({ color: 0x2a2420, alpha: 0.55 });
+    const t = now / 1000;
+    const wind = s.view.wind.dir * Math.PI / 4;
+    const wx = Math.cos(wind), wy = Math.sin(wind);
+    for (const k of burning) {
+      const i = k % n, j = Math.floor(k / n);
+      const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
+      const h = ((i * 73856093) ^ (j * 19349663)) >>> 0;
+      // fumée : panache poussé par le vent, visible même sous le brouillard
+      if (vis(cx, cy, 400)) {
+        for (let q = 0; q < 3; q++) {
+          const ph = ((t * 0.35 + q / 3 + (h % 97) / 97) % 1);
+          const d = 20 + ph * 150;
+          sm.circle(cx + wx * d + Math.sin(t + q + h) * 8, cy + wy * d - ph * 40, 14 + ph * 30).fill({ color: 0x45403a, alpha: 0.5 * (1 - ph) });
+        }
+      }
+      if (!vis(cx, cy, cell)) continue;
+      ash.rect(i * cell, j * cell, cell, cell).fill({ color: 0x5a1a08, alpha: 0.5 });
+      for (let q = 0; q < 4; q++) {
+        const ox = ((h >> (q * 4)) % 30) - 15, oy = ((h >> (q * 4 + 2)) % 30) - 15;
+        const f = 0.6 + 0.4 * Math.sin(t * 9 + q * 1.7 + (h % 13));
+        const r = 7 + 5 * f;
+        fl.circle(cx + ox, cy + oy, r).fill({ color: 0xff6a14, alpha: 0.75 });
+        fl.circle(cx + ox + wx * 3, cy + oy - 3 + wy * 3, r * 0.55).fill({ color: 0xffd34d, alpha: 0.9 });
+      }
+    }
   }
 
   private hovered(ui: UiState, b: BuildingView) {
@@ -214,6 +261,7 @@ export class WorldRenderer {
         const o = players.get(b.owner);
         const lord = o?.overlord ? players.get(o.overlord) : null;
         L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
+        if (o?.arsonist) L.add('🔥 Incendiaire', p.x, p.y - b.r * 1.75 * z - (s.debugLabels && !mid ? 48 : 32), 0xff8a3a, 12, focus ? 98 : 60);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
       } else if (neutral && (!mid || focus)) {
         L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);

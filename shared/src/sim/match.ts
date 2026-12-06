@@ -7,7 +7,10 @@ import type { Terrain } from '../world/terrain';
 import { moveArmies, resolveContacts } from './armies';
 import { applyCommand } from './commands';
 import { stepEconomy } from './economy';
+import { checkDomination, stepDiplomacy } from './diplomacy';
 import { checkScoreVictory, stepCrown } from './endgame';
+import { initWind, stepFire } from './fire';
+import { stepMercs } from './mercs';
 import { autoPlaceCastles, checkVictory, generateNeutrals, placementTicks } from './lifecycle';
 import { stepSieges, stepTowers } from './siege';
 import { createWorld, type World } from './state';
@@ -23,6 +26,7 @@ export class Match {
     this.world = createWorld(seed, terrain);
     this.world.placementEnds = placementTicks();
     if (opts.neutrals !== false) generateNeutrals(this.world);
+    initWind(this.world);
     players.forEach((p) => this.addPlayer(p));
   }
 
@@ -31,7 +35,8 @@ export class Match {
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color: PLAYER_COLORS[w.players.size % PLAYER_COLORS.length],
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, rebelled: false, mark: null, personality: spec.personality ?? null,
+      rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, rebelled: false, mark: null,
+      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, arsonUntil: 0, mercsReady: 0, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0 },
     });
   }
@@ -62,9 +67,13 @@ export class Match {
     stepSieges(w, dt);
     stepTowers(w, dt);
     stepEconomy(w, dt);
+    stepMercs(w);
+    stepFire(w);
+    stepDiplomacy(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     stepCrown(w);
     checkVictory(w);
+    checkDomination(w);
     checkScoreVictory(w);
   }
 

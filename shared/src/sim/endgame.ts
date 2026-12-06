@@ -1,6 +1,7 @@
 // Mécaniques qui garantissent une fin de partie : engins de siège, pression de fin de partie,
 // Couronne (tenir le centre) et victoire au score.
 import { CONFIG } from '../config';
+import type { VictoryKind } from '../messages';
 import type { PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
 import { defenseMult } from './combat';
@@ -65,7 +66,7 @@ export function centerHolder(world: World): PlayerId | null {
  */
 export function stepCrown(world: World) {
   if (world.phase !== 'play') return;
-  if (playSeconds(world) < CONFIG.crown.from * 60) { world.crown = null; return; }
+  if (!CONFIG.crown.enabled || playSeconds(world) < CONFIG.crown.from * 60) { world.crown = null; return; }
   const every = 5;
   if (world.tick % every !== 0) return;
   const c = CONFIG.crown, dt = every / CONFIG.tickRate;
@@ -121,7 +122,7 @@ export function checkScoreVictory(world: World) {
 }
 
 /** Fin de partie : le royaume `k` (seigneur et vassaux) l'emporte. */
-export function endWith(world: World, k: PlayerId, how: 'kingdom' | 'crown' | 'score') {
+export function endWith(world: World, k: PlayerId, how: VictoryKind) {
   const alive = [...world.players.values()].filter((p) => p.alive);
   world.phase = 'over';
   world.victory = how;

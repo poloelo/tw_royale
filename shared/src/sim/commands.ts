@@ -6,6 +6,9 @@ import { holdArmy, nearestGarrison, orderArmy, setCount, spawnArmy } from './arm
 import { buildCheck, buildCost } from './build';
 import { canSendFrom, createBuilding, fieldsOwned, removeBuilding } from './buildings';
 import { placeCastle, rebel } from './lifecycle';
+import { acceptFealty, offerFealty } from './diplomacy';
+import { firebreak, ignite } from './fire';
+import { hireMercs } from './mercs';
 import type { World } from './state';
 import { distToSegment } from '../world/terrain';
 
@@ -81,10 +84,22 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'mark': {
       const p = world.players.get(pid);
       if (!p) return 'Joueur inconnu';
-      if (cmd.id !== null && !world.buildings.has(cmd.id)) return 'Cible introuvable';
-      p.mark = cmd.id;
+      if (cmd.id === null) { p.mark = null; return null; }
+      const b = world.buildings.get(cmd.id);
+      if (!b) return 'Cible introuvable';
+      p.mark = { id: b.id, rx: cmd.rx ?? b.x, ry: cmd.ry ?? b.y, go: !!cmd.go };
       return null;
     }
+    case 'fealty':
+      return offerFealty(world, pid, cmd.to);
+    case 'acceptFealty':
+      return acceptFealty(world, pid, cmd.from);
+    case 'mercs':
+      return hireMercs(world, pid, cmd.target, cmd.gold);
+    case 'ignite':
+      return ignite(world, pid, cmd.army);
+    case 'firebreak':
+      return firebreak(world, pid, cmd.army);
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';

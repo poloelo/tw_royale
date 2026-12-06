@@ -1,7 +1,7 @@
 import { CONFIG, type WorldView } from '@tdr/shared';
 import { formatTime, hex } from './dom';
 
-const HOW = { kingdom: 'Un seul royaume subsiste.', crown: 'La Couronne : le centre a été tenu sans interruption.', score: 'Temps écoulé : victoire du royaume le plus puissant.' };
+const HOW = { kingdom: 'Un seul royaume subsiste.', domination: `Domination : un royaume rassemble ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie.`, crown: 'La Couronne : le centre a été tenu sans interruption.', score: 'Temps écoulé : victoire du royaume le plus puissant.' };
 
 export function showGameOver(view: WorldView, onClose: () => void) {
   const root = document.getElementById('overlay')!;

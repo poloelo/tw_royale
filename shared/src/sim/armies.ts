@@ -11,7 +11,7 @@ import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -40,9 +40,20 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
   if (!path) return 'Destination inaccessible';
   a.path = path.slice(1);
   a.target = target;
+  announceMarch(world, a, dest);
   a.sieging = null;
   a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
   return null;
+}
+
+/** Une grande armée qui marche sur un bâtiment ennemi est annoncée à tous (une fois par seigneur toutes les N s). */
+function announceMarch(world: World, a: Army, dest: { x: number; y: number }) {
+  const t = a.target?.t === 'building' ? world.buildings.get(a.target.id) : null;
+  if (!t || allied(world, t.owner, a.owner) || a.count < CONFIG.army.marchAnnounce) return;
+  const p = world.players.get(a.owner);
+  if (!p || world.tick - p.lastMarch < CONFIG.army.marchAnnounceEvery * CONFIG.tickRate) return;
+  p.lastMarch = world.tick;
+  world.events.push({ e: 'march', owner: a.owner, count: a.count, x: Math.round(a.x), y: Math.round(a.y), tx: Math.round(dest.x), ty: Math.round(dest.y) });
 }
 
 export function holdArmy(a: Army) {
@@ -111,6 +122,7 @@ export function resolveContacts(world: World) {
       if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r) continue;
       if (allied(world, a.owner, b.owner)) {
         // fusion volontaire : l'une vise l'autre
+        if (a.mercUntil !== null || b.mercUntil !== null) continue; // les mercenaires restent entre eux
         if (a.owner === b.owner && a.target?.t === 'army' && a.target.id === b.id) merge(b, a);
         else if (a.owner === b.owner && b.target?.t === 'army' && b.target.id === a.id) merge(a, b);
         continue;
@@ -127,7 +139,7 @@ export function resolveContacts(world: World) {
     if (!b) { holdArmy(a); continue; }
     if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 2) continue;
     if (allied(world, b.owner, a.owner)) {
-      if (b.owner === a.owner && canSendFrom(b.kind)) {
+      if (b.owner === a.owner && canSendFrom(b.kind) && a.mercUntil === null) {
         b.garrison += a.count;
         a.dead = true;
       } else holdArmy(a);

@@ -5,6 +5,7 @@ import { buildRadiusOf } from './build';
 import { garrisonBattle, holdArmy, creditKills, setCount } from './armies';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
+import { alertVassalAttacked } from './diplomacy';
 import { siegeDamageMult } from './endgame';
 import { eliminate, respawnVassal } from './lifecycle';
 import { SpatialHash } from './spatial';
@@ -19,6 +20,7 @@ export function stepSieges(world: World, dt: number) {
       a.sieging = null; // mur tombé ou bâtiment passé dans notre camp : l'armée reprend sa route
       continue;
     }
+    if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
     if (hasGarrison(b.kind) && b.garrison >= 1) {
       garrisonBattle(world, a, b);
       if (a.dead || b.garrison >= 1) continue;
@@ -71,7 +73,7 @@ export function conquer(world: World, castle: Building, a: Army) {
   castle.maxHp = CONFIG.buildings.village.hp;
   castle.hp = castle.maxHp * CONFIG.village.captureHp;
   castle.owner = winnerId;
-  castle.garrison = a.count;
+  castle.garrison = a.mercUntil !== null ? 0 : a.count; // les mercenaires n'entrent pas en garnison
   castle.prodAcc = 0;
   a.dead = true;
 
@@ -120,7 +122,7 @@ export function capture(world: World, v: Building, a: Army) {
   const from = v.owner;
   v.owner = a.owner;
   v.hp = v.maxHp * CONFIG.village.captureHp;
-  v.garrison = a.count;
+  v.garrison = a.mercUntil !== null ? 0 : a.count;
   v.prodAcc = 0;
   a.dead = true;
   if (from === NEUTRAL) {

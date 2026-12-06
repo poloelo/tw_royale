@@ -5,7 +5,7 @@ export class Toasts {
   private lastMsg = '';
   private lastAt = 0;
 
-  show(msg: string, cls = '') {
+  show(msg: string, cls = '', ms = 2300) {
     const now = performance.now();
     if (msg === this.lastMsg && now - this.lastAt < 800) return; // anti-spam
     this.lastMsg = msg;
@@ -13,7 +13,7 @@ export class Toasts {
     const t = el('div', `toast ${cls}`);
     t.textContent = msg;
     this.root.appendChild(t);
-    while (this.root.children.length > 4) this.root.firstChild!.remove();
-    setTimeout(() => t.remove(), 2300);
+    while (this.root.children.length > 5) this.root.firstChild!.remove();
+    setTimeout(() => t.remove(), ms);
   }
 }

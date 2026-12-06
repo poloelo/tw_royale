@@ -56,7 +56,7 @@ export class GameClient {
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean } = {}) {
     this.me = me;
     this.debugLabels = opts.debugLabels ?? CONFIG.bots.debugLabels;
-    this.players = new PlayersPanel(this.debugLabels);
+    this.players = new PlayersPanel(this.debugLabels, (cmd) => host.send(cmd));
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
     this.renderer = new WorldRenderer(terrain, this.cam);
@@ -180,8 +180,33 @@ export class GameClient {
         case 'eliminated':
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
+        case 'fealtyOffer':
+          if (ev.to === this.me) this.toasts.show(`${this.nameOf(ev.from)} vous propose son allégeance (bandeau en haut pour accepter)`, 'big');
+          break;
+        case 'fealty':
+          this.toasts.show(ev.vassal === this.me ? `Vous prêtez allégeance à ${this.nameOf(ev.lord)}` : ev.lord === this.me ? `${this.nameOf(ev.vassal)} devient votre vassal !` : `${this.nameOf(ev.vassal)} prête allégeance à ${this.nameOf(ev.lord)}`, ev.lord === this.me || ev.vassal === this.me ? 'big' : '');
+          break;
+        case 'vassalAttacked':
+          if (ev.lord === this.me) { this.toasts.show(`⚠ Votre vassal ${this.nameOf(ev.vassal)} est attaqué par ${this.nameOf(ev.by)} !`, 'error'); fx.ring(ev.x, ev.y, 20, 140, 0xff5030, 1200); }
+          break;
+        case 'march':
+          fx.text(ev.x, ev.y, `⚔ ${ev.count} en marche`, this.colorOf(ev.owner), 18);
+          if (ev.owner !== this.me) this.toasts.show(`⚔ ${this.nameOf(ev.owner)} met en marche une armée de ${ev.count} soldats`, this.isFriend(ev.owner) ? '' : 'error');
+          break;
+        case 'mercs':
+          if (ev.by === this.me) this.toasts.show(`Mercenaires engagés : ${ev.count} soldats contre ${this.nameOf(ev.owner)}, arrivée dans ~${ev.eta} s`);
+          else this.toasts.show(`⚠ ${ev.count} mercenaires engagés par ${this.nameOf(ev.by)} contre ${ev.owner === this.me ? 'vous' : this.nameOf(ev.owner)} — arrivée dans ~${ev.eta} s`, 'error big', Math.min(30000, ev.eta * 1000));
+          fx.ring(ev.x, ev.y, 20, 160, 0xd9a520, 1500);
+          break;
+        case 'mercsLeft':
+          fx.text(ev.x, ev.y, 'Les mercenaires repartent', 0xd9a520, 15);
+          break;
+        case 'fire':
+          fx.ring(ev.x, ev.y, 10, 120, 0xff7a1a, 1200);
+          this.toasts.show(`🔥 ${ev.by === this.me ? 'Vous avez' : `${this.nameOf(ev.by)} a`} allumé un incendie !`, ev.by === this.me ? '' : 'error');
+          break;
         case 'victory':
-          this.toasts.show(`${ev.how === 'crown' ? '👑 Couronne — ' : ev.how === 'score' ? 'Au score — ' : ''}Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
+          this.toasts.show(`${ev.how === 'domination' ? 'Domination — ' : ev.how === 'crown' ? '👑 Couronne — ' : ev.how === 'score' ? 'Au score — ' : ''}Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
           break;
         case 'crown':
           if (ev.kingdom) this.toasts.show(`👑 ${this.nameOf(ev.kingdom)} prend le centre !`, ev.kingdom === this.me ? 'big' : '');

@@ -1,5 +1,5 @@
 // Barre du haut (or, revenus, soldats, phase) et barre de construction.
-import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, type BuildableKind, type BuildingKind, type Command, type WorldView } from '@tdr/shared';
+import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, WIND_NAMES, type BuildableKind, type BuildingKind, type Command, type WorldView } from '@tdr/shared';
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
 
@@ -24,6 +24,11 @@ export class Hud {
   private time = el('span', 'muted');
   private alive = el('span', 'muted');
   private crown = el('span', 'crown hidden');
+  private dom = el('span', 'stat dom');
+  private wind = el('span', 'stat wind', '<span class="vane">➤</span>');
+  private mercs = el('span', 'muted mercs hidden');
+  private offers = el('div', 'offers hidden');
+  private offersKey = '';
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
 
   constructor(private cb: HudCallbacks, seed: number) {
@@ -36,7 +41,12 @@ export class Hud {
     this.rebel.onclick = () => { if (confirm('Se rebeller contre votre seigneur ? Il sera prévenu.')) cb.send({ t: 'rebel' }); };
     const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
     solBox.append(this.soldiers);
-    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    this.offers.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (b?.dataset.from) cb.send({ t: 'acceptFealty', from: b.dataset.from });
+    });
+    document.body.appendChild(this.offers);
+    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.mercs, this.wind, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
@@ -78,20 +88,46 @@ export class Hud {
     this.phase.classList.toggle('urgent', view.phase === 'placement');
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
-    // Couronne et pression de fin de partie
+    // Domination : le plus grand royaume et le seuil de victoire
+    const d = view.domination;
+    setText(this.dom, d.lord ? `Plus grand royaume : ${this.cb.nameOf(d.lord)} — ${d.members} / ${d.needed}` : '');
+    this.dom.classList.toggle('urgent', d.members >= d.needed - 2);
+    this.dom.title = `Un royaume (seigneur et vassaux) qui rassemble ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie gagne. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte au score.`;
+    // Girouette : direction vers laquelle souffle le vent (0 = est, sens horaire)
+    const vane = this.wind.firstElementChild as HTMLElement;
+    vane.style.transform = `rotate(${view.wind.dir * 45}deg)`;
+    this.wind.title = `Vent vers ${WIND_NAMES[view.wind.dir]} — tournera vers ${WIND_NAMES[view.wind.next]} dans ${view.wind.inSec} s. Le feu se propage dans le sens du vent.`;
+    if (this.wind.childNodes.length < 2) this.wind.append(el('span', 'wind-txt'));
+    setText(this.wind.lastElementChild as HTMLElement, view.wind.inSec <= 20 ? `→ ${WIND_NAMES[view.wind.next]} dans ${view.wind.inSec} s` : WIND_NAMES[view.wind.dir]);
+    // Mercenaires
+    const mi = view.mercsIn;
+    setText(this.mercs, mi === null ? '' : mi > 0 ? `Mercenaires dans ${mi} s` : 'Mercenaires disponibles');
+    this.mercs.classList.toggle('hidden', mi === null || view.phase !== 'play');
+    this.mercs.title = `Sélectionnez un château ou village ennemi pour engager des mercenaires (${CONFIG.mercs.costPerSoldier} or par soldat).`;
+    // Couronne (désactivée par défaut) et pression de fin de partie
     const playSec = view.phase === 'play' ? (view.tick - (CONFIG.placement.duration * CONFIG.tickRate)) / CONFIG.tickRate : 0;
     const c = view.crown;
     let crown = '';
     if (c.active) {
       crown = c.holder ? `👑 ${this.cb.nameOf(c.holder)} tient le centre : ${Math.floor(c.held)} / ${CONFIG.crown.hold} s${c.contested ? ' (disputé)' : ''}` : '👑 Centre libre : tenez-le pour gagner';
-    } else if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60 - 60) {
+    } else if (CONFIG.crown.enabled && view.phase === 'play' && playSec >= CONFIG.endgame.from * 60 - 60) {
       crown = `👑 Couronne dans ${formatTime(Math.max(0, CONFIG.crown.from * 60 - playSec) * CONFIG.tickRate, CONFIG.tickRate)}`;
     }
     if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60) crown += ` · ⚔ fin de partie (score à ${CONFIG.score.at} min)`;
     setText(this.crown, crown);
     this.crown.classList.toggle('hidden', crown === '');
     this.crown.classList.toggle('urgent', !!c.holder && c.held > CONFIG.crown.hold * 0.5);
-    this.crown.title = `À partir de ${CONFIG.crown.from} min, le royaume qui domine le centre (× ${CONFIG.crown.dominance} le plus fort rival présent, ${CONFIG.crown.minSoldiers} soldats minimum) pendant ${CONFIG.crown.hold} s gagne (le compteur se fige si le centre est disputé, repart de zéro si un rival prend le dessus). Dès ${CONFIG.endgame.from} min, les défenses faiblissent et la production augmente. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
+    this.crown.title = CONFIG.crown.enabled
+      ? `À partir de ${CONFIG.crown.from} min, le royaume qui domine le centre pendant ${CONFIG.crown.hold} s gagne. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`
+      : `Dès ${CONFIG.endgame.from} min, les défenses faiblissent et la production augmente. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
+    // Offres d'allégeance reçues
+    const incoming = view.players.filter((p) => p.alive && p.fealtyTo === me.id);
+    const key = incoming.map((p) => p.id).join();
+    if (key !== this.offersKey) {
+      this.offersKey = key;
+      this.offers.innerHTML = incoming.map((p) => `<div class="offer">${p.name} vous propose son allégeance <button data-from="${p.id}">Accepter</button></div>`).join('');
+      this.offers.classList.toggle('hidden', incoming.length === 0);
+    }
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';
       const usable = kind === 'castle' ? placement : !placement;

@@ -71,18 +71,40 @@ function report(dir: string) {
     if (nr.length) console.log(`  ${''.padEnd(13)} quand la force manque : besoin / disponible médian ${f1(avg(nr.map((x: Any) => x.median)))}`);
   }
 
+  // conquête, diplomatie, mercenaires, feu
+  if (runs[0].diplo) {
+    const sum = (f: (r: Any) => number) => runs.reduce((s, r) => s + f(r), 0);
+    const at = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m]).filter((x: Any) => x !== undefined && x !== null));
+    console.log('\n— Conquête et diplomatie (moyennes par partie ; une partie finie compte pour la suite avec son dernier état) —');
+    const atEnd = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m] ?? (r.over && r.endMin < m ? r.finalKingdoms.length : NaN)).filter((x: number) => Number.isFinite(x)));
+    console.log(`  royaumes restants : min 10 → ${f1(at(10))} | min 15 → ${f1(atEnd(15))} | min 20 → ${f1(atEnd(20))}  (parties encore en cours : min 15 ${runs.filter((r) => r.kingdomsAt?.[15] !== undefined).length}, min 20 ${runs.filter((r) => r.kingdomsAt?.[20] !== undefined).length})`);
+    console.log(`  allégeances volontaires : ${f1(sum((r) => r.diplo.fealties) / runs.length)} (propositions ${f1(sum((r) => r.diplo.fealtyOffers) / runs.length)}) ; alertes « vassal attaqué » : ${f1(sum((r) => r.diplo.vassalAlerts) / runs.length)}`);
+    console.log(`  chutes en cascade : ${f1(sum((r) => r.diplo.cascades) / runs.length)} seigneurs tombés avec leurs vassaux, ${f1(sum((r) => r.diplo.cascadeVassals) / runs.length)} vassaux transférés`);
+    console.log(`  grandes armées annoncées : ${f1(sum((r) => r.diplo.marches) / runs.length)}`);
+    const merc = attacks.filter((a) => a.merc);
+    console.log(`  mercenaires : ${f1(sum((r) => r.diplo.mercsBought) / runs.length)} achats (${f0(sum((r) => r.diplo.mercSoldiers) / Math.max(1, sum((r) => r.diplo.mercsBought)))} soldats en moyenne) ; assauts de château : ${merc.length}, réussis ${merc.filter((a) => a.outcome === 'succes').length} (${pct(merc.filter((a) => a.outcome === 'succes').length, merc.length)})`);
+    console.log(`  incendies : ${f1(sum((r) => r.fireStats.fires) / runs.length)} allumés ; ${f0(sum((r) => r.fireStats.cellsBurnt) / runs.length)} cases brûlées, ${f1(sum((r) => r.fireStats.fireBuildingsDestroyed) / runs.length)} bâtiments détruits, ${f0(sum((r) => r.fireStats.fireHpDamage) / runs.length)} PV de dégâts, ${f0(sum((r) => r.fireStats.fireSoldiersKilled) / runs.length)} soldats tués`);
+    const S = attacks.filter((a) => a.arrival && a.count > 0 && a.lastCount !== undefined);
+    const loss = S.map((a) => 1 - a.arrival.count / a.count);
+    const big = S.filter((a) => a.count >= 80).map((a) => 1 - a.arrival.count / a.count);
+    console.log(`  pertes avant le siège (tours, interceptions) : médiane ${pct(loss.sort((x, y) => x - y)[Math.floor(loss.length / 2)] ?? 0, 1)} ; armées < 30 % de pertes : ${pct(loss.filter((l) => l < 0.3).length, loss.length)} (≥ 80 soldats : ${pct(big.filter((l) => l < 0.3).length, big.length)})`);
+  }
+
   // fin de partie
   const over = runs.filter((r) => r.over);
   const winners: Record<string, number> = {};
   for (const r of runs) {
-    if (r.over) for (const p of r.winnerPersonalities) winners[p] = (winners[p] ?? 0) + 1 / r.winnerPersonalities.length;
-    else { const top = [...r.finalKingdoms].sort((a: Any, b: Any) => b.members - a.members)[0]; winners[`(${top.pers} en tête)`] = (winners[`(${top.pers} en tête)`] ?? 0) + 1; }
+    // personnalité du seigneur du royaume vainqueur (ou en tête)
+    const lord = r.over ? r.finalKingdoms.find((k: Any) => r.winners.includes(k.lord)) : [...r.finalKingdoms].sort((a: Any, b: Any) => b.members - a.members)[0];
+    const key = r.over ? lord?.pers ?? '?' : `(${lord?.pers} en tête)`;
+    winners[key] = (winners[key] ?? 0) + 1;
   }
   const victories: Record<string, number> = {};
   for (const r of over) victories[r.victory] = (victories[r.victory] ?? 0) + 1;
   const summary = {
     finished: over.length / runs.length,
-    duration: avg(runs.map((r) => (r.over ? r.endMin : 25))),
+    duration: avg(runs.map((r) => (r.over ? r.endMin : r.buckets.length * 2))),
+    atScore: runs.filter((r) => r.victory === 'score').length,
     firstFall: avg(runs.map((r) => r.firstFall).filter((x) => x !== null)),
     kingdomsEnd: avg(runs.map((r) => r.finalKingdoms.length)),
     winners, victories,
@@ -101,4 +123,6 @@ if (sums.length === 2) {
   console.log(`  durée moyenne         ${pad(f1(a.duration), 6)} → ${f1(b.duration)} min`);
   console.log(`  1er château tombé     ${pad(f1(a.firstFall), 6)} → ${f1(b.firstFall)} min`);
   console.log(`  royaumes à la fin     ${pad(f1(a.kingdomsEnd), 6)} → ${f1(b.kingdomsEnd)}`);
+  console.log(`  fins au score         ${pad(a.atScore, 6)} → ${b.atScore} / ${dirs.length && 20}`);
+  console.log(`  types de victoire     ${JSON.stringify(a.victories)} → ${JSON.stringify(b.victories)}`);
 }

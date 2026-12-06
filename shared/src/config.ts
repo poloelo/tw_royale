@@ -42,6 +42,10 @@ export interface BotProfile {
   rebelliousness: number;
   /** Prise de risque : attaque même avec (1 − risk) × la force jugée nécessaire. */
   risk: number;
+  /** Propension (par minute) à prêter allégeance à un voisin bien plus fort. */
+  fealty: number;
+  /** Allume des incendies sous le vent des ennemis. */
+  arsonist: boolean;
 }
 
 export const CONFIG = {
@@ -128,6 +132,7 @@ export const CONFIG = {
     defense: 1.2,
   },
 
+  /** Tours : dégâts fixes par seconde (mortelles pour les petites armées, pas pour les grosses). */
   tower: {
     range: 230,
     dps: 2.2,
@@ -217,8 +222,9 @@ export const CONFIG = {
     productionBoost: 1.0,
   },
 
-  /** Couronne : tenir seul le centre de la carte assez longtemps donne la victoire. */
+  /** Couronne : tenir le centre assez longtemps donne la victoire. Désactivée (elle poussait tout le monde au centre). */
   crown: {
+    enabled: false,
     from: 15,
     radius: 320,
     /** Secondes de tenue ininterrompue (le compteur se fige pendant une contestation sans vainqueur net,
@@ -230,9 +236,70 @@ export const CONFIG = {
     dominance: 1.5,
   },
 
+  /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie. */
+  domination: {
+    share: 0.6,
+  },
+
+  /** Diplomatie : allégeance volontaire. */
+  fealty: {
+    /** Durée de validité d'une proposition d'allégeance (s). */
+    offerSeconds: 60,
+    /** Délai minimal entre deux alertes « votre vassal est attaqué » pour un même vassal (s). */
+    alertSeconds: 20,
+  },
+
+  /** Mercenaires : très chers, après une certaine minute, avec temps de recharge. */
+  mercs: {
+    fromMinute: 8,
+    costPerSoldier: 8,
+    minSoldiers: 30,
+    maxSoldiers: 250,
+    cooldown: 240,
+    /** Délai de rassemblement avant l'apparition sur le bord de la carte (s). */
+    muster: 15,
+    /** Durée de vie de la compagnie après son apparition (s). */
+    lifetime: 180,
+    /** Distance au bord de la carte du point d'apparition. */
+    edgeMargin: 60,
+  },
+
+  /** Feu : propagation déterministe sur une grille, dans le sens du vent. */
+  fire: {
+    /** Taille d'une case de feu (unités monde). */
+    cell: 40,
+    /** Une case brûle depuis N s avant d'enflammer ses voisines sous le vent. */
+    spreadSeconds: 4,
+    /** Durée de combustion d'une case (s). */
+    burnSeconds: 20,
+    /** Un incendie s'arrête de progresser au-delà de N cases ou de N secondes. */
+    maxCells: 140,
+    maxSeconds: 150,
+    /** Part minimale de forêt dans une case pour qu'elle brûle (sans champ ni bâtiment). */
+    forestShare: 0.5,
+    /** Repousse de la forêt brûlée ou abattue (s). */
+    regrowSeconds: 300,
+    /** Dégâts aux bâtiments par seconde ; les châteaux et garnisons ne descendent pas sous cette part de leurs PV. */
+    buildingDps: 4,
+    garrisonedHpFloor: 0.25,
+    /** Soldats perdus par seconde par une armée dans le feu. */
+    armyDps: 1,
+    /** Une armée au contact éteint une case en N s. */
+    extinguishSeconds: 3,
+    /** Rayon (en cases) abattu par l'action Coupe-feu. */
+    firebreakRadius: 1,
+    /** Étiquette « Incendiaire » visible par tous pendant N s. */
+    arsonSeconds: 120,
+  },
+
+  /** Vent : direction parmi 8, change à intervalles fixes, la prochaine direction est annoncée. */
+  wind: {
+    period: 150,
+  },
+
   /** Filet de sécurité : à cette minute, le royaume le plus puissant l'emporte au score. */
   score: {
-    at: 25,
+    at: 30,
     soldier: 1,
     gold: 0.2,
     castleByLevel: [100, 200, 350],
@@ -253,6 +320,10 @@ export const CONFIG = {
     visibilityPerSoldier: 0.8,
     visibilityMax: 160,
     siegeDamagePerSoldier: 1.0,
+    /** Une armée d'au moins N soldats qui marche sur un bâtiment ennemi est annoncée à tous… */
+    marchAnnounce: 100,
+    /** …au plus une fois toutes les N s par joueur. */
+    marchAnnounceEvery: 30,
     chaseRepath: 1,
   },
 
@@ -293,6 +364,24 @@ export const CONFIG = {
     joinLordMin: 10,
     /** À partir de la minute de la Couronne, les bots convoitent le centre avec au moins N soldats. */
     crownArmyMin: 60,
+    /** Regroupement : point de ralliement à N unités de la cible, côté attaquant. */
+    gatherDistance: 450,
+    gatherRadius: 220,
+    /** Attente maximale au ralliement avant de lancer quand même (si ≥ 70 % du besoin), puis abandon (s). */
+    gatherWait: 50,
+    gatherAbort: 120,
+    /** Allégeance : un bot libre propose son allégeance s'il est menacé par des armées ≥ N × toute sa force… */
+    fealtyThreat: 2.5,
+    /** …ou si un royaume voisin (château à moins de N unités) compte au moins `fealtyDwarf` fois plus de membres. */
+    fealtyNeighbor: 1100,
+    fealtyDwarf: 3,
+    fealtyFrom: 10,
+    /** Mercenaires : le bot garde une réserve d'or et frappe les cibles hors de portée ou trop solides. */
+    mercsReserve: 250,
+    /** Incendie (pillards) : cible ennemie sous le vent à moins de N unités, aucun allié sous le vent à moins de… */
+    arsonRange: 450,
+    arsonSafe: 650,
+    arsonCooldown: 120,
     /** Nombre de royaumes (les plus nombreux) qui convoitent le centre d'eux-mêmes. */
     crownContenders: 3,
     /** Membres minimum du royaume pour convoiter le centre de soi-même. */
@@ -301,12 +390,12 @@ export const CONFIG = {
     crownRushAfter: 30,
     crownRushRange: 1800,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.15 },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.05 },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.1, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.2 },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.0, attackShare: 0.95, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.3 },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 6, attackFrom: 6, attackRatio: 1.2, attackShare: 0.75, neutralsFrom: 5, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.1 },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.1, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.25 },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.15, fealty: 0.1, arsonist: false },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.05, fealty: 0.5, arsonist: false },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.1, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.2, fealty: 0.25, arsonist: true },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.0, attackShare: 0.95, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.3, fealty: 0.05, arsonist: false },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 6, attackFrom: 6, attackRatio: 1.2, attackShare: 0.75, neutralsFrom: 5, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.1, fealty: 0.5, arsonist: false },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.1, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.25, fealty: 0.3, arsonist: true },
     } as Record<Personality, BotProfile>,
   },
 };

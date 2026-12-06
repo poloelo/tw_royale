@@ -8,6 +8,7 @@ import { fieldNeighbors } from '../sim/buildings';
 import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Personality, type PlayerId } from '../types';
 import { T, typeAt, waterDistance, type Terrain } from '../world/terrain';
 import type { Bot } from './bot';
+import { WIND_DIRS } from '../sim/fire';
 
 interface Known {
   id: EntityId;
@@ -62,6 +63,8 @@ export class StrategicBot implements Bot {
     const castle = view.buildings.find((b) => b.id === view.me.castleId);
     if (!castle) return [];
     this.rebellion(cmds, dt);
+    this.diplomacy(cmds, castle, dt);
+    this.fireplay(cmds, castle);
     this.economy(cmds, castle);
     this.military(cmds, castle);
     this.trackArmies(castle);
@@ -338,8 +341,11 @@ export class StrategicBot implements Bot {
       .sort((a, b) => b.count - a.count)[0] ?? null;
 
     // armées désœuvrées : nouveau raid (pillard), fusion avec le rassemblement, ou retour à la garnison la plus proche
+    const keep = this.keepPoints();
     for (const a of myArmies) {
-      if (!a.holding || a.sieging !== null || a === rally) continue;
+      if (!a.holding || a.sieging !== null || a === rally || a.merc) continue;
+      // troupes au point de ralliement d'une campagne (la nôtre ou celle du seigneur) : elles attendent
+      if (keep.some((k) => Math.hypot(a.x - k.x, a.y - k.y) < CONFIG.bots.gatherRadius)) continue;
       const nearHome = garrisons.some((g) => Math.hypot(g.x - a.x, g.y - a.y) < g.r + a.r + 30);
       if (nearHome) continue;
       // on tient le centre (Couronne) : on reste
@@ -364,7 +370,7 @@ export class StrategicBot implements Bot {
     if (threat > castleDef * B.threatShare) {
       const danger = threat > castleDef * B.recallShare;
       for (const a of myArmies) {
-        if (a.sieging !== null || a.count <= 5) continue;
+        if (a.sieging !== null || a.count <= 5 || a.merc) continue;
         const d = Math.hypot(a.x - castle.x, a.y - castle.y);
         const back = a === rally ? d < 900 : !a.holding && danger && d < B.recallDistance;
         if (!back) continue;
@@ -412,7 +418,8 @@ export class StrategicBot implements Bot {
     if (castleN > 3) this.sources.push({ x: castle.x, y: castle.y, n: castleN, from: castle.id });
     const mid = this.terrain.size / 2;
     for (const a of myArmies) {
-      if (!a.holding || a.sieging !== null || a.count < B.minContingent) continue;
+      if (!a.holding || a.sieging !== null || a.count < B.minContingent || a.merc) continue;
+      if (keep.some((k) => Math.hypot(a.x - k.x, a.y - k.y) < B.gatherRadius)) continue;
       if (v.crown.active && Math.hypot(a.x - mid, a.y - mid) < CONFIG.crown.radius) continue;
       this.sources.push({ x: a.x, y: a.y, n: a.count, army: a.id });
     }
@@ -425,23 +432,30 @@ export class StrategicBot implements Bot {
     // coordination : un vassal rejoint la cible marquée par son seigneur
     if (this.joinLord(cmds, force)) return;
 
-    // attaque d'un château
+    // le seigneur vient en aide au vassal attaqué
+    this.helpVassal(cmds);
+
+    // campagne en cours : rassemblement près de la cible, puis assaut en un bloc
+    if (this.runCampaign(cmds)) { this.hireMercs(cmds); return; }
+
+    // attaque d'un château : on choisit une cible et on fixe un point de ralliement
     if (m < p.attackFrom) this.note('trop_tot');
     else if (force <= 5) this.note('pas_de_troupes');
     if (m >= p.attackFrom && force > 5) {
       const target = this.castleTarget(castle, force);
       if (target) {
         this.note('attaque');
-        const ref = { t: 'building' as const, id: target.id };
-        // seigneur : il marque sa cible pour que ses vassaux le rejoignent
-        if (!v.me.overlord && this.marked !== target.id && v.players.some((o) => o.alive && o.overlord === this.id)) {
-          cmds.push({ t: 'mark', id: target.id });
-          this.marked = target.id;
-        }
-        this.send(cmds, Math.min(force, Math.max(force * p.attackShare, this.lastNeed * 1.2)), target.x, target.y, ref);
+        const d = Math.hypot(castle.x - target.x, castle.y - target.y) || 1;
+        const off = Math.min(B.gatherDistance, d * 0.6);
+        const rx = Math.round(target.x + ((castle.x - target.x) / d) * off), ry = Math.round(target.y + ((castle.y - target.y) / d) * off);
+        this.campaign = { id: target.id, kind: target.kind, x: target.x, y: target.y, rx, ry, need: this.lastNeed, since: this.tickSec };
+        // levée du ban : le seigneur marque sa cible et le point de ralliement pour ses vassaux
+        if (!v.me.overlord && v.players.some((o) => o.alive && o.overlord === this.id)) cmds.push({ t: 'mark', id: target.id, rx, ry, go: false });
+        this.send(cmds, Math.min(force, this.lastNeed * 1.25), rx, ry);
         return;
       }
     }
+    this.hireMercs(cmds);
 
     available -= rallyCount; // raids et sites neutres partent du château
     // raids sur les champs isolés
@@ -480,8 +494,6 @@ export class StrategicBot implements Bot {
 
   }
 
-  /** Dernière cible marquée pour le royaume. */
-  private marked: EntityId | null = null;
 
   /** Sources de troupes pour une campagne (recalculées à chaque réflexion). */
   private sources: { x: number; y: number; n: number; from?: EntityId; army?: EntityId }[] = [];
@@ -514,20 +526,104 @@ export class StrategicBot implements Bot {
     this.sources = this.sources.filter((s) => s.n > 0);
   }
 
-  private joinLord(cmds: Command[], available: number): boolean {
+  /** Campagne en cours : cible, point de ralliement, force jugée nécessaire, début (s). */
+  private campaign: { id: EntityId; kind: BuildingKind; x: number; y: number; rx: number; ry: number; need: number; since: number } | null = null;
+
+  /** Marque valable du seigneur (cible toujours ennemie). */
+  private lordMark() {
     const v = this.view;
-    if (!v.me.overlord || available < CONFIG.bots.joinLordMin) return false;
+    if (!v.me.overlord) return null;
     const mark = v.players.find((o) => o.id === v.me.overlord)?.mark;
+    if (!mark) return null;
+    const owner = this.memory.get(mark.id)?.owner ?? v.buildings.find((b) => b.id === mark.id)?.owner;
+    if (!owner || this.friendly(owner) || owner === NEUTRAL) return null;
+    return mark;
+  }
+
+  /** Points où nos troupes doivent attendre (ralliement de notre campagne ou de celle du seigneur). */
+  private keepPoints(): { x: number; y: number }[] {
+    const out: { x: number; y: number }[] = [];
+    if (this.campaign) out.push({ x: this.campaign.rx, y: this.campaign.ry });
+    const m = this.lordMark();
+    if (m && !m.go) out.push({ x: m.rx, y: m.ry });
+    return out;
+  }
+
+  /** Nos armées (et celles du royaume) au point de ralliement, et nos renforts en route. */
+  private atRally(rx: number, ry: number) {
+    const R = CONFIG.bots.gatherRadius;
+    let mine = 0, allies = 0, enroute = 0;
+    const here: EntityId[] = [];
+    for (const a of this.view.armies) {
+      if (a.merc || a.sieging !== null) continue;
+      const d = Math.hypot(a.x - rx, a.y - ry);
+      if (a.owner === this.id) {
+        if (a.holding && d < R) { mine += a.count; here.push(a.id); }
+        else if (!a.holding) {
+          const end = a.path?.[a.path.length - 1];
+          if (end && Math.hypot(end.x - rx, end.y - ry) < R) enroute += a.count;
+        }
+      } else if (this.friendly(a.owner) && a.holding && d < R) allies += a.count;
+    }
+    return { mine, allies, enroute, here };
+  }
+
+  private runCampaign(cmds: Command[]): boolean {
+    const c = this.campaign;
+    if (!c) return false;
+    const B = CONFIG.bots, p = this.profile;
+    const k = this.memory.get(c.id);
+    if (!k || k.kind !== c.kind || this.friendly(k.owner) || k.owner === NEUTRAL) { this.campaign = null; this.note('campagne_annulee'); return false; }
+    const r = this.atRally(c.rx, c.ry);
+    const total = r.mine + r.allies;
+    // la force nécessaire est réévaluée (la cible a pu être vue entre-temps)
+    const need = Math.max(c.need * 0.8, this.estimate(k) * this.defenseOf(k) * p.attackRatio + 5);
+    const waited = this.tickSec - c.since;
+    if (r.mine > 0 && (total >= need * (1 - p.risk) || (waited > B.gatherWait && total >= need * 0.7))) {
+      const ref = { t: 'building' as const, id: c.id };
+      for (const id of r.here) cmds.push({ t: 'move', army: id, x: c.x, y: c.y, target: ref });
+      if (!this.view.me.overlord && this.view.players.some((o) => o.alive && o.overlord === this.id)) cmds.push({ t: 'mark', id: c.id, rx: c.rx, ry: c.ry, go: true });
+      this.campaign = null;
+      this.note('assaut');
+      return true;
+    }
+    if (waited > B.gatherAbort) { this.campaign = null; this.note('campagne_abandonnee'); return false; }
+    const have = r.mine + r.allies + r.enroute;
+    if (have < need * 1.25) this.send(cmds, need * 1.25 - have, c.rx, c.ry);
+    this.note('rassemblement');
+    return true;
+  }
+
+  /** Vassal : levée du ban, il rejoint le ralliement de son seigneur puis part à l'assaut avec lui. */
+  private joinLord(cmds: Command[], available: number): boolean {
+    const mark = this.lordMark();
     if (!mark) return false;
-    const k = this.memory.get(mark.id);
-    const owner = k?.owner ?? v.buildings.find((b) => b.id === mark.id)?.owner;
-    if (!owner || this.friendly(owner) || owner === NEUTRAL) return false;
-    if (this.committed({ id: mark.id, x: mark.x, y: mark.y, r: 30 }) > 0) return false;
-    available = this.forceNear(mark.x, mark.y);
+    const r = this.atRally(mark.rx, mark.ry);
+    if (mark.go) {
+      if (r.here.length === 0) return false;
+      for (const id of r.here) cmds.push({ t: 'move', army: id, x: mark.x, y: mark.y, target: { t: 'building', id: mark.id } });
+      this.note('ban_assaut');
+      return true;
+    }
+    if (r.mine + r.enroute > 0) return true; // déjà au ralliement ou en route
+    available = this.forceNear(mark.rx, mark.ry);
     if (available < CONFIG.bots.joinLordMin) return false;
     this.note('rejoint_seigneur');
-    this.send(cmds, available * this.profile.attackShare, mark.x, mark.y, { t: 'building', id: mark.id });
+    this.send(cmds, available * this.profile.attackShare, mark.rx, mark.ry);
     return true;
+  }
+
+  /** Le seigneur envoie des renforts au vassal dont le château est assiégé. */
+  private lastHelp = -1e9;
+  private helpVassal(cmds: Command[]) {
+    if (this.campaign || this.tickSec - this.lastHelp < 30) return;
+    const e = this.view.events.find((x) => x.e === 'vassalAttacked' && x.lord === this.id);
+    if (!e || e.e !== 'vassalAttacked') return;
+    const n = this.forceNear(e.x, e.y);
+    if (n < 30) return;
+    this.lastHelp = this.tickSec;
+    this.note('aide_vassal');
+    this.send(cmds, n * 0.6, e.x, e.y);
   }
 
   private crown(cmds: Command[], available: number): boolean {
@@ -559,6 +655,139 @@ export class StrategicBot implements Bot {
     const a = this.rng.next() * Math.PI * 2, r = this.rng.next() * c.radius * 0.5;
     this.send(cmds, available * (urgent ? 1 : this.profile.attackShare), Math.round(mid + Math.cos(a) * r), Math.round(mid + Math.sin(a) * r));
     return true;
+  }
+
+  // ------------------------------------------------------------ mercenaires
+
+  private hireMercs(cmds: Command[]) {
+    const v = this.view, c = CONFIG.mercs, B = CONFIG.bots;
+    if (v.mercsIn !== 0) return;
+    const afford = Math.min(c.maxSoldiers, Math.floor((v.me.gold - B.mercsReserve) / c.costPerSoldier));
+    if (afford < c.minSoldiers) return;
+    const castle = v.buildings.find((b) => b.id === v.me.castleId);
+    if (!castle) return;
+    // casser une défense trop solide : appoint à la campagne en cours
+    if (this.campaign) {
+      const k = this.memory.get(this.campaign.id);
+      const r = this.atRally(this.campaign.rx, this.campaign.ry);
+      const missing = this.campaign.need - r.mine - r.allies - r.enroute;
+      if (k && missing > c.minSoldiers && afford >= missing) {
+        this.note('mercenaires_appoint');
+        cmds.push({ t: 'mercs', target: k.id, gold: Math.min(afford, Math.ceil(missing)) * c.costPerSoldier });
+      }
+      return;
+    }
+    // frapper un royaume éloigné (hors de portée de nos troupes) qu'on peut emporter avec ce qu'on paie
+    let best: Known | null = null, bn = Infinity;
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'castle' || this.friendly(k.owner) || k.owner === NEUTRAL) continue;
+      const d = Math.hypot(k.x - castle.x, k.y - castle.y);
+      // la cible produit pendant le rassemblement et la marche depuis le bord de la carte
+      const edge = Math.min(k.x, k.y, this.terrain.size - k.x, this.terrain.size - k.y);
+      const eta = c.muster + edge / (CONFIG.speed.base * 0.7);
+      const need = (this.estimate(k) + CONFIG.castle.production[k.level] * eta) * this.defenseOf(k) * 1.3 + 10;
+      if (d <= this.reach() && need <= this.forceNear(k.x, k.y)) continue; // nos troupes suffisent
+      if (need > afford * 0.8 || need >= bn) continue;
+      best = k; bn = need;
+    }
+    if (!best) return;
+    this.note('mercenaires');
+    cmds.push({ t: 'mercs', target: best.id, gold: Math.min(afford, Math.ceil(bn * 1.2)) * c.costPerSoldier });
+  }
+
+  // ------------------------------------------------------------ diplomatie
+
+  private diplomacy(cmds: Command[], castle: BuildingView, dt: number) {
+    const v = this.view, B = CONFIG.bots;
+    // un seigneur accepte toujours une allégeance (tribut, soldats, territoire)
+    for (const o of v.players) if (o.alive && o.fealtyTo === this.id) { cmds.push({ t: 'acceptFealty', from: o.id }); this.note('allegeance_acceptee'); }
+    if (v.me.overlord || this.minute < B.fealtyFrom) return;
+    if (v.players.find((o) => o.id === this.id)?.fealtyTo) return;
+    const sizes = new Map<PlayerId, number>();
+    for (const o of v.players) if (o.alive) sizes.set(this.kingdom(o.id), (sizes.get(this.kingdom(o.id)) ?? 0) + 1);
+    const mine = sizes.get(this.id) ?? 1;
+    // 1) menacé par une armée bien plus forte que toute notre force : on se soumet à son seigneur
+    const def = (v.buildings.filter((b) => b.owner === this.id).reduce((s, b) => s + b.garrison, 0) + v.armies.filter((a) => a.owner === this.id).reduce((s, a) => s + a.count, 0)) * CONFIG.castle.defense[castle.level];
+    let worst: { owner: PlayerId; n: number } | null = null;
+    const byKingdom = new Map<PlayerId, number>();
+    for (const a of v.armies) {
+      if (this.friendly(a.owner) || Math.hypot(a.x - castle.x, a.y - castle.y) > 700) continue;
+      const k = this.kingdom(a.owner);
+      byKingdom.set(k, (byKingdom.get(k) ?? 0) + a.count);
+    }
+    for (const [k, n] of byKingdom) if (!worst || n > worst.n) worst = { owner: k, n };
+    if (worst && worst.n > def * B.fealtyThreat && (sizes.get(worst.owner) ?? 1) >= mine && this.rng.next() < this.profile.fealty * (dt / 60) * 4) {
+      cmds.push({ t: 'fealty', to: worst.owner });
+      this.note('allegeance_menace');
+      return;
+    }
+    // 2) un voisin bien plus nombreux : on prête allégeance (selon le tempérament)
+    let big: PlayerId | null = null, bs = 0;
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'castle' || this.friendly(k.owner) || k.owner === NEUTRAL) continue;
+      if (Math.hypot(k.x - castle.x, k.y - castle.y) > B.fealtyNeighbor) continue;
+      const kk = this.kingdom(k.owner), n = sizes.get(kk) ?? 1;
+      if (n >= mine * B.fealtyDwarf && n > bs) { big = kk; bs = n; }
+    }
+    if (big && this.rng.next() < this.profile.fealty * (dt / 60)) {
+      cmds.push({ t: 'fealty', to: big });
+      this.note('allegeance_voisin');
+    }
+  }
+
+  // ------------------------------------------------------------ feu
+
+  private lastArson = -1e9;
+  private lastPrep = -1e9;
+  private lastDouse = -1e9;
+
+  private fireplay(cmds: Command[], castle: BuildingView) {
+    const v = this.view, B = CONFIG.bots, fc = CONFIG.fire.cell, n = Math.ceil(this.terrain.size / fc);
+    const center = (k: number) => ({ x: ((k % n) + 0.5) * fc, y: (Math.floor(k / n) + 0.5) * fc });
+    // éteindre un feu qui menace nos bâtiments
+    if (this.tickSec - this.lastDouse > 15 && castle.garrison > 20) {
+      const mineB = v.buildings.filter((b) => b.owner === this.id && b.kind !== 'wall');
+      for (const k of v.fire.burning) {
+        const p = center(k);
+        if (!mineB.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 220)) continue;
+        cmds.push({ t: 'send', from: castle.id, count: 8, x: Math.round(p.x), y: Math.round(p.y) });
+        this.lastDouse = this.tickSec;
+        this.note('eteint_feu');
+        break;
+      }
+    }
+    if (!this.profile.arsonist || this.minute < 5 || this.tickSec - this.lastArson < B.arsonCooldown) return;
+    const [dx, dy] = WIND_DIRS[v.wind.dir];
+    const wl = Math.hypot(dx, dy), ux = dx / wl, uy = dy / wl;
+    const downwind = (fx: number, fy: number, x: number, y: number, range: number) => {
+      const rx = x - fx, ry = y - fy, along = rx * ux + ry * uy, across = Math.abs(rx * uy - ry * ux);
+      return along > 0 && along < range && across < along * 0.6 + 60;
+    };
+    const known = [...this.memory.values()].filter((k) => k.kind !== 'wall');
+    for (const a of v.armies) {
+      if (a.owner !== this.id || a.merc || a.sieging !== null || a.count < 4) continue;
+      if (typeAt(this.terrain, a.x, a.y) !== T.forest) continue;
+      const prey = known.some((k) => !this.friendly(k.owner) && k.owner !== NEUTRAL && downwind(a.x, a.y, k.x, k.y, B.arsonRange));
+      const risk = known.some((k) => this.friendly(k.owner) && downwind(a.x, a.y, k.x, k.y, B.arsonSafe));
+      if (!prey || risk) continue;
+      cmds.push({ t: 'ignite', army: a.id });
+      this.lastArson = this.tickSec;
+      this.note('incendie');
+      return;
+    }
+    // préparer un incendie : une petite troupe gagne une forêt au vent d'un ennemi
+    if (castle.garrison < 25 || this.tickSec - this.lastPrep < 45) return;
+    for (const k of known) {
+      if (this.friendly(k.owner) || k.owner === NEUTRAL || (k.kind !== 'field' && k.kind !== 'castle' && k.kind !== 'village')) continue;
+      if (Math.hypot(k.x - castle.x, k.y - castle.y) > 1400) continue;
+      const px = k.x - ux * 220, py = k.y - uy * 220;
+      if (typeAt(this.terrain, px, py) !== T.forest) continue;
+      if (known.some((o) => this.friendly(o.owner) && downwind(px, py, o.x, o.y, B.arsonSafe))) continue;
+      cmds.push({ t: 'send', from: castle.id, count: 6, x: Math.round(px), y: Math.round(py) });
+      this.lastPrep = this.tickSec;
+      this.note('prepare_incendie');
+      return;
+    }
   }
 
   private castleTarget(castle: BuildingView, available: number): Known | null {
