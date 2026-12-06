@@ -110,20 +110,20 @@ export const CONFIG = {
   castle: {
     upgradeCost: [200, 450],
     /** PV après la garnison : faibles, c'est la garnison qui défend (une garnison battue = château vite pris). */
-    hp: [150, 250, 380],
+    hp: [60, 100, 150],
     vision: [460, 540, 620],
     /** Soldats produits par seconde. */
     production: [0.5, 1.0, 1.6],
     garrisonCap: [120, 220, 320],
     /** Bonus défensif de la garnison : faible au niveau 1, fort après améliorations. */
-    defense: [1.1, 1.4, 1.7],
+    defense: [1.1, 1.25, 1.4],
   },
 
   village: {
     production: 0.25,
     garrisonCap: 60,
     captureHp: 0.5,
-    defense: 1.3,
+    defense: 1.2,
   },
 
   tower: {
@@ -136,22 +136,22 @@ export const CONFIG = {
     minLength: 40,
     thickness: 12,
     costPerUnit: 0.25,
-    hpPerUnit: 4,
+    hpPerUnit: 1.5,
     siegePathCost: 30,
     vision: 90,
   },
 
   buildings: {
-    castle: { cost: 0, radius: 44, hp: 150, vision: 460, buildRadius: 430 },
-    field: { cost: 50, radius: 30, hp: 160, vision: 150, buildRadius: 0 },
-    market: { cost: 120, radius: 26, hp: 260, vision: 180, buildRadius: 0 },
-    tower: { cost: 110, radius: 17, hp: 450, vision: 420, buildRadius: 230 },
+    castle: { cost: 0, radius: 44, hp: 60, vision: 460, buildRadius: 430 },
+    field: { cost: 50, radius: 30, hp: 40, vision: 150, buildRadius: 0 },
+    market: { cost: 120, radius: 26, hp: 80, vision: 180, buildRadius: 0 },
+    tower: { cost: 110, radius: 17, hp: 100, vision: 420, buildRadius: 230 },
     wall: { cost: 0, radius: 0, hp: 0, vision: 90, buildRadius: 0 },
-    village: { cost: 200, radius: 28, hp: 200, vision: 320, buildRadius: 270 },
-    camp: { cost: 0, radius: 24, hp: 200, vision: 150, buildRadius: 0 },
-    hamlet: { cost: 0, radius: 24, hp: 300, vision: 180, buildRadius: 0 },
-    mine: { cost: 0, radius: 34, hp: 300, vision: 260, buildRadius: 0 },
-    city: { cost: 0, radius: 42, hp: 400, vision: 320, buildRadius: 0 },
+    village: { cost: 200, radius: 28, hp: 80, vision: 320, buildRadius: 270 },
+    camp: { cost: 0, radius: 24, hp: 60, vision: 150, buildRadius: 0 },
+    hamlet: { cost: 0, radius: 24, hp: 80, vision: 180, buildRadius: 0 },
+    mine: { cost: 0, radius: 34, hp: 150, vision: 260, buildRadius: 0 },
+    city: { cost: 0, radius: 42, hp: 200, vision: 320, buildRadius: 0 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Sites neutres. */
@@ -191,17 +191,17 @@ export const CONFIG = {
     /** Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. */
     visibilityPerSoldier: 0.8,
     visibilityMax: 160,
-    siegeDamagePerSoldier: 0.5,
+    siegeDamagePerSoldier: 1.0,
     chaseRepath: 1,
   },
 
   /** Bonus défensifs (multiplicateurs de force, combinés puis plafonnés). */
   defense: {
-    nearTower: 1.25,
-    behindWall: 1.25,
+    nearTower: 1.15,
+    behindWall: 1.15,
     wallProximity: 45,
     mountain: 1.3,
-    cap: 2.2,
+    cap: 1.6,
   },
 
   bots: {
