@@ -81,8 +81,13 @@ function putOut(world: World, k: number) {
 export function ignite(world: World, pid: PlayerId, armyId: EntityId): string | null {
   const a = world.armies.get(armyId);
   if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
+  const p0 = world.players.get(pid)!;
+  if (world.tick < p0.fireReady) return `Pas encore : prochain incendie possible dans ${Math.ceil((p0.fireReady - world.tick) / CONFIG.tickRate)} s`;
+  if (p0.gold < CONFIG.fire.cost) return `Allumer un incendie coûte ${CONFIG.fire.cost} or`;
   const k = cellOf(world, a.x, a.y);
   if (!burnable(world, k, buildingCells(world))) return 'Rien à brûler ici (forêt, champ ou bâtiment)';
+  p0.gold -= CONFIG.fire.cost;
+  p0.fireReady = world.tick + CONFIG.fire.cooldown * CONFIG.tickRate;
   const f = world.fire, id = f.nextFire++;
   f.fires.set(id, { owner: pid, cells: 0, start: world.tick });
   lightCell(world, k, id);

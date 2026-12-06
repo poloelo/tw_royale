@@ -10,14 +10,20 @@ export class Minimap {
   private fogSprite: Sprite;
   private scale: number;
 
-  constructor(terrain: Texture, fog: Texture, private cam: Camera, readonly size = 190) {
+  constructor(terrain: Texture, fog: Texture, private cam: Camera, politics: Texture, readonly size = 190) {
     this.scale = size / CONFIG.world.size;
     const bg = new Graphics().rect(-3, -3, size + 6, size + 6).fill(0x0d1020).stroke({ width: 1, color: 0x3a4270 });
     const t = new Sprite(terrain);
     t.width = t.height = size;
     this.fogSprite = new Sprite(fog);
     this.fogSprite.width = this.fogSprite.height = size;
-    this.root.addChild(bg, t, this.fogSprite, this.dots, this.frame);
+    // carte politique aux couleurs des royaumes, plus soutenue que sur la carte principale
+    const pol = new Sprite(politics);
+    pol.width = pol.height = size * (Math.ceil(CONFIG.world.size / CONFIG.politics.cell) * CONFIG.politics.cell) / CONFIG.world.size;
+    pol.alpha = 1;
+    const polBoost = new Sprite(politics);
+    polBoost.width = polBoost.height = pol.width;
+    this.root.addChild(bg, t, this.fogSprite, pol, polBoost, this.dots, this.frame);
     this.root.eventMode = 'static';
     this.root.cursor = 'pointer';
     let dragging = false;

@@ -19,7 +19,8 @@ import { showGameOver } from './ui/gameover';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
-import { PlayersPanel } from './ui/players';
+import { PlayersPanel, kingdomRanking } from './ui/players';
+import { KingdomPanel } from './ui/kingdom';
 import { createUiState } from './ui/state';
 import { Toasts } from './ui/toasts';
 import { Tooltip } from './ui/tooltip';
@@ -36,6 +37,8 @@ export class GameClient {
   private hud: Hud;
   private panel: SelectionPanel;
   private players: PlayersPanel;
+  private kingdom = new KingdomPanel();
+  private lastPolitics = 0;
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
   private debugLabels: boolean;
@@ -63,7 +66,7 @@ export class GameClient {
     worldLayer.addChild(this.renderer.world);
     const mini = Texture.from(renderTerrain(terrain));
     mini.source.scaleMode = 'linear';
-    this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam);
+    this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam, this.renderer.politics.texture);
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
@@ -122,6 +125,12 @@ export class GameClient {
     this.hud.update(view, this.ui);
     this.panel.update(view);
     this.players.update(view);
+    this.kingdom.update(view);
+    const now = performance.now();
+    if (now - this.lastPolitics > CONFIG.politics.refresh * 1000) {
+      this.lastPolitics = now;
+      this.renderer.politics.update(view.phase === 'placement' ? [] : this.knownBuildings(view), view.players, (p) => this.colorOf(p));
+    }
     if (!this.overShown && (!view.me.alive || view.phase === 'over')) {
       this.overShown = true;
       showGameOver(view, () => {});
@@ -313,8 +322,37 @@ export class GameClient {
     }
     const pick = this.pick(view, armies, w);
     if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me));
-    if (pick?.t === 'building') return this.tooltip.show(s.x, s.y, this.tooltip.building(pick.b, pick.ghost, this.me));
-    this.tooltip.show(s.x, s.y, this.tooltip.terrainAt(w.x, w.y, false));
+    if (pick?.t === 'building') {
+      const b = pick.b;
+      const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
+      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me) + card);
+    }
+    const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
+    this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
+  }
+
+  /** Fiche d'un joueur et de son royaume : seigneur, vassaux, alliés, puissance estimée, château, étiquettes. */
+  private kingdomCard(view: WorldView, pid: PlayerId, castleLevel: number | null): string {
+    const byId = new Map(view.players.map((p) => [p.id, p]));
+    const p = byId.get(pid);
+    if (!p) return '';
+    const lordId = p.overlord ?? p.id;
+    const ranking = kingdomRanking(view);
+    const idx = ranking.findIndex((r) => r.lord.id === lordId);
+    const row = ranking[idx];
+    const lord = byId.get(lordId)!;
+    const vassals = row ? row.members.filter((m) => m.id !== lordId) : [];
+    const allies = [...new Set(row ? row.members.flatMap((m) => m.allies) : p.allies)].filter((a) => byId.get(a)?.alive && !row?.members.some((m) => m.id === a));
+    const tags = (q: typeof p) => [q.traitor ? '<span class="traitor">Traître</span>' : '', q.arsonist ? '<span class="arson">🔥 Incendiaire</span>' : ''].filter(Boolean).join(' ');
+    const name = (id: string) => `<span style="color:#${this.colorOf(id).toString(16).padStart(6, '0')}">■</span> ${this.nameOf(id)}`;
+    let html = `<div class="tip-k"><b>Royaume de ${lord.name}</b>${idx >= 0 ? ` <span class="muted">· ${idx + 1}e / ${ranking.length}</span>` : ''}`;
+    if (pid !== lordId) html += `<br>${name(pid)} — vassal ${tags(p)}`;
+    html += `<br>Seigneur : ${name(lordId)} ${tags(lord)}`;
+    if (vassals.length) html += `<br>Vassaux (${vassals.length}) : ${vassals.slice(0, 6).map((v) => this.nameOf(v.id) + (v.traitor ? ' (traître)' : '')).join(', ')}${vassals.length > 6 ? '…' : ''}`;
+    if (allies.length) html += `<br>Alliés : ${allies.map((a) => this.nameOf(a)).join(', ')}`;
+    if (row) html += `<br>Puissance estimée : <b>≈ ${row.power}</b> (${row.members.length} membre${row.members.length > 1 ? 's' : ''})`;
+    if (castleLevel !== null) html += `<br>Château niveau ${castleLevel + 1}`;
+    return html + '</div>';
   }
 
   // ---- interactions ------------------------------------------------------

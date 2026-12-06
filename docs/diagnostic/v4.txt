@@ -1,0 +1,143 @@
+
+######## /home/user/tw_royale/logs/diag/v3 — 20 parties ########
+
+— Par tranche de 2 minutes (moyennes sur les parties encore en cours) —
+min    joueurs royaumes | attaques réussies chutes vassal. rébell. élimin. | armée moy/max | soldats/joueur | défense eff. niv1  niv2  niv3 | revenu brut  entretenable
+ 0- 2    49.0     49.0 |      0.0      0.0    0.0     0.0     0.0     0.0 |    17 /   27 |             71 |                68   116     — |         4.1           408
+ 2- 4    47.9     42.0 |     32.2      8.3    8.2     7.0     0.0     1.1 |    21 /   95 |             79 |                65    51    45 |         5.7           567
+ 4- 6    45.6     38.1 |     39.0      7.2    6.2     3.9     0.1     2.3 |    16 /  163 |             89 |                37    46    58 |         6.9           693
+ 6- 8    41.9     35.1 |     30.1      7.8    7.1     3.4     0.4     3.8 |    12 /   90 |             97 |                38    49    66 |         8.4           836
+ 8-10    38.6     31.1 |     22.9      7.4    6.7     3.5     0.1     3.2 |    13 /  137 |            129 |                41    53    73 |         9.6           957
+10-12    36.1     24.4 |     19.1      4.6    4.3     1.8     0.1     2.5 |    16 /  165 |            177 |                44    59    93 |        10.8          1082
+12-14    33.7     18.3 |     28.8      5.6    4.6     2.3     0.0     2.2 |    23 /  316 |            276 |                54    73   134 |        11.5          1147
+14-16    31.4     14.4 |     34.2      7.2    5.2     3.0     0.2     2.2 |    31 /  620 |            447 |                56    95   221 |        12.2          1225
+16-18    28.7     12.0 |     36.7      6.7    5.3     3.0     0.2     2.3 |    58 /  865 |            732 |                79    97   316 |        12.7          1273
+18-20    26.2      9.4 |     27.4      3.6    3.2     1.8     0.0     1.4 |    64 / 1472 |           1144 |               104   103   662 |        13.6          1355
+20-22    25.5     10.5 |     50.0      4.0    3.5     1.5     0.0     2.0 |    48 / 1396 |           1057 |                61   243  1047 |        12.5          1253
+22-24    23.0      7.5 |     15.5      4.0    4.0     1.5     0.0     2.5 |    73 / 1759 |           1522 |                60   181  1386 |        13.4          1345
+24-26    19.0      3.0 |      7.0      6.0    4.0     1.0     0.0     3.0 |    98 / 2170 |           2039 |               112   246  1531 |        14.6          1462
+26-28    19.0      2.0 |      5.0      1.0    1.0     1.0     0.0     0.0 |    84 / 1979 |           2276 |                72   128  2118 |        13.9          1387
+28-30    19.0      2.0 |      1.0      1.0    1.0     1.0     0.0     0.0 |    84 / 3106 |           2507 |               138   189  2460 |        13.3          1327
+
+— Attaques de châteaux : 4614 envois (230.7 par partie), dont 2529 nouvelles attaques (hors relances < 1 min sur la même cible) —
+  battue_au_siege          2717  59 %
+  succes                   1056  23 %
+  interceptee_devant_la_cible    560  12 %
+  detruite_en_route         104  2 %
+  pris_par_un_autre          98  2 %
+  en_cours                   47  1 %
+  cible_devenue_alliee       29  1 %
+  rappel_maison               3  0 %
+  arrivées au siège : 1539 ; rapport effectif / (garnison × bonus) à l'arrivée : réussies 6.5, battues 1.6
+  armées détruites avant le siège : distance moyenne au départ 459, à la mort 305
+  rappels : après 8 s de marche en moyenne
+  effectif moyen au départ : 50 ; au départ des attaques réussies : 87
+  par niveau de la cible : niv1 1709 lancées / 564 réussies ; niv2 1286 lancées / 301 réussies ; niv3 1619 lancées / 191 réussies
+
+— Temps pour traverser une demi-carte (2400 unités, chemins réels) —
+  10 soldats : 43 s | 25 soldats : 53 s | 50 soldats : 64 s | 100 soldats : 89 s | 200 soldats : 116 s | 400 soldats : 142 s
+
+— Par personnalité —
+  rusher        sans attaque : 26 % des tranches (à partir de 2 min) ; 2493 attaques, 437 réussies ; rappels défensifs d'armées en marche : 780
+                décisions : force_insuffisante 28 %, rassemblement 20 %, trop_tot 16 %, menace 11 %, hesitation 10 %, deja_engage 3 %, attaque 3 %, pas_de_troupes 3 %, assaut 2 %, rejoint_seigneur 1 %, trop_loin 1 %, eteint_feu 1 %, ban_assaut 0 %, allegeance_acceptee 0 %, campagne_abandonnee 0 %, campagne_annulee 0 %, mercenaires 0 %, aide_vassal 0 %, mercenaires_appoint 0 %, allegeance_voisin 0 %
+                quand la force manque : besoin / disponible médian 6.0
+  pillard       sans attaque : 70 % des tranches (à partir de 2 min) ; 669 attaques, 189 réussies ; rappels défensifs d'armées en marche : 711
+                décisions : rassemblement 30 %, trop_tot 22 %, hesitation 10 %, force_insuffisante 8 %, menace 7 %, pas_de_troupes 6 %, attaque 6 %, assaut 5 %, eteint_feu 1 %, prepare_incendie 1 %, incendie 1 %, rejoint_seigneur 0 %, campagne_annulee 0 %, deja_engage 0 %, ban_assaut 0 %, campagne_abandonnee 0 %, mercenaires 0 %, trop_loin 0 %, allegeance_voisin 0 %, allegeance_acceptee 0 %, mercenaires_appoint 0 %, allegeance_menace 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 10.0
+  opportuniste  sans attaque : 72 % des tranches (à partir de 2 min) ; 595 attaques, 188 réussies ; rappels défensifs d'armées en marche : 589
+                décisions : rassemblement 36 %, trop_tot 16 %, hesitation 10 %, opportuniste_difficile 7 %, menace 6 %, attaque 6 %, pas_de_troupes 6 %, assaut 5 %, force_insuffisante 3 %, prepare_incendie 1 %, eteint_feu 1 %, incendie 1 %, rejoint_seigneur 0 %, campagne_abandonnee 0 %, campagne_annulee 0 %, deja_engage 0 %, ban_assaut 0 %, mercenaires 0 %, allegeance_acceptee 0 %, allegeance_voisin 0 %, trop_loin 0 %, mercenaires_appoint 0 %, aide_vassal 0 %, allegeance_menace 0 %
+                quand la force manque : besoin / disponible médian 8.5
+  tortue        sans attaque : 78 % des tranches (à partir de 2 min) ; 489 attaques, 151 réussies ; rappels défensifs d'armées en marche : 407
+                décisions : trop_tot 37 %, rassemblement 31 %, hesitation 10 %, force_insuffisante 5 %, attaque 4 %, menace 4 %, assaut 4 %, pas_de_troupes 2 %, eteint_feu 1 %, rejoint_seigneur 1 %, campagne_annulee 0 %, trop_loin 0 %, campagne_abandonnee 0 %, ban_assaut 0 %, mercenaires 0 %, deja_engage 0 %, allegeance_acceptee 0 %, allegeance_voisin 0 %, mercenaires_appoint 0 %, allegeance_menace 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 10.1
+  seigneur      sans attaque : 91 % des tranches (à partir de 2 min) ; 171 attaques, 49 réussies ; rappels défensifs d'armées en marche : 707
+                décisions : rassemblement 35 %, trop_tot 21 %, hesitation 10 %, menace 9 %, force_insuffisante 7 %, attaque 6 %, assaut 5 %, pas_de_troupes 4 %, eteint_feu 1 %, rejoint_seigneur 0 %, campagne_abandonnee 0 %, campagne_annulee 0 %, ban_assaut 0 %, deja_engage 0 %, allegeance_voisin 0 %, mercenaires 0 %, trop_loin 0 %, mercenaires_appoint 0 %, allegeance_acceptee 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 10.0
+  avide         sans attaque : 89 % des tranches (à partir de 2 min) ; 197 attaques, 42 réussies ; rappels défensifs d'armées en marche : 330
+                décisions : trop_tot 35 %, rassemblement 26 %, hesitation 10 %, force_insuffisante 9 %, menace 6 %, pas_de_troupes 5 %, attaque 3 %, assaut 3 %, eteint_feu 1 %, rejoint_seigneur 1 %, campagne_annulee 0 %, campagne_abandonnee 0 %, ban_assaut 0 %, allegeance_voisin 0 %, mercenaires 0 %, deja_engage 0 %, trop_loin 0 %, allegeance_menace 0 %, mercenaires_appoint 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 9.7
+
+— Conquête et diplomatie (moyennes par partie ; une partie finie compte pour la suite avec son dernier état) —
+  royaumes restants : min 10 → 31.1 | min 15 → 15.7 | min 20 → 10.2  (parties encore en cours : min 15 17, min 20 5)
+  allégeances volontaires : 14.8 (propositions 14.9) ; alertes « vassal attaqué » : 78.0
+  chutes en cascade : 2.5 seigneurs tombés avec leurs vassaux, 4.6 vassaux transférés
+  grandes armées annoncées : 48.5
+  mercenaires : 28.4 achats (91 soldats en moyenne) ; assauts de château : 476, réussis 115 (24 %)
+  incendies : 38.1 allumés ; 974 cases brûlées, 22.1 bâtiments détruits, 2167 PV de dégâts, 375 soldats tués
+  pertes avant le siège (tours, interceptions) : médiane 0 % ; armées < 30 % de pertes : 95 % (≥ 80 soldats : 95 %)
+
+— Fin de partie — terminées : 100 % ; durée moyenne 17.9 min ; 1er château tombé à 2.5 min ; royaumes à la fin 9.0
+  types de victoire : {"domination":19,"score":1} ; gagnants : tortue 3.0, opportuniste 6.0, rusher 9.0, pillard 1.0, seigneur 1.0
+
+######## /home/user/tw_royale/logs/diag/v9 — 20 parties ########
+
+— Par tranche de 2 minutes (moyennes sur les parties encore en cours) —
+min    joueurs royaumes | attaques réussies chutes vassal. rébell. élimin. | armée moy/max | soldats/joueur | défense eff. niv1  niv2  niv3 | revenu brut  entretenable
+ 0- 2    49.0     49.0 |      0.0      0.0    0.0     0.0     0.0     0.0 |    13 /   26 |             67 |                76   130     — |         4.4           436
+ 2- 4    48.5     46.0 |     16.5      3.5    3.5     3.0     0.0     0.5 |    23 /  105 |             82 |                63    71    99 |         6.2           620
+ 4- 6    47.3     43.0 |     21.4      4.3    4.2     3.0     0.0     1.3 |    21 /  189 |             93 |                39    48    74 |         7.5           749
+ 6- 8    44.9     40.5 |     17.4      5.2    5.0     2.6     0.1     2.4 |    11 /   90 |             94 |                35    44    66 |         8.7           868
+ 8-10    43.6     38.8 |      8.4      2.2    2.1     0.9     0.1     1.3 |    13 /  157 |            122 |                35    47    69 |         9.7           967
+10-12    41.1     29.3 |     15.6      4.7    4.2     1.8     0.0     2.5 |    18 /  242 |            176 |                39    52    87 |        10.6          1060
+12-14    39.2     23.1 |     22.7      5.7    4.2     2.4     0.1     1.8 |    26 /  351 |            266 |                40    62   115 |        11.1          1112
+14-16    36.4     17.3 |     32.3      8.4    6.2     3.6     0.2     2.6 |    38 /  700 |            453 |                62    90   200 |        11.9          1194
+16-18    33.5     14.0 |     38.3     11.0    7.3     4.3     0.0     3.0 |    53 / 1121 |            719 |                42   120   386 |        12.6          1261
+18-20    30.5      9.3 |     39.8      8.5    7.0     4.8     0.0     2.3 |    75 / 2155 |           1137 |                44   115   654 |        13.5          1353
+20-22    29.0      7.3 |     38.3     10.7    6.0     3.3     0.3     2.7 |    89 / 4822 |           1623 |                82   160   967 |        14.2          1419
+
+— Attaques de châteaux : 3390 envois (169.5 par partie), dont 1773 nouvelles attaques (hors relances < 1 min sur la même cible) —
+  battue_au_siege          1828  54 %
+  succes                    857  25 %
+  interceptee_devant_la_cible    491  14 %
+  pris_par_un_autre         103  3 %
+  detruite_en_route          39  1 %
+  cible_devenue_alliee       38  1 %
+  en_cours                   34  1 %
+  arrivées au siège : 1103 ; rapport effectif / (garnison × bonus) à l'arrivée : réussies 6.2, battues 1.6
+  armées détruites avant le siège : distance moyenne au départ 440, à la mort 253
+  rappels : après — s de marche en moyenne
+  effectif moyen au départ : 66 ; au départ des attaques réussies : 117
+  par niveau de la cible : niv1 1158 lancées / 386 réussies ; niv2 845 lancées / 226 réussies ; niv3 1387 lancées / 245 réussies
+
+— Temps pour traverser une demi-carte (2400 unités, chemins réels) —
+  10 soldats : 43 s | 25 soldats : 53 s | 50 soldats : 64 s | 100 soldats : 89 s | 200 soldats : 116 s | 400 soldats : 142 s
+
+— Par personnalité —
+  rusher        sans attaque : 49 % des tranches (à partir de 2 min) ; 1431 attaques, 342 réussies ; rappels défensifs d'armées en marche : 896
+                décisions : force_insuffisante 44 %, rassemblement 14 %, trop_tot 13 %, menace 11 %, hesitation 10 %, pas_de_troupes 3 %, attaque 1 %, deja_engage 1 %, assaut 1 %, trop_loin 0 %, allegeance_acceptee 0 %, rejoint_seigneur 0 %, eteint_feu 0 %, campagne_annulee 0 %, campagne_abandonnee 0 %, aide_vassal 0 %, mercenaires 0 %, ban_assaut 0 %, allegeance_voisin 0 %, allegeance_menace 0 %, mercenaires_appoint 0 %
+                quand la force manque : besoin / disponible médian 6.6
+  pillard       sans attaque : 85 % des tranches (à partir de 2 min) ; 396 attaques, 96 réussies ; rappels défensifs d'armées en marche : 1152
+                décisions : rassemblement 31 %, trop_tot 21 %, menace 11 %, hesitation 10 %, force_insuffisante 9 %, attaque 6 %, assaut 5 %, pas_de_troupes 4 %, rejoint_seigneur 1 %, prepare_incendie 1 %, campagne_abandonnee 0 %, eteint_feu 0 %, campagne_annulee 0 %, ban_assaut 0 %, deja_engage 0 %, incendie 0 %, allegeance_voisin 0 %, mercenaires 0 %, trop_loin 0 %, mercenaires_appoint 0 %, allegeance_acceptee 0 %, allegeance_menace 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 12.0
+  opportuniste  sans attaque : 85 % des tranches (à partir de 2 min) ; 475 attaques, 114 réussies ; rappels défensifs d'armées en marche : 1230
+                décisions : rassemblement 35 %, trop_tot 15 %, menace 11 %, hesitation 10 %, opportuniste_difficile 8 %, attaque 6 %, assaut 5 %, pas_de_troupes 3 %, force_insuffisante 2 %, rejoint_seigneur 1 %, prepare_incendie 1 %, campagne_abandonnee 0 %, campagne_annulee 0 %, eteint_feu 0 %, ban_assaut 0 %, deja_engage 0 %, allegeance_voisin 0 %, allegeance_acceptee 0 %, incendie 0 %, mercenaires_appoint 0 %, mercenaires 0 %, aide_vassal 0 %, allegeance_menace 0 %
+                quand la force manque : besoin / disponible médian 10.4
+  tortue        sans attaque : 83 % des tranches (à partir de 2 min) ; 504 attaques, 171 réussies ; rappels défensifs d'armées en marche : 608
+                décisions : rassemblement 35 %, trop_tot 35 %, hesitation 11 %, attaque 4 %, force_insuffisante 4 %, menace 4 %, assaut 4 %, pas_de_troupes 1 %, rejoint_seigneur 1 %, campagne_annulee 0 %, campagne_abandonnee 0 %, trop_loin 0 %, ban_assaut 0 %, eteint_feu 0 %, allegeance_voisin 0 %, deja_engage 0 %, allegeance_acceptee 0 %, mercenaires 0 %, mercenaires_appoint 0 %, aide_vassal 0 %, allegeance_menace 0 %
+                quand la force manque : besoin / disponible médian 10.7
+  seigneur      sans attaque : 88 % des tranches (à partir de 2 min) ; 355 attaques, 60 réussies ; rappels défensifs d'armées en marche : 1468
+                décisions : rassemblement 31 %, trop_tot 20 %, menace 15 %, hesitation 10 %, attaque 7 %, assaut 6 %, force_insuffisante 6 %, pas_de_troupes 3 %, rejoint_seigneur 1 %, campagne_abandonnee 0 %, campagne_annulee 0 %, eteint_feu 0 %, ban_assaut 0 %, allegeance_voisin 0 %, allegeance_acceptee 0 %, mercenaires_appoint 0 %, deja_engage 0 %, allegeance_menace 0 %, trop_loin 0 %, mercenaires 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 10.6
+  avide         sans attaque : 90 % des tranches (à partir de 2 min) ; 229 attaques, 74 réussies ; rappels défensifs d'armées en marche : 707
+                décisions : rassemblement 31 %, trop_tot 28 %, menace 11 %, hesitation 10 %, force_insuffisante 8 %, attaque 4 %, assaut 3 %, pas_de_troupes 3 %, rejoint_seigneur 1 %, campagne_abandonnee 0 %, campagne_annulee 0 %, eteint_feu 0 %, ban_assaut 0 %, trop_loin 0 %, allegeance_voisin 0 %, deja_engage 0 %, allegeance_acceptee 0 %, allegeance_menace 0 %, mercenaires 0 %, mercenaires_appoint 0 %, aide_vassal 0 %
+                quand la force manque : besoin / disponible médian 11.7
+
+— Conquête et diplomatie (moyennes par partie ; une partie finie compte pour la suite avec son dernier état) —
+  royaumes restants : min 10 → 38.8 | min 15 → 19.1 | min 20 → 10.5  (parties encore en cours : min 15 16, min 20 4)
+  allégeances volontaires : 21.0 (propositions 21.1) ; alertes « vassal attaqué » : 66.7
+  chutes en cascade : 0.8 seigneurs tombés avec leurs vassaux, 1.9 vassaux transférés
+  grandes armées annoncées : 59.9
+  mercenaires : 9.8 achats (133 soldats en moyenne) ; assauts de château : 126, réussis 78 (62 %)
+  incendies : 5.0 allumés ; 259 cases brûlées, 12.0 bâtiments détruits, 975 PV de dégâts, 99 soldats tués
+  pertes avant le siège (tours, interceptions) : médiane 7 % ; armées < 30 % de pertes : 92 % (≥ 80 soldats : 92 %)
+
+— Fin de partie — terminées : 100 % ; durée moyenne 17.6 min ; 1er château tombé à 2.6 min ; royaumes à la fin 9.8
+  types de victoire : {"domination":20} ; gagnants : rusher 11.0, tortue 3.0, opportuniste 4.0, avide 1.0, seigneur 1.0
+
+######## Comparaison avant / après ########
+  parties terminées      100 % → 100 %
+  durée moyenne           17.9 → 17.6 min
+  1er château tombé        2.5 → 2.6 min
+  royaumes à la fin        9.0 → 9.8
+  fins au score              1 → 0 / 20
+  types de victoire     {"domination":19,"score":1} → {"domination":20}

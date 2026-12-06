@@ -1,6 +1,7 @@
 // Mécaniques qui garantissent une fin de partie : engins de siège, pression de fin de partie,
 // Couronne (tenir le centre) et victoire au score.
 import { CONFIG } from '../config';
+import { NEUTRAL } from '../types';
 import type { VictoryKind } from '../messages';
 import type { PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
@@ -27,7 +28,13 @@ export function assaultK(world: World, a: Army): number {
 export function garrisonMult(world: World, b: Building, attacker?: Army): number {
   const m = defenseMult(world, b.owner, b.x, b.y, garrisonDefense(b));
   const keep = (1 - CONFIG.endgame.defenseLoss * endgameK(world)) * (1 - (attacker ? assaultK(world, attacker) : 0));
-  return 1 + (m - 1) * keep;
+  return (1 + (m - 1) * keep) * earlyCastleBonus(world, b);
+}
+
+/** Anti-rush : le château de niveau 1 se défend mieux en tout début de partie. */
+export function earlyCastleBonus(world: World, b: Building): number {
+  const c = CONFIG.castle;
+  return b.kind === 'castle' && b.owner !== NEUTRAL && b.level === 0 && playSeconds(world) < c.earlyUntil * 60 ? c.earlyBonus : 1;
 }
 
 /** Multiplicateur des dégâts infligés aux PV d'un bâtiment assiégé. */

@@ -1,5 +1,5 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
@@ -10,6 +10,7 @@ import { Fog } from './fog';
 import { Labels } from './labels';
 import { darken, drawArmy, drawBuilding, hpBar, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
+import { PoliticalMap } from './politics';
 
 export interface Scene {
   view: WorldView;
@@ -41,14 +42,24 @@ export class WorldRenderer {
   private ashG = new Graphics();
   private flamesG = new Graphics();
   private smokeG = new Graphics();
+  /** Au-dessus du brouillard : flèches des grandes marches, lignes diplomatiques (Tab). */
+  private overG = new Graphics();
+  readonly politics = new PoliticalMap();
+  private politicsSprite: Sprite;
+  /** Noms des royaumes (écran, sous les étiquettes). */
+  private names = new Container();
+  private namePool: Text[] = [];
   private fxTexts = new Container();
 
   constructor(terrain: Terrain, private cam: Camera) {
     this.terrain = new TerrainMesh(terrain);
     // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
-    this.world.addChild(this.terrain.mesh, this.ashG, this.zone, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.previewG);
+    this.politicsSprite = new Sprite(this.politics.texture);
+    this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.politics.cell;
+    this.world.addChild(this.terrain.mesh, this.politicsSprite, this.ashG, this.zone, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
+    this.labels.root.addChildAt(this.names, 0);
   }
 
   render(s: Scene, ui: UiState, now: number) {
@@ -57,6 +68,8 @@ export class WorldRenderer {
     this.terrain.update(now / 1000);
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
+    // carte politique : nette de loin, discrète de près (le détail prime)
+    this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -82,13 +95,15 @@ export class WorldRenderer {
     const ag = this.armiesG;
     ag.clear();
     for (const a of s.armies) {
-      drawArmy(ag, a, s.colorOf(a.owner), 1, now / 1000);
+      drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000);
       if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
     }
 
     this.drawPaths(s, ui);
+    this.drawOver(s);
+    this.drawNames(s);
     this.effects.draw(now);
     this.drawPreview(s, ui);
     this.drawLabels(s, ui);
@@ -132,6 +147,95 @@ export class WorldRenderer {
         fl.circle(cx + ox + wx * 3, cy + oy - 3 + wy * 3, r * 0.55).fill({ color: 0xffd34d, alpha: 0.9 });
       }
     }
+  }
+
+  /** Flèches des grandes armées en marche (visibles de tous) et, Tab maintenu, lignes diplomatiques. */
+  private drawOver(s: Scene) {
+    const g = this.overG, z = this.cam.zoom;
+    g.clear();
+    if (s.view.phase === 'placement') return;
+    for (const m of s.view.marches) {
+      const col = s.colorOf(m.owner);
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+      if (d < 40) continue;
+      const ux = dx / d, uy = dy / d, w = Math.max(3, 2 + Math.sqrt(m.count) * 0.25) / z;
+      const hx = m.tx - ux * 18 / z, hy = m.ty - uy * 18 / z;
+      g.moveTo(m.x, m.y).lineTo(hx, hy).stroke({ width: w + 3 / z, color: INK, alpha: 0.5, cap: 'round' });
+      g.moveTo(m.x, m.y).lineTo(hx, hy).stroke({ width: w, color: col, alpha: 0.85, cap: 'round' });
+      const hw = w * 2.2 + 6 / z, hl = 26 / z + w * 2;
+      g.poly([m.tx, m.ty, hx - ux * hl * 0.3 - uy * hw, hy - uy * hl * 0.3 + ux * hw, hx - ux * hl * 0.3 + uy * hw, hy - uy * hl * 0.3 - ux * hw]).fill({ color: col, alpha: 0.95 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
+    }
+    if (!this.labels.showAll) return;
+    // lignes diplomatiques : vassalité (pleine, vers le seigneur), alliances (pointillés clairs)
+    const seat = new Map<PlayerId, BuildingView>();
+    for (const b of [...s.view.buildings, ...s.ghosts]) if (b.kind === 'castle' || (b.kind === 'camp' && !seat.has(b.owner))) seat.set(b.owner, b);
+    const done = new Set<string>();
+    for (const p of s.view.players) {
+      if (!p.alive) continue;
+      const a = seat.get(p.id);
+      if (!a) continue;
+      if (p.overlord) {
+        const l = seat.get(p.overlord);
+        if (l) g.moveTo(a.x, a.y).lineTo(l.x, l.y).stroke({ width: 3 / z, color: s.colorOf(p.overlord), alpha: 0.9 }).circle(l.x, l.y, 10 / z).fill({ color: s.colorOf(p.overlord) });
+      }
+      for (const o of p.allies) {
+        const key = [p.id, o].sort().join();
+        const b = seat.get(o);
+        if (!b || done.has(key)) continue;
+        done.add(key);
+        const d = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(1, Math.floor(d / (40 / z)));
+        for (let i = 0; i < steps; i += 2) {
+          const t0 = i / steps, t1 = Math.min(1, (i + 1) / steps);
+          g.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0).lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
+        }
+        g.stroke({ width: 3 / z, color: 0xfff1c8, alpha: 0.9 });
+      }
+    }
+  }
+
+  /** Nom de chaque royaume au centre de sa zone, taille selon sa puissance (style carte ancienne). */
+  private drawNames(s: Scene) {
+    const P = CONFIG.politics, z = this.cam.zoom;
+    let used = 0;
+    if (s.view.phase !== 'placement' && z < P.nameHideZoom) {
+      const power = new Map<PlayerId, number>();
+      const byId = new Map(s.view.players.map((p) => [p.id, p]));
+      for (const p of s.view.players) if (p.alive) power.set(p.overlord ?? p.id, (power.get(p.overlord ?? p.id) ?? 0) + p.power);
+      const max = Math.max(1, ...power.values());
+      const fade = Math.min(1, (P.nameHideZoom - z) / 0.15);
+      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const areas = [...this.politics.areas].sort((a, b) => (power.get(b.lord) ?? 0) - (power.get(a.lord) ?? 0));
+      for (const a of areas) {
+        const lord = byId.get(a.lord);
+        if (!lord || a.cells < 4) continue;
+        const k = (power.get(a.lord) ?? 0) / max;
+        const px = P.nameMinPx + (P.nameMaxPx - P.nameMinPx) * k;
+        if (px < 15 && z < 0.12) continue;
+        const sp = this.cam.toScreen(a.x, a.y);
+        // anti-chevauchement : le royaume le plus puissant garde sa place
+        const hw = lord.name.length * px * 0.5 + 6, hh = px * 0.6;
+        const box = { x0: sp.x - hw, y0: sp.y - hh, x1: sp.x + hw, y1: sp.y + hh };
+        if (placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) continue;
+        placed.push(box);
+        let t = this.namePool[used];
+        if (!t) {
+          t = new Text({ text: '', style: { fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic', fontWeight: 'bold', fill: 0xffffff, stroke: { color: 0x1d140c, width: 4 }, letterSpacing: 3 } });
+          t.anchor.set(0.5);
+          this.names.addChild(t);
+          this.namePool.push(t);
+        }
+        used++;
+        const label = lord.name.toUpperCase();
+        if (t.text !== label) t.text = label;
+        t.style.fontSize = Math.round(px);
+        t.style.letterSpacing = Math.round(px * 0.18);
+        t.style.fill = lighten(s.colorOf(a.lord), 0.45);
+        t.position.set(sp.x, sp.y);
+        t.alpha = 0.85 * fade;
+        t.visible = true;
+      }
+    }
+    for (let i = used; i < this.namePool.length; i++) this.namePool[i].visible = false;
   }
 
   private hovered(ui: UiState, b: BuildingView) {
@@ -255,12 +359,13 @@ export class WorldRenderer {
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
       const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
-      L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      if (b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
       if (far && !focus) continue;
       if (castle) {
         const o = players.get(b.owner);
         const lord = o?.overlord ? players.get(o.overlord) : null;
         L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
+        if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - (o.arsonist ? 46 : 30), 0xe0605a, 12, focus ? 98 : 58);
         if (o?.arsonist) L.add('🔥 Incendiaire', p.x, p.y - b.r * 1.75 * z - (s.debugLabels && !mid ? 48 : 32), 0xff8a3a, 12, focus ? 98 : 60);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
       } else if (neutral && (!mid || focus)) {
@@ -272,9 +377,18 @@ export class WorldRenderer {
       const focus = sel?.t === 'army' && sel.id === a.id;
       const mine = a.owner === s.me;
       if (far && !mine && !focus && a.count < 10) continue;
+      // de loin, seules les grosses troupes estimées gardent leur chiffre (le macro visible, le micro caché)
+      if (a.approx && !focus && ((far && a.count < 100) || (mid && a.count < 50))) continue;
       const p = cam.toScreen(a.x, a.y);
       const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
-      L.add(String(a.count), p.x, p.y - a.r * z - 11, mine ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15, prio);
+      L.add(a.approx ? `~${a.count}` : String(a.count), p.x, p.y - a.r * z - 11, mine ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15, a.approx ? prio - 10 : prio);
+    }
+    // grandes marches hors de vue : effectif arrondi au départ de la flèche
+    const shown = new Set(s.armies.map((a) => a.id));
+    for (const m of s.view.marches) {
+      if (shown.has(m.id) || !inView(m.x, m.y)) continue;
+      const p = cam.toScreen(m.x, m.y);
+      L.add(`~${m.count}`, p.x, p.y - 14, lighten(s.colorOf(m.owner), 0.35), 16, 70);
     }
     L.end();
   }

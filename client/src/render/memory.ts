@@ -8,7 +8,9 @@ export class BuildingMemory {
   update(view: WorldView, circles: VisionCircle[]) {
     const visible = new Set<number>();
     for (const b of view.buildings) {
-      this.seen.set(b.id, b);
+      const prev = this.seen.get(b.id);
+      // château vu de loin : garder la dernière garnison observée
+      this.seen.set(b.id, b.stale && prev ? { ...b, garrison: prev.garrison, hp: prev.hp } : b);
       visible.add(b.id);
     }
     if (view.phase === 'placement') return;

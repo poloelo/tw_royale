@@ -19,6 +19,7 @@ Ouvrir http://localhost:5173. Options d'URL :
 | `?seed=123` | rejoue la même carte et la même partie |
 | `?bots=N` | nombre de bots (défaut 15, max 49) |
 | `?debug=0` | masque l'étiquette de personnalité au-dessus des bots |
+| `?auto=seigneur` | un bot (personnalité au choix) joue à votre place — démonstration, captures |
 
 La simulation tourne pour l'instant dans le navigateur (`LocalHost`) ; le serveur autoritaire arrive avec
 le multijoueur réseau, sans changer le format des données du client.
@@ -46,14 +47,25 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
   à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.
 - **Tours** : dégâts fixes par seconde — mortelles pour une petite troupe, impuissantes contre une grosse armée.
-- **Mercenaires** (dès 8 min, très chers, délai entre deux achats) : sélectionnez un château ou village ennemi et
+- **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : sélectionnez un château ou village ennemi et
   achetez une compagnie (taille selon le prix). Elle apparaît au bord de carte le plus proche de la cible et marche
   dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
-- **Feu** (sans hasard) : **Incendier** (armée sélectionnée, sur forêt ou champ) ; le feu avance à vitesse fixe dans le
+- **Feu** (sans hasard) : **Incendier** (armée sélectionnée, sur forêt ou champ ; 200 or, puis 7 min d'attente) ; le feu avance à vitesse fixe dans le
   sens du **vent** (girouette en haut, changements annoncés à l'avance), dans les forêts, champs et bâtiments.
   Rivières, lacs, gués, murs et clairières l'arrêtent ; une armée au contact l'éteint ; **Coupe-feu** abat la forêt
   autour d'une armée. Il s'éteint après une surface ou une durée maximales, la forêt repousse lentement. L'incendiaire
   porte l'étiquette « Incendiaire » un moment ; le feu peut toucher alliés et incendiaire. La fumée se voit à travers le brouillard.
+- **Lisibilité** (le macro visible, le micro caché) : le terrain de toute la carte est lisible (voile léger hors vision),
+  les châteaux de tous les joueurs sont toujours visibles (couleur, niveau ; garnison inconnue hors vue), les autres
+  bâtiments restent affichés une fois découverts. Hors vision, une armée proche du champ de vision (rayon élargi) est
+  vue avec un effectif arrondi (~20, ~50, ~100…) ; les grandes armées en marche sont signalées à tous par une flèche.
+  **Carte politique** : zone colorée de chaque royaume (château, villages, tours ; vassaux en nuance du seigneur), nom
+  du royaume au centre, en grand pour les puissants ; minimap aux couleurs des royaumes. **Classement** des royaumes
+  (puissance estimée = soldats + revenu + vassaux) en haut à gauche, panneau **Mon royaume** en bas à droite, fiche
+  au survol d'un château ou d'une zone (seigneur, vassaux, alliés, puissance, niveau, Traître / Incendiaire),
+  `Tab` maintenu : lignes de vassalité et d'alliance. Côté serveur, la vue envoyée ne contient que ce que le joueur a le
+  droit de voir (effectifs arrondis pour les armées lointaines, pas de garnison des châteaux hors de vue).
+- **Anti-rush** : avant 5 min, le château de niveau 1 bénéficie d'un bonus défensif, et chaque château reçoit une tour offerte à la fin du placement.
 - **Neutres** : camps de bandits (or immédiat), hameaux (or + petit revenu), mine d'or et ville libre au centre (riches, très défendues).
 - **Bots** : six personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
   Pillard (petits raids rapides), Rusher (attaque tôt le voisin), Avide (beaucoup de champs), Opportuniste
@@ -72,7 +84,7 @@ le multijoueur réseau, sans changer le format des données du client.
 | Mercenaires | sélectionner un château ou village ennemi → boutons « merc. » |
 | Allégeance | survol d'un seigneur dans la liste des royaumes → ⚑ ; accepter une offre : bandeau en haut à droite |
 | Recentrer sur le château | `Espace` |
-| Afficher toutes les étiquettes (sinon masquées selon le zoom et les chevauchements) | `Tab` maintenu |
+| Afficher toutes les étiquettes et les lignes diplomatiques (vassalité, alliances) | `Tab` maintenu |
 | Vitesse de la partie locale | boutons ×1 / ×2 / ×4 |
 | Annuler | `Échap` ou clic droit |
 

@@ -1,10 +1,33 @@
-import { PERSONALITY_NAMES, type Command, type WorldView } from '@tdr/shared';
+import { PERSONALITY_NAMES, type Command, type PlayerView, type WorldView } from '@tdr/shared';
 import { hex } from './dom';
 
-/** Liste des joueurs groupés par royaume (seigneur puis vassaux), éliminés en bas. */
+export interface KingdomRow {
+  lord: PlayerView;
+  members: PlayerView[];
+  power: number;
+}
+
+/** Royaumes en vie (seigneur + vassaux), du plus puissant au moins puissant (puissance estimée). */
+export function kingdomRanking(view: WorldView): KingdomRow[] {
+  const alive = view.players.filter((p) => p.alive);
+  const rows = new Map<string, KingdomRow>();
+  for (const p of alive) {
+    const lordId = p.overlord && alive.some((o) => o.id === p.overlord) ? p.overlord : p.id;
+    let r = rows.get(lordId);
+    if (!r) { r = { lord: alive.find((o) => o.id === lordId)!, members: [], power: 0 }; rows.set(lordId, r); }
+    r.members.push(p);
+    r.power += p.power;
+  }
+  return [...rows.values()].sort((a, b) => b.power - a.power || b.members.length - a.members.length);
+}
+
+const SHOWN = 10;
+
+/** Classement des royaumes (coin haut gauche) : couleur, seigneur, membres, barre de puissance ; le mien en évidence. */
 export class PlayersPanel {
   private root = document.getElementById('players')!;
   private key = '';
+  private last = 0;
 
   constructor(private debug: boolean, private send: (cmd: Command) => void = () => {}) {
     this.root.addEventListener('click', (e) => {
@@ -18,26 +41,37 @@ export class PlayersPanel {
   }
 
   update(view: WorldView) {
-    const alive = view.players.filter((p) => p.alive);
-    const dead = view.players.filter((p) => !p.alive).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    const now = performance.now();
     const me = view.players.find((p) => p.id === view.me.id);
     const free = !!me?.alive && !me.overlord && view.phase === 'play';
-    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.arsonist}`).join() + `|${free}|${me?.fealtyTo}`;
-    if (key === this.key) return;
+    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.arsonist}${p.traitor}`).join() + `|${free}|${me?.fealtyTo}`;
+    if (key === this.key && now - this.last < 1000) return;
     this.key = key;
-    const lords = alive.filter((p) => !p.overlord || !alive.some((o) => o.id === p.overlord));
-    const size = (id: string) => alive.filter((p) => p.overlord === id).length;
-    lords.sort((a, b) => size(b.id) - size(a.id));
-    const line = (p: (typeof view.players)[number], cls = '') =>
-      `<div class="player ${cls} ${p.alive ? '' : 'dead'}"><span class="sw" style="background:${hex(p.color)}"></span>${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}` +
-      `${this.debug && p.personality ? ` <span class="pers">${PERSONALITY_NAMES[p.personality]}</span>` : ''}${p.arsonist ? ' <span class="arson" title="A allumé un incendie récemment">🔥 Incendiaire</span>' : ''}${p.alive ? '' : ` <span class="muted">† ${p.rank ?? ''}e</span>`}` +
-      `${free && cls === 'lord' && p.id !== view.me.id ? (me!.fealtyTo === p.id ? ' <button data-fealty="-" class="fealty on" title="Retirer l’offre">offre envoyée ✕</button>' : ' <button data-fealty="' + p.id + '" class="fealty" title="Prêter allégeance à ce seigneur">⚑</button>') : ''}</div>`;
-    let html = `<div class="title">Royaumes · ${lords.length}</div>`;
-    for (const l of lords) {
-      html += line(l, 'lord');
-      for (const v of alive.filter((p) => p.overlord === l.id)) html += line(v, 'vassal');
-    }
-    if (dead.length) html += `<div class="title">Éliminés</div>` + dead.map((p) => line(p)).join('');
+    this.last = now;
+    const ranking = kingdomRanking(view);
+    const max = Math.max(1, ranking[0]?.power ?? 1);
+    const myLord = me ? (me.overlord ?? me.id) : null;
+    const myIdx = ranking.findIndex((r) => r.lord.id === myLord);
+    const tags = (p: PlayerView) => `${p.traitor ? ' <span class="traitor">Traître</span>' : ''}${p.arsonist ? ' <span class="arson">🔥</span>' : ''}`;
+    const row = (r: KingdomRow, i: number) => {
+      const mine = i === myIdx;
+      const l = r.lord;
+      const pers = this.debug && l.personality ? ` <span class="pers">${PERSONALITY_NAMES[l.personality]}</span>` : '';
+      const fealty = free && l.id !== view.me.id
+        ? (me!.fealtyTo === l.id ? ' <button data-fealty="-" class="fealty on" title="Retirer l’offre">offre ✕</button>' : ` <button data-fealty="${l.id}" class="fealty" title="Prêter allégeance à ce seigneur">⚑</button>`)
+        : '';
+      let html = `<div class="krow ${mine ? 'mine' : ''}"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
+        `<span class="kn">${l.name}${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span>${fealty}` +
+        `<div class="bar" title="Puissance estimée ≈ ${r.power} (soldats + revenu + vassaux)"><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
+      if (mine) for (const v of r.members.filter((m) => m.id !== l.id)) html += `<div class="kvassal"><span class="sw" style="background:${hex(v.color)}"></span>${v.name}${v.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(v)}</div>`;
+      return html;
+    };
+    let html = `<div class="title">Royaumes · ${ranking.length}</div>`;
+    ranking.forEach((r, i) => { if (i < SHOWN) html += row(r, i); });
+    if (myIdx >= SHOWN) html += `<div class="muted gap">…</div>` + row(ranking[myIdx], myIdx);
+    else if (ranking.length > SHOWN) html += `<div class="muted gap">+ ${ranking.length - SHOWN} autres royaumes</div>`;
+    const dead = view.players.filter((p) => !p.alive).length;
+    if (dead) html += `<div class="muted gap">Éliminés : ${dead}</div>`;
     this.root.innerHTML = html;
   }
 }

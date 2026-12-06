@@ -43,8 +43,8 @@ export class SelectionPanel {
       if (!a) { this.ui.selected = null; return this.hide(); }
       const mine = a.owner === me;
       const state = a.sieging !== null ? 'assiège' : a.holding ? 'tient sa position' : 'en marche';
-      this.render(`a|${a.id}|${a.count}|${state}`, `
-        <h3>${a.merc ? 'Mercenaires' : 'Armée'}${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.count}</h3>
+      this.render(`a|${a.id}|${a.count}|${state}|${view.fireIn}|${view.me.gold >= CONFIG.fire.cost}`, `
+        <h3>${a.merc ? 'Mercenaires' : 'Armée'}${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
         <div class="row">${state}</div>
         ${mine && a.merc ? '<div class="hint">Compagnie de mercenaires : elle ne tient aucune garnison et repart à la fin de son contrat.</div>' : ''}
         ${mine ? `<div class="actions">
@@ -52,7 +52,7 @@ export class SelectionPanel {
           <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
           <button data-action="hold" data-id="${a.id}">Stop [H]</button></div>
         <div class="actions">
-          <button data-action="ignite" data-id="${a.id}" title="Met le feu à la forêt ou au champ sous l'armée. Le feu suit le vent et peut toucher vos alliés et vous-même.">🔥 Incendier</button>
+          <button data-action="ignite" data-id="${a.id}" ${view.fireIn > 0 || view.me.gold < CONFIG.fire.cost ? 'disabled' : ''} title="Met le feu à la forêt ou au champ sous l'armée (${CONFIG.fire.cost} or, puis ${Math.round(CONFIG.fire.cooldown / 60)} min d'attente). Le feu suit le vent et peut toucher vos alliés et vous-même.">🔥 Incendier ${view.fireIn > 0 ? `(${view.fireIn} s)` : `(${CONFIG.fire.cost} or)`}</button>
           <button data-action="firebreak" data-id="${a.id}" title="Abat la forêt autour de l'armée pour arrêter un incendie.">🪓 Coupe-feu</button></div>
         <div class="hint">Clic droit : déplacer · sur un bâtiment ennemi : attaquer · sur une de vos armées : fusionner · sur votre château/village : rentrer.</div>` : ''}`);
       return;
@@ -61,8 +61,8 @@ export class SelectionPanel {
     if (!b) { this.ui.selected = null; return this.hide(); }
     const mine = b.owner === me;
     const def = BUILDING_DEFS[b.kind];
-    let body = `<div class="row"><span>PV</span><b>${b.hp} / ${b.maxHp}</b></div>`;
-    if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) {
+    let body = b.stale ? '<div class="row muted">Hors de vue : garnison et PV inconnus</div>' : `<div class="row"><span>PV</span><b>${b.hp} / ${b.maxHp}</b></div>`;
+    if (!b.stale && ['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) {
       body += `<div class="row"><span>Garnison</span><b>${b.garrison}</b></div>`;
       if (mine && b.kind !== 'camp') {
         const n = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));

@@ -24,6 +24,26 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
 }
 
 /** Place un château au hasard pour les joueurs qui n'ont pas choisi à temps. */
+/** Anti-rush : une tour gratuite à côté de chaque château à la fin du placement. */
+export function grantStartTowers(world: World) {
+  if (!CONFIG.castle.freeTower) return;
+  const tr = CONFIG.buildings.tower.radius;
+  for (const p of world.players.values()) {
+    const c = p.castleId !== null ? world.buildings.get(p.castleId) : undefined;
+    if (!p.alive || !c) continue;
+    const mid = world.terrain.size / 2, base = Math.atan2(mid - c.y, mid - c.x);
+    for (let i = 0; i < 16; i++) {
+      // vers le centre de la carte d'abord, puis en alternant de part et d'autre
+      const a = base + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 8);
+      const d = c.r + tr + 30;
+      const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
+      if (buildCheck({ terrain: world.terrain, buildings: world.buildings.values() }, p.id, 'tower', x, y) !== null) continue;
+      createBuilding(world, p.id, 'tower', x, y);
+      break;
+    }
+  }
+}
+
 export function autoPlaceCastles(world: World) {
   for (const p of world.players.values()) {
     if (p.castleId !== null || !p.alive) continue;

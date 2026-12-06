@@ -20,6 +20,8 @@ interface Known {
   level: number;
   garrison: number;
   seen: number;
+  /** Garnison supposée (château vu seulement de loin). */
+  guess?: boolean;
 }
 
 const GARRISONED = new Set<BuildingKind>(['castle', 'village', 'camp', 'hamlet', 'mine', 'city']);
@@ -93,6 +95,13 @@ export class StrategicBot implements Bot {
     for (const b of view.buildings) {
       seen.add(b.id);
       if (b.kind === 'wall' || b.kind === 'market' || b.kind === 'tower' && this.friendly(b.owner)) continue;
+      if (b.stale) {
+        // château vu de loin : propriétaire et niveau à jour, garnison = dernière observation (ou supposée)
+        const k = this.memory.get(b.id);
+        if (k && k.kind === 'castle') { k.owner = b.owner; k.level = b.level; }
+        else this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: CONFIG.castle.garrisonCap[b.level] * CONFIG.bots.unseenCastleGuess, seen: view.tick, guess: true });
+        continue;
+      }
       this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: b.garrison, seen: view.tick });
     }
     for (const e of view.events) {
@@ -155,7 +164,8 @@ export class StrategicBot implements Bot {
     const tower = [...this.memory.values()].some((t) => t.kind === 'tower' && t.owner === k.owner && Math.hypot(t.x - k.x, t.y - k.y) < CONFIG.tower.range);
     if (tower) d *= CONFIG.defense.nearTower;
     if (typeAt(this.terrain, k.x, k.y) === T.mountain) d *= CONFIG.defense.mountain;
-    return Math.min(d, CONFIG.defense.cap);
+    const early = k.kind === 'castle' && k.owner !== NEUTRAL && k.level === 0 && this.minute < CONFIG.castle.earlyUntil ? CONFIG.castle.earlyBonus : 1;
+    return Math.min(d, CONFIG.defense.cap) * early;
   }
 
   // ---------------------------------------------------------------- placement
@@ -388,7 +398,7 @@ export class StrategicBot implements Bot {
       else cmds.push({ t: 'send', from: g.id, count: n, x: castle.x, y: castle.y, target: { t: 'building', id: castle.id } });
     }
 
-    const homeReserve = this.personality === 'rusher' && m >= p.attackFrom ? 3 : this.personality === 'tortue' ? 25 : 10 + Math.min(40, m * 2);
+    const homeReserve = Math.min(p.reserveMax, p.reserveBase + p.reservePerMin * m);
     const rallyCount = rally?.count ?? 0;
     let available = Math.floor(castle.garrison - homeReserve) + rallyCount;
 
@@ -661,7 +671,8 @@ export class StrategicBot implements Bot {
 
   private hireMercs(cmds: Command[]) {
     const v = this.view, c = CONFIG.mercs, B = CONFIG.bots;
-    if (v.mercsIn !== 0) return;
+    // seuls les seigneurs libres paient des mercenaires (un vassal garde son or pour le tribut et sa défense)
+    if (v.mercsIn !== 0 || v.me.overlord || this.tickSec - this.lastMercs < B.mercsEvery) return;
     const afford = Math.min(c.maxSoldiers, Math.floor((v.me.gold - B.mercsReserve) / c.costPerSoldier));
     if (afford < c.minSoldiers) return;
     const castle = v.buildings.find((b) => b.id === v.me.castleId);
@@ -671,7 +682,8 @@ export class StrategicBot implements Bot {
       const k = this.memory.get(this.campaign.id);
       const r = this.atRally(this.campaign.rx, this.campaign.ry);
       const missing = this.campaign.need - r.mine - r.allies - r.enroute;
-      if (k && missing > c.minSoldiers && afford >= missing) {
+      if (k && !k.guess && missing > c.minSoldiers && afford >= missing * B.mercsMargin && this.tickSec - (k.seen / CONFIG.tickRate) < B.mercsFresh) {
+        this.lastMercs = this.tickSec;
         this.note('mercenaires_appoint');
         cmds.push({ t: 'mercs', target: k.id, gold: Math.min(afford, Math.ceil(missing)) * c.costPerSoldier });
       }
@@ -681,18 +693,21 @@ export class StrategicBot implements Bot {
     let best: Known | null = null, bn = Infinity;
     for (const k of this.memory.values()) {
       if (k.kind !== 'castle' || this.friendly(k.owner) || k.owner === NEUTRAL) continue;
+      // seulement une cible observée de près récemment (pas de garnison supposée)
+      if (k.guess || this.tickSec - k.seen / CONFIG.tickRate > B.mercsFresh) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       // la cible produit pendant le rassemblement et la marche depuis le bord de la carte
       const edge = Math.min(k.x, k.y, this.terrain.size - k.x, this.terrain.size - k.y);
       const eta = c.muster + edge / (CONFIG.speed.base * 0.7);
       const need = (this.estimate(k) + CONFIG.castle.production[k.level] * eta) * this.defenseOf(k) * 1.3 + 10;
       if (d <= this.reach() && need <= this.forceNear(k.x, k.y)) continue; // nos troupes suffisent
-      if (need > afford * 0.8 || need >= bn) continue;
+      if (need * B.mercsMargin > afford || need >= bn) continue;
       best = k; bn = need;
     }
     if (!best) return;
+    this.lastMercs = this.tickSec;
     this.note('mercenaires');
-    cmds.push({ t: 'mercs', target: best.id, gold: Math.min(afford, Math.ceil(bn * 1.2)) * c.costPerSoldier });
+    cmds.push({ t: 'mercs', target: best.id, gold: Math.min(afford, Math.ceil(bn * B.mercsMargin)) * c.costPerSoldier });
   }
 
   // ------------------------------------------------------------ diplomatie
@@ -721,13 +736,20 @@ export class StrategicBot implements Bot {
       this.note('allegeance_menace');
       return;
     }
-    // 2) un voisin bien plus nombreux : on prête allégeance (selon le tempérament)
+    // 2) un voisin bien plus puissant (puissance estimée, pas seulement le nombre de membres) : on prête
+    //    allégeance au plus fort à proximité, pondéré par la distance (selon le tempérament)
+    const power = new Map<PlayerId, number>();
+    for (const o of v.players) if (o.alive) power.set(this.kingdom(o.id), (power.get(this.kingdom(o.id)) ?? 0) + o.power);
+    const myPower = Math.max(1, power.get(this.kingdom(this.id)) ?? 1);
     let big: PlayerId | null = null, bs = 0;
     for (const k of this.memory.values()) {
       if (k.kind !== 'castle' || this.friendly(k.owner) || k.owner === NEUTRAL) continue;
-      if (Math.hypot(k.x - castle.x, k.y - castle.y) > B.fealtyNeighbor) continue;
-      const kk = this.kingdom(k.owner), n = sizes.get(kk) ?? 1;
-      if (n >= mine * B.fealtyDwarf && n > bs) { big = kk; bs = n; }
+      const d = Math.hypot(k.x - castle.x, k.y - castle.y);
+      if (d > B.fealtyNeighbor) continue;
+      const kk = this.kingdom(k.owner), pw = power.get(kk) ?? 0;
+      if ((sizes.get(kk) ?? 1) < mine || pw < myPower * B.fealtyDwarf) continue;
+      const score = pw / Math.max(300, d);
+      if (score > bs) { big = kk; bs = score; }
     }
     if (big && this.rng.next() < this.profile.fealty * (dt / 60)) {
       cmds.push({ t: 'fealty', to: big });
@@ -738,6 +760,7 @@ export class StrategicBot implements Bot {
   // ------------------------------------------------------------ feu
 
   private lastArson = -1e9;
+  private lastMercs = -1e9;
   private lastPrep = -1e9;
   private lastDouse = -1e9;
 
@@ -757,6 +780,7 @@ export class StrategicBot implements Bot {
       }
     }
     if (!this.profile.arsonist || this.minute < 5 || this.tickSec - this.lastArson < B.arsonCooldown) return;
+    if (v.fireIn > 0 || v.me.gold < CONFIG.fire.cost + 60) return;
     const [dx, dy] = WIND_DIRS[v.wind.dir];
     const wl = Math.hypot(dx, dy), ux = dx / wl, uy = dy / wl;
     const downwind = (fx: number, fy: number, x: number, y: number, range: number) => {
@@ -767,16 +791,26 @@ export class StrategicBot implements Bot {
     for (const a of v.armies) {
       if (a.owner !== this.id || a.merc || a.sieging !== null || a.count < 4) continue;
       if (typeAt(this.terrain, a.x, a.y) !== T.forest) continue;
-      const prey = known.some((k) => !this.friendly(k.owner) && k.owner !== NEUTRAL && downwind(a.x, a.y, k.x, k.y, B.arsonRange));
-      const risk = known.some((k) => this.friendly(k.owner) && downwind(a.x, a.y, k.x, k.y, B.arsonSafe));
-      if (!prey || risk) continue;
+      // cible vraiment exposée : plusieurs bâtiments ennemis et beaucoup de combustible sous le vent
+      const prey = known.filter((k) => !this.friendly(k.owner) && k.owner !== NEUTRAL && k.kind !== 'tower' && downwind(a.x, a.y, k.x, k.y, B.arsonRange)).length;
+      const risk = known.some((k) => this.friendly(k.owner) && downwind(a.x, a.y, k.x, k.y, B.arsonSafe))
+        || v.armies.some((o) => o.id !== a.id && this.friendly(o.owner) && downwind(a.x, a.y, o.x, o.y, B.arsonSafe));
+      if (prey < B.arsonMinTargets || risk) continue;
+      let fuel = 0;
+      for (let d = fc; d <= B.arsonRange; d += fc) {
+        const t = typeAt(this.terrain, a.x + ux * d, a.y + uy * d);
+        if (t === T.forest) fuel++;
+        else if (t === T.river || t === T.lake || t === T.ford) break;
+      }
+      fuel += known.filter((k) => k.kind === 'field' && !this.friendly(k.owner) && downwind(a.x, a.y, k.x, k.y, B.arsonRange)).length;
+      if (fuel < B.arsonMinFuel) continue;
       cmds.push({ t: 'ignite', army: a.id });
       this.lastArson = this.tickSec;
       this.note('incendie');
       return;
     }
     // préparer un incendie : une petite troupe gagne une forêt au vent d'un ennemi
-    if (castle.garrison < 25 || this.tickSec - this.lastPrep < 45) return;
+    if (castle.garrison < 25 || this.tickSec - this.lastPrep < 120) return;
     for (const k of known) {
       if (this.friendly(k.owner) || k.owner === NEUTRAL || (k.kind !== 'field' && k.kind !== 'castle' && k.kind !== 'village')) continue;
       if (Math.hypot(k.x - castle.x, k.y - castle.y) > 1400) continue;

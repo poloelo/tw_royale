@@ -1,5 +1,5 @@
-// Brouillard de guerre côté affichage : lavis d'encre sépia texturé sur l'inconnu, voile léger sur ce qui
-// a déjà été exploré, clair là où l'on voit. Bords doux (dégradés + lissage à l'affichage).
+// Brouillard de guerre côté affichage : voile léger d'encre sépia hors de la vision (le terrain reste lisible),
+// clair là où l'on voit. Bords doux (dégradés + lissage à l'affichage).
 import { Sprite, Texture } from 'pixi.js';
 import { CONFIG, type VisionCircle } from '@tdr/shared';
 
@@ -77,11 +77,11 @@ export class Fog {
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, px, px);
+    // voile léger : le terrain reste lisible partout, seules les zones vues sont claires
+    ctx.globalAlpha = CONFIG.fog.shade / 0.9;
     ctx.drawImage(this.wash, 0, 0);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.globalAlpha = 0.62;
-    ctx.drawImage(this.explored, 0, 0);
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-out';
     for (const c of circles) {
       const x = c.x * scale, y = c.y * scale, r = c.r * scale;
       const g = ctx.createRadialGradient(x, y, r * 0.62, x, y, r);

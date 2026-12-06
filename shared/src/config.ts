@@ -46,6 +46,10 @@ export interface BotProfile {
   fealty: number;
   /** Allume des incendies sous le vent des ennemis. */
   arsonist: boolean;
+  /** Soldats gardés au château quand il attaque : base + par minute, plafonnée. */
+  reserveBase: number;
+  reservePerMin: number;
+  reserveMax: number;
 }
 
 export const CONFIG = {
@@ -123,6 +127,11 @@ export const CONFIG = {
     garrisonCap: [120, 220, 320],
     /** Bonus défensif de la garnison : faible au niveau 1, fort après améliorations. */
     defense: [1.1, 1.25, 1.4],
+    /** Anti-rush : bonus défensif du château de niveau 1 face aux attaques avant la minute N. */
+    earlyBonus: 1.45,
+    earlyUntil: 5,
+    /** Anti-rush : une tour offerte à côté du château à la fin du placement. */
+    freeTower: true,
   },
 
   village: {
@@ -251,11 +260,11 @@ export const CONFIG = {
 
   /** Mercenaires : très chers, après une certaine minute, avec temps de recharge. */
   mercs: {
-    fromMinute: 8,
-    costPerSoldier: 8,
+    fromMinute: 10,
+    costPerSoldier: 10,
     minSoldiers: 30,
     maxSoldiers: 250,
-    cooldown: 240,
+    cooldown: 420,
     /** Délai de rassemblement avant l'apparition sur le bord de la carte (s). */
     muster: 15,
     /** Durée de vie de la compagnie après son apparition (s). */
@@ -266,6 +275,9 @@ export const CONFIG = {
 
   /** Feu : propagation déterministe sur une grille, dans le sens du vent. */
   fire: {
+    /** Allumer un incendie coûte cher et ne se refait qu'après un long délai (par joueur, s). */
+    cost: 200,
+    cooldown: 420,
     /** Taille d'une case de feu (unités monde). */
     cell: 40,
     /** Une case brûle depuis N s avant d'enflammer ses voisines sous le vent. */
@@ -327,6 +339,47 @@ export const CONFIG = {
     chaseRepath: 1,
   },
 
+  /** Lisibilité : le macro visible, le micro caché. */
+  fog: {
+    /** Au-delà de la vision, dans ce rayon supplémentaire, une armée est vue avec un effectif arrondi (hors forêt). */
+    farExtra: 650,
+    /** Tranches d'effectif affichées de loin (~20, ~50…). */
+    buckets: [20, 50, 100, 200, 500, 1000, 2000],
+    /** Armées en marche signalées à tous (flèche) à partir de cet effectif. */
+    marchArrow: 80,
+    /** Opacité du voile hors vision (le terrain reste lisible). */
+    shade: 0.3,
+  },
+
+  /** Carte politique (purement visuelle) : rayon d'influence par bâtiment. */
+  politics: {
+    radius: { castle: 620, village: 360, tower: 280, camp: 300, hamlet: 300, mine: 320, city: 380 } as Record<string, number>,
+    /** Taille des cases de calcul de la zone (unités). */
+    cell: 50,
+    /** Opacité de la zone et de sa bordure. */
+    alpha: 0.24,
+    border: 0.75,
+    /** Les vassaux : couleur du seigneur mêlée de leur couleur dans cette proportion. */
+    vassalTint: 0.35,
+    /** Rafraîchissement (s). */
+    refresh: 1,
+    /** Nom du royaume au centre de sa zone (pixels à l'écran), selon sa puissance relative au plus fort. */
+    nameMinPx: 12,
+    nameMaxPx: 34,
+    /** Au-delà de ce zoom (vue rapprochée), les noms de royaume s'effacent. */
+    nameHideZoom: 0.6,
+  },
+
+  /** Puissance estimée (classement) : soldats + revenu + vassaux, arrondie pour les autres. */
+  power: {
+    perSoldier: 1,
+    perIncome: 25,
+    perVassal: 80,
+    perCastleLevel: 40,
+    /** Chiffres significatifs gardés pour la puissance des autres joueurs. */
+    digits: 2,
+  },
+
   /** Bonus défensifs (multiplicateurs de force, combinés puis plafonnés). */
   defense: {
     nearTower: 1.15,
@@ -339,6 +392,8 @@ export const CONFIG = {
   bots: {
     /** Délai moyen entre deux décisions (s) : le temps de réaction. */
     thinkInterval: 2,
+    /** Château jamais observé de près : garnison supposée (part du plafond de son niveau). */
+    unseenCastleGuess: 0.6,
     /** Qualité des décisions, 0 (brouillon) à 1 (précis) : échantillonnage, estimation des forces. */
     quality: 0.75,
     /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL). */
@@ -380,6 +435,14 @@ export const CONFIG = {
     mercsReserve: 250,
     /** Incendie (pillards) : cible ennemie sous le vent à moins de N unités, aucun allié sous le vent à moins de… */
     arsonRange: 450,
+    /** N'allumer que sur une cible vraiment exposée : cases combustibles et cibles ennemies sous le vent. */
+    arsonMinFuel: 10,
+    arsonMinTargets: 5,
+    /** Mercenaires : au plus un achat toutes les N s par bot, cible observée de près il y a moins de N s,
+     *  et une marge de sécurité sur l'effectif nécessaire. */
+    mercsEvery: 900,
+    mercsFresh: 120,
+    mercsMargin: 2,
     arsonSafe: 650,
     arsonCooldown: 120,
     /** Nombre de royaumes (les plus nombreux) qui convoitent le centre d'eux-mêmes. */
@@ -390,12 +453,12 @@ export const CONFIG = {
     crownRushAfter: 30,
     crownRushRange: 1800,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.15, fealty: 0.1, arsonist: false },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.05, fealty: 0.5, arsonist: false },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.1, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.2, fealty: 0.25, arsonist: true },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.0, attackShare: 0.95, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.3, fealty: 0.05, arsonist: false },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 6, attackFrom: 6, attackRatio: 1.2, attackShare: 0.75, neutralsFrom: 5, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.1, fealty: 0.5, arsonist: false },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.1, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.25, fealty: 0.3, arsonist: true },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.25, fealty: 0.1, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.1, fealty: 0.5, arsonist: false, reserveBase: 25, reservePerMin: 0, reserveMax: 25 },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.25, fealty: 0.25, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.1, fealty: 0.05, arsonist: false, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 4, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.15, fealty: 0.5, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.3, fealty: 0.3, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
     } as Record<Personality, BotProfile>,
   },
 };

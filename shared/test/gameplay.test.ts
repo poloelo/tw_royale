@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, type Match } from '../src';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -194,9 +194,36 @@ describe('armées et sites neutres', () => {
     const d = CONFIG.castle.vision[0] + 120;
     const small = spawnArmy(m.world, 'p1', 5, c.x + d, c.y);
     const big = spawnArmy(m.world, 'p1', 200, c.x, c.y + d);
-    const ids = m.viewFor('p0').armies.map((a) => a.id);
+    const ids = m.viewFor('p0').armies.filter((a) => !a.approx).map((a) => a.id);
     expect(ids).toContain(big.id);
     expect(ids).not.toContain(small.id);
+  });
+
+  it('lisibilité : châteaux toujours visibles, armées lointaines arrondies, grandes marches signalées', () => {
+    const m = playingMatch();
+    const c0 = castleOf(m, 'p0'), c1 = castleOf(m, 'p1');
+    c1.garrison = 37;
+    const v = m.viewFor('p0');
+    const seen = v.buildings.find((b) => b.id === c1.id)!;
+    expect(seen.stale).toBe(true);
+    expect(seen.garrison).toBe(-1);
+    // dans le rayon élargi : effectif arrondi par tranche
+    const d = CONFIG.castle.vision[c0.level] + CONFIG.army.visibilityMax + 300;
+    const far = spawnArmy(m.world, 'p1', 43, c0.x + d, c0.y);
+    const away = spawnArmy(m.world, 'p1', 43, c0.x + d + CONFIG.fog.farExtra + 400, c0.y);
+    const big = spawnArmy(m.world, 'p1', 230, c0.x + d + CONFIG.fog.farExtra + 400, c0.y + 300);
+    orderArmy(m.world, big, c0.x, c0.y + 300);
+    const v2 = m.viewFor('p0');
+    const fa = v2.armies.find((a) => a.id === far.id)!;
+    expect(fa.approx).toBe(true);
+    expect(fa.count).toBe(50);
+    expect(v2.armies.some((a) => a.id === away.id)).toBe(false);
+    const march = v2.marches.find((a) => a.id === big.id)!;
+    expect(march.count).toBe(200);
+    // puissance : exacte pour soi, arrondie pour les autres
+    const p1 = v2.players.find((p) => p.id === 'p1')!;
+    expect(p1.power % 10).toBe(0);
+    expect(v2.me.soldiers).toBe(v2.me.garrisoned + v2.me.inArmies);
   });
 
   it('prendre un camp de bandits rapporte de l’or ; un hameau rapporte un revenu', () => {
@@ -236,6 +263,7 @@ describe('fin de partie garantie', () => {
   it('les engins de siège réduisent peu à peu le bonus défensif de la garnison', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
+    m.world.tick += CONFIG.castle.earlyUntil * 60 * CONFIG.tickRate; // après le bonus anti-rush
     const a = spawnArmy(m.world, 'p0', 10, c.x - 60, c.y);
     a.sieging = c.id;
     a.siegeSince = m.world.tick;
@@ -246,6 +274,25 @@ describe('fin de partie garantie', () => {
     expect(garrisonMult(m.world, c, a)).toBeLessThan(full);
     m.world.tick += CONFIG.siege.assaultRamp * CONFIG.tickRate;
     expect(garrisonMult(m.world, c, a)).toBeCloseTo(1, 5);
+  });
+
+  it('anti-rush : une tour offerte à côté de chaque château à la fin du placement', () => {
+    const m = new Match(4, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
+    run(m, CONFIG.placement.duration + 1);
+    for (const pid of ['a', 'b']) {
+      const c = m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
+      const towers = [...m.world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'tower');
+      expect(towers).toHaveLength(1);
+      expect(Math.hypot(towers[0].x - c.x, towers[0].y - c.y)).toBeLessThan(CONFIG.tower.range);
+    }
+  });
+
+  it('anti-rush : le château de niveau 1 se défend mieux au début', () => {
+    const m = playingMatch();
+    const c = castleOf(m, 'p1');
+    const early = garrisonMult(m.world, c);
+    m.world.tick += CONFIG.castle.earlyUntil * 60 * CONFIG.tickRate;
+    expect(early).toBeCloseTo(garrisonMult(m.world, c) * CONFIG.castle.earlyBonus, 5);
   });
 
   it('la pression de fin de partie baisse les défenses et augmente la production', () => {
@@ -456,6 +503,10 @@ describe('feu', () => {
     expect(m.world.stats.fireSoldiersKilled).toBeGreaterThan(0);
     // nouveau feu, l'armée part : la tour sous le vent brûle
     m.world.fire.bareUntil.fill(0);
+    const p0 = m.world.players.get('p0')!;
+    expect(p0.fireReady).toBeGreaterThan(m.world.tick); // délai de recharge
+    p0.fireReady = 0;
+    p0.gold = 1000;
     m.queueCommand('p0', { t: 'ignite', army: a.id });
     m.step();
     a.x = 300; a.y = 4500;

@@ -48,6 +48,8 @@ export interface Player {
   arsonUntil: number;
   /** Mercenaires de nouveau disponibles à ce tick. */
   mercsReady: number;
+  /** Prochain incendie possible (tick). */
+  fireReady: number;
   /** Dernière annonce de grande armée en marche. */
   lastMarch: number;
   personality: Personality | null;

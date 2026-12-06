@@ -1,4 +1,4 @@
-import { BotRunner, CONFIG, Match, botSpecs, generateTerrain, makeBots, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, makeBots, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
@@ -14,12 +14,15 @@ export class LocalHost implements GameHost {
   private last = 0;
   private acc = 0;
 
-  constructor(private seed: number, botCount = CONFIG.bots.defaultCount) {
+  /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). */
+  constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null) {
     this.terrain = generateTerrain(seed);
     const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
     const specs = botSpecs(n, seed);
     this.match = new Match(seed, [{ id: ME, name: 'Vous', isBot: false }, ...specs], this.terrain);
-    this.runner = new BotRunner(this.match, makeBots(specs, this.terrain, seed));
+    const bots = makeBots(specs, this.terrain, seed);
+    if (auto) bots.push(new StrategicBot(ME, this.terrain, seed * 7 + 1, auto));
+    this.runner = new BotRunner(this.match, bots);
   }
 
   async init(): Promise<HostInfo> {

@@ -21,8 +21,12 @@ export class Tooltip {
 
   building(b: BuildingView, ghost: boolean, me: string): string {
     const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
-    let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}<br>PV ${b.hp} / ${b.maxHp}`;
-    if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
+    let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
+    if (b.stale) s += `<br><span class="muted">Hors de vue : garnison et PV inconnus${b.garrison >= 0 ? ` (garnison vue : ${b.garrison})` : ''}</span>`;
+    else {
+      s += `<br>PV ${b.hp} / ${b.maxHp}`;
+      if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
+    }
     if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
     if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
     if (b.kind === 'field' && b.income) s += `<br>+${b.income} or/s`;
@@ -33,6 +37,7 @@ export class Tooltip {
 
   army(a: ArmyView, me: string): string {
     const state = a.sieging !== null ? ' — assiège' : a.holding ? ' — à l’arrêt' : '';
+    if (a.approx) return `<b>Armée</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> soldats <span class="muted">(vue de loin, effectif approximatif)</span>`;
     return `<b>Armée</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> soldats${state}`;
   }
 

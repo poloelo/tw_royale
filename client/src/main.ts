@@ -1,4 +1,5 @@
 import { Application } from 'pixi.js';
+import { PERSONALITIES, type Personality } from '@tdr/shared';
 import { GameClient } from './game';
 import { LocalHost } from './net/localHost';
 
@@ -11,7 +12,8 @@ async function main() {
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
   const bots = params.has('bots') ? Number(params.get('bots')) : undefined;
-  const host = new LocalHost(seed, Number.isFinite(bots) ? bots : undefined);
+  const auto = params.get('auto') as Personality | null;
+  const host = new LocalHost(seed, Number.isFinite(bots) ? bots : undefined, auto && PERSONALITIES.includes(auto) ? auto : null);
   const info = await host.init();
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) }, { debugLabels: params.get('debug') !== '0' });

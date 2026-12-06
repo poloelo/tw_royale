@@ -81,6 +81,8 @@ export interface BuildingView {
   income: number;
   /** Champ : avancement de la pousse (0..1, 1 = productif). */
   growth: number;
+  /** Château hors de vue (toujours visible) : garnison et PV inconnus (garrison = -1). */
+  stale?: boolean;
 }
 
 export interface ArmyView {
@@ -96,6 +98,19 @@ export interface ArmyView {
   path?: Vec[];
   /** Compagnie de mercenaires. */
   merc?: boolean;
+  /** Vue de loin : effectif arrondi par tranches, position seulement. */
+  approx?: boolean;
+}
+
+/** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
+export interface MarchView {
+  id: EntityId;
+  owner: PlayerId;
+  count: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
 }
 
 export interface PlayerView {
@@ -115,6 +130,10 @@ export interface PlayerView {
   fealtyTo: PlayerId | null;
   /** Étiquette « Incendiaire » (visible de tous). */
   arsonist: boolean;
+  /** S'est rebellé contre son seigneur (étiquette « Traître »). */
+  traitor: boolean;
+  /** Puissance estimée (soldats + revenu + vassaux), arrondie sauf pour soi. */
+  power: number;
 }
 
 export interface IncomeView {
@@ -139,6 +158,9 @@ export interface MeView {
   alive: boolean;
   castleId: EntityId | null;
   soldiers: number;
+  /** Répartition : soldats en garnison / en armées. */
+  garrisoned: number;
+  inArmies: number;
   rank: number | null;
   cause: string | null;
   survivedTicks: number;
@@ -153,6 +175,8 @@ export interface WorldView {
   players: PlayerView[];
   buildings: BuildingView[];
   armies: ArmyView[];
+  /** Grandes armées en marche (flèches visibles de tous). */
+  marches: MarchView[];
   events: GameEvent[];
   winners: PlayerId[];
   /** Royaumes indépendants restants. */
@@ -168,6 +192,8 @@ export interface WorldView {
   wind: { dir: number; next: number; inSec: number };
   /** Mercenaires : disponibles dans N s (0 = maintenant), ou null avant leur minute. */
   mercsIn: number | null;
+  /** Prochain incendie possible dans N s (0 = maintenant). */
+  fireIn: number;
 }
 
 export type VictoryKind = 'kingdom' | 'domination' | 'crown' | 'score';

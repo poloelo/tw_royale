@@ -11,7 +11,7 @@ import { checkDomination, stepDiplomacy } from './diplomacy';
 import { checkScoreVictory, stepCrown } from './endgame';
 import { initWind, stepFire } from './fire';
 import { stepMercs } from './mercs';
-import { autoPlaceCastles, checkVictory, generateNeutrals, placementTicks } from './lifecycle';
+import { autoPlaceCastles, checkVictory, grantStartTowers, generateNeutrals, placementTicks } from './lifecycle';
 import { stepSieges, stepTowers } from './siege';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
@@ -36,7 +36,7 @@ export class Match {
       id: spec.id, name: spec.name, isBot: spec.isBot, color: PLAYER_COLORS[w.players.size % PLAYER_COLORS.length],
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
       rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, rebelled: false, mark: null,
-      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, arsonUntil: 0, mercsReady: 0, lastMarch: -1e9, personality: spec.personality ?? null,
+      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, arsonUntil: 0, mercsReady: 0, fireReady: 0, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0 },
     });
   }
@@ -59,6 +59,7 @@ export class Match {
     if (w.phase === 'placement') {
       if (w.tick < w.placementEnds) return;
       autoPlaceCastles(w);
+      grantStartTowers(w);
       w.phase = 'play';
     }
     const dt = 1 / CONFIG.tickRate;
