@@ -121,9 +121,8 @@ export interface Army {
   siegeSince: number | null;
   /** Compagnie de mercenaires : disparaît à ce tick, n'entre jamais en garnison. */
   mercUntil: number | null;
-  /** Pertes au feu, à l'usure et en bataille en cours d'accumulation. */
+  /** Pertes au feu et en bataille en cours d'accumulation. */
   fireAcc: number;
-  supplyAcc: number;
   lossAcc: number;
   /** Bataille en cours (armée immobilisée). */
   battle: EntityId | null;
@@ -169,7 +168,7 @@ export interface World {
   fire: FireState;
   wind: { dir: number; next: number; changeAt: number; index: number };
   /** Statistiques globales (diagnostic). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; attritionDeaths: number; battles: number; battleTicks: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -295,7 +294,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     pendingMercs: [],
     fire: createFire(terrain, nav),
     wind: { dir: 0, next: 0, changeAt: 0, index: 0 },
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, attritionDeaths: 0, battles: 0, battleTicks: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0 },
   };
 }
 

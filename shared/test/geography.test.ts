@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, armySpeed, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
+  CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
@@ -16,21 +16,11 @@ describe('territoire de ravitaillement', () => {
     expect(buildCheck(ctxOf(m), 'p0', 'field', 1100, 600)).toBe('Hors de votre zone constructible');
   });
 
-  it('hors de sa zone et hors route, une armée s’use ; chez elle, non', () => {
+  it('hors de sa zone, une armée ne s’use pas', () => {
     const m = playingMatch();
-    const home = spawnArmy(m.world, 'p0', 100, 700, 700);
     const out = spawnArmy(m.world, 'p0', 100, 1800, 1800);
     run(m, 20);
-    expect(home.count).toBe(100);
-    expect(out.count).toBeLessThan(100);
-    expect(out.count).toBeGreaterThan(100 * (1 - CONFIG.territory.attrition * 25));
-  });
-
-  it('avantage du terrain : plus vite chez soi, plus lent chez l’ennemi', () => {
-    const m = playingMatch();
-    const neutral = armySpeed(m.world, 1800, 1800, 30, 'p0');
-    expect(armySpeed(m.world, 700, 700, 30, 'p0')).toBeCloseTo(neutral * CONFIG.territory.homeSpeed, 5);
-    expect(armySpeed(m.world, 3000, 3100, 30, 'p0')).toBeCloseTo(neutral * CONFIG.territory.enemySpeed, 5);
+    expect(out.count).toBe(100);
   });
 
   it('toute sa zone est visible', () => {

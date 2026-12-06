@@ -7,11 +7,10 @@ import { addGold } from './economy';
 import { armyExtraCost, blockingWall, canSendFrom, removeBuilding } from './buildings';
 import { engage, reinforce } from './battles';
 import { SpatialHash } from './spatial';
-import { homeSpeed } from './territory';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, supplyAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -74,10 +73,10 @@ export function nearestGarrison(world: World, a: Army): Building | null {
 }
 
 /** Vitesse d'une armée : terrain × route × effectif (les petites armées sont rapides) × avantage du terrain (si `owner`). */
-export function armySpeed(world: World, x: number, y: number, count: number, owner?: PlayerId): number {
+export function armySpeed(world: World, x: number, y: number, count: number): number {
   const s = terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford;
   const road = world.nav.road[Math.floor(y / world.terrain.cell) * world.terrain.w + Math.floor(x / world.terrain.cell)] ?? 1;
-  return CONFIG.speed.base * s * road * sizeSpeed(count) * (owner !== undefined ? homeSpeed(world, owner, x, y) : 1);
+  return CONFIG.speed.base * s * road * sizeSpeed(count);
 }
 
 export function moveArmies(world: World, dt: number) {
@@ -88,7 +87,7 @@ export function moveArmies(world: World, dt: number) {
       if (!t || t.dead) holdArmy(a);
       else orderArmy(world, a, t.x, t.y, { t: 'army', id: t.id });
     }
-    let budget = armySpeed(world, a.x, a.y, a.count, a.owner) * dt;
+    let budget = armySpeed(world, a.x, a.y, a.count) * dt;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
       const d = Math.hypot(next.x - a.x, next.y - a.y);

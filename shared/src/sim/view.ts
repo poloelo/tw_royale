@@ -3,7 +3,7 @@ import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEve
 import type { PlayerId } from '../types';
 import { CONFIG, fieldCost, towerCost } from '../config';
 import { countOwned, fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
-import { suffersAttrition, territory } from './territory';
+import { territory } from './territory';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
 import { routeCost, routeGold } from './trade';
@@ -51,7 +51,6 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   if (mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   if (a.mercUntil !== null) v.merc = true;
   if (a.battle !== null) v.battle = a.battle;
-  if (suffersAttrition(world, a.owner, a.x, a.y, a.mercUntil !== null)) v.attrition = true;
   return v;
 }
 

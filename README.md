@@ -29,10 +29,9 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Or** (seule ressource) : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres
   conquis, pêcheries, tribut des vassaux, **commerce** (caravanes).
   **Entretien** par soldat ; caisse vide = plus de production de soldats. Survolez l'or pour le détail.
-- **Territoire** (la zone colorée de chaque royaume, calculée par la simulation) : on ne **construit** que dans sa zone ;
-  on y **voit tout** ; on y va plus vite (×1,15), et moins vite chez l'ennemi (×0,88). **Hors de sa zone (ou d'une zone
-  alliée) et hors route, une armée s'use** : 0,3 % de ses soldats par seconde (sablier orange sur l'armée, ligne
-  « En territoire allié / ennemi / neutre (usure) » dans l'infobulle). Les mercenaires ne s'usent pas.
+- **Territoire** (la zone de chaque royaume, calculée par la simulation) : on ne **construit** que dans sa zone et on
+  y **voit tout**. La carte la dessine d'un contour net de la couleur du royaume (vassaux en nuance du seigneur) ;
+  elle n'a pas d'autre effet sur les armées.
 - **Fertilité** : sols riches le long des rivières et dans certaines plaines, pauvres ailleurs (×0,3 à ×2). Calque
   affiché avec l'outil Champ ou la touche `F` ; l'aperçu donne le rendement avant de poser.
 - **Charrettes** : un champ stocke son grain ; une charrette l'apporte au château ou village le plus proche, qui le paie
@@ -40,7 +39,7 @@ le multijoueur réseau, sans changer le format des données du client.
   **vole la cargaison** (sauf escorte : une armée alliée au moins aussi nombreuse à proximité). Un champ hors de sa zone
   ne produit plus.
 - **Routes simples** : sélectionnez un de vos bâtiments → `T` → cliquez sur un autre de vos bâtiments (ou d'un allié).
-  Peu chères, visibles de tous ; charrettes et armées y vont vite, sans usure. De marché à marché, c'est une route commerciale.
+  Peu chères, visibles de tous ; charrettes et armées y vont vite. De marché à marché, c'est une route commerciale.
 - **Ressources spéciales** (une pour trois joueurs, visibles dès le placement) : posez un **champ** dessus, dans votre
   zone. **Filon d'or** (près des montagnes) : gros revenu fixe, grosses charrettes à protéger. **Pêcherie** (rive d'un
   lac) : revenu continu, sans charrette, ne brûle pas. **Pâturage** (plaine fertile) : la garnison la plus proche lève

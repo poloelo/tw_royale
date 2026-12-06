@@ -280,7 +280,6 @@ const result = {
     grainGold: Math.round([...w.players.values()].reduce((s2, p) => s2 + p.stats.grainGold, 0)),
     resourcesExploited: w.resources.filter((r) => [...w.buildings.values()].some((b) => b.kind === 'field' && b.resource === r.kind && Math.hypot(b.x - r.x, b.y - r.y) < 45)).length,
     resources: w.resources.length,
-    attritionDeaths: w.stats.attritionDeaths,
     battles: w.stats.battles,
     battleAvgSec: Math.round(w.stats.battleTicks / Math.max(1, w.stats.battles) / CONFIG.tickRate * 10) / 10,
   },

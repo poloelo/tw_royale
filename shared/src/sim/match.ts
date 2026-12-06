@@ -12,7 +12,6 @@ import { stepDominant } from './pacts';
 import { stepTrade } from './trade';
 import { stepCarts } from './carts';
 import { stepBattles } from './battles';
-import { stepAttrition } from './territory';
 import { assignColors } from './colors';
 import { checkScoreVictory } from './endgame';
 import { initWind, stepFire } from './fire';
@@ -77,7 +76,6 @@ export class Match {
     resolveContacts(w);
     stepSieges(w, dt);
     stepBattles(w, dt);
-    stepAttrition(w, dt);
     stepTowers(w, dt);
     stepTrade(w, dt);
     stepCarts(w, dt);

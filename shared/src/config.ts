@@ -396,8 +396,8 @@ export const CONFIG = {
     reusePenalty: 0.02,
   },
 
-  /** Territoire de ravitaillement : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
-   *  Sa propre zone : on y construit, on y voit tout, on y va plus vite ; dehors et hors route, les armées s'usent. */
+  /** Territoire : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
+   *  Sa propre zone : on y construit et on y voit tout. */
   territory: {
     radius: { castle: 520, village: 320, tower: 260, hamlet: 260, mine: 300, city: 360 } as Record<string, number>,
     /** Le rayon du château grandit de N par niveau (×). */
@@ -405,11 +405,6 @@ export const CONFIG = {
     /** Taille des cases (unités) ; recalcul au plus toutes les N s (et à chaque construction ou destruction). */
     cell: 50,
     refresh: 1,
-    /** Usure : part des soldats perdue par seconde hors de sa zone (ou d'une zone alliée) et hors route. */
-    attrition: 0.003,
-    /** Avantage du terrain : vitesse dans sa zone (ou alliée), et dans une zone ennemie. */
-    homeSpeed: 1.15,
-    enemySpeed: 0.88,
   },
 
   /** Fertilité du sol : riche le long des rivières et dans certaines plaines, pauvre ailleurs. Multiplie le grain des champs. */
@@ -496,9 +491,14 @@ export const CONFIG = {
 
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
   politics: {
-    /** Opacité de la zone et de sa bordure. */
-    alpha: 0.24,
+    /** Opacité du remplissage de la zone (et de la bordure sur la minimap). */
+    alpha: 0.16,
     border: 0.75,
+    minimapAlpha: 0.3,
+    /** Frontières (pixels à l'écran) : liseré du royaume, liseré d'un vassal, trait sombre de la frontière exacte. */
+    borderPx: 3.5,
+    vassalBorderPx: 1.6,
+    inkPx: 1,
     /** Les vassaux : couleur du seigneur mêlée de leur couleur dans cette proportion. */
     vassalTint: 0.35,
     /** Rafraîchissement (s). */

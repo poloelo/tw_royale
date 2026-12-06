@@ -1,6 +1,6 @@
-// Carte politique : le territoire de chaque royaume (calculé par la simulation : construction, ravitaillement,
-// vision), fusionné en une forme douce sur une grille basse résolution lissée à l'affichage. Sert aussi à la
-// minimap, au placement du nom des royaumes et à l'infobulle de zone.
+// Carte politique : le territoire de chaque royaume (calculé par la simulation), fusionné par royaume (seigneur et
+// vassaux). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage léger
+// est peint le long de ces mêmes contours. Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
 import { Texture } from 'pixi.js';
 import { CONFIG, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
@@ -33,25 +33,145 @@ function patternAt(k: number, x: number, y: number): boolean {
   }
 }
 
+/** Une frontière fermée (coordonnées du monde, x0 y0 x1 y1…) ; `hole` : enclave dans la zone. */
+export interface BorderLoop { pts: number[]; hole: boolean }
+export interface KingdomBorder {
+  /** Seigneur (royaume) ou propriétaire vassal ; `vassal` : limite intérieure entre un vassal et son seigneur. */
+  id: PlayerId;
+  color: number;
+  vassal: boolean;
+  loops: BorderLoop[];
+}
+
+/**
+ * Contours de la région `inside` (cases de la grille n × n) par marching squares : les sommets sont au milieu
+ * des arêtes entre centres de cases, d'où des lignes continues (diagonales comprises) et identiques des deux
+ * côtés d'une frontière commune. Les boucles sont ensuite lissées (Chaikin).
+ */
+function contours(n: number, cell: number, inside: (c: number) => boolean): BorderLoop[] {
+  const W = n + 2;
+  const at = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && inside(j * n + i);
+  // points sur les arêtes : clé = (sens, i + 1, j + 1)
+  const key = (h: number, i: number, j: number) => ((j + 1) * W + (i + 1)) * 2 + h;
+  const pos = new Map<number, [number, number]>();
+  const adj = new Map<number, number[]>();
+  const link = (a: number, b: number) => {
+    (adj.get(a) ?? adj.set(a, []).get(a)!).push(b);
+    (adj.get(b) ?? adj.set(b, []).get(b)!).push(a);
+  };
+  for (let j = -1; j < n; j++) {
+    for (let i = -1; i < n; i++) {
+      const tl = at(i, j), tr = at(i + 1, j), br = at(i + 1, j + 1), bl = at(i, j + 1);
+      const m = (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0);
+      if (m === 0 || m === 15) continue;
+      const T = key(0, i, j), B = key(0, i, j + 1), L = key(1, i, j), R = key(1, i + 1, j);
+      const x0 = (i + 0.5) * cell, y0 = (j + 0.5) * cell;
+      pos.set(T, [x0 + cell / 2, y0]); pos.set(B, [x0 + cell / 2, y0 + cell]);
+      pos.set(L, [x0, y0 + cell / 2]); pos.set(R, [x0 + cell, y0 + cell / 2]);
+      if (m === 10) { link(T, L); link(R, B); continue; } // diagonale tl + br : deux coins séparés
+      if (m === 5) { link(T, R); link(B, L); continue; } // diagonale tr + bl
+      const e: number[] = [];
+      if (tl !== tr) e.push(T);
+      if (tr !== br) e.push(R);
+      if (br !== bl) e.push(B);
+      if (bl !== tl) e.push(L);
+      link(e[0], e[1]);
+    }
+  }
+  // champ bilinéaire (≥ 0,5 : dedans), pour savoir de quel côté d'une boucle se trouve la région
+  const field = (x: number, y: number) => {
+    const u = x / cell - 0.5, v = y / cell - 0.5, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const f = (a: number, b: number) => (at(a, b) ? 1 : 0);
+    return f(i, j) * (1 - fu) * (1 - fv) + f(i + 1, j) * fu * (1 - fv) + f(i, j + 1) * (1 - fu) * fv + f(i + 1, j + 1) * fu * fv;
+  };
+  const seen = new Set<number>();
+  const out: BorderLoop[] = [];
+  for (const start of adj.keys()) {
+    if (seen.has(start)) continue;
+    const ring: number[] = [];
+    let prev = -1, cur = start;
+    while (!seen.has(cur)) {
+      seen.add(cur);
+      ring.push(cur);
+      const nb = adj.get(cur)!;
+      const next = nb[0] !== prev ? nb[0] : nb[1];
+      prev = cur; cur = next;
+    }
+    if (ring.length < 3) continue;
+    let pts: number[] = [];
+    for (const k of ring) pts.push(...pos.get(k)!);
+    // enclave ou contour extérieur : le côté intérieur du polygone est-il dans la région ?
+    const [ax, ay, bx, by] = pts;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2, l = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = -(by - ay) / l * cell * 0.15, ny = (bx - ax) / l * cell * 0.15;
+    const side = pointInPoly(pts, mx + nx, my + ny) ? 1 : -1;
+    const hole = field(mx + nx * side, my + ny * side) < 0.5;
+    for (let it = 0; it < 2; it++) pts = chaikin(pts);
+    out.push({ pts, hole });
+  }
+  return out;
+}
+
+function pointInPoly(p: number[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Lissage de Chaikin d'une boucle fermée. */
+function chaikin(p: number[]): number[] {
+  const out: number[] = [], m = p.length;
+  for (let i = 0; i < m; i += 2) {
+    const x0 = p[i], y0 = p[i + 1], x1 = p[(i + 2) % m], y1 = p[(i + 3) % m];
+    out.push(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1, 0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1);
+  }
+  return out;
+}
+
+const tiles = new Map<string, HTMLCanvasElement>();
+/** Tuile du motif n° k (assombri dans la couleur du royaume), périodique sur 180 px. */
+function patternTile(k: number, col: number): HTMLCanvasElement {
+  const id = `${k}:${col}`;
+  let c = tiles.get(id);
+  if (c) return c;
+  const S = 180;
+  c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!, im = g.createImageData(S, S), d = im.data;
+  const r = ((col >> 16) & 255) * 0.55, gg = ((col >> 8) & 255) * 0.55, b = (col & 255) * 0.55;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (!patternAt(k, x, y)) continue;
+    const q = (y * S + x) * 4;
+    d[q] = r; d[q + 1] = gg; d[q + 2] = b; d[q + 3] = 70;
+  }
+  g.putImageData(im, 0, 0);
+  tiles.set(id, c);
+  return c;
+}
+
 export class PoliticalMap {
   readonly texture: Texture;
   /** Version unie et non lissée (minimap : pas de moiré). */
   readonly flatTexture: Texture;
   readonly n: number;
   areas: KingdomArea[] = [];
+  /** Frontières vectorielles (royaumes, puis limites des vassaux) ; `version` change à chaque recalcul. */
+  borders: KingdomBorder[] = [];
+  version = 0;
   private canvas = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
-  /** Rendu lissé (agrandi + flou) : formes douces sans marches d'escalier. */
+  /** Remplissage agrandi, peint le long des contours lissés. */
   private big = document.createElement('canvas');
   private bctx: CanvasRenderingContext2D;
-  static readonly UPSCALE = 6;
+  static readonly UPSCALE = 8;
   private img: ImageData;
   private best: Float32Array;
   /** Royaume (index dans `lords`) et propriétaire du bâtiment dominant, par case (−1 : personne). */
   private kingdom: Int16Array;
   private owner: Int16Array;
-  /** Case en bordure de royaume (le motif s'y arrête : pas de marches d'escalier). */
-  private edgeCell: Uint8Array;
   private lords: PlayerId[] = [];
   private owners: PlayerId[] = [];
 
@@ -65,7 +185,6 @@ export class PoliticalMap {
     this.best = new Float32Array(this.n * this.n);
     this.kingdom = new Int16Array(this.n * this.n);
     this.owner = new Int16Array(this.n * this.n);
-    this.edgeCell = new Uint8Array(this.n * this.n);
     this.texture = Texture.from(this.big);
     this.texture.source.scaleMode = 'linear';
     this.flatTexture = Texture.from(this.canvas);
@@ -106,42 +225,59 @@ export class PoliticalMap {
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const c = j * n + i, k = this.kingdom[c], q = c * 4;
-        if (k < 0) { data[q + 3] = 0; this.edgeCell[c] = 1; continue; }
+        if (k < 0) { data[q + 3] = 0; continue; }
         const ownerId = this.owners[this.owner[c]];
         const col = ownerId === this.lords[k] ? lordCol[k] : mix(lordCol[k], colorOf(ownerId), P.vassalTint);
         const edge = (i > 0 && this.kingdom[c - 1] !== k) || (i < n - 1 && this.kingdom[c + 1] !== k) || (j > 0 && this.kingdom[c - n] !== k) || (j < n - 1 && this.kingdom[c + n] !== k);
-        this.edgeCell[c] = edge ? 1 : 0;
         const fade = Math.min(1, this.best[c] * 4);
         data[q] = (col >> 16) & 255; data[q + 1] = (col >> 8) & 255; data[q + 2] = col & 255;
-        data[q + 3] = Math.round(255 * (edge ? P.border : P.alpha * fade));
+        data[q + 3] = Math.round(255 * (edge ? P.border : P.minimapAlpha * fade));
         const s = sums[k], w = this.best[c];
         s.x += (i + 0.5) * cell * w; s.y += (j + 0.5) * cell * w; s.w += w; s.cells++;
       }
     }
     this.ctx.putImageData(this.img, 0, 0);
-    const B = this.bctx, size = this.big.width;
+    // frontières : un contour par propriétaire ; un royaume sans vassal le réutilise, sinon contour de l'ensemble
+    const ownerKing = this.owners.map((_, o) => kOf[o]);
+    const ownerLoops = this.owners.map((_, o) => contours(n, cell, (c) => this.owner[c] === o));
+    const ownerCol = this.owners.map((id, o) => (id === this.lords[ownerKing[o]] ? lordCol[ownerKing[o]] : mix(lordCol[ownerKing[o]], colorOf(id), P.vassalTint)));
+    this.borders = this.lords.map((lord, k) => {
+      const members = this.owners.map((_, o) => o).filter((o) => ownerKing[o] === k);
+      const loops = members.length === 1 ? ownerLoops[members[0]] : contours(n, cell, (c) => this.kingdom[c] === k);
+      return { id: lord, color: lordCol[k], vassal: false, loops };
+    });
+    this.owners.forEach((id, o) => {
+      if (id !== this.lords[ownerKing[o]]) this.borders.push({ id, color: ownerCol[o], vassal: true, loops: ownerLoops[o] });
+    });
+    this.version++;
+    // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)
+    const B = this.bctx, size = this.big.width, sc = size / (n * cell);
     B.clearRect(0, 0, size, size);
-    B.imageSmoothingEnabled = true;
-    B.filter = `blur(${PoliticalMap.UPSCALE * 0.6}px)`;
-    B.drawImage(this.canvas, 0, 0, size, size);
-    B.filter = 'none';
-    // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches
-    const pats = this.lords.map((l) => byId.get(l)?.pattern ?? 0);
-    if (pats.some((p) => p > 0)) {
-      const U = PoliticalMap.UPSCALE, im = B.getImageData(0, 0, size, size), d = im.data;
-      for (let y = 0; y < size; y++) {
-        const row = Math.floor(y / U) * n;
-        for (let x = 0; x < size; x++) {
-          const c = row + Math.floor(x / U), k = this.kingdom[c];
-          if (k < 0 || this.edgeCell[c] || !pats[k] || !patternAt(pats[k], x, y)) continue;
-          const q = (y * size + x) * 4;
-          if (d[q + 3] < 8) continue;
-          d[q] *= 0.72; d[q + 1] *= 0.72; d[q + 2] *= 0.72;
-          d[q + 3] = Math.min(255, d[q + 3] + 30);
-        }
+    const path = (loops: BorderLoop[]) => {
+      B.beginPath();
+      for (const l of loops) {
+        B.moveTo(l.pts[0] * sc, l.pts[1] * sc);
+        for (let i = 2; i < l.pts.length; i += 2) B.lineTo(l.pts[i] * sc, l.pts[i + 1] * sc);
+        B.closePath();
       }
-      B.putImageData(im, 0, 0);
-    }
+    };
+    const css = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
+    this.owners.forEach((_, o) => {
+      path(ownerLoops[o]);
+      B.fillStyle = css(ownerCol[o], P.alpha);
+      B.fill('evenodd');
+    });
+    // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches
+    this.lords.forEach((lord, k) => {
+      const pat = byId.get(lord)?.pattern ?? 0;
+      if (!pat) return;
+      const tile = patternTile(pat, lordCol[k]);
+      const fill = B.createPattern(tile, 'repeat');
+      if (!fill) return;
+      path(this.borders[k].loops);
+      B.fillStyle = fill;
+      B.fill('evenodd');
+    });
     this.texture.source.update();
     this.flatTexture.source.update();
     this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].w || 1), y: sums[k].y / (sums[k].w || 1), cells: sums[k].cells }));

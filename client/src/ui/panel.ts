@@ -90,7 +90,7 @@ export class SelectionPanel {
     if (mine && b.kind !== 'wall' && b.kind !== 'market') {
       const R = CONFIG.roads;
       body += `<div class="actions"><button data-action="route" data-id="${b.id}">🛤 Tracer une route [T]</button></div>
-        <div class="hint">Cliquez ensuite sur un autre de vos bâtiments (ou d’un allié). Prix : ${R.base} + ${R.perUnit} or par unité. Les charrettes y vont ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus vite, les armées ×${CONFIG.speed.road}, sans usure. Visible de tous.</div>`;
+        <div class="hint">Cliquez ensuite sur un autre de vos bâtiments (ou d’un allié). Prix : ${R.base} + ${R.perUnit} or par unité. Les charrettes y vont ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus vite, les armées ×${CONFIG.speed.road}. Visible de tous.</div>`;
     }
     if (b.kind === 'market') {
       const T = CONFIG.trade;

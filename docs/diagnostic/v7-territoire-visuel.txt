@@ -1,0 +1,15 @@
+Territoire simplifié — 4 parties de diagnostic (49 bots, graines 1 à 4, mêmes graines que v5 et v6).
+Retiré : usure hors territoire (et sablier), bonus / malus de vitesse chez soi et chez l'ennemi, ligne d'infobulle
+« territoire allié / ennemi / neutre ». Gardé : construction dans sa zone, vision dans sa zone, zones dessinées
+(contour vectoriel net de la couleur du royaume, remplissage léger, vassaux en nuance du seigneur).
+
+                                  v5 (avant géographie)   v6 (territoire complet)   v7 (territoire visuel)
+fins                              2 score, 2 domination   4 score                   3 score, 1 domination (12,1 min)
+durée moyenne                     24,8 min                30 min                    25,5 min
+1er château tombé                 2,3 min                 —                         2,5 min
+royaumes à la fin                 5,5                     —                         6,3
+
+Lecture : la domination revient (1 sur 4), sans retrouver le niveau de v5 (2 sur 4) ; avec 4 parties, cet écart est
+dans le bruit. Ce qui bloque les trois autres parties n'est plus l'usure : après 16 min, les attaques de château
+tombent presque à zéro (moins de 5 par tranche de 2 min) alors que les armées se comptent en milliers (armée max
+de 3 000 à 9 800 soldats après 20 min) : impasse de fin de partie, les gros royaumes s'observent jusqu'au score.

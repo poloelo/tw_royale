@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, fertilityAt, fieldGroup, roadCost, routeCost, routeGold, routeIncome, territoryAt, type ArmyView, type BuildingView, type Command, type PlayerId,
+  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, fertilityAt, fieldGroup, roadCost, routeCost, routeGold, routeIncome, type ArmyView, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -399,7 +399,7 @@ export class GameClient {
         const len = this.routePreview.length, R = CONFIG.roads;
         const ok = target.owner === this.me || this.isFriend(target.owner);
         html = `<b>Route simple</b> vers ${BUILDING_DEFS[target.kind].name.toLowerCase()} · ${Math.round(len)} u`;
-        html += !ok ? '<br><span class="err">Seulement vers vos bâtiments ou ceux d’un allié</span>' : len > R.maxLength ? `<br><span class="err">Trop longue (max ${R.maxLength})</span>` : `<br>Coût ${roadCost(len)} or · charrettes ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus rapides, armées ×${CONFIG.speed.road} ; pas d’usure sur la route`;
+        html += !ok ? '<br><span class="err">Seulement vers vos bâtiments ou ceux d’un allié</span>' : len > R.maxLength ? `<br><span class="err">Trop longue (max ${R.maxLength})</span>` : `<br>Coût ${roadCost(len)} or · charrettes ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus rapides, armées ×${CONFIG.speed.road}`;
         html += '<br><span class="muted">Visible de tous : une armée ennemie peut y attendre vos charrettes</span>';
       } else if (target && this.routePreview) {
         const len = this.routePreview.length, T = CONFIG.trade;
@@ -419,11 +419,10 @@ export class GameClient {
       if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}<br>${this.fieldPreview(view, this.snapResource(view, w))}`;
       if (tool.kind === 'tower') html += ` · coût ${view.me.towerCost} (chaque tour coûte plus cher) · au moins ${CONFIG.tower.minSpacing} u entre deux de vos tours`;
       html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'castle')}`;
-      if (view.phase === 'play') html += `<br>${this.groundLine(view, w)}`;
       return this.tooltip.show(s.x, s.y, html);
     }
     const pick = this.pick(view, armies, w);
-    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + (pick.a.approx ? '' : `<br>${this.groundLine(view, pick.a, pick.a.owner)}`) + this.battleLine(view, pick.a));
+    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + this.battleLine(view, pick.a));
     const res = view.resources.find((r) => Math.hypot(r.x - w.x, r.y - w.y) <= CONFIG.resources.snap + 6);
     if (res && pick?.t !== 'building') return this.tooltip.show(s.x, s.y, this.tooltip.resource(res.kind));
     if (pick?.t === 'building') {
@@ -437,19 +436,7 @@ export class GameClient {
       return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + card);
     }
     const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
-    this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false) + (view.phase === 'play' ? `<br>${this.groundLine(view, w)}` : ''));
-  }
-
-  /** « En territoire allié / ennemi / neutre (usure) » pour un joueur (soi par défaut) à cette position. */
-  private groundLine(view: WorldView, p: Vec, owner: PlayerId = this.me): string {
-    const o = territoryAt(view.territory, p.x, p.y);
-    const friend = (q: PlayerId) => q === owner || (owner === this.me ? this.isFriend(q) : q === owner);
-    const road = view.routes.some((r) => r.path.some((u, i) => i > 0 && distSeg(p, { x: r.path[i - 1].x, y: r.path[i - 1].y, x2: u.x, y2: u.y } as BuildingView) < CONFIG.trade.roadWidth));
-    const T = CONFIG.territory;
-    if (o !== null && friend(o)) return `<span class="ok">En territoire allié</span> <span class="muted">— vision complète, vitesse ×${T.homeSpeed}, pas d’usure</span>`;
-    const usure = road ? '<span class="muted">(sur une route : pas d’usure)</span>' : `<span class="err">(usure : −${(T.attrition * 100).toFixed(1)} % de soldats/s)</span>`;
-    if (o !== null) return `En territoire ennemi (${this.nameOf(o)}) <span class="muted">— vitesse ×${T.enemySpeed}</span> ${usure}`;
-    return `En territoire neutre ${usure}`;
+    this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
   }
 
   private battleLine(view: WorldView, a: ArmyView): string {

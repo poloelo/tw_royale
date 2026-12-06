@@ -130,8 +130,6 @@ export interface ArmyView {
   approx?: boolean;
   /** Engagée dans une bataille (immobilisée). */
   battle?: EntityId;
-  /** Hors ravitaillement (hors de sa zone et hors route) : perd des soldats. */
-  attrition?: boolean;
 }
 
 /** Charrette de grain (vue si dans la vision). */

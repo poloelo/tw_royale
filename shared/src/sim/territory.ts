@@ -1,10 +1,8 @@
-// Territoire de ravitaillement : chaque case de la carte appartient au bâtiment le plus influent
-// (influence = 1 − distance / rayon). Dans sa zone (ou celle d'un allié) : on construit, on voit tout,
-// on va plus vite et on ne s'use pas. Dehors et hors route, les armées perdent peu à peu des soldats.
+// Territoire : chaque case de la carte appartient au bâtiment le plus influent (influence = 1 − distance / rayon).
+// On ne construit que dans sa zone, on y voit tout ; la carte politique dessine ces zones.
 import { CONFIG } from '../config';
 import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
-import { setCount } from './armies';
-import { allied, type World } from './state';
+import type { World } from './state';
 
 /** Grille du territoire, partagée telle quelle par toutes les vues (ne pas modifier). */
 export interface TerritoryGrid {
@@ -73,46 +71,10 @@ export function territory(world: World): TerritoryGrid {
   return grid;
 }
 
-export type Ground = 'own' | 'enemy' | 'neutral';
-
-/** Nature du terrain pour un joueur : sa zone ou une zone alliée, une zone ennemie, ou personne. */
-export function groundFor(world: World, pid: PlayerId, x: number, y: number): Ground {
-  const o = territoryAt(territory(world), x, y);
-  if (o === null) return 'neutral';
-  return allied(world, o, pid) ? 'own' : 'enemy';
-}
-
 /** Une route (ou une route commerciale) passe-t-elle ici ? */
 export function onRoad(world: World, x: number, y: number): boolean {
   const t = world.terrain;
   const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
   if (i < 0 || j < 0 || i >= t.w || j >= t.h) return false;
   return world.roadCount[j * t.w + i] > 0;
-}
-
-/** L'armée s'use-t-elle (hors de sa zone ou d'une zone alliée, hors route) ? Les mercenaires sont payés d'avance. */
-export function suffersAttrition(world: World, owner: PlayerId, x: number, y: number, merc = false): boolean {
-  return !merc && groundFor(world, owner, x, y) !== 'own' && !onRoad(world, x, y);
-}
-
-/** Multiplicateur de vitesse : avantage du terrain chez soi, gêne chez l'ennemi. */
-export function homeSpeed(world: World, owner: PlayerId, x: number, y: number): number {
-  const g = groundFor(world, owner, x, y);
-  return g === 'own' ? CONFIG.territory.homeSpeed : g === 'enemy' ? CONFIG.territory.enemySpeed : 1;
-}
-
-/** Usure des armées hors ravitaillement. */
-export function stepAttrition(world: World, dt: number) {
-  const rate = CONFIG.territory.attrition;
-  if (rate <= 0) return;
-  for (const a of world.armies.values()) {
-    if (a.dead || !suffersAttrition(world, a.owner, a.x, a.y, a.mercUntil !== null)) continue;
-    a.supplyAcc += a.count * rate * dt;
-    const lost = Math.floor(a.supplyAcc);
-    if (lost > 0) {
-      a.supplyAcc -= lost;
-      setCount(a, a.count - lost);
-      world.stats.attritionDeaths += lost;
-    }
-  }
 }

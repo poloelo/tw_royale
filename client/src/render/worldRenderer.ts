@@ -60,6 +60,9 @@ export class WorldRenderer {
   private overG = new Graphics();
   readonly politics = new PoliticalMap();
   private politicsSprite: Sprite;
+  /** Frontières des royaumes (contour net de la couleur du royaume), redessinées au changement de territoire ou de zoom. */
+  private bordersG = new Graphics();
+  private bordersKey = '';
   /** Noms des royaumes (écran, sous les étiquettes). */
   private names = new Container();
   private namePool: Text[] = [];
@@ -78,10 +81,37 @@ export class WorldRenderer {
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.ashG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.ashG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
+  }
+
+  /** Frontières : liseré de la couleur du royaume à l'intérieur de sa zone, posé sur un trait sombre fin qui suit
+   *  la frontière exacte ; deux voisins se lisent donc côte à côte. Les vassaux ont un liseré fin en nuance du seigneur. */
+  private drawBorders(show: boolean) {
+    const z = this.cam.zoom, P = CONFIG.politics;
+    const zq = Math.round(Math.log2(z) * 6);
+    const key = show ? `${this.politics.version}:${zq}` : 'off';
+    if (key === this.bordersKey) return;
+    this.bordersKey = key;
+    const g = this.bordersG;
+    g.clear();
+    if (!show) return;
+    const px = 1 / Math.pow(2, zq / 6); // un pixel écran, en unités du monde
+    const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
+    for (const b of this.politics.borders) {
+      if (!b.vassal) continue;
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.vassalBorderPx * px, color: b.color, alpha: 0.85, alignment: inner(l.hole), join: 'round' });
+    }
+    for (const b of this.politics.borders) {
+      if (b.vassal) continue;
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
+    }
+    for (const b of this.politics.borders) {
+      if (b.vassal) continue;
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: 0.55, join: 'round' });
+    }
   }
 
   render(s: Scene, ui: UiState, now: number) {
@@ -92,6 +122,7 @@ export class WorldRenderer {
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
     this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
+    this.drawBorders(view.phase !== 'placement');
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -134,12 +165,6 @@ export class WorldRenderer {
       if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
-      // usure (hors ravitaillement) : petit sablier orange au flanc de l'armée
-      if (a.attrition) {
-        const ix = a.x + a.r + 7 / z, iy = a.y - a.r * 0.4, q = 5 / Math.max(z, 0.35);
-        ag.poly([ix - q, iy - q * 1.2, ix + q, iy - q * 1.2, ix, iy]).fill({ color: 0xff9a2a }).stroke({ width: 1 / z, color: INK, alpha: 0.8 });
-        ag.poly([ix - q, iy + q * 1.2, ix + q, iy + q * 1.2, ix, iy]).fill({ color: 0xff9a2a, alpha: 0.6 }).stroke({ width: 1 / z, color: INK, alpha: 0.8 });
-      }
     }
     this.drawBattles(s, now);
 
