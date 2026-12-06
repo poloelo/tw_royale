@@ -25,6 +25,11 @@ export class ClientNav {
     }
   }
 
+  /** Trajet sans tenir compte des murs (tracé d'une route commerciale, comme côté serveur). */
+  rawPath(from: Vec, to: Vec): Vec[] | null {
+    return this.nav.findPath(from, to);
+  }
+
   path(from: Vec, to: Vec, me: PlayerId, isFriend: (p: PlayerId) => boolean): Vec[] | null {
     const extra: ExtraCost = (idx) => {
       const ws = this.walls.get(idx);

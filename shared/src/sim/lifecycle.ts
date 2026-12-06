@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
 import { buildCheck, siteCheck } from './build';
 import { createBuilding, removeBuilding } from './buildings';
+import { leavePacts } from './pacts';
 import { allied, type World } from './state';
 
 export function placeCastle(world: World, pid: PlayerId, x: number, y: number): string | null {
@@ -24,26 +25,6 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
 }
 
 /** Place un château au hasard pour les joueurs qui n'ont pas choisi à temps. */
-/** Anti-rush : une tour gratuite à côté de chaque château à la fin du placement. */
-export function grantStartTowers(world: World) {
-  if (!CONFIG.castle.freeTower) return;
-  const tr = CONFIG.buildings.tower.radius;
-  for (const p of world.players.values()) {
-    const c = p.castleId !== null ? world.buildings.get(p.castleId) : undefined;
-    if (!p.alive || !c) continue;
-    const mid = world.terrain.size / 2, base = Math.atan2(mid - c.y, mid - c.x);
-    for (let i = 0; i < 16; i++) {
-      // vers le centre de la carte d'abord, puis en alternant de part et d'autre
-      const a = base + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 8);
-      const d = c.r + tr + 30;
-      const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
-      if (buildCheck({ terrain: world.terrain, buildings: world.buildings.values() }, p.id, 'tower', x, y) !== null) continue;
-      createBuilding(world, p.id, 'tower', x, y);
-      break;
-    }
-  }
-}
-
 export function autoPlaceCastles(world: World) {
   for (const p of world.players.values()) {
     if (p.castleId !== null || !p.alive) continue;
@@ -53,6 +34,28 @@ export function autoPlaceCastles(world: World) {
       if (placeCastle(world, p.id, x, y) === null) break;
     }
     if (p.castleId === null) eliminate(world, p.id, null, 'Aucun emplacement libre');
+  }
+}
+
+/** Camps de départ : quelques petits camps autour de chaque château, pour agir dès la première minute. */
+export function placeStartCamps(world: World) {
+  const S = CONFIG.neutrals.startCamps, size = world.terrain.size, rng = world.rng;
+  const castles = [...world.buildings.values()].filter((b) => b.kind === 'castle');
+  for (const c of castles) {
+    let placed = 0;
+    for (let i = 0; i < 60 && placed < S.perPlayer; i++) {
+      const a = rng.next() * Math.PI * 2, d = S.minDistance + rng.next() * (S.maxDistance - S.minDistance);
+      const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
+      if (x < 100 || y < 100 || x > size - 100 || y > size - 100) continue;
+      // assez loin des autres châteaux pour rester « le sien », sans chevaucher ni coller un autre site
+      if (castles.some((o) => o !== c && Math.hypot(o.x - x, o.y - y) < d)) continue;
+      if ([...world.buildings.values()].some((b) => b.kind !== 'field' && b.kind !== 'wall' && Math.hypot(b.x - x, b.y - y) < b.r + 90)) continue;
+      if (siteCheck({ terrain: world.terrain, buildings: [...world.buildings.values()] }, 'camp', x, y)) continue;
+      const b = createBuilding(world, NEUTRAL, 'camp', x, y);
+      b.garrison = Math.round(S.garrison[0] + rng.next() * (S.garrison[1] - S.garrison[0]));
+      b.reward = S.reward;
+      placed++;
+    }
   }
 }
 
@@ -151,6 +154,7 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
   p.killedBy = by;
   p.castleId = null;
   p.overlord = null;
+  leavePacts(world, pid);
   for (const b of [...world.buildings.values()]) if (b.owner === pid) removeBuilding(world, b, by);
   for (const a of world.armies.values()) if (a.owner === pid) a.dead = true;
   // ses vassaux éventuels (cas sans conquête) redeviennent libres

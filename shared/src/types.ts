@@ -12,7 +12,7 @@ export type NeutralKind = (typeof NEUTRAL_KINDS)[number];
 /** Propriétaire des sites neutres non conquis. */
 export const NEUTRAL = 'neutral';
 
-export const PERSONALITIES = ['seigneur', 'tortue', 'pillard', 'rusher', 'avide', 'opportuniste'] as const;
+export const PERSONALITIES = ['seigneur', 'tortue', 'pillard', 'rusher', 'avide', 'opportuniste', 'diplomate', 'marchand'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
 
 export interface Vec { x: number; y: number }

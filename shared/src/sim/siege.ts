@@ -6,6 +6,7 @@ import { garrisonBattle, holdArmy, creditKills, setCount } from './armies';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
 import { alertVassalAttacked } from './diplomacy';
+import { leavePacts } from './pacts';
 import { siegeDamageMult } from './endgame';
 import { eliminate, respawnVassal } from './lifecycle';
 import { SpatialHash } from './spatial';
@@ -35,7 +36,7 @@ export function stepSieges(world: World, dt: number) {
 function buildingFalls(world: World, b: Building, a: Army) {
   if (b.kind === 'castle') return conquer(world, b, a);
   if (b.kind === 'camp') {
-    const reward = CONFIG.neutrals.camp.reward;
+    const reward = b.reward || CONFIG.neutrals.camp.reward;
     addGold(world, a.owner, reward);
     world.events.push({ e: 'neutralTaken', x: b.x, y: b.y, kind: b.kind, by: a.owner, gold: reward });
     removeBuilding(world, b, a.owner);
@@ -95,7 +96,6 @@ export function conquer(world: World, castle: Building, a: Army) {
     }
   }
   loser.castleId = null;
-  world.fieldsDirty = true;
   winner.stats.castlesTaken++;
   if (loser.stats.firstFallTick === null) loser.stats.firstFallTick = world.tick;
   loser.falls++;
@@ -113,7 +113,7 @@ export function conquer(world: World, castle: Building, a: Army) {
   }
   loser.overlord = lord;
   loser.vassalSince = world.tick;
-  loser.allies.clear();
+  leavePacts(world, loser.id);
   if (!respawnVassal(world, loserId)) eliminate(world, loserId, winnerId, `Plus aucune terre après la prise par ${winner.name}`);
 }
 
@@ -146,30 +146,37 @@ export function capture(world: World, v: Building, a: Army) {
     if (o.owner !== from || o.kind === 'castle' || Math.hypot(o.x - v.x, o.y - v.y) > radius) continue;
     if (!covered(o)) {
       o.owner = a.owner;
-      if (o.kind === 'field') world.fieldsDirty = true;
     }
   }
 }
 
+/**
+ * Tours de guet : surtout de la vision et un journal (alerte quand une troupe ennemie passe à portée de vue).
+ * Elles tirent lentement, moins loin qu'elles ne voient, et seulement sur les groupes d'au moins `minTarget` soldats.
+ */
 export function stepTowers(world: World, dt: number) {
+  const T = CONFIG.tower, vision = CONFIG.buildings.tower.vision;
   const hash = new SpatialHash<Army>(250);
   for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r);
-  const range = CONFIG.tower.range;
   for (const t of world.buildings.values()) {
     if (t.kind !== 'tower') continue;
-    let best: Army | null = null, bestD = Infinity;
-    for (const a of hash.query(t.x, t.y, range)) {
-      if (a.dead || allied(world, a.owner, t.owner)) continue;
+    let best: Army | null = null, bestD = Infinity, seen: Army | null = null;
+    for (const a of hash.query(t.x, t.y, vision)) {
+      if (a.dead || a.count < T.minTarget || allied(world, a.owner, t.owner)) continue;
       const d = Math.hypot(a.x - t.x, a.y - t.y) - a.r;
-      if (d <= range && d < bestD) { bestD = d; best = a; }
+      if (d <= vision && (!seen || a.count > seen.count)) seen = a;
+      if (d <= T.range && d < bestD) { bestD = d; best = a; }
+    }
+    if (seen && world.tick - t.alertAt >= T.alertSeconds * CONFIG.tickRate) {
+      t.alertAt = world.tick;
+      world.events.push({ e: 'towerAlert', owner: t.owner, by: seen.owner, count: seen.count, x: seen.x, y: seen.y, tower: t.id });
     }
     if (!best) { t.shotAcc = 0; continue; }
-    t.shotAcc += CONFIG.tower.dps * dt;
-    const k = Math.floor(t.shotAcc);
-    if (k <= 0) continue;
-    t.shotAcc -= k;
-    const killed = Math.min(k, best.count);
-    setCount(best, best.count - k);
+    t.shotAcc += dt;
+    if (t.shotAcc < T.shotEvery) continue;
+    t.shotAcc -= T.shotEvery;
+    const killed = Math.min(T.damage, best.count);
+    setCount(best, best.count - killed);
     creditKills(world, t.owner, killed);
     world.events.push({ e: 'shot', x: t.x, y: t.y, tx: best.x, ty: best.y, owner: t.owner });
   }

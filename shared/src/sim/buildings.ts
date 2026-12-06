@@ -15,10 +15,9 @@ export function visionOf(b: { kind: BuildingKind; level: number }): number {
   return b.kind === 'castle' ? CONFIG.castle.vision[b.level] : CONFIG.buildings[b.kind].vision;
 }
 
-/** Rendement potentiel d'un champ (eau, concurrence), sans tenir compte de la pousse. */
-export function fieldYield(b: Pick<Building, 'waterBonus' | 'competitors'>): number {
-  const e = CONFIG.economy;
-  return (e.fieldIncome * (1 + b.waterBonus)) / (1 + e.fieldCompetition * b.competitors);
+/** Rendement potentiel d'un champ (eau), sans tenir compte de la pousse. */
+export function fieldYield(b: Pick<Building, 'waterBonus'>): number {
+  return CONFIG.economy.fieldIncome * (1 + b.waterBonus);
 }
 
 export function fieldGrown(b: Building, tick: number): boolean {
@@ -29,28 +28,13 @@ export function fieldIncome(b: Building, tick: number): number {
   return fieldGrown(b, tick) ? fieldYield(b) : 0;
 }
 
-/** Nombre de champs (tous propriétaires) dans le rayon de concurrence d'un point. */
-export function fieldNeighbors(buildings: Iterable<{ kind: BuildingKind; x: number; y: number; id?: number }>, x: number, y: number, excludeId = -1): number {
-  const r = CONFIG.economy.fieldCompetitionRadius;
+/** Nombre de bâtiments d'un type possédés (prix croissant des champs et des tours). */
+export function countOwned(world: World, owner: PlayerId, kind: BuildingKind): number {
   let n = 0;
-  for (const o of buildings) if (o.kind === 'field' && o.id !== excludeId && Math.hypot(o.x - x, o.y - y) <= r) n++;
+  for (const b of world.buildings.values()) if (b.owner === owner && b.kind === kind) n++;
   return n;
 }
-
-/** Recalcule la concurrence entre champs (seulement quand des champs apparaissent ou disparaissent). */
-export function refreshFieldCompetition(world: World) {
-  if (!world.fieldsDirty) return;
-  world.fieldsDirty = false;
-  const fields = [...world.buildings.values()].filter((b) => b.kind === 'field');
-  for (const f of fields) f.competitors = fieldNeighbors(fields, f.x, f.y, f.id);
-}
-
-/** Nombre de champs possédés (pour le prix du suivant). */
-export function fieldsOwned(world: World, owner: PlayerId): number {
-  let n = 0;
-  for (const b of world.buildings.values()) if (b.owner === owner && b.kind === 'field') n++;
-  return n;
-}
+export const fieldsOwned = (world: World, owner: PlayerId) => countOwned(world, owner, 'field');
 
 /** Bonus d'un champ selon la distance à l'eau (même formule pour l'aperçu client). */
 export function fieldWaterBonusAt(world: Pick<World, 'terrain'>, x: number, y: number): number {
@@ -64,12 +48,11 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const hp = maxHpOf(kind, 0, len);
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
-    garrison: 0, prodAcc: 0, x2, y2, gate: false, waterBonus: 0, shotAcc: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, recent: 0, competitors: 0,
+    garrison: 0, prodAcc: 0, x2, y2, gate: false, waterBonus: 0, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
+    builtTick: world.tick, recent: 0,
   };
   if (kind === 'field') {
     b.waterBonus = fieldWaterBonusAt(world, x, y);
-    world.fieldsDirty = true;
   }
   if (kind === 'wall') rasterizeWall(world, b, true);
   world.buildings.set(b.id, b);
@@ -89,7 +72,6 @@ function rasterizeWall(world: World, b: Building, add: boolean) {
 
 export function removeBuilding(world: World, b: Building, by: PlayerId | null) {
   if (b.kind === 'wall') rasterizeWall(world, b, false);
-  if (b.kind === 'field') world.fieldsDirty = true;
   world.buildings.delete(b.id);
   world.events.push({ e: 'destroyed', x: b.x, y: b.y, kind: b.kind, owner: b.owner, by });
 }

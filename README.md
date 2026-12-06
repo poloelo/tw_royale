@@ -26,8 +26,8 @@ le multijoueur réseau, sans changer le format des données du client.
 
 ### Règles en bref
 
-- **Or** (seule ressource) : château, champs (après 45 s de pousse ; meilleurs près de l'eau, moins bons
-  serrés les uns contre les autres ; chaque champ coûte 25 % de plus), sites neutres conquis, tribut des vassaux.
+- **Or** (seule ressource) : château, champs (après 45 s de pousse ; meilleurs près de l'eau ; chaque champ coûte
+  25 % de plus), sites neutres conquis, tribut des vassaux, **commerce** (caravanes).
   **Entretien** par soldat ; caisse vide = plus de production de soldats. Survolez l'or pour le détail.
 - **Pillage** : une armée ennemie qui touche un champ le détruit et vole une partie de son or récent.
 - **Armées** : plus elles sont grosses, plus elles sont lentes et visibles de loin.
@@ -35,25 +35,36 @@ le multijoueur réseau, sans changer le format des données du client.
   vaincu ; le château devient son village. Le vaincu repart d'un petit camp comme vassal : il paie un tribut et
   ne peut pas attaquer son seigneur. Bouton **Se rebeller** pour se libérer (le seigneur est prévenu) : impossible
   les 3 premières minutes, et seulement si votre armée dépasse 60 % de celle du seigneur ; un rebelle repris est
-  éliminé. Les vassaux d'un seigneur vaincu passent au nouveau seigneur ; chaque vassal allège l'entretien de son seigneur.
-- **Siège** : après 15 s de siège, les engins entrent en action et l'assiégeant ignore peu à peu le bonus défensif.
-- **Fin de partie** : dès 12 min, les défenses faiblissent et la production de soldats augmente (plein effet à 22 min).
+  éliminé. Les vassaux d'un seigneur vaincu passent au nouveau seigneur.
+- **Défense** : château niveau 1 sans bonus, puis ×1,15 et ×1,3 ; montagne +30 %, derrière un mur allié +15 %, plafond ×1,6
+  (détail dans l'infobulle). **Siège** : après 15 s, les engins entrent en action et l'assiégeant ignore peu à peu le
+  bonus défensif — une **jauge** autour du bâtiment assiégé montre leur avancement.
+- **Fin de partie** : dès 12 min, la production de soldats augmente (jusqu'à ×2 à 22 min), affiché en haut.
   La barre du haut montre le **plus grand royaume** et le seuil de domination (« 9 / 12 »). À 30 min, victoire au score.
-  La Couronne (tenir le centre) existe encore mais est désactivée : `crown.enabled` dans `config.ts`.
 - **Allégeance** : un seigneur libre peut proposer son allégeance à un autre (bouton ⚑ au survol de la liste des
   royaumes) ; s'il accepte (bandeau en haut à droite), le proposant et ses vassaux rejoignent son royaume.
   Les bots faibles menacés par un voisin bien plus fort le font d'eux-mêmes. Un seigneur est prévenu quand un vassal est attaqué.
-- **Coalition** (`coalition.enabled` dans `config.ts`) : quand un royaume dépasse 30 % de la puissance totale estimée
-  (au moins 4 membres, dès 6 min), une annonce prévient tout le monde (« Le Royaume de X domine, une coalition se forme »).
-  Les autres seigneurs libres peuvent conclure des pactes entre eux (bouton 🤝 dans le classement, bandeau pour accepter) ;
-  les bots ne prêtent plus allégeance au leader et se tournent vers le deuxième royaume ou un pacte. La coalition se
-  disperse sous 22 % (pactes levés).
+- **Royaume dominant** : au-delà de 30 % de la puissance totale estimée (dès 4 min), un royaume devient dominant
+  (annoncé, 👑 dans le classement et en haut) : plus personne ne peut lui prêter allégeance. Statut perdu sous 25 %.
+- **Pactes** (bouton 🤝 dans le classement, bandeau pour accepter ; ✂ pour rompre) : entre seigneurs libres, 3 au plus
+  par alliance. Pas d'attaque entre alliés, portes ouvertes, vision partagée, routes commerciales sans accord préalable.
+  Rompre ses pactes vaut l'étiquette « Traître », visible de tous, pendant 5 min. Les bots Diplomate et Marchand en
+  proposent à leurs voisins ; Seigneur, Tortue et Avide acceptent.
+- **Commerce** (façon voies ferrées) : sélectionnez un de vos **marchés** → « Tracer une route » (`T`) → cliquez sur un
+  autre marché : le vôtre, celui d'un allié (immédiat) ou d'un autre joueur (il doit accepter ; le proposant paie).
+  Prix selon la longueur du trajet (aperçu : longueur, coût, or par caravane). Une caravane part toutes les 12 s,
+  alternativement de chaque bout ; chaque arrivée paie l'or de la route **aux deux propriétaires**. Route proche : sûre,
+  peu rentable ; route lointaine : très rentable mais exposée. Routes et caravanes sont visibles de tous, et **toute
+  armée va plus vite sur une route**. Une armée ennemie (≥ 5) au contact d'une caravane la **pille** ; arrêtée sur la
+  route (≥ 10), elle la **coupe** (plus aucun départ, route en rouge). Le Marchand trace beaucoup de routes lointaines,
+  le Pillard tend des embuscades sur les routes ennemies.
 - **Couleurs** : palette très contrastée attribuée à la fin du placement pour maximiser l'écart entre voisins, plus
   un motif léger par royaume dans sa zone (rayures, points, hachures…).
 - **Chute en cascade** : quand le château d'un seigneur tombe, tout son royaume passe au vainqueur.
 - **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
   à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.
-- **Tours** : dégâts fixes par seconde — mortelles pour une petite troupe, impuissantes contre une grosse armée.
+- **Tours de guet** : grande vision, et une **alerte** quand une troupe ennemie passe en vue. Tir lent (1 soldat toutes
+  les 2,5 s), moins loin qu'elles ne voient, et jamais sur les groupes de moins de 15 soldats. Chaque tour coûte 60 % de plus.
 - **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : sélectionnez un château ou village ennemi et
   achetez une compagnie (taille selon le prix). Elle apparaît au bord de carte le plus proche de la cible et marche
   dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
@@ -72,11 +83,11 @@ le multijoueur réseau, sans changer le format des données du client.
   au survol d'un château ou d'une zone (seigneur, vassaux, alliés, puissance, niveau, Traître / Incendiaire),
   `Tab` maintenu : lignes de vassalité et d'alliance. Côté serveur, la vue envoyée ne contient que ce que le joueur a le
   droit de voir (effectifs arrondis pour les armées lointaines, pas de garnison des châteaux hors de vue).
-- **Anti-rush** : avant 5 min, le château de niveau 1 bénéficie d'un bonus défensif, et chaque château reçoit une tour offerte à la fin du placement.
-- **Neutres** : camps de bandits (or immédiat), hameaux (or + petit revenu), mine d'or et ville libre au centre (riches, très défendues).
-- **Bots** : six personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
-  Pillard (petits raids rapides), Rusher (attaque tôt le voisin), Avide (beaucoup de champs), Opportuniste
-  (frappe les affaiblis). Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
+- **Neutres** : deux petits camps autour de chaque château (action dès la première minute), camps de bandits (or
+  immédiat), hameaux (or + petit revenu), mine d'or et ville libre au centre (riches, très défendues).
+- **Bots** : huit personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
+  Pillard (petits raids rapides, embuscades sur les routes), Rusher (attaque tôt le voisin), Avide (beaucoup de champs),
+  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines). Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
 
 ### Commandes
 
@@ -89,7 +100,8 @@ le multijoueur réseau, sans changer le format des données du client.
 | Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
 | Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop ; boutons Incendier / Coupe-feu |
 | Mercenaires | sélectionner un château ou village ennemi → boutons « merc. » |
-| Allégeance | survol d'un seigneur dans la liste des royaumes → ⚑ ; accepter une offre : bandeau en haut à droite |
+| Allégeance / pacte | survol d'un seigneur dans la liste des royaumes → ⚑ / 🤝 (✂ rompre) ; accepter : bandeau en haut à droite |
+| Route commerciale | sélectionner un de vos marchés → `T` ou « Tracer une route » → clic sur un autre marché |
 | Recentrer sur le château | `Espace` |
 | Afficher toutes les étiquettes et les lignes diplomatiques (vassalité, alliances) | `Tab` maintenu |
 | Vitesse de la partie locale | boutons ×1 / ×2 / ×4 |
@@ -99,7 +111,7 @@ le multijoueur réseau, sans changer le format des données du client.
 
 ```bash
 npm test           # combat, pathfinding, collisions, murs, visibilité, déterminisme, économie (prix croissant,
-                   # concurrence des champs, entretien, pillage), absorption, vassalité, rébellion, vitesse/taille, neutres
+                   # entretien, pillage), absorption, vassalité, rébellion, vitesse/taille, neutres
 npm run typecheck
 npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
 npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
@@ -135,8 +147,8 @@ shared/src/sim/     logique pure et déterministe, sans réseau ni rendu
   state.ts  build.ts (règles de construction)  buildings.ts  armies.ts  combat.ts  siege.ts
   economy.ts  visibility.ts (brouillard, index spatial)  view.ts (vue filtrée par joueur)
   commands.ts  lifecycle.ts (placement, élimination, victoire)  match.ts
-  endgame.ts (engins de siège, pression de fin de partie, Couronne désactivable, score)
-  diplomacy.ts (allégeance, alerte des vassaux, domination)  mercs.ts (mercenaires)  fire.ts (feu, vent)
+  endgame.ts (engins de siège, hausse de production en fin de partie, score)
+  diplomacy.ts (allégeance, alerte des vassaux, domination)  pacts.ts (pactes, royaume dominant)  trade.ts (routes, caravanes)  mercs.ts (mercenaires)  fire.ts (feu, vent)
 shared/src/bots/    strategic.ts (bot à personnalité, mémoire de ce qu'il a vu) · setup.ts · runner.ts
                     les bots ne reçoivent que leur vue filtrée et envoient des commandes normales
 server/             serveur ws (à venir : simulation autoritaire, filtrage réseau, diffs) · sim.ts (partie sans affichage) · diag.ts / diagReport.ts (diagnostic)

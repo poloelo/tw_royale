@@ -50,6 +50,13 @@ export interface BotProfile {
   reserveBase: number;
   reservePerMin: number;
   reserveMax: number;
+  /** Commerce : nombre de routes visé, et préférence pour les routes lointaines (vers d'autres royaumes). */
+  routes: number;
+  farTrade: boolean;
+  /** Chasse les caravanes des autres. */
+  caravanHunter: boolean;
+  /** Pactes : en propose à ses voisins (seek), accepte ceux qu'on lui propose (accept), ou jamais (never). */
+  pacts: 'seek' | 'accept' | 'never';
 }
 
 export const CONFIG = {
@@ -77,12 +84,13 @@ export const CONFIG = {
 
   /** Multiplicateurs de vitesse par terrain (0 = infranchissable). */
   speed: {
-    base: 48,
+    base: 58,
     plain: 1,
     forest: 0.6,
     mountain: 0.4,
     ford: 0.55,
-    road: 1.8,
+    /** Routes commerciales : toute armée y circule plus vite. */
+    road: 1.6,
   },
 
   placement: {
@@ -93,7 +101,7 @@ export const CONFIG = {
   },
 
   economy: {
-    startGold: 90,
+    startGold: 140,
     /** Or par seconde produit par le château, selon son niveau. */
     castleIncome: [1.5, 2.5, 3.5],
     fieldCost: 50,
@@ -102,9 +110,6 @@ export const CONFIG = {
     fieldIncome: 1.0,
     fieldWaterBonus: 1.3,
     fieldWaterRange: 160,
-    /** Les champs à moins de ce rayon se partagent le rendement : ÷ (1 + k × voisins). */
-    fieldCompetitionRadius: 150,
-    fieldCompetition: 0.5,
     /** Un champ neuf ne produit qu'après ce délai. */
     fieldGrowTime: 45,
     /** Or par seconde et par soldat (garnisons + armées). À 0 or, plus de production de soldats. */
@@ -123,15 +128,10 @@ export const CONFIG = {
     hp: [60, 100, 150],
     vision: [460, 540, 620],
     /** Soldats produits par seconde. */
-    production: [0.5, 1.0, 1.6],
+    production: [0.85, 1.25, 1.8],
     garrisonCap: [120, 220, 320],
-    /** Bonus défensif de la garnison : faible au niveau 1, fort après améliorations. */
-    defense: [1.1, 1.25, 1.4],
-    /** Anti-rush : bonus défensif du château de niveau 1 face aux attaques avant la minute N. */
-    earlyBonus: 1.45,
-    earlyUntil: 5,
-    /** Anti-rush : une tour offerte à côté du château à la fin du placement. */
-    freeTower: true,
+    /** Bonus défensif de la garnison : nul au niveau 1, modéré après améliorations. */
+    defense: [1.0, 1.15, 1.3],
   },
 
   village: {
@@ -141,10 +141,19 @@ export const CONFIG = {
     defense: 1.2,
   },
 
-  /** Tours : dégâts fixes par seconde (mortelles pour les petites armées, pas pour les grosses). */
+  /** Tours de guet : vision et alertes avant tout ; tir lent, moins loin que la vue, ignore les petits groupes. */
   tower: {
-    range: 230,
-    dps: 2.2,
+    /** Portée de tir (la vue est `buildings.tower.vision`). */
+    range: 150,
+    /** Un tir toutes les N s, qui tue `damage` soldats. */
+    shotEvery: 2.5,
+    damage: 1,
+    /** Les groupes de moins de N soldats ne sont ni visés ni signalés. */
+    minTarget: 15,
+    /** Alerte « troupe ennemie en vue » au propriétaire, au plus une fois toutes les N s par tour. */
+    alertSeconds: 30,
+    /** Chaque tour possédée augmente le prix de la suivante (+60 %). */
+    costGrowth: 0.6,
   },
 
   wall: {
@@ -161,7 +170,7 @@ export const CONFIG = {
     castle: { cost: 0, radius: 44, hp: 60, vision: 460, buildRadius: 430 },
     field: { cost: 50, radius: 30, hp: 40, vision: 150, buildRadius: 0 },
     market: { cost: 120, radius: 26, hp: 80, vision: 180, buildRadius: 0 },
-    tower: { cost: 110, radius: 17, hp: 100, vision: 420, buildRadius: 230 },
+    tower: { cost: 90, radius: 17, hp: 100, vision: 420, buildRadius: 230 },
     wall: { cost: 0, radius: 0, hp: 0, vision: 90, buildRadius: 0 },
     village: { cost: 200, radius: 28, hp: 80, vision: 320, buildRadius: 270 },
     camp: { cost: 0, radius: 24, hp: 60, vision: 150, buildRadius: 0 },
@@ -178,6 +187,8 @@ export const CONFIG = {
     /** Bonus défensif des garnisons neutres. */
     defense: 1.2,
     camp: { garrison: [10, 24], reward: 110 },
+    /** Camps de départ : quelques petits camps autour de chaque château, posés à la fin du placement (action dès la 1re minute). */
+    startCamps: { perPlayer: 2, minDistance: 280, maxDistance: 520, garrison: [5, 10], reward: 60 },
     hamlet: { garrison: [8, 16], reward: 40, income: 0.8, garrisonCap: 40, defense: 1.1 },
     /** Sites riches, placés autour du centre. */
     centerSpread: 450,
@@ -195,9 +206,6 @@ export const CONFIG = {
     respawnGarrison: 12,
     respawnGold: 60,
     respawnMinDistance: 600,
-    /** Le tribut allège l'entretien de l'armée du seigneur : − N par vassal, plafonné. */
-    upkeepReliefPerVassal: 0.1,
-    upkeepReliefMax: 0.5,
   },
 
   /** Rébellion encadrée. Un rebelle dont le château retombe est éliminé définitivement. */
@@ -218,31 +226,13 @@ export const CONFIG = {
     assaultHpBonus: 1.0,
   },
 
-  /** Pression de fin de partie (minutes de jeu) : défenses en baisse, production en hausse. */
+  /** Fin de partie (minutes de jeu) : la production de soldats augmente progressivement (affiché dans le HUD). */
   endgame: {
     from: 12,
-    /** Minute où la pression atteint son maximum. */
+    /** Minute où la hausse atteint son maximum. */
     full: 22,
-    /** Part des bonus défensifs des garnisons perdue à plein effet. */
-    defenseLoss: 0.6,
-    /** Dégâts aux PV multipliés par (1 + N) à plein effet (les murailles s'effritent). */
-    hpPressure: 1.0,
     /** Production de soldats multipliée par (1 + N) à plein effet. */
     productionBoost: 1.0,
-  },
-
-  /** Couronne : tenir le centre assez longtemps donne la victoire. Désactivée (elle poussait tout le monde au centre). */
-  crown: {
-    enabled: false,
-    from: 15,
-    radius: 320,
-    /** Secondes de tenue ininterrompue (le compteur se fige pendant une contestation sans vainqueur net,
-     *  et repart de zéro si un autre royaume prend le dessus ou si le tenant quitte le centre). */
-    hold: 90,
-    /** Soldats minimum présents dans la zone pour la tenir… */
-    minSoldiers: 25,
-    /** Tenir = avoir au moins N fois les soldats du plus fort autre royaume présent. */
-    dominance: 1.5,
   },
 
   /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie. */
@@ -332,29 +322,59 @@ export const CONFIG = {
     visibilityPerSoldier: 0.8,
     visibilityMax: 160,
     siegeDamagePerSoldier: 1.0,
-    /** Une armée d'au moins N soldats qui marche sur un bâtiment ennemi est annoncée à tous… */
-    marchAnnounce: 100,
+    /** Une armée d'au moins N soldats en marche est signalée à tous (flèche), et annoncée si elle vise un bâtiment ennemi… */
+    marchAnnounce: 80,
     /** …au plus une fois toutes les N s par joueur. */
     marchAnnounceEvery: 30,
     chaseRepath: 1,
   },
 
-  /** Coalition contre le leader : quand un royaume pèse trop lourd, les autres s'allient contre lui. */
-  coalition: {
-    /** Interrupteur de la règle (annonce, pactes, refus de s'allier au leader). */
-    enabled: true,
-    /** Le royaume le plus puissant devient « leader » au-delà de cette part de la puissance totale… */
+  /** Royaume dominant : au-delà de cette part de la puissance totale, plus personne ne peut lui prêter allégeance (affiché). */
+  dominant: {
     share: 0.3,
-    /** …et cesse de l'être sous cette part (hystérésis : pas d'annonce qui clignote). */
-    endShare: 0.22,
-    /** Un autre royaume ne prend la place du leader que s'il le dépasse nettement (× N). */
-    switchMargin: 1.3,
-    /** Membres minimum du royaume leader, minute de début, période de vérification (s). */
-    minMembers: 4,
-    fromMinute: 6,
+    /** Il perd ce statut sous cette part (pas d'annonce qui clignote). */
+    endShare: 0.25,
+    fromMinute: 4,
     checkSeconds: 5,
-    /** Durée de validité d'une proposition de pacte (s). */
-    pactOfferSeconds: 60,
+  },
+
+  /** Pactes entre seigneurs : pas d'attaque entre alliés, portes ouvertes, vision partagée, commerce. */
+  pacts: {
+    /** Seigneurs au plus dans une même alliance. */
+    maxMembers: 3,
+    /** Durée de validité d'une proposition (s). */
+    offerSeconds: 60,
+    /** Étiquette « Traître » visible par tous après la rupture d'un pacte (s). */
+    traitorSeconds: 300,
+  },
+
+  /** Commerce : routes tracées de marché à marché, parcourues par des caravanes. */
+  trade: {
+    /** Prix d'une route : base + N par unité de longueur du trajet. */
+    routeBase: 40,
+    routePerUnit: 0.08,
+    /** Longueur maximale d'une route (trajet réel), routes au plus par marché. */
+    maxLength: 2600,
+    maxPerMarket: 3,
+    /** Une route proche (plus courte que N) est sûre mais rapporte peu ; une route lointaine rapporte beaucoup. */
+    nearLength: 900,
+    /** Or apporté par une caravane à chaque arrivée : N × (longueur / 1000)^exposant, versé à chaque propriétaire
+     *  des deux marchés (une route avec un autre joueur rapporte aux deux). */
+    goldPer1000: 17,
+    exponent: 1.1,
+    /** Vitesse des caravanes (unités/s) ; un départ toutes les N s, alternativement de chaque marché. */
+    caravanSpeed: 45,
+    caravanEvery: 12,
+    /** Une armée ennemie (≥ N soldats) au contact d'une caravane la pille et empoche sa cargaison. */
+    lootRadius: 40,
+    lootMin: 5,
+    /** Une armée ennemie (≥ N soldats) arrêtée sur la route la coupe : plus aucun départ tant qu'elle y reste. */
+    cutRadius: 35,
+    cutMin: 10,
+    /** Proposition de route à un joueur qui n'est pas allié : validité (s). */
+    offerSeconds: 60,
+    /** Largeur (unités) de la bande où les armées vont plus vite. */
+    roadWidth: 30,
   },
 
   /** Lisibilité : le macro visible, le micro caché. */
@@ -363,8 +383,6 @@ export const CONFIG = {
     farExtra: 650,
     /** Tranches d'effectif affichées de loin (~20, ~50…). */
     buckets: [20, 50, 100, 200, 500, 1000, 2000],
-    /** Armées en marche signalées à tous (flèche) à partir de cet effectif. */
-    marchArrow: 80,
     /** Opacité du voile hors vision (le terrain reste lisible). */
     shade: 0.3,
   },
@@ -410,7 +428,6 @@ export const CONFIG = {
 
   /** Bonus défensifs (multiplicateurs de force, combinés puis plafonnés). */
   defense: {
-    nearTower: 1.15,
     behindWall: 1.15,
     wallProximity: 45,
     mountain: 1.3,
@@ -445,8 +462,6 @@ export const CONFIG = {
     minContingent: 20,
     /** Les vassaux rejoignent la cible marquée par leur seigneur avec au moins N soldats disponibles. */
     joinLordMin: 10,
-    /** À partir de la minute de la Couronne, les bots convoitent le centre avec au moins N soldats. */
-    crownArmyMin: 60,
     /** Regroupement : point de ralliement à N unités de la cible, côté attaquant. */
     gatherDistance: 450,
     gatherRadius: 220,
@@ -469,27 +484,25 @@ export const CONFIG = {
     /** Mercenaires : au plus un achat toutes les N s par bot, cible observée de près il y a moins de N s,
      *  et une marge de sécurité sur l'effectif nécessaire. */
     mercsEvery: 900,
-    /** Coalition : un bot menacé par le leader cherche un partenaire de pacte dans ce rayon, au plus toutes les N s. */
+    /** Pactes (diplomates, marchands) : partenaire cherché dans ce rayon, au plus une proposition toutes les N s. */
     pactRange: 1800,
     pactEvery: 30,
+    /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
+    tradeEvery: 15,
+    caravanHuntRange: 900,
     mercsFresh: 120,
     mercsMargin: 2,
     arsonSafe: 650,
     arsonCooldown: 120,
-    /** Nombre de royaumes (les plus nombreux) qui convoitent le centre d'eux-mêmes. */
-    crownContenders: 3,
-    /** Membres minimum du royaume pour convoiter le centre de soi-même. */
-    crownMinMembers: 2,
-    /** Un tenant installé depuis N s déclenche la ruée des bots situés à moins de `crownRushRange` du centre. */
-    crownRushAfter: 30,
-    crownRushRange: 1800,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.25, fealty: 0.1, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.1, fealty: 0.5, arsonist: false, reserveBase: 25, reservePerMin: 0, reserveMax: 25 },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.25, fealty: 0.25, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.1, fealty: 0.05, arsonist: false, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 4, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.15, fealty: 0.5, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.3, fealty: 0.3, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, rebelliousness: 0.25, risk: 0.25, fealty: 0.1, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, walls: true, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.1, risk: 0.1, fealty: 0.5, arsonist: false, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, rebelliousness: 0.4, risk: 0.25, fealty: 0.25, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 0, farTrade: false, caravanHunter: true, pacts: 'never' },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, walls: false, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.5, risk: 0.1, fealty: 0.05, arsonist: false, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 , routes: 0, farTrade: false, caravanHunter: false, pacts: 'never' },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, walls: false, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 4, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.15, fealty: 0.5, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 2, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, rebelliousness: 0.35, risk: 0.3, fealty: 0.3, arsonist: true, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: true, pacts: 'never' },
+      diplomate: { fieldsEarly: 4, fieldsLate: 7, villages: 3, towers: 1, walls: false, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.1, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.15, fealty: 0.2, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 2, farTrade: false, caravanHunter: false, pacts: 'seek' },
+      marchand: { fieldsEarly: 3, fieldsLate: 6, villages: 2, towers: 1, walls: false, upgradeFrom: 4, attackFrom: 6, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: false, opportunist: false, rebelliousness: 0.2, risk: 0.1, fealty: 0.3, arsonist: false, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 5, farTrade: true, caravanHunter: false, pacts: 'seek' },
     } as Record<Personality, BotProfile>,
   },
 };
@@ -513,6 +526,11 @@ export function sizeSpeed(count: number): number {
     }
   }
   return c[c.length - 1][1];
+}
+
+/** Prix de la prochaine tour quand on en possède déjà `owned`. */
+export function towerCost(owned: number): number {
+  return Math.round(CONFIG.buildings.tower.cost * (1 + CONFIG.tower.costGrowth * owned));
 }
 
 /** Prix du prochain champ quand on en possède déjà `owned`. */

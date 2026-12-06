@@ -1,7 +1,7 @@
 // Or (production, entretien, tribut des vassaux) et production de soldats.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { fieldIncome, garrisonCap, holdingIncome, production, refreshFieldCompetition } from './buildings';
+import { fieldIncome, garrisonCap, holdingIncome, production } from './buildings';
 import { productionMult } from './endgame';
 import type { World } from './state';
 
@@ -12,12 +12,14 @@ export interface IncomeBreakdown {
   holdings: number;
   tributeIn: number;
   tributeOut: number;
+  /** Commerce : revenu moyen des routes non coupées (versé à l'arrivée des caravanes, pas en continu). */
+  trade: number;
   upkeep: number;
   net: number;
   soldiers: number;
 }
 
-const zero = (): IncomeBreakdown => ({ castle: 0, fields: 0, holdings: 0, tributeIn: 0, tributeOut: 0, upkeep: 0, net: 0, soldiers: 0 });
+const zero = (): IncomeBreakdown => ({ castle: 0, fields: 0, holdings: 0, tributeIn: 0, tributeOut: 0, trade: 0, upkeep: 0, net: 0, soldiers: 0 });
 
 export function addGold(world: World, pid: PlayerId, amount: number) {
   const p = world.players.get(pid);
@@ -28,7 +30,6 @@ export function addGold(world: World, pid: PlayerId, amount: number) {
 
 /** Revenus et dépenses par seconde de tous les joueurs. */
 export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
-  refreshFieldCompetition(world);
   const out = new Map<PlayerId, IncomeBreakdown>();
   for (const id of world.players.keys()) out.set(id, zero());
   for (const b of world.buildings.values()) {
@@ -51,14 +52,12 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     }
     r.upkeep = r.soldiers * CONFIG.economy.upkeepPerSoldier;
   }
-  // le tribut des vassaux allège l'entretien de l'armée du seigneur
-  const vassals = new Map<PlayerId, number>();
-  for (const p of world.players.values()) if (p.alive && p.overlord) vassals.set(p.overlord, (vassals.get(p.overlord) ?? 0) + 1);
-  for (const [lord, n] of vassals) {
-    const r = out.get(lord);
-    if (r) r.upkeep *= 1 - Math.min(CONFIG.conquest.upkeepReliefMax, n * CONFIG.conquest.upkeepReliefPerVassal);
+  for (const route of world.routes.values()) {
+    if (route.cut) continue;
+    const oa = world.buildings.get(route.a)?.owner, ob = world.buildings.get(route.b)?.owner;
+    for (const o of new Set([oa, ob])) { const r = o !== undefined ? out.get(o) : undefined; if (r) r.trade += route.gold / CONFIG.trade.caravanEvery; }
   }
-  for (const r of out.values()) r.net = r.castle + r.fields + r.holdings + r.tributeIn - r.tributeOut - r.upkeep;
+  for (const r of out.values()) r.net = r.castle + r.fields + r.holdings + r.tributeIn - r.tributeOut + r.trade - r.upkeep;
   return out;
 }
 

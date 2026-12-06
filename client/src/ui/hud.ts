@@ -23,7 +23,7 @@ export class Hud {
   private phase = el('span', 'phase');
   private time = el('span', 'muted');
   private alive = el('span', 'muted');
-  private crown = el('span', 'crown hidden');
+  private endgame = el('span', 'crown hidden');
   private dom = el('span', 'stat dom');
   private wind = el('span', 'stat wind', '<span class="vane">➤</span>');
   private mercs = el('span', 'muted mercs hidden');
@@ -38,7 +38,7 @@ export class Hud {
     goldBox.append(this.gold, ' ', this.income, this.incomeTip);
     goldBox.onmouseenter = () => this.incomeTip.classList.remove('hidden');
     goldBox.onmouseleave = () => this.incomeTip.classList.add('hidden');
-    this.rebel.title = 'Rompre la vassalité : plus de tribut, mais votre seigneur est prévenu et pourra vous attaquer.';
+    this.rebel.title = `Rompre la vassalité : plus de tribut, mais votre seigneur est prévenu et pourra vous attaquer. Possible ${CONFIG.rebellion.lockSeconds / 60} min après être devenu vassal, si votre armée atteint ${Math.round(CONFIG.rebellion.minArmyShare * 100)} % de celle de votre seigneur. Un rebelle dont le château retombe est éliminé.`;
     this.rebel.onclick = () => { if (confirm('Se rebeller contre votre seigneur ? Il sera prévenu.')) cb.send({ t: 'rebel' }); };
     const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
     solBox.append(this.soldiers);
@@ -46,9 +46,10 @@ export class Hud {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.from) cb.send({ t: 'acceptFealty', from: b.dataset.from });
       if (b?.dataset.pact) cb.send({ t: 'acceptPact', from: b.dataset.pact });
+      if (b?.dataset.route) cb.send({ t: 'acceptRoute', from: b.dataset.route });
     });
     document.body.appendChild(this.offers);
-    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.coal, this.mercs, this.wind, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.endgame, this.coal, this.mercs, this.wind, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
@@ -77,11 +78,12 @@ export class Hud {
     this.income.classList.toggle('neg', me.income < 0);
     const b = me.breakdown;
     const row = (label: string, v: number, sign = 1) => v ? `<div class="r"><span>${label}</span><b class="${sign < 0 ? 'neg' : ''}">${sign < 0 ? '−' : '+'}${f2(v)}</b></div>` : '';
-    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs', b.fields)}${row('Sites conquis', b.holdings)}${row('Tribut reçu', b.tributeIn)}${row('Tribut versé', b.tributeOut, -1)}${row(`Entretien (${me.soldiers} soldats)`, b.upkeep, -1)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>${me.gold <= 0 ? '<div class="warn">Caisse vide : plus aucun soldat n’est produit.</div>' : ''}`;
+    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs', b.fields)}${row('Sites conquis', b.holdings)}${row('Tribut reçu', b.tributeIn)}${row('Tribut versé', b.tributeOut, -1)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien (${me.soldiers} soldats)`, b.upkeep, -1)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>${me.gold <= 0 ? '<div class="warn">Caisse vide : l’entretien n’est plus payé, plus aucun soldat n’est produit.</div>' : ''}`;
     if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
     this.vassal.classList.toggle('hidden', !me.overlord);
     this.rebel.classList.toggle('hidden', !me.overlord || !me.alive);
     if (me.overlord) setText(this.vassal, `Vassal de ${this.cb.nameOf(me.overlord)} (tribut ${Math.round(CONFIG.conquest.tribute * 100)} %)`);
+    this.vassal.title = this.rebel.title;
     setText(this.soldiers, String(view.me.soldiers));
     const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
     setText(this.phase, view.phase === 'placement'
@@ -106,43 +108,39 @@ export class Hud {
     setText(this.mercs, mi === null ? '' : mi > 0 ? `Mercenaires dans ${mi} s` : 'Mercenaires disponibles');
     this.mercs.classList.toggle('hidden', mi === null || view.phase !== 'play');
     this.mercs.title = `Sélectionnez un château ou village ennemi pour engager des mercenaires (${CONFIG.mercs.costPerSoldier} or par soldat).`;
-    // Couronne (désactivée par défaut) et pression de fin de partie
+    // Fin de partie : la production augmente ; score à la minute N
     const playSec = view.phase === 'play' ? (view.tick - (CONFIG.placement.duration * CONFIG.tickRate)) / CONFIG.tickRate : 0;
-    const c = view.crown;
-    let crown = '';
-    if (c.active) {
-      crown = c.holder ? `👑 ${this.cb.nameOf(c.holder)} tient le centre : ${Math.floor(c.held)} / ${CONFIG.crown.hold} s${c.contested ? ' (disputé)' : ''}` : '👑 Centre libre : tenez-le pour gagner';
-    } else if (CONFIG.crown.enabled && view.phase === 'play' && playSec >= CONFIG.endgame.from * 60 - 60) {
-      crown = `👑 Couronne dans ${formatTime(Math.max(0, CONFIG.crown.from * 60 - playSec) * CONFIG.tickRate, CONFIG.tickRate)}`;
+    let endTxt = '';
+    if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60) {
+      const k = Math.min(1, (playSec / 60 - CONFIG.endgame.from) / (CONFIG.endgame.full - CONFIG.endgame.from));
+      endTxt = `⚔ Fin de partie : production +${Math.round(k * CONFIG.endgame.productionBoost * 100)} % · score à ${CONFIG.score.at} min`;
     }
-    if (view.phase === 'play' && playSec >= CONFIG.endgame.from * 60) crown += ` · ⚔ fin de partie (score à ${CONFIG.score.at} min)`;
-    setText(this.crown, crown);
-    this.crown.classList.toggle('hidden', crown === '');
-    this.crown.classList.toggle('urgent', !!c.holder && c.held > CONFIG.crown.hold * 0.5);
-    this.crown.title = CONFIG.crown.enabled
-      ? `À partir de ${CONFIG.crown.from} min, le royaume qui domine le centre pendant ${CONFIG.crown.hold} s gagne. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`
-      : `Dès ${CONFIG.endgame.from} min, les défenses faiblissent et la production augmente. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
-    // Coalition contre le royaume dominant
-    const co = view.coalition;
-    setText(this.coal, co.leader ? `⚔ Coalition contre ${this.cb.nameOf(co.leader)} (${Math.round(co.share * 100)} % de la puissance)` : '');
-    this.coal.classList.toggle('hidden', !co.leader);
-    this.coal.title = `Quand un royaume dépasse ${Math.round(CONFIG.coalition.share * 100)} % de la puissance totale, les autres seigneurs libres peuvent conclure des pactes entre eux (bouton 🤝 dans le classement). La coalition se disperse sous ${Math.round(CONFIG.coalition.endShare * 100)} %.`;
-    // Offres reçues : allégeance, pacte de coalition
+    setText(this.endgame, endTxt);
+    this.endgame.classList.toggle('hidden', endTxt === '');
+    this.endgame.title = `Dès ${CONFIG.endgame.from} min, la production de soldats augmente (jusqu’à +${Math.round(CONFIG.endgame.productionBoost * 100)} % à ${CONFIG.endgame.full} min). À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
+    // Royaume dominant : plus personne ne peut lui prêter allégeance
+    const dm = view.dominant;
+    setText(this.coal, dm.lord ? `👑 ${this.cb.nameOf(dm.lord)} domine (${Math.round(dm.share * 100)} % de la puissance) : plus d’allégeance possible` : '');
+    this.coal.classList.toggle('hidden', !dm.lord);
+    this.coal.title = `Un royaume qui dépasse ${Math.round(CONFIG.dominant.share * 100)} % de la puissance totale devient dominant : plus personne ne peut lui prêter allégeance. Il perd ce statut sous ${Math.round(CONFIG.dominant.endShare * 100)} %. Les pactes (🤝, ${CONFIG.pacts.maxMembers} seigneurs au plus) permettent de lui tenir tête.`;
+    // Offres reçues : allégeance, pacte, route commerciale
     const incoming = view.players.filter((p) => p.alive && p.fealtyTo === me.id);
     const pacts = view.players.filter((p) => p.alive && p.pactTo === me.id);
-    const key = incoming.map((p) => p.id).join() + '|' + pacts.map((p) => p.id).join();
+    const routes = view.players.filter((p) => p.alive && p.routeOffer?.to === me.id);
+    const key = incoming.map((p) => p.id).join() + '|' + pacts.map((p) => p.id).join() + '|' + routes.map((p) => p.id).join();
     if (key !== this.offersKey) {
       this.offersKey = key;
       this.offers.innerHTML = incoming.map((p) => `<div class="offer">${p.name} vous propose son allégeance <button data-from="${p.id}">Accepter</button></div>`).join('')
-        + pacts.map((p) => `<div class="offer pact">${p.name} propose un pacte contre le royaume dominant <button data-pact="${p.id}">Accepter</button></div>`).join('');
-      this.offers.classList.toggle('hidden', incoming.length + pacts.length === 0);
+        + pacts.map((p) => `<div class="offer pact">${p.name} propose un pacte (pas d’attaque, portes ouvertes, vision partagée) <button data-pact="${p.id}">Accepter</button></div>`).join('')
+        + routes.map((p) => `<div class="offer route">${p.name} propose une route commerciale (${p.routeOffer!.length} u, +${p.routeOffer!.gold} or par caravane pour chacun, payée par lui) <button data-route="${p.id}">Accepter</button></div>`).join('');
+      this.offers.classList.toggle('hidden', incoming.length + pacts.length + routes.length === 0);
     }
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';
       const usable = kind === 'castle' ? placement : !placement;
-      const price = kind === 'field' ? view.me.fieldCost : CONFIG.buildings[kind].cost;
+      const price = kind === 'field' ? view.me.fieldCost : kind === 'tower' ? view.me.towerCost : CONFIG.buildings[kind].cost;
       const affordable = kind === 'castle' || kind === 'wall' || view.me.gold >= price;
-      if (kind === 'field') setText(b.querySelector('.cost') as HTMLElement, String(price));
+      if (kind === 'field' || kind === 'tower') setText(b.querySelector('.cost') as HTMLElement, String(price));
       b.disabled = !usable;
       b.classList.toggle('poor', !affordable);
       b.classList.toggle('active', ui.tool.type === 'build' && ui.tool.kind === kind);

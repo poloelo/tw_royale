@@ -4,12 +4,13 @@ import type { Command } from '../messages';
 import { BUILDABLE_KINDS, type PlayerId } from '../types';
 import { holdArmy, nearestGarrison, orderArmy, setCount, spawnArmy } from './armies';
 import { buildCheck, buildCost } from './build';
-import { canSendFrom, createBuilding, fieldsOwned, removeBuilding } from './buildings';
+import { canSendFrom, countOwned, createBuilding, removeBuilding } from './buildings';
 import { placeCastle, rebel } from './lifecycle';
 import { acceptFealty, offerFealty } from './diplomacy';
 import { firebreak, ignite } from './fire';
 import { hireMercs } from './mercs';
-import { acceptPact, offerPact } from './coalition';
+import { acceptPact, breakPact, offerPact } from './pacts';
+import { acceptRoute, deleteRoute, drawRoute } from './trade';
 import type { World } from './state';
 import { distToSegment } from '../world/terrain';
 
@@ -27,7 +28,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
       const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values() }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
       if (err) return err;
-      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, fieldsOwned(world, pid));
+      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, countOwned(world, pid, cmd.kind));
       if (p.gold < cost) return 'Pas assez d’or';
       if (cmd.kind === 'wall' && world.armies.size > 0) {
         // pas de mur posé sur une armée
@@ -62,7 +63,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'demolish': {
       const b = world.buildings.get(cmd.id);
       if (!b || b.owner !== pid || b.kind === 'castle') return 'Impossible de démolir';
-      p.gold += Math.floor(buildCost(b.kind, b.x, b.y, b.x2, b.y2, fieldsOwned(world, pid) - 1) * CONFIG.economy.demolishRefund);
+      p.gold += Math.floor(buildCost(b.kind, b.x, b.y, b.x2, b.y2, countOwned(world, pid, b.kind) - 1) * CONFIG.economy.demolishRefund);
       removeBuilding(world, b, pid);
       return null;
     }
@@ -99,6 +100,14 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       return offerPact(world, pid, cmd.to);
     case 'acceptPact':
       return acceptPact(world, pid, cmd.from);
+    case 'breakPact':
+      return breakPact(world, pid);
+    case 'route':
+      return drawRoute(world, pid, cmd.from, cmd.to);
+    case 'acceptRoute':
+      return acceptRoute(world, pid, cmd.from);
+    case 'deleteRoute':
+      return deleteRoute(world, pid, cmd.id);
     case 'mercs':
       return hireMercs(world, pid, cmd.target, cmd.gold);
     case 'ignite':

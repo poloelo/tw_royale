@@ -15,6 +15,9 @@ export interface PlayerStats {
   firstFallTick: number | null;
   goldEarned: number;
   castlesTaken: number;
+  /** Or rapporté par les caravanes arrivées, et volé aux caravanes des autres. */
+  tradeGold: number;
+  lootGold: number;
 }
 
 export interface Player {
@@ -50,7 +53,10 @@ export interface Player {
   mercsReady: number;
   /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
   pattern: number;
-  /** Proposition de pacte de coalition (à qui, jusqu'à quand). */
+  /** Proposition de pacte (à qui, jusqu'à quand) ; fin de l'étiquette « Traître » après une rupture (tick). */
+  traitorUntil: number;
+  /** Proposition de route commerciale à un joueur non allié (son marché b, le mien a). */
+  routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; until: number } | null;
   pactTo: PlayerId | null;
   pactUntil: number;
   /** Prochain incendie possible (tick). */
@@ -79,14 +85,16 @@ export interface Building {
   gate: boolean;
   /** Champ : bonus de rendement lié à l'eau (0..fieldWaterBonus). */
   waterBonus: number;
-  /** Tour : accumulateur de tirs. */
+  /** Tour : temps écoulé depuis le dernier tir (s), tick de la dernière alerte de passage. */
   shotAcc: number;
+  alertAt: number;
   lastHitBy: PlayerId | null;
   lastHitCount: number;
   /** Champ : tick de construction (pousse), or produit récemment (pillable), nombre de champs voisins. */
   builtTick: number;
   recent: number;
-  competitors: number;
+  /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
+  reward: number;
 }
 
 export type Target =
@@ -129,14 +137,17 @@ export interface World {
   /** Cellule de navigation → murs qui la couvrent. */
   wallCells: Map<number, EntityId[]>;
   nextId: number;
-  /** Les voisinages de champs sont à recalculer. */
-  fieldsDirty: boolean;
   events: GameEvent[];
   winners: PlayerId[];
+  /** Royaume dominant : plus personne ne peut lui prêter allégeance (null : aucun). */
+  dominant: { lord: PlayerId | null; since: number };
   /** Comment la partie s'est terminée. */
-  /** Coalition : royaume leader contre lequel les autres peuvent faire des pactes (null : aucune). */
-  coalition: { leader: PlayerId | null; since: number };
   victory: VictoryKind | null;
+  /** Routes commerciales et caravanes en chemin. */
+  routes: Map<EntityId, Route>;
+  caravans: Map<EntityId, Caravan>;
+  /** Nombre de routes qui passent sur chaque cellule de navigation (les armées y vont plus vite). */
+  roadCount: Uint16Array;
   /** Mercenaires achetés, pas encore apparus. */
   pendingMercs: PendingMercs[];
   /** Incendies et vent. */
@@ -144,8 +155,38 @@ export interface World {
   wind: { dir: number; next: number; changeAt: number; index: number };
   /** Statistiques globales (diagnostic). */
   stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number };
-  /** Royaume qui tient le centre (Couronne), secondes de tenue cumulées, et s'il est contesté en ce moment. */
-  crown: { holder: PlayerId; held: number; contested: boolean } | null;
+}
+
+/** Route commerciale entre deux marchés (les propriétaires sont ceux des marchés, à tout instant). */
+export interface Route {
+  id: EntityId;
+  a: EntityId;
+  b: EntityId;
+  path: Vec[];
+  /** Longueur cumulée au début de chaque point du trajet. */
+  cum: number[];
+  length: number;
+  /** Coupée : une armée ennemie arrêtée dessus, aucun départ. */
+  cut: boolean;
+  nextDeparture: number;
+  /** Prochain départ depuis a (0) ou b (1). */
+  side: 0 | 1;
+  /** Cellules de navigation accélérées par la route. */
+  cells: number[];
+  /** Or apporté par chaque caravane, qui l'a payée. */
+  gold: number;
+  by: PlayerId;
+}
+
+export interface Caravan {
+  id: EntityId;
+  route: EntityId;
+  /** Partie de a (0) ou de b (1) ; distance parcourue sur le trajet. */
+  from: 0 | 1;
+  dist: number;
+  x: number;
+  y: number;
+  owner: PlayerId;
 }
 
 export interface PendingMercs { owner: PlayerId; target: EntityId; count: number; spawnTick: number; x: number; y: number }
@@ -186,12 +227,13 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     armies: new Map(),
     wallCells: new Map(),
     nextId: 1,
-    fieldsDirty: false,
     events: [],
     winners: [],
     victory: null,
-    coalition: { leader: null, since: 0 },
-    crown: null,
+    dominant: { lord: null, since: 0 },
+    routes: new Map(),
+    caravans: new Map(),
+    roadCount: new Uint16Array(nav.road.length),
     pendingMercs: [],
     fire: createFire(terrain, nav),
     wind: { dir: 0, next: 0, changeAt: 0, index: 0 },

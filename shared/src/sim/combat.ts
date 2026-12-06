@@ -23,14 +23,14 @@ export function defenseMult(world: World, owner: PlayerId, x: number, y: number,
   const d = CONFIG.defense;
   let m = base;
   if (typeAt(world.terrain, x, y) === T.mountain) m *= d.mountain;
-  let tower = false, wall = false;
-  for (const b of world.buildings.values()) {
-    if (!allied(world, b.owner, owner)) continue;
-    if (!tower && b.kind === 'tower' && Math.hypot(b.x - x, b.y - y) <= CONFIG.tower.range) tower = true;
-    if (!wall && b.kind === 'wall' && distToSegment(x, y, b.x, b.y, b.x2, b.y2) <= d.wallProximity) wall = true;
-    if (tower && wall) break;
-  }
-  if (tower) m *= d.nearTower;
-  if (wall) m *= d.behindWall;
+  if (behindWall(world, owner, x, y)) m *= d.behindWall;
   return Math.min(m, d.cap);
+}
+
+/** Une force alliée à ce mur se trouve-t-elle juste derrière (bonus défensif) ? */
+export function behindWall(world: World, owner: PlayerId, x: number, y: number): boolean {
+  for (const b of world.buildings.values()) {
+    if (b.kind === 'wall' && allied(world, b.owner, owner) && distToSegment(x, y, b.x, b.y, b.x2, b.y2) <= CONFIG.defense.wallProximity) return true;
+  }
+  return false;
 }

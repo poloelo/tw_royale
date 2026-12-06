@@ -20,6 +20,16 @@ const specs = botSpecs(n, seed);
 const match = new Match(seed, specs, terrain);
 const bots = makeBots(specs, terrain, seed);
 const runner = new BotRunner(match, bots);
+// Rythme : décisions (commandes utiles) et contacts (combats, prises) par joueur en vie et par minute, par fenêtre de temps.
+const WINDOWS: [number, number][] = [[0, 3], [3, 8], [8, 15]];
+const rhythm = WINDOWS.map(([a, b]) => ({ from: a, to: b, cmds: {} as Record<string, number>, combats: 0, neutrals: 0, captures: 0, castles: 0, aliveMin: 0 }));
+const winAt = (m: number) => rhythm.find((r) => m >= r.from && m < r.to);
+const firstNeutral = new Map<string, number>(), firstCastleAttack = new Map<string, number>();
+runner.onCommand = (_bot, cmd) => {
+  if (w.phase !== 'play') return;
+  const r = winAt(playMin());
+  if (r) r.cmds[cmd.t] = (r.cmds[cmd.t] ?? 0) + 1;
+};
 const w = match.world;
 const pers = new Map(specs.map((s) => [s.id, s.personality as Personality]));
 const playMin = () => (w.tick - w.placementEnds) / CONFIG.tickRate / 60;
@@ -52,9 +62,8 @@ const done: Attack[] = [];
 const buckets: Bucket[] = [];
 let cur = { falls: 0, vassalised: 0, rebellions: 0, eliminations: 0 };
 let firstFall: number | null = null;
-const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0, coalitions: 0, coalitionMin: [] as number[], pacts: 0, pactOffers: 0, fealtyToLeader: 0, fealtyDuringCoalition: 0 };
+const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0, dominants: 0, dominantMin: [] as number[], pacts: 0, pactOffers: 0, pactsBroken: 0, routes: 0, routeOffers: 0, routeCuts: 0, caravansLooted: 0, lootGold: 0, towerAlerts: 0 };
 const kingdomsAt: Record<number, number> = {};
-let crownChanges = 0, crownMax = 0, crownStart: number | null = null;
 const launchedBy = new Set<string>();
 const lastLaunch = new Map<string, number>();
 const lastPos = new Map<number, { x: number; y: number }>();
@@ -178,10 +187,15 @@ while (w.tick < maxTicks) {
         if (b && Math.hypot(b.x - e.x, b.y - e.y) < 5 && kingdomOf(w, at.owner) === kingdomOf(w, e.by)) closeAttack(at, 'succes');
       }
     } else if (e.e === 'rebellion') cur.rebellions++;
-    else if (e.e === 'crown') { crownChanges++; if (crownStart !== null) crownMax = Math.max(crownMax, playMin() - crownStart); crownStart = e.kingdom ? playMin() : null; }
     else if (e.e === 'eliminated') cur.eliminations++;
-    else if (e.e === 'fealty') { diplo.fealties++; if (w.coalition.leader !== null) { diplo.fealtyDuringCoalition++; if (e.lord === w.coalition.leader) diplo.fealtyToLeader++; } }
-    else if (e.e === 'coalition') { if (e.on) { diplo.coalitions++; diplo.coalitionMin.push(Math.round(playMin() * 10) / 10); } }
+    else if (e.e === 'fealty') diplo.fealties++;
+    else if (e.e === 'dominant') { if (e.on) { diplo.dominants++; diplo.dominantMin.push(Math.round(playMin() * 10) / 10); } }
+    else if (e.e === 'pactBroken') diplo.pactsBroken++;
+    else if (e.e === 'route') diplo.routes++;
+    else if (e.e === 'routeOffer') diplo.routeOffers++;
+    else if (e.e === 'routeCut') { if (e.cut) diplo.routeCuts++; }
+    else if (e.e === 'caravanLooted') { diplo.caravansLooted++; diplo.lootGold += e.gold; }
+    else if (e.e === 'towerAlert') diplo.towerAlerts++;
     else if (e.e === 'pact') diplo.pacts++;
     else if (e.e === 'pactOffer') diplo.pactOffers++;
     else if (e.e === 'fealtyOffer') diplo.fealtyOffers++;
@@ -191,6 +205,19 @@ while (w.tick < maxTicks) {
     else if (e.e === 'vassalAttacked') diplo.vassalAlerts++;
   }
   trackAttacks();
+  if (w.phase === 'play') {
+    const r = winAt(playMin());
+    if (r) {
+      r.aliveMin += [...w.players.values()].filter((p) => p.alive).length / (60 * CONFIG.tickRate);
+      for (const e of w.events) {
+        if (e.e === 'combat') r.combats++;
+        else if (e.e === 'neutralTaken') { r.neutrals++; if (!firstNeutral.has(e.by)) firstNeutral.set(e.by, playMin()); }
+        else if (e.e === 'captured') r.captures++;
+        else if (e.e === 'conquered') r.castles++;
+      }
+    }
+    for (const at of attacks.values()) if (!firstCastleAttack.has(at.owner)) firstCastleAttack.set(at.owner, at.start);
+  }
   const t = w.tick - w.placementEnds;
   if (t > 0 && t % (5 * 60 * CONFIG.tickRate) === 0) kingdomsAt[t / (60 * CONFIG.tickRate)] = new Set([...w.players.values()].filter((p) => p.alive).map((p) => kingdomOf(w, p.id))).size;
   if (t > 0 && t % bucketTicks === 0) snapshotBucket(t / bucketTicks * BUCKET - BUCKET);
@@ -230,10 +257,28 @@ bots.forEach((b) => {
   (needRatios[b.personality] ??= []).push(...b.needRatios);
 });
 
+const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.floor(s.length / 2)] * 10) / 10 : null; };
+const rhythmOut = {
+  windows: rhythm.map((r) => {
+    const per = (x: number) => Math.round((x / Math.max(1e-9, r.aliveMin)) * 100) / 100;
+    const total = Object.values(r.cmds).reduce((a, b) => a + b, 0);
+    return { from: r.from, to: r.to, decisionsPerMin: per(total), cmds: Object.fromEntries(Object.entries(r.cmds).map(([k, v]) => [k, per(v)])), combatsPerMin: per(r.combats), neutralsPerMin: per(r.neutrals), capturesPerMin: per(r.captures), castlesPerMin: per(r.castles) };
+  }),
+  firstNeutralMedian: med([...firstNeutral.values()]), firstNeutralShare: firstNeutral.size / n,
+  firstCastleAttackMedian: med([...firstCastleAttack.values()]),
+};
+// commerce : or des caravanes par personnalité, routes en fin de partie
+const tradeBy: Record<string, { gold: number; loot: number; n: number }> = {};
+for (const p of w.players.values()) {
+  const k = pers.get(p.id)!, t = (tradeBy[k] ??= { gold: 0, loot: 0, n: 0 });
+  t.gold += p.stats.tradeGold; t.loot += p.stats.lootGold; t.n++;
+}
 const result = {
+  rhythm: rhythmOut,
+  trade: { routesAtEnd: w.routes.size, byPersonality: Object.fromEntries(Object.entries(tradeBy).map(([k, v]) => [k, { goldPerBot: Math.round(v.gold / v.n), lootPerBot: Math.round(v.loot / v.n) }])) },
   diplo, fireStats: w.stats,
   kingdomsAt,
-  seed, bots: n, endMin, crown: { changes: crownChanges, maxHeldSec: Math.round(Math.max(crownMax, crownStart !== null ? playMin() - crownStart : 0) * 60) }, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
+  seed, bots: n, endMin, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
   needRatios: Object.fromEntries(Object.entries(needRatios).map(([k, v]) => {
     const s = [...v].sort((a, b) => a - b);
     return [k, { n: s.length, median: s[Math.floor(s.length / 2)] ?? 0, p25: s[Math.floor(s.length / 4)] ?? 0 }];

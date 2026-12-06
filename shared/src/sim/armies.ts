@@ -155,7 +155,7 @@ function raidFields(world: World, hash: SpatialHash<Army>) {
   const e = CONFIG.economy;
   for (const f of [...world.buildings.values()]) {
     if (f.kind !== 'field') continue;
-    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r);
+    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
     if (!raider) continue;
     const victim = world.players.get(f.owner);
     const steal = Math.min(victim?.gold ?? 0, Math.max(e.raidMinGold, f.recent * e.raidStealShare));

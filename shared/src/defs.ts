@@ -5,9 +5,9 @@ export interface BuildingDef { name: string; description: string; key: string }
 
 export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
   castle: { name: 'Château', key: '', description: 'Votre vie. Produit des soldats. S’il tombe, vous devenez vassal du vainqueur (éliminé à la 2e chute).' },
-  field: { name: 'Champ', key: '1', description: 'Produit de l’or après avoir poussé. Meilleur près de l’eau, moins bon serré contre d’autres champs. Chaque champ coûte plus cher.' },
-  market: { name: 'Marché', key: '2', description: 'Enverra des caravanes vers d’autres marchés (phase 3).' },
-  tower: { name: 'Tour', key: '3', description: 'Vision, tire sur les armées ennemies, étend la zone constructible.' },
+  field: { name: 'Champ', key: '1', description: 'Produit de l’or après avoir poussé. Meilleur près de l’eau. Chaque champ coûte plus cher.' },
+  market: { name: 'Marché', key: '2', description: 'Tracez des routes vers d’autres marchés : des caravanes y rapportent de l’or. Proche = sûr mais peu rentable, lointain = très rentable mais exposé.' },
+  tower: { name: 'Tour', key: '3', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, tir lent sur les groupes importants (pas les petits). Étend la zone constructible. Chaque tour coûte plus cher.' },
   wall: { name: 'Mur', key: '4', description: 'Bloque le passage. Peut devenir une porte. Clic début puis clic fin.' },
   village: { name: 'Village', key: '5', description: 'Mini-château : soldats, vision, étend la zone constructible. Peut être capturé.' },
   camp: { name: 'Camp de bandits', key: '', description: 'Neutre. Le prendre rapporte de l’or immédiatement (il est détruit).' },
@@ -17,7 +17,7 @@ export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
 };
 
 export const PERSONALITY_NAMES: Record<Personality, string> = {
-  seigneur: 'Seigneur', tortue: 'Tortue', pillard: 'Pillard', rusher: 'Rusher', avide: 'Avide', opportuniste: 'Opportuniste',
+  seigneur: 'Seigneur', tortue: 'Tortue', pillard: 'Pillard', rusher: 'Rusher', avide: 'Avide', opportuniste: 'Opportuniste', diplomate: 'Diplomate', marchand: 'Marchand',
 };
 
 /** Couleurs des joueurs, bien distinctes et lisibles sur fond parchemin. */

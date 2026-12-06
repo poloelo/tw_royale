@@ -25,9 +25,14 @@ export type Command =
   | { t: 'fealty'; to: PlayerId | null }
   /** Accepte l'allégeance proposée par un joueur. */
   | { t: 'acceptFealty'; from: PlayerId }
-  /** Pacte de coalition contre le royaume leader (null : retirer la proposition). */
+  /** Pacte (null : retirer la proposition) ; rompre ses pactes vaut l'étiquette « Traître ». */
   | { t: 'pact'; to: PlayerId | null }
   | { t: 'acceptPact'; from: PlayerId }
+  | { t: 'breakPact' }
+  /** Commerce : route de l'un de ses marchés vers un autre (proposition si le propriétaire n'est pas allié). */
+  | { t: 'route'; from: EntityId; to: EntityId }
+  | { t: 'acceptRoute'; from: PlayerId }
+  | { t: 'deleteRoute'; id: EntityId }
   /** Engage des mercenaires contre un bâtiment ennemi (effectif selon l'or payé). */
   | { t: 'mercs'; target: EntityId; gold: number }
   /** L'armée allume un feu sur sa position (forêt, champ ou bâtiment). */
@@ -50,10 +55,14 @@ export type GameEvent =
   | { e: 'rebellion'; player: PlayerId; lord: PlayerId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
-  /** Un royaume commence à tenir le centre seul (null : plus personne). */
-  | { e: 'crown'; kingdom: PlayerId | null }
   | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
-  | { e: 'coalition'; leader: PlayerId; on: boolean }
+  /** Un royaume devient dominant (on) ou cesse de l'être. */
+  | { e: 'dominant'; lord: PlayerId; on: boolean }
+  | { e: 'pactBroken'; player: PlayerId }
+  | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number }
+  | { e: 'routeOffer'; from: PlayerId; to: PlayerId; length: number; gold: number }
+  | { e: 'routeCut'; id: EntityId; cut: boolean; a: PlayerId; b: PlayerId }
+  | { e: 'caravanLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'pactOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pact'; a: PlayerId; b: PlayerId }
   /** Allégeance volontaire acceptée. */
@@ -65,6 +74,8 @@ export type GameEvent =
   | { e: 'mercs'; by: PlayerId; owner: PlayerId; target: EntityId; x: number; y: number; count: number; eta: number }
   | { e: 'mercsLeft'; owner: PlayerId; x: number; y: number }
   | { e: 'fire'; by: PlayerId; x: number; y: number }
+  /** Tour de guet : une troupe ennemie passe en vue (journal du propriétaire). */
+  | { e: 'towerAlert'; owner: PlayerId; by: PlayerId; count: number; x: number; y: number; tower: EntityId }
   | { e: 'error'; player: PlayerId; msg: string };
 
 // ---- Vue envoyée à un joueur (déjà filtrée par le brouillard) ------------
@@ -100,6 +111,8 @@ export interface ArmyView {
   r: number;
   holding: boolean;
   sieging: EntityId | null;
+  /** Engins de siège : effet de 0 à 1 (le bonus défensif de la garnison assiégée est ignoré d'autant). */
+  assault?: number;
   /** Trajet restant (armées du joueur uniquement). */
   path?: Vec[];
   /** Compagnie de mercenaires. */
@@ -109,6 +122,32 @@ export interface ArmyView {
 }
 
 /** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
+/** Route commerciale (visible de tous). */
+export interface RouteView {
+  id: EntityId;
+  a: EntityId;
+  b: EntityId;
+  ownerA: PlayerId;
+  ownerB: PlayerId;
+  path: { x: number; y: number }[];
+  length: number;
+  /** Coupée par une armée ennemie arrêtée dessus. */
+  cut: boolean;
+  /** Or apporté par chaque caravane, à chaque bout. */
+  gold: number;
+  /** Route proche (sûre, peu rentable) ou lointaine. */
+  near: boolean;
+}
+
+/** Caravane en chemin (visible de tous). */
+export interface CaravanView {
+  id: EntityId;
+  route: EntityId;
+  owner: PlayerId;
+  x: number;
+  y: number;
+}
+
 export interface MarchView {
   id: EntityId;
   owner: PlayerId;
@@ -134,13 +173,15 @@ export interface PlayerView {
   personality: Personality | null;
   /** Cible marquée et point de ralliement (visible seulement des membres du même royaume). */
   mark: { id: EntityId; x: number; y: number; rx: number; ry: number; go: boolean } | null;
-  /** À qui ce joueur propose un pacte de coalition (visible du destinataire et de lui-même). */
+  /** À qui ce joueur propose un pacte (visible du destinataire et de lui-même). */
   pactTo: PlayerId | null;
+  /** Route proposée par ce joueur (visible du destinataire et de lui-même) : son marché a vers le marché b. */
+  routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; cost: number; gold: number } | null;
   /** À qui ce joueur propose son allégeance (visible du destinataire et de lui-même). */
   fealtyTo: PlayerId | null;
   /** Étiquette « Incendiaire » (visible de tous). */
   arsonist: boolean;
-  /** S'est rebellé contre son seigneur (étiquette « Traître »). */
+  /** S'est rebellé contre son seigneur, ou a rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
   /** Puissance estimée (soldats + revenu + vassaux), arrondie sauf pour soi. */
   power: number;
@@ -152,6 +193,8 @@ export interface IncomeView {
   holdings: number;
   tributeIn: number;
   tributeOut: number;
+  /** Revenu moyen du commerce (or apporté par les caravanes). */
+  trade: number;
   upkeep: number;
 }
 
@@ -163,6 +206,8 @@ export interface MeView {
   breakdown: IncomeView;
   /** Prix du prochain champ. */
   fieldCost: number;
+  /** Prix de la prochaine tour (croît avec le nombre de tours possédées). */
+  towerCost: number;
   overlord: PlayerId | null;
   falls: number;
   alive: boolean;
@@ -187,12 +232,13 @@ export interface WorldView {
   armies: ArmyView[];
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];
+  routes: RouteView[];
+  caravans: CaravanView[];
   events: GameEvent[];
   winners: PlayerId[];
   /** Royaumes indépendants restants. */
   kingdoms: number;
   /** Couronne : royaume qui tient le centre et depuis combien de secondes (active à partir de sa minute). */
-  crown: { active: boolean; holder: PlayerId | null; held: number; contested: boolean };
   victory: VictoryKind | null;
   /** Membres du plus grand royaume et seuil de domination. */
   domination: { lord: PlayerId | null; members: number; needed: number };
@@ -203,9 +249,10 @@ export interface WorldView {
   /** Mercenaires : disponibles dans N s (0 = maintenant), ou null avant leur minute. */
   mercsIn: number | null;
   /** Coalition : royaume leader (null : aucune) et sa part de la puissance totale. */
-  coalition: { leader: PlayerId | null; share: number };
+  /** Royaume dominant (plus d'allégeance possible) et sa part de la puissance totale. */
+  dominant: { lord: PlayerId | null; share: number };
   /** Prochain incendie possible dans N s (0 = maintenant). */
   fireIn: number;
 }
 
-export type VictoryKind = 'kingdom' | 'domination' | 'crown' | 'score';
+export type VictoryKind = 'kingdom' | 'domination' | 'score';

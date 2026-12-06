@@ -1,7 +1,6 @@
-// Mécaniques qui garantissent une fin de partie : engins de siège, pression de fin de partie,
-// Couronne (tenir le centre) et victoire au score.
+// Mécaniques qui garantissent une fin de partie : engins de siège, hausse de production en fin de partie,
+// victoire au score.
 import { CONFIG } from '../config';
-import { NEUTRAL } from '../types';
 import type { VictoryKind } from '../messages';
 import type { PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
@@ -24,75 +23,19 @@ export function assaultK(world: World, a: Army): number {
   return Math.min(1, Math.max(0, (t - s.assaultDelay) / s.assaultRamp));
 }
 
-/** Multiplicateur défensif d'une garnison, diminué par la pression de fin de partie et les engins du siégeant. */
+/** Multiplicateur défensif d'une garnison, diminué par les engins du siégeant (jauge visible). */
 export function garrisonMult(world: World, b: Building, attacker?: Army): number {
   const m = defenseMult(world, b.owner, b.x, b.y, garrisonDefense(b));
-  const keep = (1 - CONFIG.endgame.defenseLoss * endgameK(world)) * (1 - (attacker ? assaultK(world, attacker) : 0));
-  return (1 + (m - 1) * keep) * earlyCastleBonus(world, b);
-}
-
-/** Anti-rush : le château de niveau 1 se défend mieux en tout début de partie. */
-export function earlyCastleBonus(world: World, b: Building): number {
-  const c = CONFIG.castle;
-  return b.kind === 'castle' && b.owner !== NEUTRAL && b.level === 0 && playSeconds(world) < c.earlyUntil * 60 ? c.earlyBonus : 1;
+  return 1 + (m - 1) * (1 - (attacker ? assaultK(world, attacker) : 0));
 }
 
 /** Multiplicateur des dégâts infligés aux PV d'un bâtiment assiégé. */
 export function siegeDamageMult(world: World, a: Army): number {
-  return (1 + CONFIG.siege.assaultHpBonus * assaultK(world, a)) * (1 + CONFIG.endgame.hpPressure * endgameK(world));
+  return 1 + CONFIG.siege.assaultHpBonus * assaultK(world, a);
 }
 
 /** Multiplicateur de production de soldats. */
 export const productionMult = (world: World) => 1 + CONFIG.endgame.productionBoost * endgameK(world);
-
-// ---------------------------------------------------------------- Couronne
-
-/** Soldats présents au centre par royaume, du plus fort au plus faible. */
-export function centerForces(world: World): [PlayerId, number][] {
-  const mid = world.terrain.size / 2, by = new Map<PlayerId, number>();
-  for (const a of world.armies.values()) {
-    if (a.dead || Math.hypot(a.x - mid, a.y - mid) > CONFIG.crown.radius) continue;
-    const k = kingdomOf(world, a.owner);
-    by.set(k, (by.get(k) ?? 0) + a.count);
-  }
-  return [...by.entries()].sort((x, y) => y[1] - x[1]);
-}
-
-/** Royaume qui domine le centre en ce moment (null si personne, ou si un rival est trop proche). */
-export function centerHolder(world: World): PlayerId | null {
-  const c = CONFIG.crown, ranked = centerForces(world);
-  if (ranked.length === 0) return null;
-  const [k, n] = ranked[0];
-  return n >= c.minSoldiers && n >= (ranked[1]?.[1] ?? 0) * c.dominance ? k : null;
-}
-
-/**
- * Tenue du centre. Le compteur avance tant que le tenant domine, se fige quand le centre est disputé
- * sans vainqueur net, et repart de zéro (interruption) si un autre royaume prend le dessus ou si le
- * tenant n'a plus assez de soldats sur place.
- */
-export function stepCrown(world: World) {
-  if (world.phase !== 'play') return;
-  if (!CONFIG.crown.enabled || playSeconds(world) < CONFIG.crown.from * 60) { world.crown = null; return; }
-  const every = 5;
-  if (world.tick % every !== 0) return;
-  const c = CONFIG.crown, dt = every / CONFIG.tickRate;
-  const forces = centerForces(world), dominant = centerHolder(world);
-  const cur = world.crown;
-  if (cur && (forces.find(([k]) => k === cur.holder)?.[1] ?? 0) < c.minSoldiers) {
-    world.crown = null;
-    world.events.push({ e: 'crown', kingdom: null });
-  }
-  if (dominant && world.crown?.holder !== dominant) {
-    world.crown = { holder: dominant, held: 0, contested: false };
-    world.events.push({ e: 'crown', kingdom: dominant });
-    return;
-  }
-  if (!world.crown) return;
-  world.crown.contested = dominant === null;
-  if (!world.crown.contested) world.crown.held += dt;
-  if (world.crown.held >= c.hold) endWith(world, world.crown.holder, 'crown');
-}
 
 // ---------------------------------------------------------------- score
 

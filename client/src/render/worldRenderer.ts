@@ -24,6 +24,9 @@ export interface Scene {
   /** Résultat de la vérification de l'aperçu de construction (null = ok). */
   previewError: string | null;
   previewPos: Vec | null;
+  /** Tracé d'une route commerciale en cours : trajet prévu, marché de départ. */
+  routePreview: Vec[] | null;
+  routeFrom: number | null;
 }
 
 export class WorldRenderer {
@@ -34,6 +37,9 @@ export class WorldRenderer {
   readonly terrain: TerrainMesh;
   private zone = new Graphics();
   private ghostsG = new Graphics();
+  /** Routes commerciales (sous les bâtiments) et caravanes (au niveau des armées). */
+  private routesG = new Graphics();
+  private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
   private pathsG = new Graphics();
@@ -56,7 +62,7 @@ export class WorldRenderer {
     // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.politics.cell;
-    this.world.addChild(this.terrain.mesh, this.politicsSprite, this.ashG, this.zone, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.politicsSprite, this.ashG, this.zone, this.routesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -86,9 +92,21 @@ export class WorldRenderer {
         else g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
       if (b.kind === 'tower' && (selected || this.hovered(ui, b))) {
+        // vision (grande, en pointillé clair) et portée de tir (petite, rouge)
+        g.circle(b.x, b.y, CONFIG.buildings.tower.vision).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.6 });
         g.circle(b.x, b.y, CONFIG.tower.range).fill({ color: 0xff5050, alpha: 0.06 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
       }
     }
+    // engins de siège : jauge autour du bâtiment assiégé (le bonus défensif de la garnison tombe à mesure qu'elle se remplit)
+    for (const a of view.armies) {
+      if (a.sieging === null || a.assault === undefined) continue;
+      const b = view.buildings.find((o) => o.id === a.sieging);
+      if (!b || b.kind === 'wall') continue;
+      const R = b.r + 16 / Math.max(z, 0.4);
+      g.circle(b.x, b.y, R).stroke({ width: 5 / z, color: INK, alpha: 0.35 });
+      if (a.assault > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
+    }
+    this.drawRoutes(s, now);
 
     this.drawFire(s, now);
 
@@ -107,6 +125,76 @@ export class WorldRenderer {
     this.effects.draw(now);
     this.drawPreview(s, ui);
     this.drawLabels(s, ui);
+  }
+
+  /**
+   * Routes commerciales façon voie ferrée : ballast sombre, traverses, rail aux couleurs des deux bouts.
+   * Coupée : rouge pointillé. Caravanes : petits convois aux couleurs de leur propriétaire.
+   */
+  private drawRoutes(s: Scene, now: number) {
+    const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
+    g.clear(); cg.clear();
+    const w = Math.max(5, 3 / z);
+    const rail = (path: Vec[], colA: number, colB: number, cut: boolean, alpha = 1) => {
+      if (path.length < 2) return;
+      g.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y);
+      g.stroke({ width: w * 2.2, color: 0x3a2a1a, alpha: 0.55 * alpha, join: 'round', cap: 'round' });
+      // traverses (vue rapprochée seulement)
+      if (z > 0.22) {
+        for (let i = 1; i < path.length; i++) {
+          const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
+          if (d < 1) continue;
+          const nx = -(v.y - u.y) / d, ny = (v.x - u.x) / d;
+          for (let t = 9; t < d; t += 18) {
+            const x = u.x + ((v.x - u.x) * t) / d, y = u.y + ((v.y - u.y) * t) / d;
+            g.moveTo(x - nx * w * 1.3, y - ny * w * 1.3).lineTo(x + nx * w * 1.3, y + ny * w * 1.3);
+          }
+        }
+        g.stroke({ width: Math.max(1.5, 1.2 / z), color: 0x5a3e22, alpha: 0.7 * alpha });
+      }
+      // rail : couleur du marché a sur la première moitié, du marché b sur la seconde
+      let total = 0;
+      for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+      let acc = 0, half = false;
+      g.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) {
+        const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
+        if (!half && acc + d >= total / 2) {
+          const t = (total / 2 - acc) / Math.max(1e-6, d), mx = u.x + (v.x - u.x) * t, my = u.y + (v.y - u.y) * t;
+          g.lineTo(mx, my).stroke({ width: w * 0.8, color: colA, alpha });
+          g.moveTo(mx, my);
+          half = true;
+        }
+        g.lineTo(v.x, v.y);
+        acc += d;
+      }
+      g.stroke({ width: w * 0.8, color: half ? colB : colA, alpha });
+      if (cut) {
+        const pulse = 0.55 + 0.35 * Math.sin(now / 200);
+        for (let i = 1; i < path.length; i++) {
+          const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
+          for (let t = 0; t < d; t += 30) {
+            const t1 = Math.min(d, t + 15);
+            g.moveTo(u.x + ((v.x - u.x) * t) / d, u.y + ((v.y - u.y) * t) / d).lineTo(u.x + ((v.x - u.x) * t1) / d, u.y + ((v.y - u.y) * t1) / d);
+          }
+        }
+        g.stroke({ width: w * 1.1, color: 0xd9302a, alpha: pulse });
+      }
+    };
+    for (const r of s.view.routes) rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB), r.cut);
+    if (s.routePreview) {
+      const c = s.colorOf(s.me);
+      rail(s.routePreview, c, c, false, 0.5);
+    }
+    // caravanes : chariot + bœuf (deux petits rectangles), contour d'encre
+    const sz = Math.max(6, 5 / z);
+    for (const k of s.view.caravans) {
+      const col = s.colorOf(k.owner);
+      cg.roundRect(k.x - sz, k.y - sz * 0.6, sz * 1.4, sz * 1.2, sz * 0.25).fill({ color: 0xf2e2b8 }).stroke({ width: Math.max(1.2, 1 / z), color: INK, alpha: 0.85 });
+      cg.circle(k.x + sz * 0.9, k.y, sz * 0.45).fill({ color: col }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.8 });
+      cg.rect(k.x - sz * 0.8, k.y - sz * 0.35, sz, sz * 0.7).fill({ color: col, alpha: 0.9 });
+    }
   }
 
   /** Incendies : cases brûlées (cendres), flammes animées, panaches de fumée au-dessus du brouillard. */
@@ -245,14 +333,6 @@ export class WorldRenderer {
   private drawZone(s: Scene, ui: UiState) {
     const g = this.zone;
     g.clear();
-    // Couronne : la zone centrale à tenir, aux couleurs du royaume qui la domine
-    const c = s.view.crown;
-    if (c.active) {
-      const mid = CONFIG.world.size / 2;
-      const col = c.holder ? s.colorOf(c.holder) : 0xe8c15a;
-      g.circle(mid, mid, CONFIG.crown.radius).fill({ color: col, alpha: c.holder ? 0.1 + 0.15 * (c.held / CONFIG.crown.hold) : 0.06 })
-        .stroke({ width: 3 / this.cam.zoom, color: col, alpha: 0.85 });
-    }
     if (ui.tool.type !== 'build') return;
     if (ui.tool.kind === 'castle') {
       // pendant le placement : les zones interdites autour des autres châteaux

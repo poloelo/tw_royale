@@ -1,0 +1,30 @@
+Lot gameplay : rythme avant / après (graines 1 à 4, 49 bots)
+Décisions = commandes utiles envoyées par un bot actif, par minute (moyenne par joueur en vie).
+
+== AVANT (base v9 + coalition)
+min 0-3: décisions/min 3.81 | combats/min/joueur 0.438 | neutres 0.068 | captures 0.073 | châteaux 0.010
+    build 1.85, send 1.35, recall 0.28, move 0.22, upgrade 0.12, mark 0.00
+min 3-8: décisions/min 11.50 | combats/min/joueur 2.895 | neutres 0.037 | captures 0.392 | châteaux 0.035
+    send 6.59, build 2.13, move 2.02, recall 0.43, upgrade 0.19, mark 0.13, ignite 0.00
+min 8-15: décisions/min 20.79 | combats/min/joueur 4.695 | neutres 0.020 | captures 0.777 | châteaux 0.037
+    send 13.27, build 1.89, move 3.77, mark 0.26, recall 1.00, upgrade 0.07, fealty 0.05, acceptFealty 0.05, mercs 0.03, pact 0.20, acceptPact 0.19, ignite 0.01
+1er neutre (médiane, min): 4 / 2 / 3.6 / 2.2  part des joueurs: 0.45 / 0.35 / 0.39 / 0.35
+1re attaque de château (médiane): 11.3 / 13.7 / 13.1 / 14.9
+fin: 30.0 score | 25.8 domination | 30.0 score | 30.0 score  royaumes à 10 min: 38/42/42/41
+1re chute: 2.7 / 2.5 / 2.5 / 2.6
+perso gagnants: tortue / seigneur / rusher / opportuniste
+calcul (s): 214 / 169 / 293 / 215
+
+== APRÈS (tours de guet, rythme, commerce, pactes simples, royaume dominant)
+min 0-3: décisions/min 7.91 | combats/min/joueur 1.462 | neutres 0.500 | captures 0.193 | châteaux 0.055
+    build 2.34, pact 0.22, acceptPact 0.09, send 2.83, recall 1.09, move 1.16, upgrade 0.08, mark 0.06, route 0.04, acceptRoute 0.01
+min 3-8: décisions/min 16.68 | combats/min/joueur 5.928 | neutres 0.237 | captures 0.760 | châteaux 0.208
+    send 7.08, recall 1.87, move 4.24, mark 0.74, build 2.36, pact 0.05, upgrade 0.20, route 0.10, acceptRoute 0.02, acceptPact 0.01, ignite 0.00
+min 8-15: décisions/min 28.10 | combats/min/joueur 8.438 | neutres 0.028 | captures 1.532 | châteaux 0.237
+    move 5.96, mark 0.75, send 16.30, recall 2.69, build 2.16, route 0.05, upgrade 0.11, ignite 0.01, mercs 0.06, fealty 0.00, acceptFealty 0.00, pact 0.01, rebel 0.00
+1er neutre (médiane, min): 2 / 2 / 2.3 / 2.3  part des joueurs: 0.65 / 0.67 / 0.69 / 0.67
+1re attaque de château (médiane): 4.9 / 4 / 4.5 / 4
+fin: 18.0 domination | 30.0 score | 30.0 score | 21.3 domination  royaumes à 10 min: 15/16/16/12
+1re chute: 2.3 / 2.3 / 2.3 / 2.4
+perso gagnants: pillard / tortue / seigneur / seigneur
+calcul (s): 123 / 129 / 129 / 93

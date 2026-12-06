@@ -23,12 +23,11 @@ describe('combat par soustraction', () => {
     expect(m.world.events.some((e) => e.e === 'combat')).toBe(true);
   });
 
-  it('une tour amie donne un bonus défensif', () => {
+  it('une tour ne donne pas de bonus défensif (tour de guet)', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
     m.step();
-    expect(defenseMult(m.world, 'p0', 820, 650)).toBeCloseTo(CONFIG.defense.nearTower);
-    expect(defenseMult(m.world, 'p1', 820, 650)).toBe(1);
+    expect(defenseMult(m.world, 'p0', 820, 650)).toBe(1);
   });
 
   it('une armée assiège un bâtiment et le détruit', () => {
@@ -65,6 +64,19 @@ describe('combat par soustraction', () => {
     m.step();
     const a = spawnArmy(m.world, 'p0', 30, 2700, 2800);
     run(m, 5);
-    expect(a.count).toBeLessThan(30);
+    expect(a.count).toBe(30 - Math.floor(5 / CONFIG.tower.shotEvery) * CONFIG.tower.damage);
+  });
+
+  it('une tour ignore les petits groupes et ne tire pas aussi loin qu’elle voit', () => {
+    const m = playingMatch();
+    m.queueCommand('p1', { t: 'build', kind: 'tower', x: 2800, y: 2800 });
+    m.step();
+    expect(CONFIG.tower.range).toBeLessThan(CONFIG.buildings.tower.vision);
+    const small = spawnArmy(m.world, 'p0', CONFIG.tower.minTarget - 1, 2750, 2800);
+    const far = spawnArmy(m.world, 'p0', 40, 2800 - CONFIG.tower.range - 60, 2400);
+    far.x = 2800; far.y = 2800 - (CONFIG.tower.range + far.r + 60);
+    run(m, 6);
+    expect(small.count).toBe(CONFIG.tower.minTarget - 1);
+    expect(far.count).toBe(40);
   });
 });

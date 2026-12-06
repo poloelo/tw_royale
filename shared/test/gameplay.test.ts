@@ -1,5 +1,5 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match, stepCoalition, offerPact, acceptPact, colorDistance } from '../src';
+import { describe, expect, it } from 'vitest';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match, stepDominant, offerPact, acceptPact, breakPact, colorDistance, towerCost, routeCost, routeGold } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -32,17 +32,16 @@ describe('économie', () => {
     expect(m.viewFor('p0').me.fieldCost).toBe(fieldCost(2));
   });
 
-  it('un champ pousse avant de produire, et les champs proches se partagent le rendement', () => {
+  it('un champ pousse avant de produire ; deux champs voisins ne se gênent pas', () => {
     const m = playingMatch();
     const lone = createBuilding(m.world, 'p0', 'field', 900, 900);
     expect(incomeOf(m.world, 'p0').fields).toBe(0); // pas encore poussé
     run(m, CONFIG.economy.fieldGrowTime + 1);
     const alone = incomeOf(m.world, 'p0').fields;
     expect(alone).toBeCloseTo(CONFIG.economy.fieldIncome * (1 + lone.waterBonus), 5);
-    createBuilding(m.world, 'p1', 'field', 1000, 900); // voisin (même adverse) à 100 unités
+    createBuilding(m.world, 'p1', 'field', 1000, 900); // voisin à 100 unités
     run(m, CONFIG.economy.fieldGrowTime + 1);
-    expect(lone.competitors).toBe(1);
-    expect(incomeOf(m.world, 'p0').fields).toBeCloseTo(alone / (1 + CONFIG.economy.fieldCompetition), 5);
+    expect(incomeOf(m.world, 'p0').fields).toBeCloseTo(alone, 5);
   });
 
   it('l’entretien coûte de l’or ; à court d’or, plus de soldats', () => {
@@ -134,18 +133,6 @@ describe('prise de château : absorption et vassalité', () => {
     // le rebelle repris est éliminé définitivement
     takeCastle(m, 'p2', 'p1', 400);
     expect(m.world.players.get('p1')!.alive).toBe(false);
-  });
-
-  it('le tribut allège l’entretien du seigneur', () => {
-    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
-    castleOf(m, 'p0').garrison = 100;
-    const before = incomeOf(m.world, 'p0').upkeep;
-    takeCastle(m, 'p0', 'p1');
-    castleOf(m, 'p0').garrison = 100;
-    const after = incomeOf(m.world, 'p0');
-    const soldiers = after.soldiers * CONFIG.economy.upkeepPerSoldier;
-    expect(after.upkeep).toBeCloseTo(soldiers * (1 - CONFIG.conquest.upkeepReliefPerVassal), 5);
-    expect(before).toBeGreaterThan(0);
   });
 
   it('un vassal ne peut pas attaquer son seigneur ; une seconde chute l’élimine', () => {
@@ -263,7 +250,7 @@ describe('fin de partie garantie', () => {
   it('les engins de siège réduisent peu à peu le bonus défensif de la garnison', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
-    m.world.tick += CONFIG.castle.earlyUntil * 60 * CONFIG.tickRate; // après le bonus anti-rush
+    c.level = 1; // le niveau 1 n'a pas de bonus défensif
     const a = spawnArmy(m.world, 'p0', 10, c.x - 60, c.y);
     a.sieging = c.id;
     a.siegeSince = m.world.tick;
@@ -276,67 +263,51 @@ describe('fin de partie garantie', () => {
     expect(garrisonMult(m.world, c, a)).toBeCloseTo(1, 5);
   });
 
-  it('anti-rush : une tour offerte à côté de chaque château à la fin du placement', () => {
+  it('pas de tour offerte au départ, mais des petits camps neutres autour de chaque château', () => {
     const m = new Match(4, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
     run(m, CONFIG.placement.duration + 1);
+    const S = CONFIG.neutrals.startCamps;
     for (const pid of ['a', 'b']) {
       const c = m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
-      const towers = [...m.world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'tower');
-      expect(towers).toHaveLength(1);
-      expect(Math.hypot(towers[0].x - c.x, towers[0].y - c.y)).toBeLessThan(CONFIG.tower.range);
+      expect([...m.world.buildings.values()].some((b) => b.owner === pid && b.kind === 'tower')).toBe(false);
+      const near = [...m.world.buildings.values()].filter((b) => b.kind === 'camp' && b.reward === S.reward && Math.hypot(b.x - c.x, b.y - c.y) <= S.maxDistance + 1);
+      expect(near.length).toBe(S.perPlayer);
+      for (const b of near) expect(b.garrison).toBeLessThanOrEqual(S.garrison[1]);
     }
   });
 
-  it('anti-rush : le château de niveau 1 se défend mieux au début', () => {
+  it('fin de partie : seule la production augmente, les défenses ne bougent pas', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
-    const early = garrisonMult(m.world, c);
-    m.world.tick += CONFIG.castle.earlyUntil * 60 * CONFIG.tickRate;
-    expect(early).toBeCloseTo(garrisonMult(m.world, c) * CONFIG.castle.earlyBonus, 5);
-  });
-
-  it('la pression de fin de partie baisse les défenses et augmente la production', () => {
-    const m = playingMatch();
-    const c = castleOf(m, 'p1');
+    c.level = 2;
     at(m, CONFIG.endgame.from - 1);
     expect(endgameK(m.world)).toBe(0);
     const base = garrisonMult(m.world, c);
     at(m, CONFIG.endgame.full);
     expect(endgameK(m.world)).toBe(1);
-    expect(garrisonMult(m.world, c)).toBeCloseTo(1 + (base - 1) * (1 - CONFIG.endgame.defenseLoss), 5);
+    expect(garrisonMult(m.world, c)).toBeCloseTo(base, 5);
     expect(productionMult(m.world)).toBeCloseTo(1 + CONFIG.endgame.productionBoost, 5);
   });
 
-  it('Couronne : tenir le centre assez longtemps donne la victoire ; disputé il se fige, un rival dominant le remet à zéro', () => {
-    const m = playingMatch(undefined, [[600, 600], [4200, 4200], [600, 4200]]);
-    const mid = CONFIG.world.size / 2;
-    const was = CONFIG.crown.enabled;
-    CONFIG.crown.enabled = true;
-    onTestFinished(() => { CONFIG.crown.enabled = was; });
-    at(m, CONFIG.crown.from);
-    const a = spawnArmy(m.world, 'p0', 100, mid, mid);
-    run(m, 30);
-    expect(m.world.crown?.holder).toBe('p0');
-    const held = m.world.crown!.held;
-    expect(held).toBeGreaterThan(25);
-    // un rival presque aussi fort : le centre est disputé, le compteur se fige
-    const b = spawnArmy(m.world, 'p1', 80, mid + 200, mid);
-    run(m, 5);
-    expect(m.world.crown?.contested).toBe(true);
-    expect(m.world.crown!.held).toBeCloseTo(held, 0);
-    // le rival devient dominant : interruption, il prend la main à zéro
-    b.count = 400;
-    run(m, 1);
-    expect(m.world.crown?.holder).toBe('p1');
-    expect(m.world.crown!.held).toBeLessThan(2);
-    b.dead = true;
-    run(m, 1);
-    expect(m.world.crown?.holder).toBe('p0');
-    run(m, CONFIG.crown.hold + 2);
-    expect(a.dead).toBe(false);
-    expect(m.world.phase).toBe('over');
-    expect(m.world.victory).toBe('crown');
-    expect(m.world.winners).toEqual(['p0']);
+  it('tours : le prix augmente avec chaque tour possédée, et elles signalent les troupes ennemies en vue', () => {
+    const m = playingMatch();
+    const p = m.world.players.get('p0')!;
+    m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
+    m.step();
+    expect(10000 - p.gold).toBeCloseTo(towerCost(0), 0);
+    expect(m.viewFor('p0').me.towerCost).toBe(towerCost(1));
+    expect(towerCost(1)).toBeGreaterThan(towerCost(0));
+    const before = p.gold;
+    m.queueCommand('p0', { t: 'build', kind: 'tower', x: 600, y: 850 });
+    m.step();
+    expect(before - p.gold).toBeCloseTo(towerCost(1), 0);
+    // une troupe ennemie passe en vue (hors de portée de tir) : alerte au propriétaire, pas à l'ennemi
+    spawnArmy(m.world, 'p1', 40, 800 + CONFIG.buildings.tower.vision - 60, 600);
+    m.step();
+    const alert = m.world.events.find((e) => e.e === 'towerAlert');
+    expect(alert).toBeTruthy();
+    expect(m.viewFor('p0', m.world.events).events.some((e) => e.e === 'towerAlert')).toBe(true);
+    expect(m.viewFor('p1', m.world.events).events.some((e) => e.e === 'towerAlert')).toBe(false);
   });
 
   it('à la minute du score, le royaume le plus puissant gagne', () => {
@@ -375,61 +346,136 @@ describe('couleurs', () => {
   });
 });
 
-describe('coalition contre le leader', () => {
+describe('royaume dominant et pactes', () => {
   const six: [number, number][] = [[600, 600], [1800, 600], [3000, 600], [4200, 600], [600, 3000], [3000, 3600]];
   const atCheck = (m: Match, minutes: number) => {
-    const every = CONFIG.coalition.checkSeconds * CONFIG.tickRate;
+    const every = CONFIG.dominant.checkSeconds * CONFIG.tickRate;
     m.world.tick = Math.ceil((m.world.placementEnds + minutes * 60 * CONFIG.tickRate) / every) * every;
   };
-  const dominant = () => {
+  const big = () => {
     const m = playingMatch(flatTerrain(), six);
-    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = 'p0';
+    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = 'p0'; // 3 joueurs sur 6 : pas de domination
     castleOf(m, 'p0').garrison = 300;
     return m;
   };
 
-  it('un royaume trop puissant déclenche une coalition annoncée à tous, avec hystérésis', () => {
-    const m = dominant();
-    atCheck(m, CONFIG.coalition.fromMinute - 1);
-    stepCoalition(m.world);
-    expect(m.world.coalition.leader).toBeNull(); // trop tôt
-    atCheck(m, CONFIG.coalition.fromMinute + 1);
-    stepCoalition(m.world);
-    expect(m.world.coalition.leader).toBe('p0');
-    expect(m.world.events).toContainEqual({ e: 'coalition', leader: 'p0', on: true });
-    expect(m.viewFor('p4').events.some((e) => e.e === 'coalition')).toBe(true);
-    expect(m.viewFor('p4').coalition.leader).toBe('p0');
-    // le royaume s'affaiblit : la coalition se disperse
+  it('au-delà de la part de puissance, le royaume devient dominant (annoncé) et ne reçoit plus d’allégeance', () => {
+    const m = big();
+    atCheck(m, CONFIG.dominant.fromMinute + 1);
+    stepDominant(m.world);
+    expect(m.world.dominant.lord).toBe('p0');
+    expect(m.world.events).toContainEqual({ e: 'dominant', lord: 'p0', on: true });
+    expect(m.viewFor('p4').dominant.lord).toBe('p0');
+    m.queueCommand('p4', { t: 'fealty', to: 'p0' });
+    m.step();
+    expect(m.world.players.get('p4')!.fealtyTo).toBeNull();
+    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p4')).toBe(true);
+    // il s'affaiblit : il redevient un royaume ordinaire
     for (const b of m.world.buildings.values()) if (b.owner === 'p0') b.garrison = 0;
-    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = null;
-    m.world.events = [];
-    atCheck(m, CONFIG.coalition.fromMinute + 2);
-    stepCoalition(m.world);
-    expect(m.world.coalition.leader).toBeNull();
-    expect(m.world.events).toContainEqual({ e: 'coalition', leader: 'p0', on: false });
+    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = null;
+    atCheck(m, CONFIG.dominant.fromMinute + 2);
+    stepDominant(m.world);
+    expect(m.world.dominant.lord).toBeNull();
   });
 
-  it('pactes entre seigneurs libres hors du royaume dominant, levés à la fin de la coalition', () => {
-    const m = dominant();
-    expect(offerPact(m.world, 'p4', 'p5')).not.toBeNull(); // pas de coalition : pas de pacte
-    atCheck(m, CONFIG.coalition.fromMinute + 1);
-    stepCoalition(m.world);
-    expect(offerPact(m.world, 'p4', 'p0')).not.toBeNull(); // pas avec le leader
-    expect(offerPact(m.world, 'p1', 'p4')).not.toBeNull(); // pas un vassal
+  it('pacte : pas d’attaque entre alliés, portes et vision partagées, 3 seigneurs au plus, rupture = Traître', () => {
+    const m = playingMatch(flatTerrain(), six);
     expect(offerPact(m.world, 'p4', 'p5')).toBeNull();
     expect(m.viewFor('p5').players.find((p) => p.id === 'p4')!.pactTo).toBe('p5');
     expect(acceptPact(m.world, 'p5', 'p4')).toBeNull();
     expect(allied(m.world, 'p4', 'p5')).toBe(true);
-    // le pacte lie aussi les vassaux du seigneur
-    m.world.players.get('p3')!.overlord = 'p5';
-    expect(allied(m.world, 'p4', 'p3')).toBe(true);
-    m.world.players.get('p3')!.overlord = 'p0';
-    // fin de la coalition : plus de pacte
-    for (const b of m.world.buildings.values()) if (b.owner === 'p0') b.garrison = 0;
-    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = null;
-    atCheck(m, CONFIG.coalition.fromMinute + 2);
-    stepCoalition(m.world);
-    expect(allied(m.world, 'p4', 'p5')).toBe(false);
+    // vision partagée : p4 voit le château de p5 en détail
+    expect(m.viewFor('p4').buildings.find((b) => b.id === castleOf(m, 'p5').id)?.stale).toBeFalsy();
+    // un troisième rejoint l'alliance : allié de tous
+    expect(offerPact(m.world, 'p0', 'p4')).toBeNull();
+    expect(acceptPact(m.world, 'p4', 'p0')).toBeNull();
+    expect(allied(m.world, 'p0', 'p5')).toBe(true);
+    // pas de quatrième
+    expect(offerPact(m.world, 'p1', 'p4')).not.toBeNull();
+    // rupture : l'alliance continue sans lui, étiquette Traître
+    expect(breakPact(m.world, 'p0')).toBeNull();
+    expect(allied(m.world, 'p0', 'p4')).toBe(false);
+    expect(allied(m.world, 'p4', 'p5')).toBe(true);
+    expect(m.viewFor('p4').players.find((p) => p.id === 'p0')!.traitor).toBe(true);
+    m.world.tick += CONFIG.pacts.traitorSeconds * CONFIG.tickRate + 1;
+    expect(m.viewFor('p4').players.find((p) => p.id === 'p0')!.traitor).toBe(false);
+  });
+});
+
+describe('commerce', () => {
+  const setup = () => {
+    const m = playingMatch(flatTerrain(), [[600, 600], [2400, 600], [600, 2600]]);
+    const mk = (pid: string, x: number, y: number) => createBuilding(m.world, pid, 'market', x, y);
+    return { m, a1: mk('p0', 750, 600), a2: mk('p0', 600, 800), b: mk('p1', 2250, 600), c: mk('p2', 600, 2450) };
+  };
+
+  it('route entre ses marchés : prix selon la longueur, caravanes qui rapportent, armées plus rapides dessus', () => {
+    const { m, a1, a2 } = setup();
+    const p = m.world.players.get('p0')!;
+    const g0 = p.gold;
+    m.queueCommand('p0', { t: 'route', from: a1.id, to: a2.id });
+    m.step();
+    const r = [...m.world.routes.values()][0];
+    expect(r).toBeTruthy();
+    expect(g0 - p.gold).toBeCloseTo(routeCost(r.length), 0);
+    m.step();
+    expect(m.viewFor('p1').routes).toHaveLength(1); // visible de tous
+    expect(m.viewFor('p1').caravans.length).toBeGreaterThan(0);
+    expect(armySpeed(m.world, r.path[1].x, r.path[1].y, 30)).toBeGreaterThan(armySpeed(m.world, 1500, 1500, 30));
+    const g1 = p.gold;
+    run(m, r.length / CONFIG.trade.caravanSpeed + 2);
+    expect(p.gold - g1).toBeGreaterThanOrEqual(r.gold);
+  });
+
+  it('lointain : plus cher et bien plus rentable ; vers un non-allié il faut son accord', () => {
+    expect(routeCost(2400)).toBeGreaterThan(routeCost(600));
+    expect(routeGold(2400) / CONFIG.trade.caravanEvery).toBeGreaterThan((routeGold(600) / CONFIG.trade.caravanEvery) * 3);
+    const { m, a1, b } = setup();
+    m.queueCommand('p0', { t: 'route', from: a1.id, to: b.id });
+    m.step();
+    expect(m.world.routes.size).toBe(0);
+    expect(m.viewFor('p1').players.find((p) => p.id === 'p0')!.routeOffer?.b).toBe(b.id);
+    const g0 = m.world.players.get('p0')!.gold, g1 = m.world.players.get('p1')!.gold;
+    m.queueCommand('p1', { t: 'acceptRoute', from: 'p0' });
+    m.step();
+    const r = [...m.world.routes.values()][0];
+    expect(r).toBeTruthy();
+    expect(g0 - m.world.players.get('p0')!.gold).toBeCloseTo(routeCost(r.length), 0); // le proposant paie
+    // une arrivée paie les deux bouts
+    run(m, r.length / CONFIG.trade.caravanSpeed + 1);
+    expect(m.world.players.get('p1')!.gold - g1).toBeGreaterThanOrEqual(r.gold);
+  });
+
+  it('une armée ennemie pille les caravanes, et coupe la route si elle s’y arrête', () => {
+    const { m, a1, a2 } = setup();
+    m.queueCommand('p0', { t: 'route', from: a1.id, to: a2.id });
+    m.step();
+    const r = [...m.world.routes.values()][0];
+    const mid = r.path[Math.floor(r.path.length / 2)];
+    const thief = spawnArmy(m.world, 'p2', 20, mid.x, mid.y);
+    const g2 = m.world.players.get('p2')!.gold;
+    run(m, r.length / CONFIG.trade.caravanSpeed + 2);
+    expect(m.world.players.get('p2')!.gold - g2).toBeGreaterThanOrEqual(r.gold);
+    expect(r.cut).toBe(true);
+    expect(m.viewFor('p0').routes[0].cut).toBe(true);
+    const n = m.world.caravans.size;
+    run(m, CONFIG.trade.caravanEvery * 2);
+    expect(m.world.caravans.size).toBeLessThanOrEqual(n); // plus de départ
+    thief.dead = true;
+    run(m, 2);
+    expect(r.cut).toBe(false);
+  });
+
+  it('un allié commerce sans accord ; la route disparaît avec un marché', () => {
+    const { m, a1, c } = setup();
+    expect(offerPact(m.world, 'p0', 'p2')).toBeNull();
+    expect(acceptPact(m.world, 'p2', 'p0')).toBeNull();
+    m.queueCommand('p0', { t: 'route', from: a1.id, to: c.id });
+    m.step();
+    expect(m.world.routes.size).toBe(1);
+    m.world.buildings.delete(c.id);
+    m.step();
+    expect(m.world.routes.size).toBe(0);
   });
 });
 

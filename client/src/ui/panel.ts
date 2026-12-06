@@ -22,6 +22,8 @@ export class SelectionPanel {
         case 'ignite': this.send({ t: 'ignite', army: id }); break;
         case 'firebreak': this.send({ t: 'firebreak', army: id }); break;
         case 'mercs': this.send({ t: 'mercs', target: id, gold: Number(b.dataset.gold) }); break;
+        case 'route': this.ui.tool = { type: 'route', from: id }; break;
+        case 'delroute': this.send({ t: 'deleteRoute', id }); break;
       }
     });
     this.root.addEventListener('input', (e) => {
@@ -82,6 +84,18 @@ export class SelectionPanel {
     if (b.kind === 'field' && mine) {
       body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
     }
+    if (b.kind === 'market') {
+      const T = CONFIG.trade;
+      const routes = view.routes.filter((r) => r.a === b.id || r.b === b.id);
+      for (const r of routes) {
+        const other = r.a === b.id ? r.ownerB : r.ownerA;
+        body += `<div class="row"><span>${r.cut ? '✂ ' : ''}Route ${r.near ? 'proche' : 'lointaine'}${other !== b.owner ? ` avec ${this.nameOf(other)}` : ''} · ${r.length} u</span><b>+${r.gold}/caravane</b>${mine ? ` <button data-action="delroute" data-id="${r.id}" title="Supprimer la route (sans remboursement)">✕</button>` : ''}</div>`;
+      }
+      if (mine) {
+        body += `<div class="actions"><button data-action="route" data-id="${b.id}" ${routes.length >= T.maxPerMarket ? 'disabled' : ''}>⛺ Tracer une route [T]</button></div>
+          <div class="hint">Cliquez ensuite sur un autre marché : le vôtre, celui d’un allié (immédiat) ou d’un autre joueur (il doit accepter, vous payez). Prix : ${T.routeBase} + ${T.routePerUnit} or par unité de longueur. Une caravane part toutes les ${T.caravanEvery} s ; chaque arrivée paie les deux bouts. Route proche (&lt; ${T.nearLength} u) : sûre, peu rentable. Lointaine : très rentable, mais une armée ennemie pille les caravanes et coupe la route si elle s’y arrête. Toute armée va plus vite sur une route.</div>`;
+      }
+    }
     if (b.kind === 'wall' && mine) body += `<div class="actions"><button data-action="gate" data-id="${b.id}">${b.gate ? 'Fermer la porte' : 'Ouvrir une porte'}</button></div>`;
     if (!mine && b.owner !== NEUTRAL && ['castle', 'village'].includes(b.kind)) {
       const m = CONFIG.mercs;
@@ -95,7 +109,7 @@ export class SelectionPanel {
       }
     }
     if (mine && !['castle', 'hamlet', 'mine', 'city'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
+    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}${r.cut}`).join()}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
       <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }
