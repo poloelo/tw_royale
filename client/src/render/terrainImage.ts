@@ -49,7 +49,7 @@ export function renderTerrain(t: Terrain, px = 400, sample = 300): HTMLCanvasEle
         const depth = Math.min(1, (th.lake - e) * 12);
         r -= depth * 20; g -= depth * 30; b -= depth * 25;
       } else {
-        if (e < th.lake + 0.01) [r, g, b] = SAND; // rive
+        if (e < th.lake + 0.004) [r, g, b] = SAND; // rive (étroite)
         // relief ombré (lumière du nord-ouest), plus marqué en montagne
         const ex = bil(E, Math.min(sample - 1.001, fx + d * f), fy) - bil(E, Math.max(0, fx - d * f), fy);
         const ey = bil(E, fx, Math.min(sample - 1.001, fy + d * f)) - bil(E, fx, Math.max(0, fy - d * f));

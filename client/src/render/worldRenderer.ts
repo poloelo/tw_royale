@@ -418,7 +418,7 @@ export class WorldRenderer {
         const hit = (b: Box, list: Box[]) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
         // le nom se décale pour ne toucher aucune étiquette (château, garnison, armée) ; sinon il est masqué
         let box: Box | null = null;
-        for (const dy of [0, 1.6, -1.6, 3.2, -3.2]) {
+        for (const dy of [0, -1.3, 1.3]) { // petit décalage seulement : le nom reste dans son royaume
           const y = sp.y + dy * px, b = { x0: sp.x - hw, y0: y - hh, x1: sp.x + hw, y1: y + hh };
           if (!hit(b, placed) && !hit(b, this.labels.placed)) { box = b; sp.y = y; break; }
         }

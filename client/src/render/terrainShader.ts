@@ -148,8 +148,9 @@ void main() {
       vec2 c = g + vec2(i, j);
       vec2 h = hash2(c);
       vec2 tp = (c + 0.2 + h * 0.6) * cell;
-      vec4 td = dataNear(tp / uSize);
-      if (td.g < uForest + 0.004 || td.r >= uMountain || td.r < uLake + 0.01 || td.b * uRiverRange < uRiverHalf + 8.0) continue;
+      // échantillon bilinéaire : le bord de forêt suit la rive en courbe, sans créneaux
+      vec4 td = dataAt(tp / uSize);
+      if (td.g < uForest + 0.004 || td.r >= uMountain || td.r < uLake + 0.005 || td.b * uRiverRange < uRiverHalf + 8.0) continue;
       float r = cell * (0.42 + hash(c + 3.3) * 0.22);
       vec2 dv = p - tp;
       // ombre portée vers le sud-est
@@ -173,7 +174,7 @@ void main() {
 
   // eau : lacs et rivières, rives sablonneuses, dégradé de profondeur, reflets animés
   float lakeW = 1.0 - edge(e, uLake);
-  float shoreBand = 1.0 - edge(e, uLake + 0.012);
+  float shoreBand = 1.0 - edge(e, uLake + 0.005); // rive étroite : plus de grand halo de sable dans les vallées plates
   float riverW = 1.0 - edge(rd, uRiverHalf);
   float riverBank = 1.0 - edge(rd, uRiverHalf + 6.0);
   float water = max(lakeW, riverW);
