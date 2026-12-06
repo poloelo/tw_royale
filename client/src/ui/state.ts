@@ -1,16 +1,23 @@
-import type { PowerKind, TurretKind } from '@tdr/shared';
+import type { BuildingKind, EntityId, Vec } from '@tdr/shared';
 
-export type Tool =
-  | { type: 'none' }
-  | { type: 'build'; kind: TurretKind }
-  | { type: 'power'; power: PowerKind };
+export type Tool = { type: 'none' } | { type: 'build'; kind: BuildingKind };
+export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 
-/** État d'interface partagé entre saisie, rendu et HUD. */
+/** État d'interface partagé entre saisie, rendu et panneaux. */
 export interface UiState {
   tool: Tool;
-  /** Position de la souris en coordonnées monde (cases), ou null hors plateau. */
-  hover: { x: number; y: number } | null;
-  selected: number | null;
+  /** Mur : premier point cliqué. */
+  wallStart: Vec | null;
+  /** Souris en coordonnées monde / écran (null hors carte). */
+  hover: Vec | null;
+  hoverScreen: Vec | null;
+  selected: Selection;
+  /** Pourcentage de la garnison envoyé (1..100). */
+  sendPercent: number;
+  /** Trajet prévu vers la position de la souris. */
+  plannedPath: Vec[] | null;
 }
 
-export const createUiState = (): UiState => ({ tool: { type: 'none' }, hover: null, selected: null });
+export const createUiState = (): UiState => ({
+  tool: { type: 'none' }, wallStart: null, hover: null, hoverScreen: null, selected: null, sendPercent: 50, plannedPath: null,
+});

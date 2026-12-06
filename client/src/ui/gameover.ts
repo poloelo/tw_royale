@@ -1,21 +1,19 @@
-import { CONFIG, MONSTER_DEFS, type BoardView } from '@tdr/shared';
-import { formatTime } from './dom';
+import { CONFIG, type WorldView } from '@tdr/shared';
+import { formatTime, hex } from './dom';
 
-const sourceName = (s: string) => (s === 'wave' ? 'vagues de base' : `envoi de ${s}`);
-
-export function showGameOver(view: BoardView, onRestart: () => void) {
+export function showGameOver(view: WorldView, onClose: () => void) {
   const root = document.getElementById('overlay')!;
-  const main = view.leaks[0];
-  const rows = view.leaks.slice(0, 6).map((l) =>
-    `<tr><td>${MONSTER_DEFS[l.kind].name}</td><td>${sourceName(l.source)}</td><td>×${l.count}</td><td><b>-${l.damage} PV</b></td></tr>`).join('');
+  const won = view.winners.includes(view.me.id);
+  const ranking = [...view.players].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   root.innerHTML = `
     <div class="card">
-      <h2>Éliminé</h2>
-      <div>Vague ${view.wave.number} · survie ${formatTime(view.eliminatedTick ?? view.tick, CONFIG.tickRate)}</div>
-      <div class="cause">Cause principale : <b>${main ? `${MONSTER_DEFS[main.kind].name} (${sourceName(main.source)}), -${main.damage} PV` : '—'}</b></div>
-      <table>${rows}</table>
-      <button id="restart">Rejouer</button>
+      <h2>${won ? 'Victoire !' : 'Éliminé'}</h2>
+      <div>Rang <b>${view.me.rank ?? '—'}</b> / ${view.players.length} · survie ${formatTime(view.me.survivedTicks, CONFIG.tickRate)}</div>
+      ${won ? '' : `<div class="cause">Cause : <b>${view.me.cause ?? '—'}</b></div>`}
+      <table>${ranking.map((p) => `<tr><td>${p.rank ?? '…'}</td><td><span class="sw" style="background:${hex(p.color)}"></span>${p.name}</td><td>${p.alive ? 'en vie' : 'éliminé'}</td></tr>`).join('')}</table>
+      <button id="restart">Rejouer</button> <button id="watch">Regarder la suite</button>
     </div>`;
   root.classList.remove('hidden');
-  root.querySelector<HTMLButtonElement>('#restart')!.onclick = onRestart;
+  root.querySelector<HTMLButtonElement>('#restart')!.onclick = () => location.reload();
+  root.querySelector<HTMLButtonElement>('#watch')!.onclick = () => { root.classList.add('hidden'); onClose(); };
 }

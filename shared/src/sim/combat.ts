@@ -1,64 +1,35 @@
-// Dégâts, boucliers et choix de cible.
+// Combat par soustraction et bonus défensifs.
 import { CONFIG } from '../config';
-import { MONSTER_DEFS, TURRET_DEFS } from '../defs';
-import type { TurretKind } from '../types';
-import { addGold, type Board, type Monster, type Turret } from './board';
+import type { PlayerId } from '../types';
+import { distToSegment, T, typeAt } from '../world/terrain';
+import { allied, type World } from './state';
 
-export const dist2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) ** 2 + (ay - by) ** 2;
+export interface FightResult { aLeft: number; bLeft: number }
 
-/** Multiplicateur de dégâts dû aux Boucliers proches (un Bouclier ne se protège pas lui-même). */
-export function shieldFactor(board: Board, m: Monster): number {
-  let best = 1;
-  for (const o of board.monsters) {
-    if (o === m || o.dead || o.kind !== 'shield') continue;
-    const s = CONFIG.monsters.shield;
-    const r = s.shieldRadius ?? 0;
-    if (dist2(o.x, o.y, m.x, m.y) <= r * r) best = Math.min(best, 1 - (s.shieldReduction ?? 0));
+/**
+ * La plus petite force (effectif × bonus) est détruite ; la plus grande perd l'équivalent.
+ * Ex. sans bonus : 40 contre 25 → il reste 15.
+ */
+export function fight(a: number, aMult: number, b: number, bMult: number): FightResult {
+  const ea = a * aMult, eb = b * bMult;
+  if (ea > eb) return { aLeft: Math.round((ea - eb) / aMult), bLeft: 0 };
+  if (eb > ea) return { aLeft: 0, bLeft: Math.round((eb - ea) / bMult) };
+  return { aLeft: 0, bLeft: 0 };
+}
+
+/** Multiplicateur défensif d'une force à la position donnée. */
+export function defenseMult(world: World, owner: PlayerId, x: number, y: number, inGarrison: boolean): number {
+  const d = CONFIG.defense;
+  let m = inGarrison ? d.garrison : 1;
+  if (typeAt(world.terrain, x, y) === T.mountain) m *= d.mountain;
+  let tower = false, wall = false;
+  for (const b of world.buildings.values()) {
+    if (!allied(world, b.owner, owner)) continue;
+    if (!tower && b.kind === 'tower' && Math.hypot(b.x - x, b.y - y) <= CONFIG.tower.range) tower = true;
+    if (!wall && b.kind === 'wall' && distToSegment(x, y, b.x, b.y, b.x2, b.y2) <= d.wallProximity) wall = true;
+    if (tower && wall) break;
   }
-  return best;
-}
-
-/** Inflige des dégâts ; renvoie true si le monstre meurt. */
-export function damageMonster(
-  board: Board, m: Monster, amount: number, by: TurretKind | 'power', turret?: Turret,
-): boolean {
-  if (m.dead) return false;
-  const dealt = amount * shieldFactor(board, m);
-  board.stats.damageBy[by] += Math.min(dealt, m.hp);
-  m.hp -= dealt;
-  if (m.hp > 0) return false;
-  m.dead = true;
-  const stats = CONFIG.monsters[m.kind];
-  addGold(board, stats.gold);
-  board.gauge += stats.gauge;
-  board.stats.kills[m.kind]++;
-  if (turret) turret.kills++;
-  board.events.push({ e: 'kill', kind: m.kind, x: m.x, y: m.y, gold: stats.gold });
-  return true;
-}
-
-export function canHit(kind: TurretKind, m: Monster): boolean {
-  const def = TURRET_DEFS[kind];
-  return MONSTER_DEFS[m.kind].flying ? def.hitsAir : def.hitsGround;
-}
-
-/** Choisit la cible d'une tourelle selon sa priorité, ou null. */
-export function findTarget(board: Board, t: Turret, range: number): Monster | null {
-  const cx = t.x + 0.5;
-  const cy = t.y + 0.5;
-  const r2 = range * range;
-  let best: Monster | null = null;
-  let bestScore = -Infinity;
-  for (const m of board.monsters) {
-    if (m.dead || !canHit(t.kind, m) || dist2(cx, cy, m.x, m.y) > r2) continue;
-    let score: number;
-    switch (t.priority) {
-      case 'first': score = m.progress; break;
-      case 'last': score = -m.progress; break;
-      case 'strong': score = m.hp; break;
-      case 'weak': score = -m.hp; break;
-    }
-    if (score > bestScore) { bestScore = score; best = m; }
-  }
-  return best;
+  if (tower) m *= d.nearTower;
+  if (wall) m *= d.behindWall;
+  return Math.min(m, d.cap);
 }

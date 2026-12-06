@@ -1,15 +1,13 @@
-export const TURRET_KINDS = ['cannon', 'ice', 'mortar', 'laser', 'antiair', 'bank'] as const;
-export type TurretKind = (typeof TURRET_KINDS)[number];
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village'] as const;
+export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
-export const MONSTER_KINDS = ['basic', 'swarm', 'tank', 'flyer', 'shield', 'saboteur'] as const;
-export type MonsterKind = (typeof MONSTER_KINDS)[number];
+/** Bâtiments que le joueur peut poser depuis la barre (le château se pose une seule fois). */
+export const BUILDABLE_KINDS = ['field', 'market', 'tower', 'wall', 'village'] as const;
+export type BuildableKind = (typeof BUILDABLE_KINDS)[number];
 
-export const POWER_KINDS = ['bomb', 'freeze', 'wall'] as const;
-export type PowerKind = (typeof POWER_KINDS)[number];
+export interface Vec { x: number; y: number }
 
-/** Priorité de tir d'une tourelle. */
-export const PRIORITIES = ['first', 'last', 'strong', 'weak'] as const;
-export type TurretPriority = (typeof PRIORITIES)[number];
+export type PlayerId = string;
+export type EntityId = number;
 
-/** Source d'un monstre : 'wave' pour les vagues de base, sinon l'id du joueur qui l'a envoyé. */
-export type MonsterSource = string;
+export type GamePhase = 'placement' | 'play' | 'over';

@@ -1,73 +1,69 @@
-// Une partie : plusieurs plateaux, une horloge, des vagues communes.
-// Phase 1 : un seul joueur. Les envois/ciblage arrivent en phase 2.
-import { CONFIG, secToTicks } from '../config';
-import type { Command } from '../messages';
-import { Rng } from '../rng';
-import { addGold, createBoard, enqueueSpawns, type Board } from './board';
+// Une partie : horloge, commandes, enchaînement des systèmes.
+import { CONFIG } from '../config';
+import { PLAYER_COLORS } from '../defs';
+import type { Command, WorldView } from '../messages';
+import type { PlayerId } from '../types';
+import type { Terrain } from '../world/terrain';
+import { moveArmies, resolveContacts } from './armies';
 import { applyCommand } from './commands';
-import { stepBoard } from './step';
-import { buildWave, firstWaveTick, waveGold, waveSpawns, type WaveSpec } from './waves';
+import { stepEconomy } from './economy';
+import { autoPlaceCastles, checkVictory, placementTicks } from './lifecycle';
+import { stepSieges, stepTowers } from './siege';
+import { createWorld, type World } from './state';
+import { buildView } from './view';
+
+export interface PlayerSpec { id: PlayerId; name: string; isBot: boolean }
 
 export class Match {
-  readonly seed: number;
-  readonly rng: Rng;
-  readonly boards = new Map<string, Board>();
-  tick = 0;
-  waveNumber = 0;
-  nextWaveTick = firstWaveTick();
-  lastWave: WaveSpec | null = null;
-  private pending: { playerId: string; cmd: Command }[] = [];
+  readonly world: World;
+  private pending: { pid: PlayerId; cmd: Command }[] = [];
 
-  constructor(seed: number, playerIds: string[]) {
-    this.seed = seed;
-    this.rng = new Rng(seed);
-    for (const id of playerIds) this.boards.set(id, createBoard(id));
+  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain) {
+    this.world = createWorld(seed, terrain);
+    this.world.placementEnds = placementTicks();
+    players.forEach((p) => this.addPlayer(p));
   }
 
-  get feverStartTick(): number {
-    return secToTicks(CONFIG.waves.feverStart);
+  addPlayer(spec: PlayerSpec) {
+    const w = this.world;
+    w.players.set(spec.id, {
+      id: spec.id, name: spec.name, isBot: spec.isBot, color: PLAYER_COLORS[w.players.size % PLAYER_COLORS.length],
+      alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
+      rank: null, allies: new Set(), stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null },
+    });
   }
 
-  get fever(): boolean {
-    return this.tick >= this.feverStartTick;
+  /** Appliquée au début du tick suivant, dans l'ordre de réception. */
+  queueCommand(pid: PlayerId, cmd: Command) {
+    this.pending.push({ pid, cmd });
   }
 
-  /** Les commandes sont appliquées au début du tick suivant, dans l'ordre de réception. */
-  queueCommand(playerId: string, cmd: Command): void {
-    this.pending.push({ playerId, cmd });
-  }
-
-  step(): void {
-    this.tick++;
-    for (const b of this.boards.values()) b.events = [];
-    for (const { playerId, cmd } of this.pending) {
-      const b = this.boards.get(playerId);
-      if (!b) continue;
-      const err = applyCommand(b, cmd, this.tick);
-      if (err) b.events.push({ e: 'error', msg: err });
+  step() {
+    const w = this.world;
+    if (w.phase === 'over') return;
+    w.tick++;
+    w.events = [];
+    for (const { pid, cmd } of this.pending) {
+      const err = applyCommand(w, pid, cmd);
+      if (err) w.events.push({ e: 'error', player: pid, msg: err });
     }
     this.pending = [];
-    if (this.tick >= this.nextWaveTick) this.launchWave();
-    for (const b of this.boards.values()) stepBoard(b, this.tick);
-  }
-
-  private launchWave(): void {
-    const n = ++this.waveNumber;
-    const interval = secToTicks(CONFIG.waves.interval);
-    const feverWave = this.fever ? Math.floor((this.tick - this.feverStartTick) / interval) + 1 : 0;
-    const spec = buildWave(n, feverWave, this.rng);
-    this.lastWave = spec;
-    const gold = waveGold(n);
-    for (const b of this.boards.values()) {
-      if (!b.alive) continue;
-      enqueueSpawns(b, waveSpawns(spec, this.tick));
-      addGold(b, gold);
-      b.events.push({ e: 'wave', n, fever: spec.fever, gold });
+    if (w.phase === 'placement') {
+      if (w.tick < w.placementEnds) return;
+      autoPlaceCastles(w);
+      w.phase = 'play';
     }
-    this.nextWaveTick = this.tick + interval;
+    const dt = 1 / CONFIG.tickRate;
+    moveArmies(w, dt);
+    resolveContacts(w);
+    stepSieges(w, dt);
+    stepTowers(w, dt);
+    stepEconomy(w, dt);
+    for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
+    checkVictory(w);
   }
 
-  get alivePlayers(): Board[] {
-    return [...this.boards.values()].filter((b) => b.alive);
+  viewFor(pid: PlayerId): WorldView {
+    return buildView(this.world, pid);
   }
 }

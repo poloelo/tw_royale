@@ -1,59 +1,96 @@
-// Panneau de la tourelle sélectionnée (clic droit).
-import {
-  CONFIG, PRIORITIES, PRIORITY_NAMES, TURRET_DEFS, type BoardView, type Command, type TurretView,
-} from '@tdr/shared';
+// Panneau de la sélection : garnison (curseur d'effectif), armée, bâtiment.
+import { BUILDING_DEFS, CONFIG, type Command, type WorldView } from '@tdr/shared';
+import type { UiState } from './state';
 
-export class TurretPanel {
+export class SelectionPanel {
   private root = document.getElementById('panel')!;
   private key = '';
 
-  constructor(private send: (cmd: Command) => void, private deselect: () => void) {
+  constructor(private ui: UiState, private send: (cmd: Command) => void, private nameOf: (p: string) => string) {
     this.root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
       const id = Number(b.dataset.id);
-      const action = b.dataset.action;
-      if (action === 'upgrade') this.send({ t: 'upgrade', id });
-      else if (action === 'sell') { this.send({ t: 'sell', id }); this.deselect(); }
-      else if (action === 'prio') this.send({ t: 'priority', id, priority: b.dataset.prio as TurretView['priority'] });
+      switch (b.dataset.action) {
+        case 'pct': this.ui.sendPercent = Number(b.dataset.pct); this.key = ''; break;
+        case 'upgrade': this.send({ t: 'upgrade', id }); break;
+        case 'gate': this.send({ t: 'gate', id }); break;
+        case 'demolish': this.send({ t: 'demolish', id }); this.ui.selected = null; break;
+        case 'split': this.send({ t: 'split', army: id }); break;
+        case 'recall': this.send({ t: 'recall', army: id }); break;
+        case 'hold': this.send({ t: 'hold', army: id }); break;
+      }
+    });
+    this.root.addEventListener('input', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.dataset.action === 'slider') {
+        this.ui.sendPercent = Number(input.value);
+        const out = this.root.querySelector('[data-out]');
+        if (out) out.textContent = `${this.ui.sendPercent} %`;
+      }
     });
   }
 
-  update(view: BoardView, selected: number | null) {
-    const t = selected === null ? undefined : view.turrets.find((o) => o.id === selected);
-    if (!t) {
-      this.root.classList.add('hidden');
-      this.key = '';
-      if (selected !== null) this.deselect();
+  update(view: WorldView) {
+    const sel = this.ui.selected;
+    const me = view.me.id;
+    if (!sel) return this.hide();
+    if (sel.t === 'army') {
+      const a = view.armies.find((o) => o.id === sel.id);
+      if (!a) { this.ui.selected = null; return this.hide(); }
+      const mine = a.owner === me;
+      const state = a.sieging !== null ? 'assiège' : a.holding ? 'tient sa position' : 'en marche';
+      this.render(`a|${a.id}|${a.count}|${state}`, `
+        <h3>Armée${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.count}</h3>
+        <div class="row">${state}</div>
+        ${mine ? `<div class="actions">
+          <button data-action="split" data-id="${a.id}">Diviser [X]</button>
+          <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
+          <button data-action="hold" data-id="${a.id}">Stop [H]</button></div>
+        <div class="hint">Clic droit : déplacer · sur un bâtiment ennemi : attaquer · sur une de vos armées : fusionner · sur votre château/village : rentrer.</div>` : ''}`);
       return;
     }
-    const levels = CONFIG.turrets[t.kind];
-    const next = levels[t.level + 1];
-    const canUp = !!next && view.gold >= next.cost;
-    const key = `${t.id}|${t.level}|${t.priority}|${canUp}|${t.kills}`;
-    if (key === this.key) return;
-    this.key = key;
+    const b = view.buildings.find((o) => o.id === sel.id);
+    if (!b) { this.ui.selected = null; return this.hide(); }
+    const mine = b.owner === me;
+    const def = BUILDING_DEFS[b.kind];
+    let body = `<div class="row"><span>PV</span><b>${b.hp} / ${b.maxHp}</b></div>`;
+    if (b.kind === 'castle' || b.kind === 'village') {
+      body += `<div class="row"><span>Garnison</span><b>${b.garrison}</b></div>`;
+      if (mine) {
+        const n = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));
+        body += `<div class="send">
+          <div class="row"><span>Envoyer</span><b data-out>${this.ui.sendPercent} %</b></div>
+          <input type="range" min="1" max="100" value="${this.ui.sendPercent}" data-action="slider" />
+          <div class="actions">${[25, 50, 100].map((p) => `<button data-action="pct" data-pct="${p}" class="${this.ui.sendPercent === p ? 'on' : ''}">${p} %</button>`).join('')}</div>
+          <div class="hint">≈ ${b.garrison ? n : 0} soldats. <b>Clic droit</b> sur la destination pour envoyer.</div></div>`;
+      }
+      if (mine && b.kind === 'castle') {
+        const cost = CONFIG.castle.upgradeCost[b.level];
+        body += `<div class="actions"><button data-action="upgrade" data-id="${b.id}" ${cost === undefined || view.me.gold < cost ? 'disabled' : ''}>
+          ${cost === undefined ? 'Niveau max' : `Améliorer niv. ${b.level + 2} (${cost})`}</button></div>
+          <div class="hint">Niveau ${b.level + 1} : ${CONFIG.castle.production[b.level]} soldats/s, vision ${CONFIG.castle.vision[b.level]}.</div>`;
+      }
+    }
+    if (b.kind === 'field' && mine) body += `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
+    if (b.kind === 'wall' && mine) body += `<div class="actions"><button data-action="gate" data-id="${b.id}">${b.gate ? 'Fermer la porte' : 'Ouvrir une porte'}</button></div>`;
+    if (mine && b.kind !== 'castle') body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
+    this.render(`b|${b.id}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}`, `
+      <h3>${def.name}${mine ? '' : ` de ${this.nameOf(b.owner)}`}</h3>
+      <div class="desc">${def.description}</div>${body}`);
+  }
+
+  private render(key: string, html: string) {
     this.root.classList.remove('hidden');
-    const cur = levels[t.level];
-    const invested = levels.slice(0, t.level + 1).reduce((s, l) => s + l.cost, 0);
-    const refund = Math.floor(invested * CONFIG.player.sellRefund);
-    const stat = (label: string, a: number | undefined, b: number | undefined, unit = '') =>
-      a === undefined || a === 0 ? '' : `<div class="row"><span>${label}</span><b>${a}${unit}${b !== undefined && b !== a ? ` <span class="next">→ ${b}${unit}</span>` : ''}</b></div>`;
-    const rows = t.kind === 'bank'
-      ? stat(`Or / ${CONFIG.bankInterval} s`, cur.income, next?.income)
-      : stat('Dégâts', cur.damage, next?.damage) + stat('Portée', cur.range, next?.range) + stat('Cadence', cur.rate, next?.rate, '/s')
-        + stat('Zone', cur.splash, next?.splash) + stat('Ralentit', cur.slow && cur.slow * 100, next?.slow && next.slow * 100, '%');
-    const prios = t.kind === 'bank' ? '' : `<div class="prios">${PRIORITIES.map((p) =>
-      `<button data-action="prio" data-prio="${p}" data-id="${t.id}" class="${t.priority === p ? 'on' : ''}">${PRIORITY_NAMES[p]}</button>`).join('')}</div>`;
-    this.root.innerHTML = `
-      <h3>${TURRET_DEFS[t.kind].name} · niv. ${t.level + 1}</h3>
-      <div class="row"><span>Éliminations</span><b>${t.kills}</b></div>
-      ${rows}
-      <div class="actions">
-        <button data-action="upgrade" data-id="${t.id}" ${canUp ? '' : 'disabled'}>${next ? `Améliorer (${next.cost}) [U]` : 'Niveau max'}</button>
-        <button data-action="sell" data-id="${t.id}">Vendre +${refund} [V]</button>
-      </div>
-      ${prios}
-      <div class="hint">${t.kind === 'bank' ? '' : 'Clic gauche sur la tourelle : surcharge (cadence ×2 pendant 3 s, puis inactive 5 s).'}</div>`;
+    if (key === this.key) return;
+    // ne pas reconstruire pendant qu'on fait glisser le curseur
+    if (document.activeElement?.closest('#panel input')) return;
+    this.key = key;
+    this.root.innerHTML = html;
+  }
+
+  private hide() {
+    this.root.classList.add('hidden');
+    this.key = '';
   }
 }

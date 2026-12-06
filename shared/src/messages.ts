@@ -1,89 +1,100 @@
-// Types échangés entre la simulation (serveur ou hôte local) et le client.
-import type { MonsterKind, MonsterSource, PowerKind, TurretKind, TurretPriority } from './types';
+// Messages échangés entre la simulation (serveur / hôte local) et les clients.
+import type { BuildableKind, BuildingKind, EntityId, GamePhase, PlayerId, Vec } from './types';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
+export type TargetRef = { t: 'building' | 'army'; id: EntityId };
+
 export type Command =
-  | { t: 'place'; kind: TurretKind; x: number; y: number }
-  | { t: 'upgrade'; id: number }
-  | { t: 'sell'; id: number }
-  | { t: 'priority'; id: number; priority: TurretPriority }
-  | { t: 'overcharge'; id: number }
-  | { t: 'power'; power: PowerKind; x: number; y: number };
+  | { t: 'placeCastle'; x: number; y: number }
+  | { t: 'build'; kind: BuildableKind; x: number; y: number; x2?: number; y2?: number }
+  | { t: 'upgrade'; id: EntityId }
+  | { t: 'gate'; id: EntityId }
+  | { t: 'demolish'; id: EntityId }
+  /** Crée une armée depuis une garnison (château ou village). */
+  | { t: 'send'; from: EntityId; count: number; x: number; y: number; target?: TargetRef }
+  | { t: 'move'; army: EntityId; x: number; y: number; target?: TargetRef }
+  | { t: 'split'; army: EntityId }
+  | { t: 'recall'; army: EntityId }
+  | { t: 'hold'; army: EntityId };
 
-// ---- Événements de simulation (pour les effets visuels) -------------------
+// ---- Événements ------------------------------------------------------------
 
-export type SimEvent =
-  | { e: 'shot'; turret: number; kind: TurretKind; x: number; y: number }
-  | { e: 'splash'; x: number; y: number; r: number }
-  | { e: 'kill'; kind: MonsterKind; x: number; y: number; gold: number }
-  | { e: 'leak'; kind: MonsterKind; damage: number; source: MonsterSource; x: number; y: number }
-  | { e: 'sabotage'; turret: number; x: number; y: number }
-  | { e: 'income'; turret: number; amount: number }
-  | { e: 'power'; power: PowerKind; x: number; y: number; r: number }
-  | { e: 'wave'; n: number; fever: boolean; gold: number }
-  | { e: 'error'; msg: string };
+export interface Side { owner: PlayerId; count: number }
 
-// ---- Vue d'un plateau (serveur → client, chaque tick) ---------------------
+export type GameEvent =
+  | { e: 'combat'; x: number; y: number; a: Side; b: Side; winner: PlayerId | null; left: number }
+  | { e: 'destroyed'; x: number; y: number; kind: BuildingKind; owner: PlayerId; by: PlayerId | null }
+  | { e: 'captured'; x: number; y: number; id: EntityId; from: PlayerId; by: PlayerId }
+  | { e: 'shot'; x: number; y: number; tx: number; ty: number; owner: PlayerId }
+  | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
+  | { e: 'victory'; players: PlayerId[] }
+  | { e: 'error'; player: PlayerId; msg: string };
 
-export type TurretState = 'ok' | 'disabled' | 'overcharge' | 'lockout';
+// ---- Vue envoyée à un joueur (déjà filtrée par le brouillard) ------------
 
-export interface TurretView {
-  id: number;
-  kind: TurretKind;
+export interface BuildingView {
+  id: EntityId;
+  owner: PlayerId;
+  kind: BuildingKind;
   x: number;
   y: number;
+  r: number;
+  hp: number;
+  maxHp: number;
   level: number;
-  priority: TurretPriority;
-  state: TurretState;
-  /** Fraction restante (0..1) de l'état courant, pour les jauges circulaires. */
-  stateLeft: number;
-  kills: number;
+  garrison: number;
+  gate: boolean;
+  x2: number;
+  y2: number;
+  /** Or/s produit (champs du joueur uniquement). */
+  income: number;
 }
 
-export interface MonsterView {
-  id: number;
-  kind: MonsterKind;
-  x: number;
-  y: number;
-  hp: number;
-  maxHp: number;
-  slowed: boolean;
-  frozen: boolean;
-  source: MonsterSource;
-}
-
-export interface ZoneView {
-  id: number;
-  kind: 'freeze' | 'wall';
-  x: number;
-  y: number;
-  radius: number;
-  left: number;
-}
-
-export interface LeakSummary {
-  kind: MonsterKind;
-  source: MonsterSource;
-  damage: number;
+export interface ArmyView {
+  id: EntityId;
+  owner: PlayerId;
   count: number;
+  x: number;
+  y: number;
+  r: number;
+  holding: boolean;
+  sieging: EntityId | null;
+  /** Trajet restant (armées du joueur uniquement). */
+  path?: Vec[];
 }
 
-export interface BoardView {
-  tick: number;
-  hp: number;
-  maxHp: number;
-  gold: number;
-  gauge: number;
+export interface PlayerView {
+  id: PlayerId;
+  name: string;
+  color: number;
   alive: boolean;
-  turrets: TurretView[];
-  monsters: MonsterView[];
-  zones: ZoneView[];
-  /** Ticks restants avant que chaque pouvoir soit prêt (0 = prêt). */
-  powers: Record<PowerKind, number>;
-  events: SimEvent[];
-  wave: { number: number; nextIn: number; fever: boolean };
-  /** Dégâts subis, regroupés : sert à expliquer l'élimination. */
-  leaks: LeakSummary[];
-  eliminatedTick: number | null;
+  isBot: boolean;
+  rank: number | null;
+  allies: PlayerId[];
+}
+
+export interface MeView {
+  id: PlayerId;
+  gold: number;
+  income: number;
+  alive: boolean;
+  castleId: EntityId | null;
+  soldiers: number;
+  rank: number | null;
+  cause: string | null;
+  survivedTicks: number;
+}
+
+export interface WorldView {
+  tick: number;
+  phase: GamePhase;
+  /** Ticks restants pour placer son château. */
+  placementLeft: number;
+  me: MeView;
+  players: PlayerView[];
+  buildings: BuildingView[];
+  armies: ArmyView[];
+  events: GameEvent[];
+  winners: PlayerId[];
 }

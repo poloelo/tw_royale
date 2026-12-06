@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIG, Match, PassiveBot, computeVision, generateTerrain, spawnArmy, T } from '../src';
+import { flatTerrain, playingMatch, run } from './helpers';
+
+describe('garnisons, économie, visibilité', () => {
+  it('le château produit des soldats et de l’or', () => {
+    const m = playingMatch();
+    const p = m.world.players.get('p0')!;
+    p.gold = 0;
+    const castle = m.world.buildings.get(p.castleId!)!;
+    const g0 = castle.garrison;
+    run(m, 10);
+    expect(castle.garrison).toBeGreaterThan(g0 + 5);
+    expect(p.gold).toBeCloseTo(CONFIG.economy.castleIncome[0] * 10, 0);
+  });
+
+  it('envoyer une armée retire les soldats de la garnison', () => {
+    const m = playingMatch();
+    const castle = m.world.buildings.get(m.world.players.get('p0')!.castleId!)!;
+    castle.garrison = 40;
+    m.queueCommand('p0', { t: 'send', from: castle.id, count: 30, x: 1200, y: 600 });
+    m.step();
+    expect(castle.garrison).toBeCloseTo(10, 0);
+    const army = [...m.world.armies.values()][0];
+    expect(army.count).toBe(30);
+    run(m, 20);
+    expect(Math.hypot(army.x - 1200, army.y - 600)).toBeLessThan(1);
+  });
+
+  it('le brouillard cache les armées ennemies hors de vue, la forêt les cache de loin', () => {
+    const m = playingMatch(flatTerrain((i, j) => (i >= 60 && i < 70 && j >= 25 && j < 35 ? T.forest : undefined)));
+    const far = spawnArmy(m.world, 'p1', 10, 2000, 2000);
+    const forest = spawnArmy(m.world, 'p1', 10, 1300, 600); // en forêt, à ~700 du château
+    const near = spawnArmy(m.world, 'p1', 10, 900, 600);
+    const v = m.viewFor('p0');
+    const ids = v.armies.map((a) => a.id);
+    expect(ids).toContain(near.id);
+    expect(ids).not.toContain(far.id);
+    expect(ids).not.toContain(forest.id);
+    const scout = spawnArmy(m.world, 'p0', 5, 1250, 600);
+    expect(m.viewFor('p0').armies.map((a) => a.id)).toContain(forest.id);
+    expect(computeVision(m.world, 'p0').sees(scout.x, scout.y)).toBe(true);
+  });
+
+  it('pendant le placement, toute la carte est visible', () => {
+    const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
+    m.queueCommand('b', { t: 'placeCastle', x: 3000, y: 3000 });
+    m.step();
+    expect(m.viewFor('a').buildings).toHaveLength(1);
+  });
+
+  it('même graine ⇒ même partie (avec un bot)', () => {
+    const play = () => {
+      const terrain = generateTerrain(5);
+      const m = new Match(5, [{ id: 'a', name: 'A', isBot: true }, { id: 'b', name: 'B', isBot: true }], terrain);
+      const bots = [new PassiveBot('a', terrain, 1), new PassiveBot('b', terrain, 2)];
+      for (let i = 0; i < 60 * CONFIG.tickRate; i++) {
+        if (i % 10 === 0) for (const b of bots) for (const c of b.think(m.viewFor(b.id))) m.queueCommand(b.id, c);
+        m.step();
+      }
+      return JSON.stringify([...m.world.buildings.values()].map((b) => [b.kind, Math.round(b.x), Math.round(b.y), b.garrison]));
+    };
+    const a = play();
+    expect(a).toBe(play());
+    expect(JSON.parse(a).length).toBeGreaterThan(4);
+  });
+});

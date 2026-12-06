@@ -1,6 +1,7 @@
-# TD Royale
+# Châteaux (.io)
 
-Tower defense battle royale (jusqu'à 50 joueurs/bots) façon Tetris 99. Prototype en TypeScript.
+Stratégie médiévale temps réel, jusqu'à 50 joueurs (humains + bots) sur une grande carte libre (sans cases).
+Posez votre château où vous voulez, développez-vous, protégez-le : s'il tombe, vous êtes éliminé.
 
 ## Lancer le jeu
 
@@ -9,47 +10,49 @@ npm install
 npm run dev        # serveur (ws://localhost:8787) + client (http://localhost:5173)
 ```
 
-Ouvrir http://localhost:5173. `?seed=123` dans l'URL rejoue une partie avec la même graine.
+Ouvrir http://localhost:5173. `?seed=123` dans l'URL rejoue la même carte et la même partie.
 
-**Phase 1 (actuelle) :** plateau solo, la simulation tourne dans le navigateur (`LocalHost`).
-Le serveur autoritaire arrive en phase 2 ; le client ne changera pas de format de données.
+**Phase 1 (actuelle)** : partie solo contre un bot passif ; la simulation tourne dans le navigateur
+(`LocalHost`). Le serveur autoritaire arrive en phase 2, sans changer le format des données du client.
 
 ### Commandes
 
 | Action | Contrôle |
 |---|---|
-| Choisir une tourelle | `1`–`6` ou boutons du bas, puis clic sur une case libre (Maj+clic : en poser plusieurs) |
-| Surcharge (cadence ×2 pendant 3 s, puis inactive 5 s) | clic gauche sur une tourelle |
-| Améliorer / vendre / priorité de tir | clic droit sur une tourelle, puis `U` / `V` ou le panneau |
-| Pouvoirs Bombe / Gel / Mur | touches `A` `Z` `E` (AZERTY ; = `Q` `W` `E` en QWERTY), puis clic |
+| Placer son château (20 premières secondes, carte entière visible) | clic gauche (re-cliquer pour le déplacer) |
+| Déplacer la caméra / zoomer | glisser (clic gauche), `ZQSD`/`WASD`/flèches, molette, clic sur la minimap |
+| Construire | `1`–`5` ou barre du bas, puis clic. Mur : clic début puis clic fin. Maj : enchaîner |
+| Sélectionner | clic gauche sur une garnison (château, village), une armée ou un bâtiment |
+| Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
+| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop |
+| Recentrer sur le château | `Espace` |
 | Annuler | `Échap` ou clic droit |
-| Accélérer (solo uniquement) | boutons ×1 ×2 ×4 en haut à droite |
 
 ## Tests
 
 ```bash
-npm test           # vitest : déplacement, dégâts, ciblage, commandes, déterminisme
+npm test           # combat, pathfinding (lissage, contournement, gués), collisions, murs, visibilité, déterminisme
 npm run typecheck
 ```
 
 ## Modifier l'équilibrage
 
-Tous les chiffres sont dans **`shared/src/config.ts`** : coûts et stats des 3 niveaux de chaque tourelle,
-PV/vitesse/or/jauge des monstres, composition et croissance des vagues, fièvre, pouvoirs, surcharge.
-Les noms, couleurs et règles qualitatives (qui touche l'air, etc.) sont dans `shared/src/defs.ts`.
+Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
+vitesses par terrain, coûts/PV/vision/zone constructible des bâtiments, production, bonus défensifs,
+combat, tours, murs, bots. Les noms et descriptions sont dans `shared/src/defs.ts`.
 
 ## Architecture
 
 ```
-shared/src/      config, définitions, carte, RNG, messages
-shared/src/sim/  simulation pure et déterministe (sans réseau ni rendu)
-  board.ts       état d'un plateau          step.ts     un tick de plateau
-  combat.ts      dégâts, boucliers, cibles  commands.ts commandes joueur
-  waves.ts       vagues de base             match.ts    une partie (horloge, vagues)
-  view.ts        état → vue envoyée au client
-server/          serveur ws (phase 2 : simulation autoritaire 20 ticks/s, bots)
-client/src/      Vite + PixiJS
-  net/           LocalHost (solo) — NetHost en phase 2, même interface
-  render/        plateau, formes, effets, interpolation entre états
-  ui/            HUD, panneau de tourelle, saisie, écran de fin
+shared/src/world/   terrain.ts (génération par bruit, rivières, gués) · nav.ts (A* + lissage)
+shared/src/sim/     logique pure et déterministe, sans réseau ni rendu
+  state.ts  build.ts (règles de construction)  buildings.ts  armies.ts  combat.ts  siege.ts
+  economy.ts  visibility.ts (brouillard, index spatial)  view.ts (vue filtrée par joueur)
+  commands.ts  lifecycle.ts (placement, élimination, victoire)  match.ts
+shared/src/bots/    les bots ne reçoivent que leur vue filtrée et envoient des commandes normales
+server/             serveur ws (phase 2 : simulation autoritaire, filtrage réseau, diffs)
+client/src/         Vite + PixiJS : terrain, caméra, brouillard, minimap, interface
 ```
+
+La grille interne (cellules de 20 unités) ne sert qu'au terrain et au pathfinding : elle n'est jamais
+affichée, les positions et déplacements sont continus et les trajets sont lissés.

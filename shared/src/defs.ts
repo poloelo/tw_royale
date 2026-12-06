@@ -1,58 +1,25 @@
-// Définitions descriptives (noms, couleurs, règles qualitatives).
-// Les chiffres d'équilibrage sont dans config.ts.
-import type { MonsterKind, PowerKind, TurretKind, TurretPriority } from './types';
+// Définitions descriptives (noms, descriptions). Les chiffres sont dans config.ts.
+import type { BuildingKind } from './types';
 
-export interface TurretDef {
-  name: string;
-  color: number;
-  hitsGround: boolean;
-  hitsAir: boolean;
-  description: string;
-}
+export interface BuildingDef { name: string; description: string; key: string }
 
-export const TURRET_DEFS: Record<TurretKind, TurretDef> = {
-  cannon: { name: 'Canon', color: 0x9fb4d4, hitsGround: true, hitsAir: true, description: 'Polyvalent : sol et air.' },
-  ice: { name: 'Glace', color: 0x6fe3ff, hitsGround: true, hitsAir: true, description: 'Ralentit les monstres touchés.' },
-  mortar: { name: 'Mortier', color: 0xd08a4a, hitsGround: true, hitsAir: false, description: 'Dégâts de zone. Ne touche pas les volants.' },
-  laser: { name: 'Laser', color: 0xff4d6d, hitsGround: true, hitsAir: true, description: 'Gros dégâts sur une seule cible.' },
-  antiair: { name: 'Anti-air', color: 0x7ddc6a, hitsGround: false, hitsAir: true, description: 'Volants uniquement, très efficace.' },
-  bank: { name: 'Banque', color: 0xffd23f, hitsGround: false, hitsAir: false, description: "Ne tire pas. Rapporte de l'or régulièrement." },
+export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
+  castle: { name: 'Château', key: '', description: 'Votre vie. Produit des soldats, grande vision. S’il tombe, vous êtes éliminé.' },
+  field: { name: 'Champ', key: '1', description: 'Produit de l’or. Bien plus rentable près d’une rivière ou d’un lac.' },
+  market: { name: 'Marché', key: '2', description: 'Envoie des caravanes vers d’autres marchés (phase 3).' },
+  tower: { name: 'Tour', key: '3', description: 'Vision, tire sur les armées ennemies, étend la zone constructible.' },
+  wall: { name: 'Mur', key: '4', description: 'Bloque le passage. Peut devenir une porte. Clic début puis clic fin.' },
+  village: { name: 'Village', key: '5', description: 'Mini-château : soldats, vision, étend la zone constructible. Peut être capturé.' },
 };
 
-export interface MonsterDef {
-  name: string;
-  color: number;
-  flying: boolean;
-  /** Rayon d'affichage en cases. */
-  size: number;
-  description: string;
-}
+/** Couleurs des joueurs, bien distinctes. */
+export const PLAYER_COLORS = [
+  0x4f8cff, 0xff5a5a, 0x3ecf6e, 0xffc23d, 0xb46cff, 0x2fd3d3, 0xff8a3d, 0xff6fb5,
+  0x9bd34a, 0x6f7dff, 0xd9a066, 0x5ee0a8, 0xe85d9a, 0xa0a8ff, 0xc9d65a, 0x48b0ff,
+];
 
-export const MONSTER_DEFS: Record<MonsterKind, MonsterDef> = {
-  basic: { name: 'Basique', color: 0xe05252, flying: false, size: 0.27, description: 'Monstre standard.' },
-  swarm: { name: 'Nuée', color: 0xff9f43, flying: false, size: 0.16, description: 'Petits, rapides et nombreux.' },
-  tank: { name: 'Tank', color: 0xa070e8, flying: false, size: 0.4, description: 'Lent, énormément de PV.' },
-  flyer: { name: 'Volant', color: 0x8ec5ff, flying: true, size: 0.26, description: 'Vole : le Mortier ne le touche pas.' },
-  shield: { name: 'Bouclier', color: 0x3fd6b4, flying: false, size: 0.31, description: 'Réduit les dégâts subis par les monstres proches.' },
-  saboteur: { name: 'Saboteur', color: 0xf5e050, flying: false, size: 0.26, description: 'Désactive la tourelle la plus proche en passant.' },
-};
-
-export interface PowerDef {
-  name: string;
-  key: string;
-  color: number;
-  description: string;
-}
-
-export const POWER_DEFS: Record<PowerKind, PowerDef> = {
-  bomb: { name: 'Bombe', key: 'A', color: 0xff7a2f, description: 'Dégâts de zone immédiats.' },
-  freeze: { name: 'Gel', key: 'Z', color: 0xb8ecff, description: 'Fige une zone.' },
-  wall: { name: 'Mur', key: 'E', color: 0xc9c9c9, description: 'Bloque le chemin (case de chemin).' },
-};
-
-export const PRIORITY_NAMES: Record<TurretPriority, string> = {
-  first: 'Premier',
-  last: 'Dernier',
-  strong: 'Plus fort',
-  weak: 'Plus faible',
-};
+export const BOT_NAMES = [
+  'Aldric', 'Brunhild', 'Cedric', 'Daria', 'Edmond', 'Fiona', 'Godric', 'Helga', 'Isolde', 'Jorund',
+  'Kaelen', 'Liesel', 'Magnus', 'Nerys', 'Osric', 'Perrine', 'Quentin', 'Rowena', 'Sigurd', 'Thibault',
+  'Ulric', 'Viviane', 'Wulfric', 'Yseult', 'Zoran', 'Amaury', 'Bérengère', 'Clovis', 'Déodat', 'Eudes',
+];

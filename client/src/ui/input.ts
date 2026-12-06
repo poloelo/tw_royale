@@ -1,71 +1,75 @@
-// Souris et clavier → commandes.
-import { GRID_COLS, GRID_ROWS, POWER_KINDS, TURRET_KINDS, type BoardView, type Command } from '@tdr/shared';
-import type { UiState } from './state';
+// Souris et clavier bruts : glisser pour déplacer la caméra, molette pour zoomer, clics et raccourcis.
+import type { Vec } from '@tdr/shared';
+import type { Camera } from '../render/camera';
 
-export interface InputDeps {
-  canvas: HTMLCanvasElement;
-  ui: UiState;
-  toWorld(sx: number, sy: number): { x: number; y: number };
-  latest(): BoardView | null;
-  send(cmd: Command): void;
+export interface InputHandlers {
+  onLeftClick(world: Vec, shift: boolean): void;
+  onRightClick(world: Vec): void;
+  onHover(world: Vec | null, screen: Vec | null): void;
+  onKey(code: string, e: KeyboardEvent): void;
+  /** Le point écran appartient-il à un élément qui gère ses propres clics (minimap) ? */
+  blocked(sx: number, sy: number): boolean;
 }
 
-// Touches des pouvoirs : position physique A/Z/E en AZERTY = Q/W/E en QWERTY.
-const POWER_KEYS: Record<string, (typeof POWER_KINDS)[number]> = { KeyQ: 'bomb', KeyW: 'freeze', KeyE: 'wall' };
+const PAN_KEYS: Record<string, [number, number]> = {
+  KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0],
+};
 
-export function bindInput(d: InputDeps) {
-  const { canvas, ui } = d;
-  const cellAt = (e: PointerEvent) => {
+export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandlers) {
+  const held = new Set<string>();
+  let down: { x: number; y: number; button: number } | null = null;
+  let dragging = false;
+  const local = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
-    return d.toWorld(e.clientX - r.left, e.clientY - r.top);
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const turretAt = (x: number, y: number) => d.latest()?.turrets.find((t) => t.x === Math.floor(x) && t.y === Math.floor(y));
-  const inBoard = (p: { x: number; y: number }) => p.x >= 0 && p.y >= 0 && p.x < GRID_COLS && p.y < GRID_ROWS;
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('pointermove', (e) => {
-    const p = cellAt(e);
-    ui.hover = p.x > -1 && p.y > -1 && p.x < GRID_COLS + 1 && p.y < GRID_ROWS + 1 ? p : null;
-  });
-  canvas.addEventListener('pointerleave', () => (ui.hover = null));
   canvas.addEventListener('pointerdown', (e) => {
-    const p = cellAt(e);
-    const tool = ui.tool;
-    if (e.button === 2) {
-      if (tool.type !== 'none') { ui.tool = { type: 'none' }; return; }
-      const t = inBoard(p) ? turretAt(p.x, p.y) : undefined;
-      ui.selected = t ? t.id : null;
-      return;
-    }
-    if (e.button !== 0) return;
-    if (tool.type === 'build') {
-      if (inBoard(p)) d.send({ t: 'place', kind: tool.kind, x: Math.floor(p.x), y: Math.floor(p.y) });
-      if (!e.shiftKey) ui.tool = { type: 'none' };
-    } else if (tool.type === 'power') {
-      if (inBoard(p)) d.send({ t: 'power', power: tool.power, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
-      ui.tool = { type: 'none' };
-    } else {
-      const t = inBoard(p) ? turretAt(p.x, p.y) : undefined;
-      if (t && t.kind !== 'bank') d.send({ t: 'overcharge', id: t.id });
-      else if (t) ui.selected = t.id;
-      else ui.selected = null;
-    }
+    const p = local(e);
+    if (h.blocked(p.x, p.y)) return;
+    down = { ...p, button: e.button };
+    dragging = false;
   });
+  window.addEventListener('pointermove', (e) => {
+    const p = local(e);
+    if (down && (down.button === 0 || down.button === 1)) {
+      if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) > 6) dragging = true;
+      if (dragging) {
+        cam.panBy(e.movementX, e.movementY);
+      }
+    }
+    const inside = (e.target === canvas || dragging) && p.x >= 0 && p.y >= 0 && p.x <= cam.w && p.y <= cam.h && !h.blocked(p.x, p.y);
+    h.onHover(inside ? cam.toWorld(p.x, p.y) : null, inside ? p : null);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const p = local(e);
+    if (!dragging) {
+      if (down.button === 0) h.onLeftClick(cam.toWorld(p.x, p.y), e.shiftKey);
+      else if (down.button === 2) h.onRightClick(cam.toWorld(p.x, p.y));
+    }
+    down = null;
+    dragging = false;
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = local(e);
+    cam.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
+  }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (e.code.startsWith('Digit')) {
-      const kind = TURRET_KINDS[Number(e.code.slice(5)) - 1];
-      if (kind) ui.tool = { type: 'build', kind };
-    } else if (POWER_KEYS[e.code]) {
-      ui.tool = { type: 'power', power: POWER_KEYS[e.code] };
-    } else if (e.code === 'Escape') {
-      ui.tool = { type: 'none' };
-      ui.selected = null;
-    } else if (ui.selected !== null && e.code === 'KeyU') {
-      d.send({ t: 'upgrade', id: ui.selected });
-    } else if (ui.selected !== null && (e.code === 'KeyV' || e.code === 'Delete')) {
-      d.send({ t: 'sell', id: ui.selected });
-      ui.selected = null;
-    }
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    if (PAN_KEYS[e.code]) held.add(e.code);
+    h.onKey(e.code, e);
   });
+  window.addEventListener('keyup', (e) => held.delete(e.code));
+  window.addEventListener('blur', () => held.clear());
+
+  /** À appeler à chaque image : déplacement continu au clavier. */
+  return (dtMs: number) => {
+    let dx = 0, dy = 0;
+    for (const k of held) { dx += PAN_KEYS[k][0]; dy += PAN_KEYS[k][1]; }
+    if (dx || dy) cam.panBy(dx * dtMs * 0.9, dy * dtMs * 0.9);
+  };
 }

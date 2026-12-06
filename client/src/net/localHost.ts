@@ -1,53 +1,62 @@
-import { CONFIG, Match, toBoardView, type BoardView, type Command } from '@tdr/shared';
-import type { GameHost } from './host';
+import { BotRunner, CONFIG, Match, PassiveBot, generateTerrain, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import type { GameHost, HostInfo } from './host';
 
-const PLAYER = 'me';
+const ME = 'me';
 
-/** Fait tourner la simulation dans le navigateur, au même rythme que le futur serveur. */
+/** Phase 1 : la simulation tourne dans le navigateur, contre un bot passif. */
 export class LocalHost implements GameHost {
-  onSnapshot: (view: BoardView) => void = () => {};
-  /** Accélération (tests uniquement en local). */
+  onSnapshot: (view: WorldView) => void = () => {};
   speed = 1;
-  readonly match: Match;
+  private match: Match;
+  private runner: BotRunner;
+  private terrain: Terrain;
   private timer: number | null = null;
   private last = 0;
   private acc = 0;
 
-  constructor(seed: number) {
-    this.match = new Match(seed, [PLAYER]);
+  constructor(private seed: number) {
+    this.terrain = generateTerrain(seed);
+    this.match = new Match(seed, [
+      { id: ME, name: 'Vous', isBot: false },
+      { id: 'bot1', name: 'Aldric (passif)', isBot: true },
+    ], this.terrain);
+    this.runner = new BotRunner(this.match, [new PassiveBot('bot1', this.terrain, seed + 1)]);
   }
 
-  send(cmd: Command): void {
-    this.match.queueCommand(PLAYER, cmd);
+  async init(): Promise<HostInfo> {
+    return { seed: this.seed, playerId: ME, terrain: this.terrain };
   }
 
-  start(): void {
+  send(cmd: Command) {
+    this.match.queueCommand(ME, cmd);
+  }
+
+  start() {
     const tickMs = 1000 / CONFIG.tickRate;
     this.last = performance.now();
     this.timer = window.setInterval(() => {
       const now = performance.now();
       this.acc += (now - this.last) * this.speed;
       this.last = now;
-      // En accéléré, plusieurs ticks par appel : on n'envoie que le dernier état,
-      // mais avec les événements de tous les ticks.
       let steps = 0;
-      const events: BoardView['events'] = [];
+      const events: WorldView['events'] = [];
       while (this.acc >= tickMs && steps < 40) {
         this.acc -= tickMs;
         steps++;
+        this.runner.tick();
         this.match.step();
-        events.push(...this.match.boards.get(PLAYER)!.events);
+        events.push(...this.match.viewFor(ME).events);
       }
       if (steps >= 40) this.acc = 0;
       if (steps > 0) {
-        const view = toBoardView(this.match.boards.get(PLAYER)!, this.match);
+        const view = this.match.viewFor(ME);
         view.events = events;
         this.onSnapshot(view);
       }
     }, tickMs / 2);
   }
 
-  stop(): void {
+  stop() {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
   }

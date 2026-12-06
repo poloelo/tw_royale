@@ -5,4 +5,4 @@ import { CONFIG } from '@tdr/shared';
 const PORT = Number(process.env.PORT ?? 8787);
 const wss = new WebSocketServer({ port: PORT });
 wss.on('connection', (ws) => ws.send(JSON.stringify({ t: 'hello', tickRate: CONFIG.tickRate, phase: 1 })));
-console.log(`[server] ws://localhost:${PORT} (phase 1 : le jeu solo tourne dans le navigateur)`);
+console.log(`[server] ws://localhost:${PORT} (phase 1 : la partie solo tourne dans le navigateur)`);

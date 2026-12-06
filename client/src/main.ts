@@ -11,7 +11,8 @@ async function main() {
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
   const host = new LocalHost(seed);
-  new GameClient(app, host, seed, { setSpeed: (s) => (host.speed = s) });
+  const info = await host.init();
+  new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) });
 }
 
 main();

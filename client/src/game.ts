@@ -1,66 +1,346 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
-import type { Application } from 'pixi.js';
-import type { BoardView } from '@tdr/shared';
+import { Container, type Application } from 'pixi.js';
+import {
+  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, buildCheck, type ArmyView, type BuildingView, type Command, type PlayerId,
+  type TargetRef, type Terrain, type Vec, type WorldView,
+} from '@tdr/shared';
+import { ClientNav } from './net/clientNav';
 import type { GameHost } from './net/host';
-import { BoardRenderer } from './render/boardRenderer';
+import { Camera } from './render/camera';
 import { SnapshotBuffer } from './render/interp';
+import { BuildingMemory } from './render/memory';
+import { Minimap } from './render/minimap';
+import { renderTerrain } from './render/terrainImage';
+import { visionCircles } from './render/vision';
+import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
-import { TurretPanel } from './ui/panel';
+import { SelectionPanel } from './ui/panel';
+import { PlayersPanel } from './ui/players';
 import { createUiState } from './ui/state';
 import { Toasts } from './ui/toasts';
+import { Tooltip } from './ui/tooltip';
+
+type Pick = { t: 'army'; a: ArmyView } | { t: 'building'; b: BuildingView; ghost: boolean } | null;
 
 export class GameClient {
   private ui = createUiState();
   private buffer = new SnapshotBuffer();
-  private renderer = new BoardRenderer();
+  private memory = new BuildingMemory();
+  private cam: Camera;
+  private renderer: WorldRenderer;
+  private minimap: Minimap;
   private hud: Hud;
-  private panel: TurretPanel;
+  private panel: SelectionPanel;
+  private players = new PlayersPanel();
+  private tooltip: Tooltip;
   private toasts = new Toasts();
-  private over = false;
+  private nav: ClientNav;
+  private panKeys: (dt: number) => void;
+  private me: PlayerId;
+  private colors = new Map<PlayerId, number>();
+  private names = new Map<PlayerId, string>();
+  private lastFog = 0;
+  private lastPathCalc = 0;
+  private centered = false;
+  private overShown = false;
+  private castleHp = Infinity;
+  private lastAlert = 0;
 
-  constructor(private app: Application, private host: GameHost, seed: number, extra: Partial<HudCallbacks> = {}) {
-    app.stage.addChild(this.renderer.root);
-    this.hud = new Hud({ selectTool: (tool) => (this.ui.tool = tool), ...extra }, seed);
-    this.panel = new TurretPanel((cmd) => host.send(cmd), () => (this.ui.selected = null));
-    bindInput({
-      canvas: app.canvas,
-      ui: this.ui,
-      toWorld: (x, y) => this.renderer.toWorld(x, y),
-      latest: () => this.buffer.latest,
-      send: (cmd) => host.send(cmd),
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}) {
+    this.me = me;
+    const worldLayer = new Container();
+    this.cam = new Camera(worldLayer);
+    this.renderer = new WorldRenderer(renderTerrain(terrain), this.cam);
+    worldLayer.addChild(this.renderer.world);
+    this.minimap = new Minimap(this.renderer.terrainTexture, this.renderer.fog.texture, this.cam);
+    app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
+    this.nav = new ClientNav(terrain);
+    this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, ...extra }, seed);
+    this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
+    this.panKeys = bindInput(app.canvas, this.cam, {
+      onLeftClick: (w, shift) => this.leftClick(w, shift),
+      onRightClick: (w) => this.rightClick(w),
+      onHover: (w, s) => { this.ui.hover = w; this.ui.hoverScreen = s; },
+      onKey: (code, e) => this.key(code, e),
+      blocked: (x, y) => this.minimap.contains(x, y),
     });
     host.onSnapshot = (v) => this.onSnapshot(v);
     app.renderer.on('resize', () => this.layout());
     this.layout();
-    app.ticker.add(() => this.frame());
+    this.ui.tool = { type: 'build', kind: 'castle' };
+    app.ticker.add((t) => this.frame(t.deltaMS));
     host.start();
   }
 
+  private colorOf(p: PlayerId) { return this.colors.get(p) ?? 0x999999; }
+  private nameOf(p: PlayerId) { return this.names.get(p) ?? p; }
+  private isFriend = (p: PlayerId) => p === this.me || (this.buffer.latest?.players.find((o) => o.id === this.me)?.allies.includes(p) ?? false);
+
   private layout() {
     const { width, height } = this.app.screen;
-    this.renderer.layout(10, 10, width - 20, height - 20);
+    this.cam.resize(width, height);
+    this.minimap.place(12, height - this.minimap.size - 12);
   }
 
-  private onSnapshot(view: BoardView) {
+  // ---- réception des états ------------------------------------------------
+
+  private onSnapshot(view: WorldView) {
+    for (const p of view.players) { this.colors.set(p.id, p.color); this.names.set(p.id, p.name); }
     this.buffer.push(view);
-    this.renderer.handleEvents(view.events, view);
-    for (const ev of view.events) {
-      if (ev.e === 'error') this.toasts.show(ev.msg, 'error');
-      else if (ev.e === 'wave') this.toasts.show(`Vague ${ev.n}  ·  +${ev.gold} or`, ev.fever ? 'big fever' : 'big');
+    const circles = visionCircles(view.buildings, view.armies, this.isFriend);
+    this.memory.update(view, circles);
+    if (view.phase === 'play' && this.ui.tool.type === 'build' && this.ui.tool.kind === 'castle') this.ui.tool = { type: 'none' };
+    if (view.phase !== 'placement' && !this.centered) {
+      this.centered = true;
+      const c = view.buildings.find((b) => b.id === view.me.castleId);
+      if (c) this.cam.centerOn(c.x, c.y, 0.7);
+      this.toasts.show('Le brouillard tombe ! Développez-vous et protégez votre château.', 'big');
     }
+    this.handleEvents(view);
     this.hud.update(view, this.ui);
-    this.panel.update(view, this.ui.selected);
-    if (!view.alive && !this.over) {
-      this.over = true;
-      this.host.stop(); // solo : la partie s'arrête (en multijoueur on passera en spectateur)
-      showGameOver(view, () => location.reload());
+    this.panel.update(view);
+    this.players.update(view);
+    if (!this.overShown && (!view.me.alive || view.phase === 'over')) {
+      this.overShown = true;
+      showGameOver(view, () => {});
     }
   }
 
-  private frame() {
-    const f = this.buffer.frame();
-    if (f) this.renderer.render(f, this.ui, performance.now());
+  private handleEvents(view: WorldView) {
+    const fx = this.renderer.effects;
+    for (const ev of view.events) {
+      switch (ev.e) {
+        case 'error': this.toasts.show(ev.msg, 'error'); break;
+        case 'shot': fx.line(ev.x, ev.y, ev.tx, ev.ty, 0xffe08a, 180); break;
+        case 'combat': {
+          const color = ev.winner ? this.colorOf(ev.winner) : 0xffffff;
+          fx.ring(ev.x, ev.y, 10, 70, 0xffffff, 500);
+          fx.text(ev.x, ev.y, `${ev.a.count} ⚔ ${ev.b.count} → ${ev.left}`, color, 16);
+          break;
+        }
+        case 'destroyed':
+          fx.ring(ev.x, ev.y, 10, 90, 0xff5030, 800);
+          fx.text(ev.x, ev.y, `${BUILDING_DEFS[ev.kind].name} détruit`, 0xff8060, 15);
+          if (ev.owner === this.me && ev.kind !== 'castle') this.toasts.show(`Votre ${BUILDING_DEFS[ev.kind].name.toLowerCase()} a été détruit${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, 'error');
+          break;
+        case 'captured':
+          fx.ring(ev.x, ev.y, 10, 90, this.colorOf(ev.by), 800);
+          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.by)} a capturé votre village !`, 'error');
+          if (ev.by === this.me) this.toasts.show('Village capturé !');
+          break;
+        case 'eliminated':
+          this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
+          break;
+        case 'victory':
+          this.toasts.show(`Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
+          break;
+      }
+    }
+    const castle = view.buildings.find((b) => b.id === view.me.castleId);
+    if (castle) {
+      const now = performance.now();
+      if (castle.hp < this.castleHp && now - this.lastAlert > 6000) {
+        this.lastAlert = now;
+        this.toasts.show('⚠ Votre château est attaqué !', 'error big');
+      }
+      this.castleHp = castle.hp;
+    }
   }
+
+  // ---- image -------------------------------------------------------------
+
+  private frame(dtMs: number) {
+    this.panKeys(dtMs);
+    const view = this.buffer.latest;
+    if (!view) return;
+    const now = performance.now();
+    const armies = this.buffer.armies(now);
+    if (now - this.lastFog > 120) {
+      this.lastFog = now;
+      this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend));
+    }
+    this.updatePlannedPath(view, now);
+    const preview = this.preview(view);
+    const scene: Scene = {
+      view, armies, ghosts: this.memory.ghosts(view), me: this.me,
+      colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
+      previewError: preview.error, previewPos: preview.pos,
+    };
+    this.renderer.render(scene, this.ui, now);
+    this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.phase !== 'placement' && view.me.alive);
+    this.updateTooltip(view, armies, preview.error);
+  }
+
+  private wallEnd(start: Vec, p: Vec): Vec {
+    const d = Math.hypot(p.x - start.x, p.y - start.y);
+    const max = CONFIG.wall.maxLength;
+    return d <= max ? p : { x: start.x + ((p.x - start.x) / d) * max, y: start.y + ((p.y - start.y) / d) * max };
+  }
+
+  private knownBuildings(view: WorldView): BuildingView[] {
+    return [...view.buildings, ...this.memory.ghosts(view)];
+  }
+
+  private preview(view: WorldView): { error: string | null; pos: Vec | null } {
+    const tool = this.ui.tool;
+    const h = this.ui.hover;
+    if (tool.type !== 'build' || !h) return { error: null, pos: null };
+    const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view) };
+    if (tool.kind === 'castle') {
+      return { pos: h, error: buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
+    }
+    if (tool.kind === 'wall') {
+      if (!this.ui.wallStart) return { pos: h, error: null };
+      const end = this.wallEnd(this.ui.wallStart, h);
+      const s = this.ui.wallStart;
+      const err = buildCheck(ctx, this.me, 'wall', s.x, s.y, end.x, end.y);
+      const cost = Math.ceil(Math.hypot(end.x - s.x, end.y - s.y) * CONFIG.wall.costPerUnit);
+      return { pos: end, error: err ?? (view.me.gold < cost ? 'Pas assez d’or' : null) };
+    }
+    const err = buildCheck(ctx, this.me, tool.kind, h.x, h.y);
+    return { pos: h, error: err ?? (view.me.gold < CONFIG.buildings[tool.kind].cost ? 'Pas assez d’or' : null) };
+  }
+
+  private selectedSource(view: WorldView): { x: number; y: number; owner: PlayerId } | null {
+    const sel = this.ui.selected;
+    if (!sel) return null;
+    if (sel.t === 'army') return view.armies.find((a) => a.id === sel.id) ?? null;
+    const b = view.buildings.find((o) => o.id === sel.id);
+    return b && (b.kind === 'castle' || b.kind === 'village') ? b : null;
+  }
+
+  private updatePlannedPath(view: WorldView, now: number) {
+    const src = this.selectedSource(view);
+    if (!src || src.owner !== this.me || !this.ui.hover || this.ui.tool.type !== 'none') { this.ui.plannedPath = null; return; }
+    if (now - this.lastPathCalc < 120) return;
+    this.lastPathCalc = now;
+    this.nav.setWalls(this.knownBuildings(view).filter((b) => b.kind === 'wall'));
+    this.ui.plannedPath = this.nav.path(src, this.ui.hover, this.me, this.isFriend);
+  }
+
+  private updateTooltip(view: WorldView, armies: ArmyView[], previewError: string | null) {
+    const s = this.ui.hoverScreen, w = this.ui.hover;
+    if (!s || !w) return this.tooltip.hide();
+    const tool = this.ui.tool;
+    if (tool.type === 'build') {
+      let html = previewError ? `<span class="err">${previewError}</span>` : `<b>${BUILDING_DEFS[tool.kind].name}</b> : clic pour poser${tool.kind === 'wall' ? (this.ui.wallStart ? ' la fin' : ' le début') : ''}`;
+      if (tool.kind === 'wall' && this.ui.wallStart) {
+        const end = this.wallEnd(this.ui.wallStart, w);
+        html += ` · coût ${Math.ceil(Math.hypot(end.x - this.ui.wallStart.x, end.y - this.ui.wallStart.y) * CONFIG.wall.costPerUnit)}`;
+      }
+      html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'field' || tool.kind === 'castle')}`;
+      return this.tooltip.show(s.x, s.y, html);
+    }
+    const pick = this.pick(view, armies, w);
+    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me));
+    if (pick?.t === 'building') return this.tooltip.show(s.x, s.y, this.tooltip.building(pick.b, pick.ghost, this.me));
+    this.tooltip.show(s.x, s.y, this.tooltip.terrainAt(w.x, w.y, false));
+  }
+
+  // ---- interactions ------------------------------------------------------
+
+  private pick(view: WorldView, armies: ArmyView[], w: Vec, exclude?: { t: string; id: number }): Pick {
+    const tol = 6 / this.cam.zoom;
+    let best: Pick = null, bestD = Infinity;
+    for (const a of armies) {
+      if (exclude?.t === 'army' && exclude.id === a.id) continue;
+      const d = Math.hypot(a.x - w.x, a.y - w.y) - a.r;
+      if (d <= tol && d < bestD) { bestD = d; best = { t: 'army', a }; }
+    }
+    if (best) return best;
+    const visible = new Set(view.buildings.map((b) => b.id));
+    for (const b of this.knownBuildings(view)) {
+      if (exclude?.t === 'building' && exclude.id === b.id) continue;
+      const d = b.kind === 'wall' ? distSeg(w, b) - CONFIG.wall.thickness / 2 : Math.hypot(b.x - w.x, b.y - w.y) - b.r;
+      if (d <= tol && d < bestD) { bestD = d; best = { t: 'building', b, ghost: !visible.has(b.id) }; }
+    }
+    return best;
+  }
+
+  private leftClick(w: Vec, shift: boolean) {
+    const view = this.buffer.latest;
+    if (!view || !view.me.alive) return;
+    const tool = this.ui.tool;
+    if (view.phase === 'placement') {
+      this.host.send({ t: 'placeCastle', x: Math.round(w.x), y: Math.round(w.y) });
+      return;
+    }
+    if (tool.type === 'build') {
+      if (tool.kind === 'wall') {
+        if (!this.ui.wallStart) { this.ui.wallStart = this.snapWall(view, w); return; }
+        const s = this.ui.wallStart;
+        const end = this.wallEnd(s, w);
+        this.host.send({ t: 'build', kind: 'wall', x: Math.round(s.x), y: Math.round(s.y), x2: Math.round(end.x), y2: Math.round(end.y) });
+        this.ui.wallStart = shift ? end : null;
+        if (!shift) this.ui.tool = { type: 'none' };
+        return;
+      }
+      if (tool.kind !== 'castle') this.host.send({ t: 'build', kind: tool.kind, x: Math.round(w.x), y: Math.round(w.y) });
+      if (!shift) this.ui.tool = { type: 'none' };
+      return;
+    }
+    const p = this.pick(view, this.buffer.armies(), w);
+    this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
+  }
+
+  /** Accroche le début d'un mur à l'extrémité d'un de mes murs proches. */
+  private snapWall(view: WorldView, w: Vec): Vec {
+    for (const b of view.buildings) {
+      if (b.kind !== 'wall' || b.owner !== this.me) continue;
+      for (const e of [{ x: b.x, y: b.y }, { x: b.x2, y: b.y2 }]) if (Math.hypot(e.x - w.x, e.y - w.y) < 25) return e;
+    }
+    return w;
+  }
+
+  private rightClick(w: Vec) {
+    const view = this.buffer.latest;
+    if (!view) return;
+    if (this.ui.tool.type !== 'none' && view.phase !== 'placement') { this.ui.tool = { type: 'none' }; this.ui.wallStart = null; return; }
+    const sel = this.ui.selected;
+    if (!sel) return;
+    const p = this.pick(view, this.buffer.armies(), w, sel);
+    const target: TargetRef | undefined = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : undefined;
+    const dest = p ? (p.t === 'army' ? p.a : p.b) : w;
+    const x = Math.round(dest.x), y = Math.round(dest.y);
+    if (sel.t === 'army') {
+      const a = view.armies.find((o) => o.id === sel.id);
+      if (a?.owner === this.me) this.host.send({ t: 'move', army: a.id, x, y, target });
+      return;
+    }
+    const b = view.buildings.find((o) => o.id === sel.id);
+    if (b && b.owner === this.me && (b.kind === 'castle' || b.kind === 'village')) {
+      const count = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));
+      this.host.send({ t: 'send', from: b.id, count, x, y, target });
+    }
+  }
+
+  private key(code: string, e: KeyboardEvent) {
+    const view = this.buffer.latest;
+    const sel = this.ui.selected;
+    const army = (t: Command['t']) => sel?.t === 'army' && this.host.send({ t, army: sel.id } as Command);
+    if (code.startsWith('Digit')) {
+      const kind = BUILDABLE_KINDS[Number(code.slice(5)) - 1];
+      if (kind && view?.phase === 'play') { this.ui.tool = { type: 'build', kind }; this.ui.wallStart = null; }
+    } else if (code === 'Escape') {
+      if (view?.phase !== 'placement') this.ui.tool = { type: 'none' };
+      this.ui.wallStart = null;
+      this.ui.selected = null;
+    } else if (code === 'Space') {
+      e.preventDefault();
+      const c = view?.buildings.find((b) => b.id === view.me.castleId);
+      if (c) { this.cam.centerOn(c.x, c.y); this.ui.selected = { t: 'building', id: c.id }; }
+    } else if (code === 'KeyX') army('split');
+    else if (code === 'KeyR') army('recall');
+    else if (code === 'KeyH') army('hold');
+  }
+}
+
+function distSeg(p: Vec, b: BuildingView) {
+  const vx = b.x2 - b.x, vy = b.y2 - b.y;
+  const l2 = vx * vx + vy * vy || 1;
+  const k = Math.max(0, Math.min(1, ((p.x - b.x) * vx + (p.y - b.y) * vy) / l2));
+  return Math.hypot(p.x - b.x - vx * k, p.y - b.y - vy * k);
 }

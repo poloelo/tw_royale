@@ -1,0 +1,219 @@
+// Génération de la carte à partir d'une graine. Le monde est continu ; la grille
+// `types` n'est qu'un échantillonnage interne (jamais affiché tel quel).
+import { CONFIG } from '../config';
+import { fbm, makeNoise2D } from '../noise';
+import { Rng } from '../rng';
+import type { Vec } from '../types';
+
+export const T = { plain: 0, forest: 1, mountain: 2, peak: 3, river: 4, ford: 5, lake: 6 } as const;
+export type TerrainType = (typeof T)[keyof typeof T];
+export const TERRAIN_NAMES = ['Plaine', 'Forêt', 'Montagne', 'Sommet', 'Rivière', 'Gué', 'Lac'];
+
+export interface TerrainFields {
+  /** Altitude ≈ [0, 1]. */
+  elev(x: number, y: number): number;
+  /** Humidité ≈ [0, 1] (forêts). */
+  moist(x: number, y: number): number;
+}
+
+export interface Thresholds { lake: number; mountain: number; peak: number; forest: number }
+
+export interface Terrain {
+  seed: number;
+  size: number;
+  cell: number;
+  w: number;
+  h: number;
+  types: Uint8Array;
+  thresholds: Thresholds;
+  rivers: Vec[][];
+  fords: Vec[];
+  fields: TerrainFields;
+}
+
+export function createFields(seed: number): TerrainFields {
+  const ne = makeNoise2D(seed);
+  const nm = makeNoise2D(seed ^ 0x9e3779b9);
+  const es = CONFIG.terrain.elevationScale;
+  const ms = CONFIG.terrain.moistureScale;
+  return {
+    elev: (x, y) => 0.5 + 0.5 * fbm(ne, x / es + 10.3, y / es + 4.7, 5),
+    moist: (x, y) => 0.5 + 0.5 * fbm(nm, x / ms + 3.1, y / ms + 8.9, 4),
+  };
+}
+
+/** Terrain « naturel » (sans les rivières) pour une altitude et une humidité données. */
+export function classifyNatural(e: number, m: number, th: Thresholds): TerrainType {
+  if (e < th.lake) return T.lake;
+  if (e >= th.peak) return T.peak;
+  if (e >= th.mountain) return T.mountain;
+  if (m > th.forest) return T.forest;
+  return T.plain;
+}
+
+export function generateTerrain(seed: number): Terrain {
+  const { size, navCell: cell } = CONFIG.world;
+  const tc = CONFIG.terrain;
+  const w = Math.ceil(size / cell), h = w;
+  const fields = createFields(seed);
+  const elev = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) elev[j * w + i] = fields.elev((i + 0.5) * cell, (j + 0.5) * cell);
+  const sorted = Float32Array.from(elev).sort();
+  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  const thresholds: Thresholds = { lake: q(tc.lakeShare), mountain: q(1 - tc.mountainShare), peak: q(1 - tc.peakShare), forest: tc.forestMoisture };
+
+  const types = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      types[j * w + i] = classifyNatural(elev[j * w + i], fields.moist((i + 0.5) * cell, (j + 0.5) * cell), thresholds);
+    }
+  }
+  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields };
+  carveRivers(terrain, new Rng(seed ^ 0x51ed27));
+  return terrain;
+}
+
+function carveRivers(t: Terrain, rng: Rng) {
+  const tc = CONFIG.terrain;
+  const starts: Vec[] = [];
+  for (let r = 0; r < tc.rivers; r++) {
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const x = 200 + rng.next() * (t.size - 400);
+      const y = 200 + rng.next() * (t.size - 400);
+      const e = t.fields.elev(x, y);
+      if (e < t.thresholds.mountain - 0.07 || e >= t.thresholds.mountain) continue;
+      if (starts.some((s) => Math.hypot(s.x - x, s.y - y) < 700)) continue;
+      const path = traceRiver(t, x, y, rng);
+      if (polylineLength(path) < tc.minRiverLength) continue;
+      starts.push({ x, y });
+      t.rivers.push(path);
+      rasterizeRiver(t, path);
+      break;
+    }
+  }
+}
+
+function traceRiver(t: Terrain, x0: number, y0: number, rng: Rng): Vec[] {
+  const pts: Vec[] = [{ x: x0, y: y0 }];
+  let x = x0, y = y0;
+  const a = rng.next() * Math.PI * 2;
+  let dx = Math.cos(a), dy = Math.sin(a);
+  const step = 20;
+  for (let s = 0; s < 500; s++) {
+    const gx = t.fields.elev(x + 15, y) - t.fields.elev(x - 15, y);
+    const gy = t.fields.elev(x, y + 15) - t.fields.elev(x, y - 15);
+    const g = Math.hypot(gx, gy);
+    const wob = (rng.next() - 0.5) * 0.25;
+    // inertie forte + pente : méandres doux, pas de boucles
+    let nx = dx * 0.9 - dy * wob, ny = dy * 0.9 + dx * wob;
+    if (g > 1e-6) { nx -= (gx / g) * 0.3; ny -= (gy / g) * 0.3; }
+    const n = Math.hypot(nx, ny) || 1;
+    dx = nx / n; dy = ny / n;
+    x += dx * step; y += dy * step;
+    if (x < 0 || y < 0 || x > t.size || y > t.size) {
+      pts.push({ x: Math.max(0, Math.min(t.size, x)), y: Math.max(0, Math.min(t.size, y)) });
+      break;
+    }
+    // ne jamais repasser près de son propre tracé
+    if (pts.slice(0, -8).some((p) => Math.hypot(p.x - x, p.y - y) < 90)) break;
+    pts.push({ x, y });
+    const type = typeAt(t, x, y);
+    if (type === T.lake || type === T.river) break; // se jette dans un lac ou une autre rivière
+  }
+  return pts;
+}
+
+export function polylineLength(pts: Vec[]): number {
+  let l = 0;
+  for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return l;
+}
+
+export function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax, vy = by - ay;
+  const l2 = vx * vx + vy * vy;
+  const k = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+  return Math.hypot(px - (ax + vx * k), py - (ay + vy * k));
+}
+
+/** Applique `fn` à chaque cellule dont le centre est à moins de `r` du segment AB. */
+export function forCellsNearSegment(t: Terrain, ax: number, ay: number, bx: number, by: number, r: number, fn: (idx: number) => void) {
+  const c = t.cell;
+  const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r) / c)), i1 = Math.min(t.w - 1, Math.floor((Math.max(ax, bx) + r) / c));
+  const j0 = Math.max(0, Math.floor((Math.min(ay, by) - r) / c)), j1 = Math.min(t.h - 1, Math.floor((Math.max(ay, by) + r) / c));
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      if (distToSegment((i + 0.5) * c, (j + 0.5) * c, ax, ay, bx, by) <= r) fn(j * t.w + i);
+    }
+  }
+}
+
+function rasterizeRiver(t: Terrain, pts: Vec[]) {
+  const tc = CONFIG.terrain;
+  for (let i = 1; i < pts.length; i++) {
+    forCellsNearSegment(t, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, tc.riverWidth / 2, (idx) => {
+      if (t.types[idx] !== T.lake) t.types[idx] = T.river;
+    });
+  }
+  // gués réguliers le long de la rivière
+  let acc = 0;
+  let next = tc.fordEvery / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    while (acc + seg >= next) {
+      const k = (next - acc) / seg;
+      const fx = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k;
+      const fy = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k;
+      if (typeAt(t, fx, fy) === T.river) {
+        t.fords.push({ x: fx, y: fy });
+        forCellsNearSegment(t, fx, fy, fx, fy, tc.fordRadius, (idx) => {
+          if (t.types[idx] === T.river) t.types[idx] = T.ford;
+        });
+      }
+      next += tc.fordEvery;
+    }
+    acc += seg;
+  }
+}
+
+export function cellIndex(t: Terrain, x: number, y: number): number {
+  const i = Math.max(0, Math.min(t.w - 1, Math.floor(x / t.cell)));
+  const j = Math.max(0, Math.min(t.h - 1, Math.floor(y / t.cell)));
+  return j * t.w + i;
+}
+
+export function typeAt(t: Terrain, x: number, y: number): TerrainType {
+  return t.types[cellIndex(t, x, y)] as TerrainType;
+}
+
+export function inWorld(t: Terrain, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < t.size && y < t.size;
+}
+
+const SPEEDS: number[] = [CONFIG.speed.plain, CONFIG.speed.forest, CONFIG.speed.mountain, 0, 0, CONFIG.speed.ford, 0];
+
+/** Multiplicateur de vitesse d'un terrain (0 = infranchissable). */
+export function terrainSpeed(type: number): number {
+  return SPEEDS[type];
+}
+
+export const isWater = (type: number) => type === T.river || type === T.ford || type === T.lake;
+/** Peut-on construire sur ce terrain ? */
+export const isBuildableTerrain = (type: number) => type === T.plain || type === T.forest || type === T.mountain;
+
+/** Distance (approchée à la cellule) à l'eau la plus proche, plafonnée à `max`. */
+export function waterDistance(t: Terrain, x: number, y: number, max: number): number {
+  const c = t.cell;
+  const r = Math.ceil(max / c);
+  const ci = Math.floor(x / c), cj = Math.floor(y / c);
+  let best = max;
+  for (let j = cj - r; j <= cj + r; j++) {
+    if (j < 0 || j >= t.h) continue;
+    for (let i = ci - r; i <= ci + r; i++) {
+      if (i < 0 || i >= t.w || !isWater(t.types[j * t.w + i])) continue;
+      const d = Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - y) - c / 2;
+      if (d < best) best = Math.max(0, d);
+    }
+  }
+  return best;
+}

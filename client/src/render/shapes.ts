@@ -1,95 +1,82 @@
-// Formes géométriques des tourelles et monstres (coordonnées en pixels).
+// Formes géométriques (coordonnées monde). Couleur du propriétaire bien visible.
 import type { Graphics } from 'pixi.js';
-import { MONSTER_DEFS, TURRET_DEFS, type MonsterKind, type TurretKind } from '@tdr/shared';
+import { CONFIG, type ArmyView, type BuildingView } from '@tdr/shared';
 
-export function regularPoly(cx: number, cy: number, r: number, sides: number, rot = -Math.PI / 2): number[] {
-  const pts: number[] = [];
-  for (let i = 0; i < sides; i++) {
-    const a = rot + (i * Math.PI * 2) / sides;
-    pts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-  }
-  return pts;
-}
+export const darken = (c: number, f: number) =>
+  (Math.round(((c >> 16) & 255) * f) << 16) | (Math.round(((c >> 8) & 255) * f) << 8) | Math.round((c & 255) * f);
 
-/** Dessine une tourelle centrée en (cx, cy) dans une case de taille `s`. `aim` = angle du canon. */
-export function drawTurret(g: Graphics, kind: TurretKind, cx: number, cy: number, s: number, level: number, aim = -Math.PI / 2) {
-  const color = TURRET_DEFS[kind].color;
-  const h = s * 0.42;
-  g.roundRect(cx - h, cy - h, h * 2, h * 2, s * 0.08).fill(0x252b47).stroke({ width: Math.max(1, s * 0.03), color: 0x3a4270 });
-  const r = s * 0.27;
-  const barrel = (len: number, w: number, offset = 0) => {
-    const ox = Math.cos(aim + Math.PI / 2) * offset;
-    const oy = Math.sin(aim + Math.PI / 2) * offset;
-    g.moveTo(cx + ox, cy + oy).lineTo(cx + ox + Math.cos(aim) * len, cy + oy + Math.sin(aim) * len).stroke({ width: w, color, cap: 'round' });
-  };
-  switch (kind) {
-    case 'cannon':
-      barrel(s * 0.42, s * 0.12);
-      g.circle(cx, cy, r).fill(color);
+export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1) {
+  const dark = darken(color, 0.45);
+  const line = { width: 3, color: dark, alpha };
+  const { x, y, r } = b;
+  switch (b.kind) {
+    case 'castle': {
+      const h = r * 0.78;
+      g.rect(x - h, y - h, h * 2, h * 2).fill({ color, alpha }).stroke(line);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        g.circle(x + dx * h, y + dy * h, r * 0.3).fill({ color, alpha }).stroke(line);
+      }
+      g.rect(x - h * 0.45, y - h * 0.45, h * 0.9, h * 0.9).fill({ color: dark, alpha });
+      for (let l = 0; l <= b.level; l++) g.circle(x - 10 + l * 10, y, 3.2).fill({ color: 0xffffff, alpha });
       break;
-    case 'ice':
-      g.poly(regularPoly(cx, cy, r * 1.15, 6)).fill(color);
-      g.poly(regularPoly(cx, cy, r * 0.5, 6)).fill(0xffffff);
+    }
+    case 'village': {
+      g.poly([x - r * 0.75, y - r * 0.05, x, y - r * 0.85, x + r * 0.75, y - r * 0.05, x + r * 0.75, y + r * 0.7, x - r * 0.75, y + r * 0.7])
+        .fill({ color, alpha }).stroke(line);
+      g.rect(x - r * 0.18, y + r * 0.2, r * 0.36, r * 0.5).fill({ color: dark, alpha });
       break;
-    case 'mortar':
-      g.poly(regularPoly(cx, cy, r * 1.15, 8, Math.PI / 8)).fill(color);
-      g.circle(cx, cy, r * 0.55).fill(0x2a1a0c);
+    }
+    case 'field': {
+      g.roundRect(x - r * 0.95, y - r * 0.7, r * 1.9, r * 1.4, 4).fill({ color: 0xd9c46a, alpha }).stroke({ width: 4, color, alpha });
+      for (let k = -2; k <= 2; k++) g.moveTo(x - r * 0.8, y + k * r * 0.24).lineTo(x + r * 0.8, y + k * r * 0.24).stroke({ width: 2, color: 0xa89040, alpha });
       break;
-    case 'laser':
-      barrel(s * 0.44, s * 0.07);
-      g.poly(regularPoly(cx, cy, r * 1.15, 3, aim)).fill(color);
-      g.circle(cx, cy, r * 0.3).fill(0xffffff);
+    }
+    case 'market': {
+      g.poly([x - r, y + r * 0.6, x - r * 0.8, y - r * 0.2, x, y - r * 0.85, x + r * 0.8, y - r * 0.2, x + r, y + r * 0.6]).fill({ color, alpha }).stroke(line);
+      g.poly([x - r * 0.3, y + r * 0.6, x, y - r * 0.85, x + r * 0.3, y + r * 0.6]).fill({ color: 0xffffff, alpha: 0.55 * alpha });
+      g.circle(x, y + r * 0.15, r * 0.22).fill({ color: 0xffd23f, alpha });
       break;
-    case 'antiair':
-      barrel(s * 0.42, s * 0.07, -s * 0.09);
-      barrel(s * 0.42, s * 0.07, s * 0.09);
-      g.poly(regularPoly(cx, cy, r, 4, Math.PI / 4)).fill(color);
+    }
+    case 'tower': {
+      g.circle(x, y, r).fill({ color, alpha }).stroke(line);
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        g.rect(x + Math.cos(a) * r * 0.75 - 3, y + Math.sin(a) * r * 0.75 - 3, 6, 6).fill({ color: dark, alpha });
+      }
+      g.circle(x, y, r * 0.35).fill({ color: dark, alpha });
       break;
-    case 'bank':
-      g.circle(cx, cy, r * 1.1).fill(color);
-      g.circle(cx, cy, r * 0.7).stroke({ width: s * 0.05, color: 0x8a6d00 });
-      g.rect(cx - s * 0.03, cy - r * 0.55, s * 0.06, r * 1.1).fill(0x8a6d00);
+    }
+    case 'wall': {
+      const t = CONFIG.wall.thickness;
+      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t + 4, color: dark, alpha, cap: 'round' });
+      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t, color: 0x9d9a92, alpha, cap: 'round' });
+      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: 3, color, alpha });
+      if (b.gate) {
+        const mx = (b.x + b.x2) / 2, my = (b.y + b.y2) / 2;
+        const len = Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1;
+        const ux = (b.x2 - b.x) / len, uy = (b.y2 - b.y) / len;
+        g.moveTo(mx - ux * 18, my - uy * 18).lineTo(mx + ux * 18, my + uy * 18).stroke({ width: t + 2, color: 0x8a5a2b, alpha });
+      }
       break;
-  }
-  // niveau : 1 à 3 pastilles
-  for (let i = 0; i <= level; i++) {
-    g.circle(cx - h + s * 0.12 + i * s * 0.14, cy + h - s * 0.1, s * 0.05).fill(0xffffff);
-  }
-}
-
-/** Dessine un monstre centré en (x, y). */
-export function drawMonster(g: Graphics, kind: MonsterKind, x: number, y: number, s: number) {
-  const def = MONSTER_DEFS[kind];
-  const r = def.size * s;
-  const c = def.color;
-  const outline = { width: Math.max(1, s * 0.03), color: 0x000000, alpha: 0.6 };
-  switch (kind) {
-    case 'basic':
-      g.circle(x, y, r).fill(c).stroke(outline);
-      break;
-    case 'swarm':
-      g.circle(x, y, r).fill(c).stroke(outline);
-      break;
-    case 'tank':
-      g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.25).fill(c).stroke(outline);
-      g.rect(x - r * 0.5, y - r * 0.5, r, r).fill({ color: 0x000000, alpha: 0.25 });
-      break;
-    case 'flyer':
-      g.ellipse(x, y + s * 0.28, r * 0.9, r * 0.35).fill({ color: 0x000000, alpha: 0.35 });
-      g.poly([x, y - r * 1.1, x + r * 1.1, y + r * 0.7, x, y + r * 0.25, x - r * 1.1, y + r * 0.7]).fill(c).stroke(outline);
-      break;
-    case 'shield':
-      g.poly(regularPoly(x, y, r, 6)).fill(c).stroke(outline);
-      g.poly(regularPoly(x, y, r * 0.5, 6)).fill({ color: 0xffffff, alpha: 0.5 });
-      break;
-    case 'saboteur':
-      g.poly([x, y - r * 1.2, x + r, y, x, y + r * 1.2, x - r, y]).fill(c).stroke(outline);
-      g.circle(x, y, r * 0.3).fill(0x222222);
-      break;
+    }
   }
 }
 
-/** Petit éclair (Saboteur / tourelle désactivée). */
-export function drawBolt(g: Graphics, x: number, y: number, s: number, color = 0xf5e050) {
-  g.poly([x + s * 0.1, y - s * 0.5, x - s * 0.25, y + s * 0.05, x, y + s * 0.05, x - s * 0.1, y + s * 0.5, x + s * 0.25, y - s * 0.05, x, y - s * 0.05]).fill(color);
+export function hpBar(g: Graphics, x: number, y: number, w: number, frac: number, scale: number) {
+  const h = 5 / scale;
+  g.rect(x - w / 2, y, w, h).fill(0x000000);
+  g.rect(x - w / 2, y, w * frac, h).fill(frac > 0.5 ? 0x6be36b : frac > 0.25 ? 0xffc23d : 0xff4d4d);
+}
+
+/** Armée : petit groupe de points, nombre selon l'effectif. */
+export function drawArmy(g: Graphics, a: Pick<ArmyView, 'x' | 'y' | 'r' | 'count'>, color: number, alpha = 1) {
+  const dark = darken(color, 0.4);
+  g.circle(a.x, a.y, a.r).fill({ color, alpha: 0.12 * alpha }).stroke({ width: 1.5, color, alpha: 0.5 * alpha });
+  const n = Math.max(1, Math.min(28, Math.round(Math.sqrt(a.count) * 1.7)));
+  const dot = Math.max(2.6, a.r * 0.17);
+  for (let i = 0; i < n; i++) {
+    const rr = n === 1 ? 0 : a.r * 0.78 * Math.sqrt((i + 0.5) / n);
+    const ang = i * 2.39996;
+    g.circle(a.x + Math.cos(ang) * rr, a.y + Math.sin(ang) * rr, dot).fill({ color, alpha }).stroke({ width: 1, color: dark, alpha });
+  }
 }

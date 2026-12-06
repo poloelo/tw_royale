@@ -1,60 +1,71 @@
-// Conversion de l'état interne vers la vue envoyée au client.
-import { CONFIG } from '../config';
-import type { BoardView, LeakSummary, TurretState, TurretView } from '../messages';
-import { POWER_KINDS, type PowerKind } from '../types';
-import type { Board, Turret } from './board';
-import type { Match } from './match';
+// Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
+import type { ArmyView, BuildingView, GameEvent, WorldView } from '../messages';
+import type { PlayerId } from '../types';
+import { fieldIncome } from './buildings';
+import { incomeOf } from './economy';
+import type { Army, Building, World } from './state';
+import { allied } from './state';
+import { armyVisible, computeVision, type Vision } from './visibility';
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
+const r1 = (v: number) => Math.round(v * 10) / 10;
 
-function turretState(t: Turret, tick: number): { state: TurretState; stateLeft: number } {
-  const frac = (from: number, until: number) => Math.max(0, Math.min(1, (until - tick) / Math.max(1, until - from)));
-  if (tick < t.disabledUntil) return { state: 'disabled', stateLeft: frac(t.disabledFrom, t.disabledUntil) };
-  if (tick < t.ocUntil) return { state: 'overcharge', stateLeft: frac(t.ocUntil - Math.round(CONFIG.overcharge.duration * CONFIG.tickRate), t.ocUntil) };
-  if (tick < t.ocLockUntil) return { state: 'lockout', stateLeft: frac(t.ocUntil, t.ocLockUntil) };
-  return { state: 'ok', stateLeft: 0 };
-}
-
-export function summarizeLeaks(board: Board): LeakSummary[] {
-  const map = new Map<string, LeakSummary>();
-  for (const l of board.stats.leaks) {
-    const key = `${l.kind}|${l.source}`;
-    const s = map.get(key) ?? { kind: l.kind, source: l.source, damage: 0, count: 0 };
-    s.damage += l.damage;
-    s.count++;
-    map.set(key, s);
-  }
-  return [...map.values()].sort((a, b) => b.damage - a.damage);
-}
-
-export function toBoardView(board: Board, match: Match): BoardView {
-  const tick = match.tick;
-  const turrets: TurretView[] = board.turrets.map((t) => ({
-    id: t.id, kind: t.kind, x: t.x, y: t.y, level: t.level, priority: t.priority, kills: t.kills,
-    ...turretState(t, tick),
-  }));
-  const powers = Object.fromEntries(
-    POWER_KINDS.map((p) => [p, Math.max(0, board.powerReadyAt[p] - tick)]),
-  ) as Record<PowerKind, number>;
+function buildingView(b: Building, mine: boolean): BuildingView {
   return {
-    tick,
-    hp: board.hp,
-    maxHp: CONFIG.player.startHp,
-    gold: board.gold,
-    gauge: r2(board.gauge),
-    alive: board.alive,
-    turrets,
-    monsters: board.monsters.map((m) => ({
-      id: m.id, kind: m.kind, x: r2(m.x), y: r2(m.y), hp: Math.ceil(m.hp), maxHp: m.maxHp,
-      slowed: m.slowUntil > tick, frozen: m.frozen, source: m.source,
-    })),
-    zones: board.zones.map((z) => ({
-      id: z.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, left: Math.max(0, (z.until - tick) / (z.until - z.start)),
-    })),
-    powers,
-    events: board.events,
-    wave: { number: match.waveNumber, nextIn: Math.max(0, match.nextWaveTick - tick), fever: match.fever },
-    leaks: summarizeLeaks(board),
-    eliminatedTick: board.eliminatedTick,
+    id: b.id, owner: b.owner, kind: b.kind, x: r1(b.x), y: r1(b.y), r: b.r, hp: Math.ceil(b.hp), maxHp: b.maxHp,
+    level: b.level, garrison: Math.floor(b.garrison), gate: b.gate, x2: r1(b.x2), y2: r1(b.y2),
+    income: mine && b.kind === 'field' ? Math.round(fieldIncome(b) * 100) / 100 : 0,
+  };
+}
+
+function armyView(a: Army, mine: boolean): ArmyView {
+  const v: ArmyView = { id: a.id, owner: a.owner, count: a.count, x: r1(a.x), y: r1(a.y), r: r1(a.r), holding: a.path.length === 0, sieging: a.sieging };
+  if (mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+  return v;
+}
+
+function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision | null): boolean {
+  switch (e.e) {
+    case 'error': return e.player === pid;
+    case 'eliminated': case 'victory': return true;
+    case 'captured': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'destroyed': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'combat': return e.a.owner === pid || e.b.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'shot': return allied(world, e.owner, pid) || !vision || vision.sees(e.tx, e.ty);
+  }
+}
+
+export function buildView(world: World, pid: PlayerId): WorldView {
+  const p = world.players.get(pid)!;
+  // Pendant le placement, toute la carte est visible. Un joueur éliminé devient spectateur.
+  const vision = world.phase === 'placement' || !p.alive ? null : computeVision(world, pid);
+  const buildings: BuildingView[] = [];
+  for (const b of world.buildings.values()) {
+    const mine = allied(world, b.owner, pid);
+    if (mine || !vision || (b.kind === 'wall' ? vision.sees((b.x + b.x2) / 2, (b.y + b.y2) / 2, Math.hypot(b.x2 - b.x, b.y2 - b.y) / 2) : vision.sees(b.x, b.y, b.r))) {
+      buildings.push(buildingView(b, b.owner === pid));
+    }
+  }
+  const armies: ArmyView[] = [];
+  let soldiers = 0;
+  for (const a of world.armies.values()) {
+    if (a.dead) continue;
+    if (a.owner === pid) soldiers += a.count;
+    if (allied(world, a.owner, pid) || !vision || armyVisible(world, vision, a.x, a.y, a.r)) armies.push(armyView(a, a.owner === pid));
+  }
+  for (const b of world.buildings.values()) if (b.owner === pid) soldiers += Math.floor(b.garrison);
+  return {
+    tick: world.tick,
+    phase: world.phase,
+    placementLeft: Math.max(0, world.placementEnds - world.tick),
+    me: {
+      id: pid, gold: Math.floor(p.gold), income: Math.round(incomeOf(world, pid) * 10) / 10, alive: p.alive,
+      castleId: p.castleId, soldiers, rank: p.rank, cause: p.cause,
+      survivedTicks: p.eliminatedTick ?? world.tick,
+    },
+    players: [...world.players.values()].map((o) => ({ id: o.id, name: o.name, color: o.color, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies] })),
+    buildings,
+    armies,
+    events: world.events.filter((e) => eventVisible(world, e, pid, vision)),
+    winners: world.winners,
   };
 }

@@ -1,8 +1,6 @@
-// Barre du bas (or, PV, tourelles, pouvoirs) et barre du haut (vague, temps).
-import {
-  CONFIG, POWER_DEFS, POWER_KINDS, TURRET_DEFS, TURRET_KINDS, type BoardView, type PowerKind, type TurretKind,
-} from '@tdr/shared';
-import { el, formatTime, hex, setText } from './dom';
+// Barre du haut (or, revenus, soldats, phase) et barre de construction.
+import { BUILDING_DEFS, BUILDING_KINDS, CONFIG, type BuildingKind, type WorldView } from '@tdr/shared';
+import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
 
 export interface HudCallbacks {
@@ -10,92 +8,63 @@ export interface HudCallbacks {
   setSpeed?(speed: number): void;
 }
 
+const ICON: Record<BuildingKind, string> = { castle: '♜', field: '▤', market: '⛺', tower: '◉', wall: '▬', village: '⌂' };
+
 export class Hud {
-  private hp = el('span', 'value');
-  private gold = el('span', 'value');
-  private turretBtns = new Map<TurretKind, HTMLButtonElement>();
-  private powerBtns = new Map<PowerKind, { btn: HTMLButtonElement; cd: HTMLElement; text: HTMLElement }>();
-  private wave = el('span', 'wave');
-  private next = el('span');
+  private gold = el('b', 'gold');
+  private income = el('span', 'muted');
+  private soldiers = el('b');
+  private phase = el('span', 'phase');
   private time = el('span', 'muted');
-  private fever = el('span', 'fever hidden', '🔥 FIÈVRE');
+  private alive = el('span', 'muted');
+  private buttons = new Map<BuildingKind, HTMLButtonElement>();
 
   constructor(private cb: HudCallbacks, seed: number) {
-    this.buildBottom();
-    this.buildTop(seed);
-  }
-
-  private buildBottom() {
-    const hud = document.getElementById('hud')!;
-    const hpBox = el('div', 'stat hp', '<span class="label">PV</span>');
-    hpBox.appendChild(this.hp);
-    const goldBox = el('div', 'stat gold', '<span class="label">Or</span>');
-    goldBox.appendChild(this.gold);
-    hud.append(hpBox, goldBox, el('div', 'sep'));
-
-    const turrets = el('div', 'group');
-    TURRET_KINDS.forEach((kind, i) => {
-      const def = TURRET_DEFS[kind];
-      const b = el('button', 'btn');
-      b.title = `${def.name} — ${def.description}`;
-      b.innerHTML = `<span class="key">${i + 1}</span><span class="swatch" style="background:${hex(def.color)};border-radius:${kind === 'bank' ? '50%' : '3px'}"></span><span class="name">${def.name}</span><span class="cost">${CONFIG.turrets[kind][0].cost}</span>`;
-      b.onclick = () => this.cb.selectTool({ type: 'build', kind });
-      turrets.appendChild(b);
-      this.turretBtns.set(kind, b);
-    });
-    hud.append(turrets, el('div', 'sep'));
-
-    const powers = el('div', 'group');
-    for (const p of POWER_KINDS) {
-      const def = POWER_DEFS[p];
-      const b = el('button', 'btn');
-      b.title = `${def.name} — ${def.description}`;
-      b.innerHTML = `<span class="key">${def.key}</span><span class="swatch" style="background:${hex(def.color)};border-radius:50%"></span><span class="name">${def.name}</span>`;
-      const cd = el('div', 'cd');
-      const text = el('div', 'cdtext');
-      b.append(cd, text);
-      b.onclick = () => this.cb.selectTool({ type: 'power', power: p });
-      powers.appendChild(b);
-      this.powerBtns.set(p, { btn: b, cd, text });
-    }
-    hud.appendChild(powers);
-    hud.appendChild(el('div', 'help', 'Clic gauche tourelle : <b>surcharge</b><br>Clic droit tourelle : améliorer / vendre<br>Maj+clic : poser plusieurs · Échap : annuler'));
-  }
-
-  private buildTop(seed: number) {
     const top = document.getElementById('topbar')!;
-    top.append(this.wave, this.next, this.fever, el('span', 'spacer'), this.time, el('span', 'muted', `graine ${seed}`));
-    if (this.cb.setSpeed) {
+    const goldBox = el('span', 'stat', '<span class="label">Or</span> ');
+    goldBox.append(this.gold, ' ', this.income);
+    const solBox = el('span', 'stat', '<span class="label">Soldats</span> ');
+    solBox.append(this.soldiers);
+    top.append(goldBox, solBox, this.phase, el('span', 'spacer'), this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
         const b = el('button', s === 1 ? 'on' : '', `×${s}`);
-        b.onclick = () => {
-          this.cb.setSpeed!(s);
-          btns.forEach((o) => o.classList.toggle('on', o === b));
-        };
+        b.onclick = () => { cb.setSpeed!(s); btns.forEach((o) => o.classList.toggle('on', o === b)); };
         btns.push(b);
         top.appendChild(b);
       }
     }
+    const bar = document.getElementById('buildbar')!;
+    for (const kind of BUILDING_KINDS) {
+      const def = BUILDING_DEFS[kind];
+      const cost = kind === 'castle' ? 'placement' : kind === 'wall' ? `${CONFIG.wall.costPerUnit}/unité` : String(CONFIG.buildings[kind].cost);
+      const b = el('button', 'btn', `<span class="key">${def.key}</span><span class="icon">${ICON[kind]}</span><span class="name">${def.name}</span><span class="cost">${cost}</span>`);
+      b.title = def.description;
+      b.onclick = () => this.cb.selectTool({ type: 'build', kind });
+      bar.appendChild(b);
+      this.buttons.set(kind, b);
+    }
   }
 
-  update(view: BoardView, ui: UiState) {
-    setText(this.hp, String(view.hp));
-    setText(this.gold, String(view.gold));
-    for (const [kind, b] of this.turretBtns) {
-      b.classList.toggle('poor', view.gold < CONFIG.turrets[kind][0].cost);
+  update(view: WorldView, ui: UiState) {
+    setText(this.gold, String(view.me.gold));
+    setText(this.income, `+${view.me.income}/s`);
+    setText(this.soldiers, String(view.me.soldiers));
+    const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
+    setText(this.phase, view.phase === 'placement'
+      ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)
+      : view.phase === 'over' ? 'Partie terminée' : '');
+    this.phase.classList.toggle('urgent', view.phase === 'placement');
+    setText(this.time, formatTime(view.tick, CONFIG.tickRate));
+    setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie`);
+    for (const [kind, b] of this.buttons) {
+      const placement = view.phase === 'placement';
+      const usable = kind === 'castle' ? placement : !placement;
+      const affordable = kind === 'castle' || kind === 'wall' || view.me.gold >= CONFIG.buildings[kind].cost;
+      b.disabled = !usable;
+      b.classList.toggle('poor', !affordable);
       b.classList.toggle('active', ui.tool.type === 'build' && ui.tool.kind === kind);
     }
-    for (const [p, { btn, cd, text }] of this.powerBtns) {
-      const left = view.powers[p];
-      const total = CONFIG.powers[p].cooldown * CONFIG.tickRate;
-      cd.style.height = `${(left / total) * 100}%`;
-      setText(text, left > 0 ? String(Math.ceil(left / CONFIG.tickRate)) : '');
-      btn.classList.toggle('active', ui.tool.type === 'power' && ui.tool.power === p);
-    }
-    setText(this.wave, view.wave.number > 0 ? `Vague ${view.wave.number}` : 'Préparez-vous');
-    setText(this.next, `prochaine dans ${Math.ceil(view.wave.nextIn / CONFIG.tickRate)} s`);
-    this.fever.classList.toggle('hidden', !view.wave.fever);
-    setText(this.time, formatTime(view.tick, CONFIG.tickRate));
   }
 }
