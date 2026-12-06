@@ -6,6 +6,9 @@ import {
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
 const TERRAIN_HINTS = ['', 'ralentit, cache les armées', `lente, ${pct(CONFIG.defense.mountain)} en défense`, 'infranchissable', 'franchissable aux gués', 'passage de la rivière', 'infranchissable'];
 
+/** Légende du « ~ » (effectifs arrondis). */
+const APPROX_LEGEND = '<br><span class="muted"><b>~</b> = effectif arrondi (~20, ~50, ~100…) : l’armée est hors de votre vision, repérée de loin. Approchez une armée, une tour ou un bâtiment pour voir le chiffre exact.</span>';
+
 export class Tooltip {
   private root = document.getElementById('tooltip')!;
 
@@ -52,13 +55,39 @@ export class Tooltip {
     return s;
   }
 
+  /** Bonus défensif de base d'une garnison (bâtiment), 0 s'il n'en a pas. */
+  private defenseBase(b: BuildingView): number {
+    const N = CONFIG.neutrals;
+    if (b.owner === NEUTRAL && ['camp', 'site'].includes(b.kind)) return N.defense;
+    if (b.kind === 'castle') return CONFIG.castle.defense[b.level];
+    if (b.kind === 'village') return CONFIG.village.defense;
+    if (b.kind === 'site') return b.level > 0 ? N.richSite.defense : N.site.defense;
+    return 0;
+  }
+
+  /** Bonus défensif complet (base, montagne, plafond ; sans mur). */
+  defenseMult(b: BuildingView): number {
+    const D = CONFIG.defense;
+    let m = this.defenseBase(b);
+    if (!m) return 0;
+    if (typeAt(this.terrain, b.x, b.y) === T.mountain) m *= D.mountain;
+    return Math.min(m, D.cap);
+  }
+
+  /** Force d'une cible face à une armée sélectionnée : défense ≈ garnison × bonus, et verdict. */
+  attackLine(b: BuildingView, force: number, mine: boolean): string {
+    const m = this.defenseMult(b);
+    if (!m || b.garrison < 0) return b.stale ? '<br><span class="muted">Garnison inconnue hors de vue : impossible d’estimer la défense.</span>' : '';
+    const def = Math.round(b.garrison * m);
+    const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
+    return `<hr><b>Défense ≈ ${def}</b> (garnison ${b.garrison} × bonus ${m.toFixed(2).replace('.', ',')}) → ${v}`
+      + `<br><span class="muted">${mine ? 'Votre armée' : 'Envoi'} : ${force} soldats. La garnison grossit pendant la marche ; les engins de siège annulent peu à peu le bonus.</span>`;
+  }
+
   /** Bonus défensif d'une garnison : base du bâtiment, terrain, mur (affichés pour comprendre un siège). */
   private defenseLine(b: BuildingView): string {
-    const D = CONFIG.defense, N = CONFIG.neutrals;
-    let base = 0;
-    if (b.owner === NEUTRAL && ['camp', 'site'].includes(b.kind)) base = N.defense;
-    else if (b.kind === 'castle') base = CONFIG.castle.defense[b.level];
-    else if (b.kind === 'village') base = CONFIG.village.defense;
+    const D = CONFIG.defense;
+    const base = this.defenseBase(b);
     if (!base) return '';
     const parts = [`base ×${base}`];
     let m = base;
@@ -68,7 +97,7 @@ export class Tooltip {
 
   army(a: ArmyView, me: string): string {
     const state = a.sieging !== null ? ` — assiège${a.assault ? ` (engins de siège : ${Math.round(a.assault * 100)} %)` : ' (engins en préparation)'}` : a.holding ? ' — à l’arrêt' : '';
-    if (a.approx) return `<b>Armée</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> soldats <span class="muted">(vue de loin, effectif approximatif)</span>`;
+    if (a.approx) return `<b>Armée</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> soldats${APPROX_LEGEND}`;
     return `<b>Armée</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> soldats${state}`;
   }
 
@@ -77,6 +106,11 @@ export class Tooltip {
     let s = `${TERRAIN_NAMES[t]}${TERRAIN_HINTS[t] ? ` <span class="muted">— ${TERRAIN_HINTS[t]}</span>` : ''}`;
     if (fertility) s += `<br>Fertilité des sols ici : ×${fertilityAt(this.terrain, x, y).toFixed(2)} <span class="muted">(touche F : calque)</span>`;
     return s;
+  }
+
+  /** Grande armée en marche, signalée hors de vue (flèche). */
+  march(m: { owner: string; count: number }): string {
+    return `<b>Grande armée en marche</b> de ${this.nameOf(m.owner)} : <b>~${m.count}</b> soldats<br><span class="muted">Toute grosse armée qui part attaquer est annoncée à tous ; la flèche montre sa destination.</span>${APPROX_LEGEND}`;
   }
 
   /** Risque d'incendie d'un groupe de champs reliés par la propagation du feu. */

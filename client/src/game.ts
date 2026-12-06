@@ -16,6 +16,8 @@ import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
+import { MatchJournal } from './ui/journal';
+import { Onboarding } from './ui/onboarding';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
@@ -53,6 +55,9 @@ export class GameClient {
   private lastPathCalc = 0;
   private centered = false;
   private overShown = false;
+  private endShown = false;
+  private journal = new MatchJournal();
+  private onboarding = new Onboarding();
   private castleHp = Infinity;
   private lastAlert = 0;
   private lastTowerToast = 0;
@@ -122,9 +127,11 @@ export class GameClient {
       if (c) this.cam.centerOn(c.x, c.y, 0.7);
       if (view.tick <= view.placementLeft + 40 * CONFIG.tickRate) this.toasts.show('Le brouillard tombe ! Développez-vous et protégez votre château.', 'big');
     }
+    this.journal.observe(view);
     this.handleEvents(view);
     this.hud.update(view, this.ui);
     this.panel.update(view);
+    this.onboarding.update(view, this.journal);
     this.players.update(view);
     this.kingdom.update(view);
     const now = performance.now();
@@ -132,9 +139,11 @@ export class GameClient {
       this.lastPolitics = now;
       this.renderer.politics.update(view.phase === 'placement' ? null : view.territory, view.players, (p) => this.colorOf(p), true);
     }
-    if (!this.overShown && (!view.me.alive || view.phase === 'over')) {
+    // éliminé : bilan tout de suite ; fin de partie : bilan complet (vainqueur, rangs finaux), même si on regardait la suite
+    if ((!this.overShown && !view.me.alive) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
-      showGameOver(view, () => {});
+      if (view.phase === 'over') this.endShown = true;
+      showGameOver(view, this.journal, (p) => this.nameOf(p), () => {});
     }
   }
 
@@ -407,6 +416,9 @@ export class GameClient {
     }
     const pick = this.pick(view, armies, w);
     if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + this.battleLine(view, pick.a));
+    const z = this.cam.zoom;
+    const march = view.marches.find((m) => !armies.some((a) => a.id === m.id) && Math.hypot(m.x - w.x, m.y - w.y) <= 30 / z);
+    if (march) return this.tooltip.show(s.x, s.y, this.tooltip.march(march));
     const res = view.resources.find((r) => Math.hypot(r.x - w.x, r.y - w.y) <= CONFIG.resources.snap + 6);
     if (res && pick?.t !== 'building') return this.tooltip.show(s.x, s.y, this.tooltip.resource(res.kind));
     if (pick?.t === 'building') {
@@ -417,10 +429,25 @@ export class GameClient {
         return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + this.tooltip.fireRisk(group, b.resource === 'fish'));
       }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
-      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + card);
+      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + this.attackEstimate(view, b) + card);
     }
     const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
     this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
+  }
+
+  /** Survol d'une cible ennemie ou neutre avec une de vos armées (ou garnisons) sélectionnée : défense estimée et verdict. */
+  private attackEstimate(view: WorldView, b: BuildingView): string {
+    const sel = this.ui.selected;
+    if (!sel || b.owner === this.me || view.players.find((p) => p.id === this.me)?.allies.includes(b.owner)) return '';
+    if (b.owner !== NEUTRAL && view.players.find((p) => p.id === b.owner)?.overlord === this.me) return '';
+    if (b.kind === 'castle' && view.truce > 0) return `<hr><span class="warn">🕊 Trêve : château inattaquable encore ${view.truce} s</span>`;
+    if (sel.t === 'army') {
+      const a = view.armies.find((o) => o.id === sel.id && o.owner === this.me);
+      return a ? this.tooltip.attackLine(b, a.count, true) : '';
+    }
+    const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me && o.garrison > 0);
+    if (!from || !canSendFrom(from.kind)) return '';
+    return this.tooltip.attackLine(b, Math.max(1, Math.round((from.garrison * this.ui.sendPercent) / 100)), false);
   }
 
   private battleLine(view: WorldView, a: ArmyView): string {

@@ -2,27 +2,7 @@
 // commerce sans accord préalable). Rompre un pacte vaut l'étiquette « Traître » pendant quelques minutes.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { powers } from './economy';
 import { kingdomOf, type World } from './state';
-
-/** Puissance de chaque royaume (somme de ses membres), et puissance totale. */
-export function kingdomPowers(world: World): { by: Map<PlayerId, number>; total: number } {
-  const by = new Map<PlayerId, number>();
-  let total = 0;
-  for (const [id, v] of powers(world)) {
-    if (!world.players.get(id)?.alive) continue;
-    const k = kingdomOf(world, id);
-    by.set(k, (by.get(k) ?? 0) + v);
-    total += v;
-  }
-  return { by, total };
-}
-
-/** Part de la puissance totale tenue par un royaume (0..1). */
-export function powerShare(world: World, k: PlayerId): number {
-  const { by, total } = kingdomPowers(world);
-  return total > 0 ? (by.get(k) ?? 0) / total : 0;
-}
 
 /** Alliance d'un seigneur : lui et ses alliés de pacte. */
 export function allianceOf(world: World, pid: PlayerId): PlayerId[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, fieldCost, garrisonMult, incomeOf, kingdomScores, cellOf, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeCost, routeGold } from '../src';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, fieldCost, garrisonMult, incomeOf, kingdomPowers, cellOf, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeCost, routeGold } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -327,7 +327,8 @@ describe('fin de partie garantie', () => {
     expect(m.world.phase).toBe('over');
     expect(m.world.victory).toBe('score');
     expect(m.world.winners).toEqual(['p2']);
-    expect(kingdomScores(m.world).size).toBe(3);
+    expect(kingdomPowers(m.world).size).toBe(3);
+    expect([...m.world.players.values()].map((p) => p.rank).sort()).toEqual([1, 2, 3]); // rang final de chacun
   });
 
   it('la vue indique le nombre de royaumes restants', () => {

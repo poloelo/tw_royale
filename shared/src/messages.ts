@@ -114,6 +114,8 @@ export interface ArmyView {
   sieging: EntityId | null;
   /** Engins de siège : effet de 0 à 1 (le bonus défensif de la garnison assiégée est ignoré d'autant). */
   assault?: number;
+  /** Engins de siège en préparation : secondes avant qu'ils n'entrent en action (0 = en action). */
+  siegeIn?: number;
   /** Trajet restant (armées du joueur uniquement). */
   path?: Vec[];
   /** Compagnie de mercenaires. */
@@ -248,6 +250,8 @@ export interface MeView {
   survivedTicks: number;
   /** Caisse vide et revenu négatif : des soldats désertent. */
   deserting: boolean;
+  /** Vassal : délai avant de pouvoir se rebeller (s), son armée et l'armée nécessaire (plus de N % de celle du seigneur). */
+  rebellion: { lockLeft: number; army: number; needed: number } | null;
 }
 
 export interface WorldView {

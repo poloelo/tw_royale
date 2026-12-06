@@ -5,6 +5,7 @@ import { NEUTRAL, type PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
 import { defenseMult } from './combat';
 import { kingdomOf, type Army, type Building, type World } from './state';
+import { cachedPowers } from './economy';
 
 /** Secondes de jeu depuis la fin du placement. */
 export const playSeconds = (world: World) => Math.max(0, (world.tick - world.placementEnds) / CONFIG.tickRate);
@@ -38,35 +39,21 @@ export function siegeDamageMult(world: World, a: Army): number {
 
 // ---------------------------------------------------------------- score
 
-/** Puissance d'un royaume : soldats, or, bâtiments et vassaux de tous ses membres. */
-export function kingdomScores(world: World): Map<PlayerId, number> {
-  const s = CONFIG.score, out = new Map<PlayerId, number>();
-  const add = (pid: PlayerId, v: number) => {
+/** Puissance d'un royaume : somme des puissances de ses membres (la même que le classement). */
+export function kingdomPowers(world: World): Map<PlayerId, number> {
+  const out = new Map<PlayerId, number>();
+  for (const [pid, v] of cachedPowers(world)) {
     const p = world.players.get(pid);
-    if (!p?.alive) return;
+    if (!p?.alive) continue;
     const k = kingdomOf(world, pid);
     out.set(k, (out.get(k) ?? 0) + v);
-  };
-  for (const p of world.players.values()) {
-    if (!p.alive) continue;
-    add(p.id, p.gold * s.gold);
-    if (p.overlord) add(p.id, s.vassal);
   }
-  for (const b of world.buildings.values()) {
-    let v = Math.floor(b.garrison) * s.soldier;
-    if (b.kind === 'castle') v += s.castleByLevel[b.level];
-    else if (b.kind === 'village') v += s.village;
-    else if (b.kind === 'field') v += s.field;
-    else if (b.kind === 'site') v += s.holding * (b.level > 0 ? 3 : 1);
-    add(b.owner, v);
-  }
-  for (const a of world.armies.values()) if (!a.dead) add(a.owner, a.count * s.soldier);
   return out;
 }
 
 export function checkScoreVictory(world: World) {
   if (world.phase !== 'play' || playSeconds(world) < CONFIG.score.at * 60) return;
-  const best = [...kingdomScores(world).entries()].sort((a, b) => b[1] - a[1])[0];
+  const best = [...kingdomPowers(world).entries()].sort((a, b) => b[1] - a[1])[0];
   if (best) endWith(world, best[0], 'score');
 }
 
@@ -77,5 +64,19 @@ export function endWith(world: World, k: PlayerId, how: VictoryKind) {
   world.victory = how;
   world.winners = alive.filter((p) => kingdomOf(world, p.id) === k).map((p) => p.id);
   for (const p of alive) if (world.winners.includes(p.id)) p.rank = 1;
+  rankSurvivors(world);
   world.events.push({ e: 'victory', players: world.winners, how });
+}
+
+/** Rangs finaux des survivants qui n'ont pas gagné : par puissance de leur royaume (un royaume partage son rang). */
+export function rankSurvivors(world: World) {
+  const kp = kingdomPowers(world);
+  const losers = [...world.players.values()].filter((p) => p.alive && !world.winners.includes(p.id));
+  const kingdoms = [...new Set(losers.map((p) => kingdomOf(world, p.id)))].sort((a, b) => (kp.get(b) ?? 0) - (kp.get(a) ?? 0));
+  let next = world.winners.length + 1;
+  for (const k of kingdoms) {
+    const members = losers.filter((p) => kingdomOf(world, p.id) === k);
+    for (const p of members) p.rank = next;
+    next += members.length;
+  }
 }

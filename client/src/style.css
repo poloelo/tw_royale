@@ -82,6 +82,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #topbar .desert { color: #ff6b5a; font-weight: 700; animation: pulse 0.8s infinite alternate; }
 @keyframes pulse { from { opacity: 1; } to { opacity: .55; } }
 #topbar button.rebel { background: #7a2a1c; border-color: #c2553a; font-weight: 700; }
+#topbar button.rebel:disabled { background: #3a2a22; border-color: #6a4a3a; color: #c8b8a0; font-weight: 400; cursor: help; opacity: 1; }
+#topbar button.rebel.ready { animation: pulse 1s infinite alternate; }
 #players .player.vassal { padding-left: 16px; font-size: 12px; opacity: .9; }
 #players .player.vassal::before { content: '↳ '; color: var(--muted); }
 #players .pers { color: var(--muted); font-size: 10px; font-style: italic; }
@@ -120,3 +122,17 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #players .krow.lead { background: rgba(255, 120, 80, 0.10); }
 #players .leader, #players .ally { font-size: 11px; }
 .offers .offer.pact { border-color: #9fd0ff; }
+#overlay .winner { font-size: 18px; margin: 4px 0 6px; }
+#overlay .why { margin: 12px 0; padding: 10px 12px; background: rgba(0,0,0,0.25); border-left: 3px solid #c9a25a; border-radius: 4px; max-width: 560px; }
+#overlay .why p { margin: 6px 0 0; line-height: 1.4; }
+#overlay tr.me td { background: rgba(201,162,90,0.18); }
+#overlay .sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.onboarding { position: fixed; top: calc(var(--top-h) + 10px); left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid #c9a25a; border-radius: 8px; padding: 8px 12px; font-size: 13px; z-index: 3; max-width: 760px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.onboarding .ob-title { font-weight: 700; color: #f0d890; display: flex; align-items: center; gap: 8px; }
+.onboarding .ob-title button { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+.onboarding ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; gap: 14px; white-space: nowrap; }
+.onboarding li { color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.onboarding li.next { color: var(--text); font-weight: 600; }
+.onboarding li.done { color: #9fd07a; text-decoration: line-through; text-decoration-color: rgba(159,208,122,0.5); }
+.onboarding .box { display: inline-flex; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 3px; align-items: center; justify-content: center; font-size: 11px; }
+.onboarding .ob-hint { margin-top: 6px; color: #e8d9b0; font-size: 12px; }

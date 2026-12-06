@@ -2,6 +2,7 @@
 import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, type BuildableKind, type BuildingKind, type Command, type WorldView } from '@tdr/shared';
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
+import { kingdomRanking } from './players';
 
 export interface HudCallbacks {
   selectTool(tool: Tool): void;
@@ -83,6 +84,18 @@ export class Hud {
     this.rebel.classList.toggle('hidden', !me.overlord || !me.alive);
     if (me.overlord) setText(this.vassal, `Vassal de ${this.cb.nameOf(me.overlord)} (tribut ${Math.round(CONFIG.conquest.tribute * 100)} %)`);
     this.vassal.title = this.rebel.title;
+    // Rébellion : conditions visibles (délai, armée face au seuil)
+    const rb = me.rebellion;
+    if (rb) {
+      const ok = rb.lockLeft === 0 && rb.army >= rb.needed;
+      const cond = rb.lockLeft > 0 ? `possible dans ${formatTime(rb.lockLeft, 1)}` : rb.army >= rb.needed ? 'conditions réunies' : `armée ${rb.army} / ${rb.needed} nécessaires`;
+      setText(this.rebel, `Se rebeller (${cond})`);
+      this.rebel.disabled = !ok;
+      this.rebel.classList.toggle('ready', ok);
+      this.rebel.title = `Conditions : ${rb.lockLeft > 0 ? '✗' : '✓'} ${CONFIG.rebellion.lockSeconds / 60} min de vassalité écoulées${rb.lockLeft > 0 ? ` (encore ${formatTime(rb.lockLeft, 1)})` : ''}\n`
+        + `${rb.army >= rb.needed ? '✓' : '✗'} votre armée (${rb.army}) dépasse ${Math.round(CONFIG.rebellion.minArmyShare * 100)} % de celle de votre seigneur (il faut ${rb.needed})\n`
+        + `Effet : plus de tribut, mais votre seigneur est prévenu et pourra vous attaquer. Un rebelle dont le château retombe est éliminé.`;
+    }
     setText(this.soldiers, String(view.me.soldiers));
     const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
     setText(this.phase, view.phase === 'placement'
@@ -91,11 +104,23 @@ export class Hud {
     this.phase.classList.toggle('urgent', view.phase === 'placement');
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
-    // Domination : le plus grand royaume et le seuil de victoire
+    // Domination : où en est mon royaume, et qui en est le plus proche ; rang de puissance de mon royaume
     const d = view.domination;
-    setText(this.dom, d.lord ? `Plus grand royaume : ${this.cb.nameOf(d.lord)} — ${d.members} / ${d.needed}` : '');
+    const ranking = kingdomRanking(view);
+    const myLord = me.overlord ?? me.id;
+    const myRow = ranking.find((r) => r.lord.id === myLord);
+    const myRank = ranking.findIndex((r) => r.lord.id === myLord) + 1;
+    let domTxt = '';
+    if (view.phase === 'play' && me.alive && myRow) {
+      domTxt = `Domination : ${myRow.members.length} / ${d.needed} joueurs nécessaires`;
+      if (d.lord && d.lord !== myLord && d.members > myRow.members.length) domTxt += ` · ${this.cb.nameOf(d.lord)} : ${d.members}`;
+      domTxt += me.overlord ? ` · Votre seigneur est ${myRank === 1 ? '1er' : `${myRank}e`} en puissance` : ` · ${myRank === 1 ? '1er' : `${myRank}e`} en puissance`;
+    } else if (d.lord) domTxt = `Domination : ${this.cb.nameOf(d.lord)} ${d.members} / ${d.needed} joueurs nécessaires`;
+    setText(this.dom, domTxt);
     this.dom.classList.toggle('urgent', d.members >= d.needed - 2);
-    this.dom.title = `Un royaume (seigneur et vassaux) qui rassemble ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie gagne. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte au score.`;
+    this.dom.title = `But du jeu : réunir dans votre royaume (vous et vos vassaux) ${Math.round(CONFIG.domination.share * 100)} % des joueurs en vie, soit ${d.needed} aujourd’hui. On gagne des membres en prenant des châteaux (le vaincu devient votre vassal, avec ses propres vassaux) ou en recevant des allégeances.\n`
+      + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne. Puissance = soldats + revenu + vassaux + niveau du château, la même que dans le classement.`
+      + (me.overlord ? `\nVassal : votre seigneur gagne, vous gagnez avec lui.` : '');
     // Mercenaires
     const mi = view.mercsIn;
     setText(this.mercs, mi === null ? '' : mi > 0 ? `Mercenaires dans ${mi} s` : 'Mercenaires disponibles');

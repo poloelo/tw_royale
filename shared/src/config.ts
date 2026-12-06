@@ -277,18 +277,11 @@ export const CONFIG = {
     extinguishSeconds: 3,
   },
 
-  /** Filet de sécurité : à cette minute, le royaume le plus puissant l'emporte au score. */
+  /** Filet de sécurité : à cette minute, le royaume le plus puissant (même puissance que le classement) l'emporte. */
   score: {
     at: 30,
     /** Le HUD annonce la victoire au score à partir de cette minute. */
     announceFrom: 20,
-    soldier: 1,
-    gold: 0.2,
-    castleByLevel: [100, 200, 350],
-    village: 40,
-    field: 10,
-    holding: 60,
-    vassal: 100,
   },
 
   army: {

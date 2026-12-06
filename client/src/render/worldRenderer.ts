@@ -151,6 +151,9 @@ export class WorldRenderer {
       if (!b || b.kind === 'wall') continue;
       const R = b.r + 16 / Math.max(z, 0.4);
       g.circle(b.x, b.y, R).stroke({ width: 5 / z, color: INK, alpha: 0.35 });
+      // préparation : arc gris qui se remplit pendant le délai, puis l'arc orange de l'effet des engins
+      const prep = a.siegeIn ?? 0;
+      if (prep > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + (1 - prep / CONFIG.siege.assaultDelay) * Math.PI * 2).stroke({ width: 3 / z, color: 0xd8d0c0, alpha: 0.8, cap: 'round' });
       if (a.assault > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
     }
     this.drawRoutes(s, now);
@@ -588,6 +591,18 @@ export class WorldRenderer {
       } else if (neutral && (!mid || focus)) {
         L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);
       }
+    }
+    // sièges : où en sont les engins (le bonus défensif de la garnison tombe à mesure que la jauge se remplit)
+    for (const a of s.view.armies) {
+      if (a.sieging === null || a.assault === undefined) continue;
+      const b = s.view.buildings.find((o) => o.id === a.sieging);
+      if (!b || b.kind === 'wall' || !inView(b.x, b.y)) continue;
+      const involved = a.owner === s.me || b.owner === s.me;
+      if (far && !involved) continue;
+      const p = cam.toScreen(b.x, b.y);
+      const prep = a.siegeIn ?? 0;
+      const txt = prep > 0 ? `⚙ Engins de siège dans ${prep} s` : a.assault >= 1 ? '⚙ Bonus défensif annulé' : `⚙ Bonus défensif −${Math.round(a.assault * 100)} %`;
+      L.add(txt, p.x, p.y + b.r * z + 44, a.assault >= 1 ? 0xff7a5a : 0xf0c060, 11, involved ? 96 : 50);
     }
     for (const a of s.armies) {
       if (!inView(a.x, a.y)) continue;

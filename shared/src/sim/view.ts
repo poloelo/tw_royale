@@ -10,6 +10,7 @@ import { routeCost, routeGold } from './trade';
 import { allied, kingdomOf } from './state';
 import { assaultK, playSeconds, truceLeft } from './endgame';
 import { dominationNeeded, kingdomSizes } from './diplomacy';
+import { armyStrength } from './lifecycle';
 export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
@@ -47,7 +48,10 @@ function roundSig(v: number, digits: number): number {
 
 function armyView(world: World, a: Army, mine: boolean): ArmyView {
   const v: ArmyView = { id: a.id, owner: a.owner, count: a.count, x: r1(a.x), y: r1(a.y), r: r1(a.r), holding: a.path.length === 0, sieging: a.sieging };
-  if (a.sieging !== null) v.assault = Math.round(assaultK(world, a) * 100) / 100;
+  if (a.sieging !== null) {
+    v.assault = Math.round(assaultK(world, a) * 100) / 100;
+    if (a.siegeSince !== null) v.siegeIn = Math.max(0, Math.ceil(CONFIG.siege.assaultDelay - (world.tick - a.siegeSince) / CONFIG.tickRate));
+  }
   if (mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   if (a.mercUntil !== null) v.merc = true;
   if (a.battle !== null) v.battle = a.battle;
@@ -130,6 +134,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       castleId: p.castleId, soldiers, garrisoned, inArmies, rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
       deserting: deserting(world, pid, inc.net),
+      rebellion: rebellionView(world, p),
     },
     players: [...world.players.values()].map((o) => {
       const mb = o.mark !== null && kingdomOf(world, o.id) === kingdomOf(world, pid) ? world.buildings.get(o.mark.id) : undefined;
@@ -215,6 +220,14 @@ function offerView(o: NonNullable<Player['routeOffer']>) {
   return { to: o.to, a: o.a, b: o.b, length: Math.round(o.length), cost: routeCost(o.length), gold: routeGold(o.length) };
 }
 
+
+/** Vassal : conditions de rébellion (délai restant, son armée face au seuil fixé par celle du seigneur). */
+function rebellionView(world: World, p: Player) {
+  if (p.overlord === null || !p.alive) return null;
+  const r = CONFIG.rebellion;
+  const lockLeft = p.vassalSince === null ? 0 : Math.max(0, Math.ceil(r.lockSeconds - (world.tick - p.vassalSince) / CONFIG.tickRate));
+  return { lockLeft, army: Math.round(armyStrength(world, p.id)), needed: Math.floor(armyStrength(world, p.overlord) * r.minArmyShare) + 1 };
+}
 
 function dominationView(world: World) {
   const sizes = kingdomSizes(world);
