@@ -6,6 +6,8 @@ import { terrainSpeed, typeAt } from '../world/terrain';
 import { addGold } from './economy';
 import { armyExtraCost, blockingWall, canSendFrom, removeBuilding } from './buildings';
 import { engage, reinforce } from './battles';
+import { truceLeft, truceProtects } from './endgame';
+import { burningAt, igniteAt } from './fire';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
@@ -33,6 +35,10 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
   if (ref) {
     if (ref.t === 'building' && world.buildings.has(ref.id)) target = { t: 'building', id: ref.id };
     else if (ref.t === 'army' && ref.id !== a.id && world.armies.has(ref.id)) target = { t: 'army', id: ref.id };
+  }
+  if (target.t === 'building') {
+    const tb = world.buildings.get(target.id)!;
+    if (truceProtects(world, tb) && !allied(world, tb.owner, a.owner)) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
   }
   const dest = targetPos(world, target) ?? { x, y };
   const path = world.nav.findPath(a, dest, armyExtraCost(world, a.owner));
@@ -155,19 +161,23 @@ export function resolveContacts(world: World) {
   }
 }
 
-/** Une armée ennemie au contact d'un champ le détruit et emporte son grain stocké (plus un peu d'or du propriétaire). */
+/** Une armée ennemie au contact d'un champ le pille : elle emporte le grain stocké et une part du trésor
+ *  du propriétaire, et le champ prend feu (le feu gagne les champs voisins). */
 function raidFields(world: World, hash: SpatialHash<Army>) {
   const e = CONFIG.economy;
   for (const f of [...world.buildings.values()]) {
-    if (f.kind !== 'field') continue;
+    if (f.kind !== 'field' || burningAt(world, f.x, f.y)) continue;
     const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
     if (!raider) continue;
     const victim = world.players.get(f.owner);
-    const taken = Math.min(victim?.gold ?? 0, e.raidMinGold);
+    const purse = Math.max(0, victim?.gold ?? 0);
+    const taken = Math.min(purse, Math.min(e.raidMaxGold, Math.max(e.raidMinGold, purse * e.raidGoldShare)));
     if (victim) victim.gold -= taken;
     const steal = taken + f.grain;
+    f.grain = 0;
     addGold(world, raider.owner, steal);
-    removeBuilding(world, f, raider.owner);
+    if (f.resource === 'fish') removeBuilding(world, f, raider.owner); // une pêcherie ne brûle pas : elle est détruite
+    else igniteAt(world, raider.owner, f.x, f.y);
     world.events.push({ e: 'raided', x: f.x, y: f.y, owner: f.owner, by: raider.owner, gold: Math.round(steal) });
     if (raider.target?.t === 'building' && raider.target.id === f.id) holdArmy(raider);
   }

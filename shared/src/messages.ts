@@ -10,7 +10,6 @@ export type Command =
   | { t: 'placeCastle'; x: number; y: number }
   | { t: 'build'; kind: BuildableKind; x: number; y: number; x2?: number; y2?: number }
   | { t: 'upgrade'; id: EntityId }
-  | { t: 'gate'; id: EntityId }
   | { t: 'demolish'; id: EntityId }
   /** Crée une armée depuis une garnison (château ou village). */
   | { t: 'send'; from: EntityId; count: number; x: number; y: number; target?: TargetRef }
@@ -35,11 +34,7 @@ export type Command =
   | { t: 'acceptRoute'; from: PlayerId }
   | { t: 'deleteRoute'; id: EntityId }
   /** Engage des mercenaires contre un bâtiment ennemi (effectif selon l'or payé). */
-  | { t: 'mercs'; target: EntityId; gold: number }
-  /** L'armée allume un feu sur sa position (forêt, champ ou bâtiment). */
-  | { t: 'ignite'; army: EntityId }
-  /** L'armée abat la forêt autour d'elle (coupe-feu) et éteint ce qui y brûle. */
-  | { t: 'firebreak'; army: EntityId };
+  | { t: 'mercs'; target: EntityId; gold: number };
 
 // ---- Événements ------------------------------------------------------------
 
@@ -58,15 +53,11 @@ export type GameEvent =
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
   | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
-  /** Un royaume devient dominant (on) ou cesse de l'être. */
-  | { e: 'dominant'; lord: PlayerId; on: boolean }
   | { e: 'pactBroken'; player: PlayerId }
   | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number; road?: boolean }
   /** Charrette de grain interceptée (cargaison volée). */
-  | { e: 'cartLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
+  | { e: 'convoyLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'routeOffer'; from: PlayerId; to: PlayerId; length: number; gold: number }
-  | { e: 'routeCut'; id: EntityId; cut: boolean; a: PlayerId; b: PlayerId }
-  | { e: 'caravanLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'pactOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pact'; a: PlayerId; b: PlayerId }
   /** Allégeance volontaire acceptée. */
@@ -95,7 +86,6 @@ export interface BuildingView {
   maxHp: number;
   level: number;
   garrison: number;
-  gate: boolean;
   x2: number;
   y2: number;
   /** Or/s produit (champs du joueur uniquement). */
@@ -107,6 +97,8 @@ export interface BuildingView {
   resource?: ResourceKind;
   grain?: number;
   supplied?: boolean;
+  /** Château ou village : bonus de production de soldats des pâturages (en %), visible de tous. */
+  pasture?: number;
   /** Château hors de vue (toujours visible) : garnison et PV inconnus (garrison = -1). */
   stale?: boolean;
 }
@@ -162,10 +154,10 @@ export interface ResourceView {
 }
 
 /** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
-/** Route commerciale (visible de tous). */
+/** Route (visible de tous). */
 export interface RouteView {
   id: EntityId;
-  /** Commerciale (caravanes) ou simple (charrettes, armées). */
+  /** Entre deux marchés (convois de marchandises, rapporte de l'or) ou simple. */
   kind: 'trade' | 'road';
   a: EntityId;
   b: EntityId;
@@ -173,15 +165,11 @@ export interface RouteView {
   ownerB: PlayerId;
   path: { x: number; y: number }[];
   length: number;
-  /** Coupée par une armée ennemie arrêtée dessus. */
-  cut: boolean;
-  /** Or apporté par chaque caravane, à chaque bout. */
+  /** Or apporté par chaque convoi de marchandises, à chaque bout (0 : route simple). */
   gold: number;
-  /** Route proche (sûre, peu rentable) ou lointaine. */
-  near: boolean;
 }
 
-/** Caravane en chemin (visible de tous). */
+/** Convoi de marchandises en chemin (visible de tous). */
 export interface CaravanView {
   id: EntityId;
   route: EntityId;
@@ -221,8 +209,6 @@ export interface PlayerView {
   routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; cost: number; gold: number } | null;
   /** À qui ce joueur propose son allégeance (visible du destinataire et de lui-même). */
   fealtyTo: PlayerId | null;
-  /** Étiquette « Incendiaire » (visible de tous). */
-  arsonist: boolean;
   /** S'est rebellé contre son seigneur, ou a rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
   /** Puissance estimée (soldats + revenu + vassaux), arrondie sauf pour soi. */
@@ -249,7 +235,6 @@ export interface MeView {
   /** Prix du prochain champ. */
   fieldCost: number;
   /** Prix de la prochaine tour (croît avec le nombre de tours possédées). */
-  towerCost: number;
   overlord: PlayerId | null;
   falls: number;
   alive: boolean;
@@ -261,6 +246,8 @@ export interface MeView {
   rank: number | null;
   cause: string | null;
   survivedTicks: number;
+  /** Caisse vide et revenu négatif : des soldats désertent. */
+  deserting: boolean;
 }
 
 export interface WorldView {
@@ -291,15 +278,10 @@ export interface WorldView {
   domination: { lord: PlayerId | null; members: number; needed: number };
   /** Feu, visible de tous (la fumée se voit à travers le brouillard) : indices des cases de CONFIG.fire.cell. */
   fire: { burning: number[]; bare: number[] };
-  /** Vent : direction (0 = est, sens horaire, par huitièmes de tour), prochaine direction et délai (s). */
-  wind: { dir: number; next: number; inSec: number };
+  /** Trêve du début : secondes restantes pendant lesquelles les châteaux sont inattaquables (0 : finie). */
+  truce: number;
   /** Mercenaires : disponibles dans N s (0 = maintenant), ou null avant leur minute. */
   mercsIn: number | null;
-  /** Coalition : royaume leader (null : aucune) et sa part de la puissance totale. */
-  /** Royaume dominant (plus d'allégeance possible) et sa part de la puissance totale. */
-  dominant: { lord: PlayerId | null; share: number };
-  /** Prochain incendie possible dans N s (0 = maintenant). */
-  fireIn: number;
 }
 
 export type VictoryKind = 'kingdom' | 'domination' | 'score';

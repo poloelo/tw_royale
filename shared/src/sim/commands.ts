@@ -7,7 +7,6 @@ import { buildCheck, buildCost } from './build';
 import { canSendFrom, countOwned, createBuilding, removeBuilding } from './buildings';
 import { placeCastle, rebel } from './lifecycle';
 import { acceptFealty, offerFealty } from './diplomacy';
-import { firebreak, ignite } from './fire';
 import { hireMercs } from './mercs';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import { acceptRoute, deleteRoute, drawRoute } from './trade';
@@ -54,12 +53,6 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       const ratio = b.hp / b.maxHp;
       b.maxHp = CONFIG.castle.hp[b.level];
       b.hp = b.maxHp * ratio;
-      return null;
-    }
-    case 'gate': {
-      const b = world.buildings.get(cmd.id);
-      if (!b || b.owner !== pid || b.kind !== 'wall') return 'Ce n’est pas votre mur';
-      b.gate = !b.gate;
       return null;
     }
     case 'demolish': {
@@ -112,10 +105,6 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       return deleteRoute(world, pid, cmd.id);
     case 'mercs':
       return hireMercs(world, pid, cmd.target, cmd.gold);
-    case 'ignite':
-      return ignite(world, pid, cmd.army);
-    case 'firebreak':
-      return firebreak(world, pid, cmd.army);
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';

@@ -93,7 +93,7 @@ export function stepCarts(world: World, dt: number) {
     c.dist += cartSpeed(world, c.x, c.y) * dt;
     const pt = pointAt(c, c.back ? c.length - c.dist : c.dist);
     c.x = pt.x; c.y = pt.y;
-    const thief = findThief(world, hash, c.x, c.y, C.lootRadius, C.lootMin, [c.owner]);
+    const thief = findThief(world, hash, c.x, c.y, [c.owner]);
     if (thief) {
       world.carts.delete(c.id);
       if (f) f.cartReady = tick + Math.round(C.respawn * CONFIG.tickRate);
@@ -102,7 +102,7 @@ export function stepCarts(world: World, dt: number) {
         const pt2 = world.players.get(thief.owner);
         if (pt2) pt2.stats.lootGold += c.load;
       }
-      world.events.push({ e: 'cartLooted', x: Math.round(c.x), y: Math.round(c.y), by: thief.owner, owner: c.owner, gold: Math.round(c.load) });
+      world.events.push({ e: 'convoyLooted', x: Math.round(c.x), y: Math.round(c.y), by: thief.owner, owner: c.owner, gold: Math.round(c.load) });
       continue;
     }
     if (c.dist < c.length) continue;

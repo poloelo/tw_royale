@@ -19,7 +19,7 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
     existing.y = y;
   } else {
     const c = createBuilding(world, pid, 'castle', x, y);
-    c.garrison = 20;
+    c.garrison = CONFIG.castle.startGarrison;
     p.castleId = c.id;
   }
   p.stats.castleSpot = { x, y };
@@ -83,22 +83,23 @@ export function generateNeutrals(world: World) {
     }
     return null;
   };
-  // deux sites riches de part et d'autre du centre
+  // sites riches répartis autour du centre
   const ang = rng.next() * Math.PI * 2;
-  const rich: ['mine' | 'city', number][] = [['mine', ang], ['city', ang + Math.PI]];
-  for (const [kind, a] of rich) {
+  for (let s = 0; s < n.richSites; s++) {
+    const a = ang + (s * Math.PI * 2) / n.richSites;
     let spread = n.centerSpread * 0.5;
-    place(kind, n[kind].garrison, () => {
+    const b = place('site', n.richSite.garrison, () => {
       spread = Math.min(n.centerSpread * 1.5, spread + 3);
       const r = spread * (0.6 + rng.next() * 0.4);
       const aa = a + (rng.next() - 0.5) * 0.8;
       return { x: size / 2 + Math.cos(aa) * r, y: size / 2 + Math.sin(aa) * r };
     });
+    if (b) { b.level = 1; b.r = n.richSite.radius; b.hp = b.maxHp = n.richSite.hp; }
   }
   const anywhere = () => ({ x: rng.next() * size, y: rng.next() * size });
   const between = (r: number[]) => Math.round(r[0] + rng.next() * (r[1] - r[0]));
   for (let i = 0; i < n.camps; i++) place('camp', between(n.camp.garrison), anywhere);
-  for (let i = 0; i < n.hamlets; i++) place('hamlet', between(n.hamlet.garrison), anywhere);
+  for (let i = 0; i < n.sites; i++) place('site', between(n.site.garrison), anywhere);
 }
 
 /**

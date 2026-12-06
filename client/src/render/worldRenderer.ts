@@ -178,13 +178,13 @@ export class WorldRenderer {
 
   /**
    * Routes commerciales façon voie ferrée : ballast sombre, traverses, rail aux couleurs des deux bouts.
-   * Coupée : rouge pointillé. Caravanes : petits convois aux couleurs de leur propriétaire.
+   * Convois de marchandises aux couleurs de leur propriétaire.
    */
   private drawRoutes(s: Scene, now: number) {
     const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
     g.clear(); cg.clear();
     const w = Math.max(5, 3 / z);
-    const rail = (path: Vec[], colA: number, colB: number, cut: boolean, alpha = 1) => {
+    const rail = (path: Vec[], colA: number, colB: number, alpha = 1) => {
       if (path.length < 2) return;
       g.moveTo(path[0].x, path[0].y);
       for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y);
@@ -219,33 +219,22 @@ export class WorldRenderer {
         acc += d;
       }
       g.stroke({ width: w * 0.8, color: half ? colB : colA, alpha });
-      if (cut) {
-        const pulse = 0.55 + 0.35 * Math.sin(now / 200);
-        for (let i = 1; i < path.length; i++) {
-          const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
-          for (let t = 0; t < d; t += 30) {
-            const t1 = Math.min(d, t + 15);
-            g.moveTo(u.x + ((v.x - u.x) * t) / d, u.y + ((v.y - u.y) * t) / d).lineTo(u.x + ((v.x - u.x) * t1) / d, u.y + ((v.y - u.y) * t1) / d);
-          }
-        }
-        g.stroke({ width: w * 1.1, color: 0xd9302a, alpha: pulse });
-      }
     };
     // routes simples : chemin de terre clair bordé d'encre (charrettes et armées y vont vite)
-    const road = (path: Vec[], col: number, cut: boolean, alpha = 1) => {
+    const road = (path: Vec[], col: number, alpha = 1) => {
       if (path.length < 2) return;
       const line = () => { g.moveTo(path[0].x, path[0].y); for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y); };
       line(); g.stroke({ width: w * 1.9, color: 0x3a2a1a, alpha: 0.5 * alpha, join: 'round', cap: 'round' });
       line(); g.stroke({ width: w * 1.3, color: 0xd8c08a, alpha: 0.95 * alpha, join: 'round', cap: 'round' });
-      line(); g.stroke({ width: Math.max(1.2, w * 0.25), color: cut ? 0xd9302a : col, alpha: 0.7 * alpha, join: 'round' });
+      line(); g.stroke({ width: Math.max(1.2, w * 0.25), color: col, alpha: 0.7 * alpha, join: 'round' });
     };
     for (const r of s.view.routes) {
-      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA), r.cut);
-      else rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB), r.cut);
+      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA));
+      else rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB));
     }
     if (s.routePreview) {
       const c = s.colorOf(s.me);
-      if (s.routePreviewTrade) rail(s.routePreview, c, c, false, 0.5); else road(s.routePreview, c, false, 0.55);
+      if (s.routePreviewTrade) rail(s.routePreview, c, c, 0.5); else road(s.routePreview, c, 0.55);
     }
     // caravanes : chariot + bœuf (deux petits rectangles), contour d'encre
     const sz = Math.max(6, 5 / z);
@@ -324,13 +313,12 @@ export class WorldRenderer {
     }
     if (bare.length) ash.fill({ color: 0x2a2420, alpha: 0.55 });
     const t = now / 1000;
-    const wind = s.view.wind.dir * Math.PI / 4;
-    const wx = Math.cos(wind), wy = Math.sin(wind);
+    const wx = 0.3, wy = -0.95; // la fumée monte
     for (const k of burning) {
       const i = k % n, j = Math.floor(k / n);
       const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
       const h = ((i * 73856093) ^ (j * 19349663)) >>> 0;
-      // fumée : panache poussé par le vent, visible même sous le brouillard
+      // fumée : panache visible même sous le brouillard
       if (vis(cx, cy, 400)) {
         for (let q = 0; q < 3; q++) {
           const ph = ((t * 0.35 + q / 3 + (h % 97) / 97) % 1);
@@ -540,12 +528,12 @@ export class WorldRenderer {
         g.circle(p.x, p.y, 8).fill({ color, alpha: 0.8 });
         return;
       }
-      const fake: BuildingView = { id: -1, owner: s.me, kind, x: ui.wallStart.x, y: ui.wallStart.y, x2: p.x, y2: p.y, r: 0, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0, growth: 1 };
+      const fake: BuildingView = { id: -1, owner: s.me, kind, x: ui.wallStart.x, y: ui.wallStart.y, x2: p.x, y2: p.y, r: 0, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
       drawBuilding(g, fake, s.colorOf(s.me), 0.6);
       g.moveTo(fake.x, fake.y).lineTo(p.x, p.y).stroke({ width: 4 / z, color, alpha: 0.9 });
       return;
     }
-    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0, growth: 1 };
+    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
     const tr = CONFIG.territory.radius[kind] ?? 0;
@@ -573,14 +561,14 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux + armées), moyen (villages), proche (tout)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'camp', 'hamlet', 'mine', 'city']);
+    const garrisoned = new Set(['castle', 'village', 'camp', 'site']);
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
       const neutral = b.owner === NEUTRAL;
       const mine = b.owner === s.me;
       const castle = b.kind === 'castle';
-      const rich = b.kind === 'mine' || b.kind === 'city';
+      const rich = b.kind === 'site' && b.level > 0;
       if (!focus && far && !castle && !rich) continue;
       if (!focus && mid && neutral && !rich) continue;
       const p = cam.toScreen(b.x, b.y);
@@ -589,12 +577,13 @@ export class WorldRenderer {
       const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
       if (b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
       if (far && !focus) continue;
+      // pâturage : bonus de production affiché sur le bâtiment qui en profite
+      if (b.pasture) L.add(`🐑 +${b.pasture} % soldats`, p.x, p.y + b.r * z + (small ? 25 : 29), 0xa8e07a, 11, prio - 5);
       if (castle) {
         const o = players.get(b.owner);
         const lord = o?.overlord ? players.get(o.overlord) : null;
         L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
-        if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - (o.arsonist ? 46 : 30), 0xe0605a, 12, focus ? 98 : 58);
-        if (o?.arsonist) L.add('🔥 Incendiaire', p.x, p.y - b.r * 1.75 * z - (s.debugLabels && !mid ? 48 : 32), 0xff8a3a, 12, focus ? 98 : 60);
+        if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - 30, 0xe0605a, 12, focus ? 98 : 58);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
       } else if (neutral && (!mid || focus)) {
         L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);

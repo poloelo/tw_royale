@@ -68,7 +68,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const hp = maxHpOf(kind, 0, len);
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
-    garrison: 0, prodAcc: 0, x2, y2, gate: false, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
+    garrison: 0, prodAcc: 0, x2, y2, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
     builtTick: world.tick, grain: 0, cartReady: 0,
   };
   if (kind === 'field') {
@@ -100,13 +100,12 @@ export function removeBuilding(world: World, b: Building, by: PlayerId | null) {
   world.events.push({ e: 'destroyed', x: b.x, y: b.y, kind: b.kind, owner: b.owner, by });
 }
 
-/** Un mur bloque-t-il cette armée ? 'pass' (porte alliée), 'block' (mur allié), 'siege' (mur ennemi). */
-export function wallRelation(world: World, wall: Building, owner: PlayerId): 'pass' | 'block' | 'siege' {
-  if (!allied(world, wall.owner, owner)) return 'siege';
-  return wall.gate ? 'pass' : 'block';
+/** Un mur arrête-t-il cette armée ? 'pass' (mur allié : on le franchit), 'siege' (mur ennemi : il faut l'abattre). */
+export function wallRelation(world: World, wall: Building, owner: PlayerId): 'pass' | 'siege' {
+  return allied(world, wall.owner, owner) ? 'pass' : 'siege';
 }
 
-/** Coût supplémentaire de pathfinding pour une armée : murs alliés infranchissables, murs ennemis à assiéger. */
+/** Coût supplémentaire de pathfinding pour une armée : murs ennemis à assiéger (les murs alliés se franchissent). */
 export function armyExtraCost(world: World, owner: PlayerId): ExtraCost {
   return (idx) => {
     const ids = world.wallCells.get(idx);
@@ -115,9 +114,7 @@ export function armyExtraCost(world: World, owner: PlayerId): ExtraCost {
     for (const id of ids) {
       const w = world.buildings.get(id);
       if (!w) continue;
-      const rel = wallRelation(world, w, owner);
-      if (rel === 'block') return Infinity;
-      if (rel === 'siege') extra = CONFIG.wall.siegePathCost;
+      if (wallRelation(world, w, owner) === 'siege') extra = CONFIG.wall.siegePathCost;
     }
     return extra;
   };
@@ -142,7 +139,7 @@ export function blockingWall(world: World, owner: PlayerId, x: number, y: number
   return null;
 }
 
-const GARRISON_KINDS = new Set<BuildingKind>(['castle', 'village', 'camp', 'hamlet', 'mine', 'city']);
+const GARRISON_KINDS = new Set<BuildingKind>(['castle', 'village', 'camp', 'site']);
 export const hasGarrison = (kind: BuildingKind) => GARRISON_KINDS.has(kind);
 /** Garnisons d'où un joueur peut envoyer des armées. */
 export const canSendFrom = (kind: BuildingKind) => kind !== 'camp' && GARRISON_KINDS.has(kind);
@@ -152,9 +149,7 @@ export function garrisonCap(b: Building): number {
   switch (b.kind) {
     case 'castle': return CONFIG.castle.garrisonCap[b.level];
     case 'village': return CONFIG.village.garrisonCap;
-    case 'hamlet': return n.hamlet.garrisonCap;
-    case 'mine': return n.mine.garrisonCap;
-    case 'city': return n.city.garrisonCap;
+    case 'site': return b.level > 0 ? n.richSite.garrisonCap : n.site.garrisonCap;
     default: return 0;
   }
 }
@@ -163,7 +158,6 @@ export function production(b: Building): number {
   if (b.owner === NEUTRAL) return 0;
   if (b.kind === 'castle') return CONFIG.castle.production[b.level];
   if (b.kind === 'village') return CONFIG.village.production;
-  if (b.kind === 'city') return CONFIG.neutrals.city.production;
   return 0;
 }
 
@@ -174,9 +168,7 @@ export function garrisonDefense(b: Building): number {
   switch (b.kind) {
     case 'castle': return CONFIG.castle.defense[b.level];
     case 'village': return CONFIG.village.defense;
-    case 'hamlet': return n.hamlet.defense;
-    case 'mine': return n.mine.defense;
-    case 'city': return n.city.defense;
+    case 'site': return b.level > 0 ? n.richSite.defense : n.site.defense;
     default: return 1;
   }
 }
@@ -185,5 +177,5 @@ export function garrisonDefense(b: Building): number {
 export function holdingIncome(b: Building): number {
   if (b.owner === NEUTRAL) return 0;
   const n = CONFIG.neutrals;
-  return b.kind === 'hamlet' ? n.hamlet.income : b.kind === 'mine' ? n.mine.income : b.kind === 'city' ? n.city.income : 0;
+  return b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0;
 }

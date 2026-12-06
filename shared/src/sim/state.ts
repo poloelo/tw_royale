@@ -40,6 +40,8 @@ export interface Player {
   vassalSince: number | null;
   /** Nombre de chutes du château (2e chute = élimination). */
   falls: number;
+  /** Désertion (caisse vide) en cours d'accumulation. */
+  desertAcc: number;
   /** S'est rebellé : une nouvelle chute de son château l'élimine. */
   rebelled: boolean;
   /** Cible marquée pour son royaume (levée du ban) : point de ralliement, et `go` quand l'assaut part. */
@@ -49,8 +51,6 @@ export interface Player {
   fealtyUntil: number;
   /** Dernière alerte « vassal attaqué » émise pour ce joueur. */
   lastAttackAlert: number;
-  /** Étiquette « Incendiaire » jusqu'à ce tick. */
-  arsonUntil: number;
   /** Mercenaires de nouveau disponibles à ce tick. */
   mercsReady: number;
   /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
@@ -61,8 +61,6 @@ export interface Player {
   routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; until: number } | null;
   pactTo: PlayerId | null;
   pactUntil: number;
-  /** Prochain incendie possible (tick). */
-  fireReady: number;
   /** Dernière annonce de grande armée en marche. */
   lastMarch: number;
   personality: Personality | null;
@@ -84,7 +82,6 @@ export interface Building {
   /** Mur : extrémité B (x, y = extrémité A) et option porte. */
   x2: number;
   y2: number;
-  gate: boolean;
   /** Champ : fertilité du sol (multiplicateur du grain), ressource spéciale exploitée. */
   fertility: number;
   resource: ResourceKind | null;
@@ -137,6 +134,8 @@ export interface World {
   tick: number;
   phase: GamePhase;
   placementEnds: number;
+  /** Fin de la trêve du début (tick). */
+  truceEnds: number;
   rng: Rng;
   terrain: Terrain;
   nav: NavGrid;
@@ -148,8 +147,6 @@ export interface World {
   nextId: number;
   events: GameEvent[];
   winners: PlayerId[];
-  /** Royaume dominant : plus personne ne peut lui prêter allégeance (null : aucun). */
-  dominant: { lord: PlayerId | null; since: number };
   /** Comment la partie s'est terminée. */
   victory: VictoryKind | null;
   /** Routes commerciales et caravanes en chemin. */
@@ -166,9 +163,8 @@ export interface World {
   pendingMercs: PendingMercs[];
   /** Incendies et vent. */
   fire: FireState;
-  wind: { dir: number; next: number; changeAt: number; index: number };
   /** Statistiques globales (diagnostic). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; deserted: number; battles: number; battleTicks: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -210,7 +206,7 @@ export interface Battle {
   start: number;
 }
 
-/** Route entre deux bâtiments : commerciale (marché à marché, caravanes) ou simple (charrettes, armées). */
+/** Route entre deux bâtiments : entre deux marchés (convois de marchandises) ou simple. */
 export interface Route {
   id: EntityId;
   kind: 'trade' | 'road';
@@ -220,8 +216,6 @@ export interface Route {
   /** Longueur cumulée au début de chaque point du trajet. */
   cum: number[];
   length: number;
-  /** Coupée : une armée ennemie arrêtée dessus, aucun départ. */
-  cut: boolean;
   nextDeparture: number;
   /** Prochain départ depuis a (0) ou b (1). */
   side: 0 | 1;
@@ -273,6 +267,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     tick: 0,
     phase: 'placement',
     placementEnds: 0,
+    truceEnds: 0,
     rng: new Rng(seed ^ 0xabcdef),
     terrain,
     nav,
@@ -284,7 +279,6 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     events: [],
     winners: [],
     victory: null,
-    dominant: { lord: null, since: 0 },
     routes: new Map(),
     caravans: new Map(),
     roadCount: new Uint16Array(nav.road.length),
@@ -293,8 +287,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     battles: new Map(),
     pendingMercs: [],
     fire: createFire(terrain, nav),
-    wind: { dir: 0, next: 0, changeAt: 0, index: 0 },
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, deserted: 0, battles: 0, battleTicks: 0 },
   };
 }
 

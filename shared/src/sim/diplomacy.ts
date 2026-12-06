@@ -14,7 +14,6 @@ export function offerFealty(world: World, pid: PlayerId, to: PlayerId | null): s
   if (!lord || !lord.alive || to === pid) return 'Seigneur inconnu';
   if (p.overlord !== null) return 'Vous êtes déjà vassal';
   if (kingdomOf(world, to) === pid) return 'C’est déjà votre vassal';
-  if (world.dominant.lord !== null && kingdomOf(world, to) === world.dominant.lord) return 'Royaume dominant : il ne peut plus recevoir d’allégeance';
   p.fealtyTo = to;
   p.fealtyUntil = world.tick + CONFIG.fealty.offerSeconds * CONFIG.tickRate;
   world.events.push({ e: 'fealtyOffer', from: pid, to });
@@ -29,7 +28,6 @@ export function acceptFealty(world: World, pid: PlayerId, from: PlayerId): strin
   if (v.overlord !== null) return 'Déjà vassal';
   const lord = kingdomOf(world, pid);
   if (lord === from) return 'Impossible';
-  if (lord === world.dominant.lord) return 'Royaume dominant : il ne peut plus recevoir d’allégeance';
   v.fealtyTo = null;
   v.overlord = lord;
   v.vassalSince = world.tick;

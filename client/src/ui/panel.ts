@@ -14,13 +14,10 @@ export class SelectionPanel {
       switch (b.dataset.action) {
         case 'pct': this.ui.sendPercent = Number(b.dataset.pct); this.key = ''; break;
         case 'upgrade': this.send({ t: 'upgrade', id }); break;
-        case 'gate': this.send({ t: 'gate', id }); break;
         case 'demolish': this.send({ t: 'demolish', id }); this.ui.selected = null; break;
         case 'split': this.send({ t: 'split', army: id }); break;
         case 'recall': this.send({ t: 'recall', army: id }); break;
         case 'hold': this.send({ t: 'hold', army: id }); break;
-        case 'ignite': this.send({ t: 'ignite', army: id }); break;
-        case 'firebreak': this.send({ t: 'firebreak', army: id }); break;
         case 'mercs': this.send({ t: 'mercs', target: id, gold: Number(b.dataset.gold) }); break;
         case 'route': this.ui.tool = { type: 'route', from: id }; break;
         case 'delroute': this.send({ t: 'deleteRoute', id }); break;
@@ -45,7 +42,7 @@ export class SelectionPanel {
       if (!a) { this.ui.selected = null; return this.hide(); }
       const mine = a.owner === me;
       const state = a.sieging !== null ? 'assiège' : a.holding ? 'tient sa position' : 'en marche';
-      this.render(`a|${a.id}|${a.count}|${state}|${view.fireIn}|${view.me.gold >= CONFIG.fire.cost}`, `
+      this.render(`a|${a.id}|${a.count}|${state}`, `
         <h3>${a.merc ? 'Mercenaires' : 'Armée'}${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
         <div class="row">${state}</div>
         ${mine && a.merc ? '<div class="hint">Compagnie de mercenaires : elle ne tient aucune garnison et repart à la fin de son contrat.</div>' : ''}
@@ -53,9 +50,6 @@ export class SelectionPanel {
           <button data-action="split" data-id="${a.id}">Diviser [X]</button>
           <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
           <button data-action="hold" data-id="${a.id}">Stop [H]</button></div>
-        <div class="actions">
-          <button data-action="ignite" data-id="${a.id}" ${view.fireIn > 0 || view.me.gold < CONFIG.fire.cost ? 'disabled' : ''} title="Met le feu à la forêt ou au champ sous l'armée (${CONFIG.fire.cost} or, puis ${Math.round(CONFIG.fire.cooldown / 60)} min d'attente). Le feu suit le vent et peut toucher vos alliés et vous-même.">🔥 Incendier ${view.fireIn > 0 ? `(${view.fireIn} s)` : `(${CONFIG.fire.cost} or)`}</button>
-          <button data-action="firebreak" data-id="${a.id}" title="Abat la forêt autour de l'armée pour arrêter un incendie.">🪓 Coupe-feu</button></div>
         <div class="hint">Clic droit : déplacer · sur un bâtiment ennemi : attaquer · sur une de vos armées : fusionner · sur votre château/village : rentrer.</div>` : ''}`);
       return;
     }
@@ -64,8 +58,9 @@ export class SelectionPanel {
     const mine = b.owner === me;
     const def = BUILDING_DEFS[b.kind];
     let body = b.stale ? '<div class="row muted">Hors de vue : garnison et PV inconnus</div>' : `<div class="row"><span>PV</span><b>${b.hp} / ${b.maxHp}</b></div>`;
-    if (!b.stale && ['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) {
+    if (!b.stale && ['castle', 'village', 'camp', 'site'].includes(b.kind)) {
       body += `<div class="row"><span>Garnison</span><b>${b.garrison}</b></div>`;
+      if (b.pasture) body += `<div class="row"><span>🐑 Pâturage</span><b>+${b.pasture} % soldats</b></div>`;
       if (mine && b.kind !== 'camp') {
         const n = Math.max(1, Math.round((b.garrison * this.ui.sendPercent) / 100));
         body += `<div class="send">
@@ -90,21 +85,20 @@ export class SelectionPanel {
     if (mine && b.kind !== 'wall' && b.kind !== 'market') {
       const R = CONFIG.roads;
       body += `<div class="actions"><button data-action="route" data-id="${b.id}">🛤 Tracer une route [T]</button></div>
-        <div class="hint">Cliquez ensuite sur un autre de vos bâtiments (ou d’un allié). Prix : ${R.base} + ${R.perUnit} or par unité. Les charrettes y vont ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus vite, les armées ×${CONFIG.speed.road}. Visible de tous.</div>`;
+        <div class="hint">Cliquez ensuite sur un autre de vos bâtiments (ou d’un allié). Prix : ${R.base} + ${R.perUnit} or par unité. Les convois y vont ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus vite, les armées ×${CONFIG.speed.road}. Visible de tous.</div>`;
     }
     if (b.kind === 'market') {
-      const T = CONFIG.trade;
+      const T = CONFIG.trade, R = CONFIG.roads;
       const routes = view.routes.filter((r) => r.a === b.id || r.b === b.id);
       for (const r of routes) {
         const other = r.a === b.id ? r.ownerB : r.ownerA;
-        body += `<div class="row"><span>${r.cut ? '✂ ' : ''}Route ${r.near ? 'proche' : 'lointaine'}${other !== b.owner ? ` avec ${this.nameOf(other)}` : ''} · ${r.length} u</span><b>+${r.gold}/caravane</b>${mine ? ` <button data-action="delroute" data-id="${r.id}" title="Supprimer la route (sans remboursement)">✕</button>` : ''}</div>`;
+        body += `<div class="row"><span>Route${other !== b.owner ? ` avec ${this.nameOf(other)}` : ''} · ${r.length} u</span><b>${r.gold ? `+${r.gold}/convoi` : 'simple'}</b>${mine ? ` <button data-action="delroute" data-id="${r.id}" title="Supprimer la route (sans remboursement)">✕</button>` : ''}</div>`;
       }
       if (mine) {
-        body += `<div class="actions"><button data-action="route" data-id="${b.id}" ${routes.length >= T.maxPerMarket ? 'disabled' : ''}>⛺ Tracer une route [T]</button></div>
-          <div class="hint">Cliquez ensuite sur un autre marché : le vôtre, celui d’un allié (immédiat) ou d’un autre joueur (il doit accepter, vous payez). Prix : ${T.routeBase} + ${T.routePerUnit} or par unité de longueur. Une caravane part toutes les ${T.caravanEvery} s ; chaque arrivée paie les deux bouts. Route proche (&lt; ${T.nearLength} u) : sûre, peu rentable. Lointaine : très rentable, mais une armée ennemie pille les caravanes et coupe la route si elle s’y arrête. Toute armée va plus vite sur une route.</div>`;
+        body += `<div class="actions"><button data-action="route" data-id="${b.id}" ${routes.length >= R.maxPerBuilding ? 'disabled' : ''}>⛺ Tracer une route [T]</button></div>
+          <div class="hint">Cliquez ensuite sur un autre marché : le vôtre, celui d’un allié (immédiat) ou d’un autre joueur (il doit accepter, vous payez). Prix : ${R.base} + ${R.perUnit} or par unité de longueur. Un convoi part toutes les ${T.caravanEvery} s ; chaque arrivée paie les deux bouts, et une longue route rapporte bien plus. Une armée ennemie au contact pille les convois, sauf escorte. Toute armée va plus vite sur une route.</div>`;
       }
     }
-    if (b.kind === 'wall' && mine) body += `<div class="actions"><button data-action="gate" data-id="${b.id}">${b.gate ? 'Fermer la porte' : 'Ouvrir une porte'}</button></div>`;
     if (!mine && b.owner !== NEUTRAL && ['castle', 'village'].includes(b.kind)) {
       const m = CONFIG.mercs;
       const me2 = view.players.find((p) => p.id === me);
@@ -116,8 +110,8 @@ export class SelectionPanel {
           <div class="hint">${wait === null ? `Mercenaires disponibles à partir de ${m.fromMinute} min.` : wait > 0 ? `Mercenaires de nouveau disponibles dans ${wait} s.` : `Ils arrivent du bord de carte le plus proche (la cible est prévenue) et repartent après ${m.lifetime} s.`}</div>`;
       }
     }
-    if (mine && !['castle', 'hamlet', 'mine', 'city'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}${r.cut}`).join()}|${b.hp}|${b.garrison}|${b.gate}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
+    if (mine && !['castle', 'site'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
+    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.hp}|${b.garrison}|${b.pasture ?? 0}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${view.mercsIn}|${Math.floor(view.me.gold / 200)}`, `
       <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }

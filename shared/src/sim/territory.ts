@@ -17,6 +17,7 @@ export interface TerritoryGrid {
 /** Rayon d'influence d'un bâtiment (0 : aucun). */
 export function territoryRadius(b: { kind: BuildingKind; level: number }): number {
   const R = CONFIG.territory.radius[b.kind] ?? 0;
+  if (b.kind === 'site' && b.level > 0) return CONFIG.territory.richSiteRadius;
   return b.kind === 'castle' ? R * (1 + CONFIG.territory.castleLevelGrowth * b.level) : R;
 }
 

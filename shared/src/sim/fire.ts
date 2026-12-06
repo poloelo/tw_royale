@@ -1,36 +1,15 @@
-// Feu, sans hasard : propagation à vitesse fixe dans le sens du vent, seulement dans les forêts,
-// les champs et les bâtiments. Rivières, lacs, routes, murs et zones dégagées l'arrêtent.
+// Feu, sans hasard : un champ pillé prend feu, et le feu gagne les champs voisins (à moins de
+// CONFIG.fire.fieldSpread) : les champs entassés brûlent ensemble. Les murs l'arrêtent.
 import { CONFIG } from '../config';
-import type { EntityId, PlayerId } from '../types';
+import type { PlayerId } from '../types';
 import { removeBuilding } from './buildings';
 import { creditKills, setCount } from './armies';
-import { type Building, type World } from './state';
-
-/** Directions (0 = est, sens horaire, écran y vers le bas). */
-export const WIND_DIRS: [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-export const WIND_NAMES = ['est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest', 'nord', 'nord-est'];
+import { allied, type Building, type World } from './state';
 
 const GARRISONED = new Set(['castle', 'village', 'hamlet', 'mine', 'city', 'camp']);
 
-function hash(a: number, b: number) {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** Vent initial et prochain changement (appelé à la création de la partie). */
-export function initWind(world: World) {
-  const w = world.wind;
-  w.index = 0;
-  w.dir = hash(world.seed, 0) % 8;
-  w.next = nextDir(world, w.dir, 1);
-  w.changeAt = world.placementEnds + CONFIG.wind.period * CONFIG.tickRate;
-}
-
-/** Le vent tourne d'au plus deux huitièmes de tour, de façon déterminée par la graine. */
-function nextDir(world: World, dir: number, index: number) {
-  return (dir + (hash(world.seed, index) % 5) - 2 + 8) % 8;
-}
+/** La case de ce point brûle-t-elle ? */
+export const burningAt = (world: World, x: number, y: number) => world.fire.burning[cellOf(world, x, y)] >= 0;
 
 export const cellOf = (world: World, x: number, y: number) => {
   const f = world.fire, c = CONFIG.fire.cell;
@@ -74,12 +53,6 @@ export function fieldGroup(fields: readonly { x: number; y: number }[], x: numbe
   return [...seen];
 }
 
-function burnable(world: World, k: number, cells: ReturnType<typeof buildingCells>) {
-  const f = world.fire;
-  if (f.burning[k] >= 0 || f.barrier[k] || cells.walls.has(k) || world.tick < f.bareUntil[k]) return false;
-  return f.forest[k] === 1 || cells.by.has(k);
-}
-
 function lightCell(world: World, k: number, fire: number) {
   const f = world.fire;
   f.burning[k] = world.tick;
@@ -98,73 +71,30 @@ function putOut(world: World, k: number) {
   world.stats.cellsBurnt++;
 }
 
-/** Une armée allume un feu sur sa position. */
-export function ignite(world: World, pid: PlayerId, armyId: EntityId): string | null {
-  const a = world.armies.get(armyId);
-  if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
-  const p0 = world.players.get(pid)!;
-  if (world.tick < p0.fireReady) return `Pas encore : prochain incendie possible dans ${Math.ceil((p0.fireReady - world.tick) / CONFIG.tickRate)} s`;
-  if (p0.gold < CONFIG.fire.cost) return `Allumer un incendie coûte ${CONFIG.fire.cost} or`;
-  const k = cellOf(world, a.x, a.y);
-  if (!burnable(world, k, buildingCells(world))) return 'Rien à brûler ici (forêt, champ ou bâtiment)';
-  p0.gold -= CONFIG.fire.cost;
-  p0.fireReady = world.tick + CONFIG.fire.cooldown * CONFIG.tickRate;
-  const f = world.fire, id = f.nextFire++;
-  f.fires.set(id, { owner: pid, cells: 0, start: world.tick });
+/** Un champ pillé prend feu (le feu appartient au pillard). */
+export function igniteAt(world: World, by: PlayerId, x: number, y: number) {
+  const f = world.fire, k = cellOf(world, x, y);
+  if (f.burning[k] >= 0) return;
+  f.bareUntil[k] = 0;
+  const id = f.nextFire++;
+  f.fires.set(id, { owner: by, cells: 0, start: world.tick });
   lightCell(world, k, id);
-  const p = world.players.get(pid);
-  if (p) p.arsonUntil = world.tick + CONFIG.fire.arsonSeconds * CONFIG.tickRate;
   world.stats.fires++;
-  world.events.push({ e: 'fire', by: pid, x: a.x, y: a.y });
-  return null;
-}
-
-/** Coupe-feu : la forêt autour de l'armée est abattue (et ce qui y brûle, éteint). */
-export function firebreak(world: World, pid: PlayerId, armyId: EntityId): string | null {
-  const a = world.armies.get(armyId);
-  if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
-  const f = world.fire, r = CONFIG.fire.firebreakRadius, k0 = cellOf(world, a.x, a.y);
-  const i0 = k0 % f.n, j0 = Math.floor(k0 / f.n);
-  for (let j = j0 - r; j <= j0 + r; j++) {
-    for (let i = i0 - r; i <= i0 + r; i++) {
-      if (i < 0 || j < 0 || i >= f.n || j >= f.n) continue;
-      const k = j * f.n + i;
-      if (f.burning[k] >= 0) putOut(world, k);
-      if (f.forest[k]) f.bareUntil[k] = world.tick + CONFIG.fire.regrowSeconds * CONFIG.tickRate;
-    }
-  }
-  return null;
+  world.events.push({ e: 'fire', by, x, y });
 }
 
 const STEP = 5;
 
 export function stepFire(world: World) {
-  const w = world.wind;
-  if (world.tick >= w.changeAt && world.phase === 'play') {
-    w.index++;
-    w.dir = w.next;
-    w.next = nextDir(world, w.dir, w.index + 1);
-    w.changeAt += CONFIG.wind.period * CONFIG.tickRate;
-  }
   const f = world.fire;
   if (f.active.size === 0 || world.tick % STEP !== 0) return;
   const c = CONFIG.fire, tr = CONFIG.tickRate, dt = STEP / tr;
   const cells = buildingCells(world);
 
-  // propagation sous le vent (case sous le vent et ses deux voisines en biais)
   for (const k of [...f.active]) {
     const age = (world.tick - f.burning[k]) / tr;
     const fire = f.fires.get(f.fireOf[k]);
-    if (age >= c.spreadSeconds && age < c.spreadSeconds + dt && fire && fire.cells < c.maxCells && (world.tick - fire.start) / tr < c.maxSeconds) {
-      const i = k % f.n, j = Math.floor(k / f.n);
-      for (const d of [w.dir, (w.dir + 1) % 8, (w.dir + 7) % 8]) {
-        const [dx, dy] = WIND_DIRS[d], ni = i + dx, nj = j + dy;
-        if (ni < 0 || nj < 0 || ni >= f.n || nj >= f.n) continue;
-        const nk = nj * f.n + ni;
-        if (burnable(world, nk, cells)) lightCell(world, nk, f.fireOf[k]);
-      }
-    }
-    // un champ en feu enflamme vite les champs proches, quel que soit le vent
+    // un champ en feu enflamme les champs proches
     if (age >= c.fieldSpreadSeconds && age < c.fieldSpreadSeconds + dt && fire) {
       for (const b of cells.by.get(k) ?? []) {
         if (b.kind !== 'field') continue;
@@ -201,14 +131,15 @@ export function stepFire(world: World) {
     if (a.dead) continue;
     const k = cellOf(world, a.x, a.y);
     if (f.burning[k] < 0) continue;
+    const by = f.fires.get(f.fireOf[k])?.owner;
+    if (by !== undefined && allied(world, by, a.owner)) continue; // le pillard et ses alliés laissent brûler
     a.fireAcc += c.armyDps * dt;
     const lost = Math.min(a.count, Math.floor(a.fireAcc));
     if (lost > 0) {
       a.fireAcc -= lost;
       setCount(a, a.count - lost);
       world.stats.fireSoldiersKilled += lost;
-      const by = f.fires.get(f.fireOf[k])?.owner;
-      if (by && by !== a.owner) creditKills(world, by, lost);
+      if (by) creditKills(world, by, lost);
     }
     f.douse[k] += dt;
     if (f.douse[k] >= c.extinguishSeconds) putOut(world, k);

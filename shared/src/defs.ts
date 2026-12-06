@@ -5,15 +5,13 @@ export interface BuildingDef { name: string; description: string; key: string }
 
 export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
   castle: { name: 'Château', key: '', description: 'Votre vie. Produit des soldats. S’il tombe, vous devenez vassal du vainqueur (éliminé à la 2e chute).' },
-  field: { name: 'Champ', key: '1', description: 'Produit du grain selon la fertilité du sol ; des charrettes le livrent en or à la garnison la plus proche. Posé sur une ressource spéciale, il l’exploite. Chaque champ coûte plus cher.' },
-  market: { name: 'Marché', key: '2', description: 'Tracez des routes vers d’autres marchés : des caravanes y rapportent de l’or. Proche = sûr mais peu rentable, lointain = très rentable mais exposé.' },
-  tower: { name: 'Tour', key: '3', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, tir lent sur les groupes importants (pas les petits). Étend la zone constructible. Chaque tour coûte plus cher.' },
-  wall: { name: 'Mur', key: '4', description: 'Bloque le passage. Peut devenir une porte. Clic début puis clic fin.' },
-  village: { name: 'Village', key: '5', description: 'Mini-château : soldats, vision, étend votre territoire, reçoit le grain des charrettes. Peut être capturé.' },
+  field: { name: 'Champ', key: '1', description: 'Produit du grain selon la fertilité du sol ; des convois le livrent en or à la garnison la plus proche. Posé sur une ressource spéciale, il l’exploite. Chaque champ coûte plus cher.' },
+  market: { name: 'Marché', key: '2', description: 'Tracez des routes vers d’autres marchés : des convois y rapportent de l’or. Proche = sûr mais peu rentable, lointain = très rentable mais exposé.' },
+  tower: { name: 'Tour', key: '3', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, tir lent sur les groupes importants (pas les petits). Étend la zone constructible. Vos tours doivent être espacées.' },
+  wall: { name: 'Mur', key: '4', description: 'Bloque les ennemis, laisse passer vos troupes et celles de vos alliés. Clic début puis clic fin.' },
+  village: { name: 'Village', key: '5', description: 'Mini-château : soldats, vision, étend votre territoire, reçoit le grain des convois. Peut être capturé.' },
   camp: { name: 'Camp de bandits', key: '', description: 'Neutre. Le prendre rapporte de l’or immédiatement (il est détruit).' },
-  hamlet: { name: 'Hameau', key: '', description: 'Neutre. Le prendre rapporte un peu d’or, puis un petit revenu continu.' },
-  mine: { name: 'Mine d’or', key: '', description: 'Site riche, bien défendu : gros revenu pour celui qui la tient.' },
-  city: { name: 'Ville libre', key: '', description: 'Site riche, très défendu : revenu et soldats pour celui qui la tient.' },
+  site: { name: 'Site', key: '', description: 'Neutre. Le tenir rapporte un revenu continu (les sites riches du centre : gros revenu, très défendus).' },
 };
 
 export const PERSONALITY_NAMES: Record<Personality, string> = {

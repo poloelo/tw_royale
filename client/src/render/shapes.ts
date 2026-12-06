@@ -6,7 +6,6 @@ import { CONFIG, type ArmyView, type BuildingView } from '@tdr/shared';
 export const INK = 0x3b2d20;
 const STONE = 0xcfc4ae;
 const STONE_DARK = 0xa89c84;
-const WOOD = 0x8a6440;
 const SHADOW = { color: 0x2a2015, alpha: 0.22 };
 
 export const darken = (c: number, f: number) =>
@@ -36,7 +35,9 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
   const line = { width: 2.4, color: INK, alpha };
   const thin = { width: 1.4, color: INK, alpha };
   const { x, y, r } = b;
-  switch (b.kind) {
+  // site neutre : petit (hameau) ou riche (ville fortifiée)
+  const shape = b.kind === 'site' ? (b.level > 0 ? 'richSite' : 'site') : b.kind;
+  switch (shape) {
     case 'castle': {
       shadow(g, x, y + r * 0.35, r * 1.15, r * 0.9, alpha);
       const h = r * 0.72;
@@ -102,13 +103,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t + 4, color: INK, alpha, cap: 'round' });
       g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t, color: STONE, alpha, cap: 'round' });
       g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: 3, color, alpha });
-      if (b.gate) {
-        const mx = (b.x + b.x2) / 2, my = (b.y + b.y2) / 2;
-        const len = Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1;
-        const ux = (b.x2 - b.x) / len, uy = (b.y2 - b.y) / len;
-        g.moveTo(mx - ux * 16, my - uy * 16).lineTo(mx + ux * 16, my + uy * 16).stroke({ width: t + 4, color: INK, alpha });
-        g.moveTo(mx - ux * 15, my - uy * 15).lineTo(mx + ux * 15, my + uy * 15).stroke({ width: t, color: WOOD, alpha });
-      }
       break;
     }
     case 'camp': {
@@ -124,7 +118,7 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       g.circle(x, y + r * 0.1, r * 0.08).fill({ color: 0xffe08a, alpha });
       break;
     }
-    case 'hamlet': {
+    case 'site': {
       shadow(g, x, y + r * 0.3, r, r * 0.7, alpha);
       for (const [dx, dy, s] of [[-0.35, 0.1, 0.55], [0.4, -0.1, 0.5]] as [number, number, number][]) {
         const hx = x + dx * r, hy = y + dy * r, w = r * s;
@@ -135,19 +129,8 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       g.circle(x, y + r * 0.6, r * 0.14).fill({ color: STONE, alpha }).stroke(thin);
       break;
     }
-    case 'mine': {
-      // mine d'or : montagne de rochers, entrée étayée, pépites
-      shadow(g, x, y + r * 0.35, r * 1.1, r * 0.8, alpha);
-      g.poly([x - r, y + r * 0.55, x - r * 0.45, y - r * 0.55, x - r * 0.1, y - r * 0.3, x + r * 0.3, y - r * 0.8, x + r, y + r * 0.55])
-        .fill({ color: 0xa79a84, alpha }).stroke(line);
-      g.poly([x - r * 0.3, y + r * 0.55, x - r * 0.3, y, x + r * 0.3, y, x + r * 0.3, y + r * 0.55]).fill({ color: INK, alpha });
-      g.rect(x - r * 0.38, y - r * 0.08, r * 0.76, r * 0.12).fill({ color: WOOD, alpha }).stroke(thin);
-      for (const [dx, dy] of [[0.55, 0.35], [0.7, 0.15], [-0.6, 0.3]]) g.star(x + dx * r, y + dy * r, 4, r * 0.1, r * 0.05).fill({ color: 0xf2c94c, alpha }).stroke({ width: 1, color: INK, alpha });
-      banner(g, x + r * 0.3, y - r * 0.8, r * 0.45, color, alpha);
-      break;
-    }
-    case 'city': {
-      // ville libre : remparts circulaires, maisons et grande tour
+    case 'richSite': {
+      // site riche : remparts circulaires, maisons et grande tour
       shadow(g, x, y + r * 0.3, r * 1.1, r * 0.9, alpha);
       g.circle(x, y, r * 0.95).fill({ color: STONE_DARK, alpha }).stroke(line);
       g.circle(x, y, r * 0.78).fill({ color: 0xe6d8b8, alpha }).stroke(thin);

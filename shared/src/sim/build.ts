@@ -1,6 +1,6 @@
 // Règles de construction : terrain, collisions, zone constructible.
 // Utilisable côté client (aperçu) avec les bâtiments connus.
-import { CONFIG, fieldCost, towerCost } from '../config';
+import { CONFIG, fieldCost } from '../config';
 import { NEUTRAL_KINDS, type BuildingKind, type PlayerId } from '../types';
 import { distToSegment, inWorld, isBuildableTerrain, typeAt, type Terrain } from '../world/terrain';
 import { computeTerritory, territoryAt, type TerritoryGrid } from './territory';
@@ -56,11 +56,10 @@ export function wallCost(len: number): number {
   return Math.ceil(len * CONFIG.wall.costPerUnit);
 }
 
-/** Prix d'un bâtiment ; `owned` (bâtiments du même type déjà possédés) sert au prix croissant des champs et des tours. */
+/** Prix d'un bâtiment ; `owned` (champs déjà possédés) sert au prix croissant des champs. */
 export function buildCost(kind: BuildingKind, x: number, y: number, x2?: number, y2?: number, owned = 0): number {
   if (kind === 'wall') return wallCost(Math.hypot((x2 ?? x) - x, (y2 ?? y) - y));
   if (kind === 'field') return fieldCost(owned);
-  if (kind === 'tower') return towerCost(owned);
   return CONFIG.buildings[kind].cost;
 }
 

@@ -2,8 +2,8 @@
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { fieldGrown, fieldIncome, fieldSupplied, fisheryIncome, garrisonCap, holdingIncome, production } from './buildings';
-import { productionMult } from './endgame';
-import type { Building, World } from './state';
+import { setCount } from './armies';
+import type { Army, Building, World } from './state';
 
 export interface IncomeBreakdown {
   castle: number;
@@ -13,7 +13,7 @@ export interface IncomeBreakdown {
   holdings: number;
   tributeIn: number;
   tributeOut: number;
-  /** Commerce : revenu moyen des routes non coupées (versé à l'arrivée des caravanes, pas en continu). */
+  /** Commerce : revenu moyen des routes entre marchés (versé à l'arrivée des convois, pas en continu). */
   trade: number;
   upkeep: number;
   net: number;
@@ -55,7 +55,6 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     r.upkeep = r.soldiers * CONFIG.economy.upkeepPerSoldier;
   }
   for (const route of world.routes.values()) {
-    if (route.cut) continue;
     const oa = world.buildings.get(route.a)?.owner, ob = world.buildings.get(route.b)?.owner;
     for (const o of new Set([oa, ob])) { const r = o !== undefined ? out.get(o) : undefined; if (r) r.trade += route.gold / CONFIG.trade.caravanEvery; }
   }
@@ -125,7 +124,6 @@ export function stepEconomy(world: World, dt: number) {
     earn(world, id, (r.castle + r.holdings) * dt);
     p.gold = Math.max(0, p.gold - r.upkeep * dt);
   }
-  const boost = productionMult(world);
   const pasture = pastureBonus(world);
   // une garnison engagée dans une bataille ne lève plus de soldats
   const fighting = new Set<number>();
@@ -135,12 +133,45 @@ export function stepEconomy(world: World, dt: number) {
     const rate = production(b) * (1 + (pasture.get(b.id) ?? 0));
     // à court d'or (entretien impayé), la production de soldats s'arrête
     if (!p || !p.alive || rate <= 0 || p.gold <= 0 || b.garrison >= garrisonCap(b) || fighting.has(b.id)) continue;
-    b.prodAcc += rate * boost * dt;
+    b.prodAcc += rate * dt;
     const n = Math.floor(b.prodAcc);
     if (n > 0) {
       b.prodAcc -= n;
       b.garrison += n;
       p.stats.soldiersProduced += n;
+    }
+  }
+}
+
+/** Caisse vide et revenu net négatif : les soldats impayés désertent. */
+export function deserting(world: World, pid: PlayerId, net: number): boolean {
+  const p = world.players.get(pid);
+  return !!p && p.alive && p.gold <= 0 && net < 0;
+}
+
+/**
+ * Désertion : caisse vide, une part des soldats impayés (déficit / entretien par soldat) s'en va chaque seconde,
+ * pris dans le plus gros groupe (armée ou garnison) : les armées géantes fondent les premières.
+ */
+export function stepDesertion(world: World, dt: number) {
+  const E = CONFIG.economy;
+  for (const [id, r] of cachedIncomes(world)) {
+    const p = world.players.get(id)!;
+    if (!deserting(world, id, r.net)) { p.desertAcc = 0; continue; }
+    p.desertAcc += (-r.net / E.upkeepPerSoldier) * E.desertion * dt;
+    let n = Math.floor(p.desertAcc);
+    if (n <= 0) continue;
+    p.desertAcc -= n;
+    while (n > 0) {
+      let bestA: Army | null = null, bestB: Building | null = null, best = 0;
+      for (const a of world.armies.values()) if (a.owner === id && !a.dead && a.mercUntil === null && a.count > best) { best = a.count; bestA = a; bestB = null; }
+      for (const b of world.buildings.values()) if (b.owner === id && Math.floor(b.garrison) > best) { best = Math.floor(b.garrison); bestB = b; bestA = null; }
+      if (best <= 0) break;
+      const k = Math.min(n, Math.max(1, Math.ceil(best * 0.01)));
+      if (bestA) setCount(bestA, bestA.count - k);
+      else if (bestB) bestB.garrison -= k;
+      world.stats.deserted += k;
+      n -= k;
     }
   }
 }

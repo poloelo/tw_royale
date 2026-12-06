@@ -1,4 +1,4 @@
-export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village', 'camp', 'hamlet', 'mine', 'city'] as const;
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village', 'camp', 'site'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
 /** Bâtiments que le joueur peut poser depuis la barre (le château se pose une seule fois). */
@@ -6,7 +6,7 @@ export const BUILDABLE_KINDS = ['field', 'market', 'tower', 'wall', 'village'] a
 export type BuildableKind = (typeof BUILDABLE_KINDS)[number];
 
 /** Sites neutres répartis sur la carte. */
-export const NEUTRAL_KINDS = ['camp', 'hamlet', 'mine', 'city'] as const;
+export const NEUTRAL_KINDS = ['camp', 'site'] as const;
 export type NeutralKind = (typeof NEUTRAL_KINDS)[number];
 
 /** Propriétaire des sites neutres non conquis. */

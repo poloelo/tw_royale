@@ -11,7 +11,7 @@ export class ClientNav {
   }
 
   setWalls(walls: BuildingView[]) {
-    const key = walls.map((w) => `${w.id}${w.gate}`).join();
+    const key = walls.map((w) => `${w.id}${w.owner}`).join();
     if (key === this.key) return;
     this.key = key;
     this.walls.clear();
@@ -36,7 +36,7 @@ export class ClientNav {
       if (!ws) return 0;
       let c = 0;
       for (const w of ws) {
-        if (isFriend(w.owner)) { if (!w.gate) return Infinity; } else c = CONFIG.wall.siegePathCost;
+        if (!isFriend(w.owner)) c = CONFIG.wall.siegePathCost;
       }
       return c;
     };

@@ -27,9 +27,10 @@ export class Tooltip {
     if (b.stale) s += `<br><span class="muted">Hors de vue : garnison et PV inconnus${b.garrison >= 0 ? ` (garnison vue : ${b.garrison})` : ''}</span>`;
     else {
       s += `<br>PV ${b.hp} / ${b.maxHp}`;
-      if (['castle', 'village', 'camp', 'hamlet', 'mine', 'city'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
+      if (['castle', 'village', 'camp', 'site'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
     }
     s += this.defenseLine(b);
+    if (b.pasture) s += `<br><span class="ok">🐑 Pâturage : +${b.pasture} % de production de soldats</span>`;
     if (broke && b.owner === me && (b.kind === 'castle' || b.kind === 'village')) s += '<br><span class="err">Caisse vide : production de soldats arrêtée</span>';
     if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
     if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
@@ -37,10 +38,10 @@ export class Tooltip {
       const R = CONFIG.resources;
       if (b.resource === 'gold') s += `<br><b>Filon d’or</b> : +${R.gold.yield} or/s de minerai`;
       else if (b.resource === 'fish') s += `<br><b>Pêcherie</b> : +${R.fish.income} or/s en continu, ne brûle pas`;
-      else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : production de la garnison la plus proche +${Math.round(R.pasture.production * 100)} %`;
+      else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche`;
       else if (b.fertility !== undefined) s += `<br>Fertilité du sol ×${b.fertility}`;
       if (b.income) s += ` · +${b.income} or/s de grain`;
-      if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') s += `<br>Grain stocké : ${b.grain} or <span class="muted">(une charrette part à ${CONFIG.carts.capacity * (b.resource === 'gold' ? R.gold.cartLoad : 1)})</span>`;
+      if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') s += `<br>Grain stocké : ${b.grain} or <span class="muted">(un convoi part à ${CONFIG.carts.capacity * (b.resource === 'gold' ? R.gold.cartLoad : 1)})</span>`;
       if (b.supplied === false) s += '<br><span class="err">Hors de votre zone : ne produit plus</span>';
     }
     if (b.kind === 'tower') {
@@ -48,7 +49,6 @@ export class Tooltip {
       s += `<br>Vision ${CONFIG.buildings.tower.vision} · alerte quand une troupe ennemie passe<br>Tir : ${tw.damage} soldat toutes les ${tw.shotEvery} s, portée ${tw.range}, ignore les groupes de moins de ${tw.minTarget}`;
     }
     if (b.kind === 'market') s += '<br><span class="muted">Sélectionnez-le pour tracer une route commerciale</span>';
-    if (b.kind === 'wall' && b.gate) s += '<br>Porte';
     return s;
   }
 
@@ -56,7 +56,7 @@ export class Tooltip {
   private defenseLine(b: BuildingView): string {
     const D = CONFIG.defense, N = CONFIG.neutrals;
     let base = 0;
-    if (b.owner === NEUTRAL && ['camp', 'hamlet', 'mine', 'city'].includes(b.kind)) base = b.kind === 'camp' ? N.defense : N[b.kind as 'hamlet' | 'mine' | 'city'].defense;
+    if (b.owner === NEUTRAL && ['camp', 'site'].includes(b.kind)) base = N.defense;
     else if (b.kind === 'castle') base = CONFIG.castle.defense[b.level];
     else if (b.kind === 'village') base = CONFIG.village.defense;
     if (!base) return '';
@@ -83,15 +83,15 @@ export class Tooltip {
   fireRisk(group: number, immune: boolean): string {
     if (immune) return '<br><span class="muted">Risque d’incendie : nul</span>';
     const word = group <= 1 ? '<span class="ok">faible</span>' : group <= 3 ? '<span class="warn">moyen</span>' : '<span class="err">élevé</span>';
-    return `<br>Risque d’incendie : ${word}${group > 1 ? ` — un feu gagnerait ${group} champs voisins en quelques secondes` : ' (champ isolé)'}`;
+    return `<br>Risque d’incendie : ${word}${group > 1 ? ` — un champ pillé prend feu et le feu gagnerait ${group} champs voisins en quelques secondes` : ' (champ isolé)'}`;
   }
 
   resource(kind: ResourceKind): string {
     const R = CONFIG.resources;
     const txt = {
-      gold: `<b>Filon d’or</b> : posez un champ dessus (dans votre zone) : +${R.gold.yield} or/s, grosses charrettes à protéger`,
-      fish: `<b>Pêcherie</b> : posez un champ dessus (dans votre zone) : +${R.fish.income} or/s en continu, sans charrette, ne brûle pas`,
-      pasture: `<b>Pâturage</b> : posez un champ dessus (dans votre zone) : la garnison la plus proche lève ${Math.round(R.pasture.production * 100)} % de soldats en plus`,
+      gold: `<b>Filon d’or</b> : posez un champ dessus (dans votre zone) : +${R.gold.yield} or/s, gros convois à protéger`,
+      fish: `<b>Pêcherie</b> : posez un champ dessus (dans votre zone) : +${R.fish.income} or/s en continu, sans convoi, ne brûle pas`,
+      pasture: `<b>Pâturage</b> : posez un champ dessus (dans votre zone) : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche`,
     };
     return txt[kind] + '<br><span class="muted">Ressource unique, disputée</span>';
   }

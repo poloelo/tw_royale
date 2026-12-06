@@ -189,13 +189,10 @@ while (w.tick < maxTicks) {
     } else if (e.e === 'rebellion') cur.rebellions++;
     else if (e.e === 'eliminated') cur.eliminations++;
     else if (e.e === 'fealty') diplo.fealties++;
-    else if (e.e === 'dominant') { if (e.on) { diplo.dominants++; diplo.dominantMin.push(Math.round(playMin() * 10) / 10); } }
     else if (e.e === 'pactBroken') diplo.pactsBroken++;
     else if (e.e === 'route') { if (e.road) diplo.roads++; else diplo.routes++; }
-    else if (e.e === 'cartLooted') { diplo.cartsLooted++; diplo.cartLootGold += e.gold; }
+    else if (e.e === 'convoyLooted') { diplo.cartsLooted++; diplo.cartLootGold += e.gold; }
     else if (e.e === 'routeOffer') diplo.routeOffers++;
-    else if (e.e === 'routeCut') { if (e.cut) diplo.routeCuts++; }
-    else if (e.e === 'caravanLooted') { diplo.caravansLooted++; diplo.lootGold += e.gold; }
     else if (e.e === 'towerAlert') diplo.towerAlerts++;
     else if (e.e === 'pact') diplo.pacts++;
     else if (e.e === 'pactOffer') diplo.pactOffers++;

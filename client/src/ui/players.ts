@@ -46,9 +46,9 @@ export class PlayersPanel {
     const now = performance.now();
     const me = view.players.find((p) => p.id === view.me.id);
     const free = !!me?.alive && !me.overlord && view.phase === 'play';
-    const leader = view.dominant.lord;
+    const leader: string | null = null; // plus de royaume dominant (la couronne revient avec la puissance unique, lot B)
     const myK = me ? (me.overlord ?? me.id) : null;
-    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.arsonist}${p.traitor}${p.allies.length}`).join() + `|${free}|${me?.fealtyTo}|${me?.pactTo}|${leader}`;
+    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.traitor}${p.allies.length}`).join() + `|${free}|${me?.fealtyTo}|${me?.pactTo}|${leader}`;
     if (key === this.key && now - this.last < 1000) return;
     this.key = key;
     this.last = now;
@@ -56,7 +56,7 @@ export class PlayersPanel {
     const max = Math.max(1, ranking[0]?.power ?? 1);
     const myLord = me ? (me.overlord ?? me.id) : null;
     const myIdx = ranking.findIndex((r) => r.lord.id === myLord);
-    const tags = (p: PlayerView) => `${p.traitor ? ' <span class="traitor">Traître</span>' : ''}${p.arsonist ? ' <span class="arson">🔥</span>' : ''}`;
+    const tags = (p: PlayerView) => `${p.traitor ? ' <span class="traitor">Traître</span>' : ''}`;
     const row = (r: KingdomRow, i: number) => {
       const mine = i === myIdx;
       const l = r.lord;

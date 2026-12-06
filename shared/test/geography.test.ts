@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
+  igniteAt, CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
@@ -133,14 +133,11 @@ describe('ressources spéciales et feu', () => {
     expect(cartLoad(gold)).toBe(CONFIG.carts.capacity * CONFIG.resources.gold.cartLoad);
   });
 
-  it('le feu passe vite d’un champ à ses voisins, quel que soit le vent', () => {
+  it('le feu passe vite d’un champ à ses voisins', () => {
     const m = playingMatch();
     const fs = [[800, 750], [880, 750], [960, 750]].map(([x, y]) => createBuilding(m.world, 'p0', 'field', x, y));
     expect(fieldGroup(fs, 800, 750).length).toBe(3);
-    const a = spawnArmy(m.world, 'p0', 3, 800, 750);
-    m.queueCommand('p0', { t: 'ignite', army: a.id });
-    m.step();
-    m.world.armies.delete(a.id); // elle ne reste pas éteindre le feu
+    igniteAt(m.world, 'p1', 800, 750);
     run(m, 5);
     const burning = fs.filter((f) => m.world.fire.burning[Math.floor(f.y / CONFIG.fire.cell) * m.world.fire.n + Math.floor(f.x / CONFIG.fire.cell)] >= 0 || !m.world.buildings.has(f.id));
     expect(burning.length).toBe(3);

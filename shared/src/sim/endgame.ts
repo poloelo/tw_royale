@@ -1,8 +1,7 @@
-// Mécaniques qui garantissent une fin de partie : engins de siège, hausse de production en fin de partie,
-// victoire au score.
+// Mécaniques qui garantissent une fin de partie : engins de siège, victoire au score.
 import { CONFIG } from '../config';
 import type { VictoryKind } from '../messages';
-import type { PlayerId } from '../types';
+import { NEUTRAL, type PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
 import { defenseMult } from './combat';
 import { kingdomOf, type Army, type Building, type World } from './state';
@@ -10,11 +9,14 @@ import { kingdomOf, type Army, type Building, type World } from './state';
 /** Secondes de jeu depuis la fin du placement. */
 export const playSeconds = (world: World) => Math.max(0, (world.tick - world.placementEnds) / CONFIG.tickRate);
 
-/** Pression de fin de partie, de 0 (avant `from`) à 1 (à partir de `full`). */
-export function endgameK(world: World): number {
-  const e = CONFIG.endgame, m = playSeconds(world) / 60;
-  return Math.min(1, Math.max(0, (m - e.from) / (e.full - e.from)));
+/** Secondes de trêve restantes (châteaux des joueurs inattaquables), 0 une fois finie. */
+export function truceLeft(world: World): number {
+  if (world.phase === 'over') return 0;
+  return Math.max(0, Math.ceil((world.truceEnds - Math.max(world.tick, world.placementEnds)) / CONFIG.tickRate));
 }
+
+/** Ce bâtiment est-il protégé par la trêve ? */
+export const truceProtects = (world: World, b: Building) => b.kind === 'castle' && b.owner !== NEUTRAL && truceLeft(world) > 0;
 
 /** Effet des engins de siège d'une armée, de 0 à 1 selon la durée du siège. */
 export function assaultK(world: World, a: Army): number {
@@ -33,9 +35,6 @@ export function garrisonMult(world: World, b: Building, attacker?: Army): number
 export function siegeDamageMult(world: World, a: Army): number {
   return 1 + CONFIG.siege.assaultHpBonus * assaultK(world, a);
 }
-
-/** Multiplicateur de production de soldats. */
-export const productionMult = (world: World) => 1 + CONFIG.endgame.productionBoost * endgameK(world);
 
 // ---------------------------------------------------------------- score
 
@@ -58,7 +57,7 @@ export function kingdomScores(world: World): Map<PlayerId, number> {
     if (b.kind === 'castle') v += s.castleByLevel[b.level];
     else if (b.kind === 'village') v += s.village;
     else if (b.kind === 'field') v += s.field;
-    else if (b.kind === 'hamlet' || b.kind === 'mine' || b.kind === 'city') v += s.holding;
+    else if (b.kind === 'site') v += s.holding * (b.level > 0 ? 3 : 1);
     add(b.owner, v);
   }
   for (const a of world.armies.values()) if (!a.dead) add(a.owner, a.count * s.soldier);

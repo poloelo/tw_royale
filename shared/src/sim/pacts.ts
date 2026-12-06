@@ -1,10 +1,8 @@
 // Pactes entre seigneurs (alliances de 3 au plus : pas d'attaque entre alliés, portes ouvertes, vision partagée,
-// commerce sans accord préalable) et royaume dominant (au-delà d'une part de la puissance totale, plus personne
-// ne peut lui prêter allégeance). Rompre un pacte vaut l'étiquette « Traître » pendant quelques minutes.
+// commerce sans accord préalable). Rompre un pacte vaut l'étiquette « Traître » pendant quelques minutes.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { powers } from './economy';
-import { playSeconds } from './endgame';
 import { kingdomOf, type World } from './state';
 
 /** Puissance de chaque royaume (somme de ses membres), et puissance totale. */
@@ -18,32 +16,6 @@ export function kingdomPowers(world: World): { by: Map<PlayerId, number>; total:
     total += v;
   }
   return { by, total };
-}
-
-function setDominant(world: World, lord: PlayerId | null) {
-  const cur = world.dominant.lord;
-  if (cur === lord) return;
-  if (cur !== null) world.events.push({ e: 'dominant', lord: cur, on: false });
-  world.dominant = { lord, since: world.tick };
-  if (lord !== null) world.events.push({ e: 'dominant', lord, on: true });
-}
-
-/** Royaume dominant : statut vérifié toutes les quelques secondes, avec hystérésis. */
-export function stepDominant(world: World) {
-  const D = CONFIG.dominant;
-  if (world.phase !== 'play' || world.tick % Math.round(D.checkSeconds * CONFIG.tickRate) !== 0) return;
-  const cur = world.dominant.lord;
-  if (cur !== null && (!world.players.get(cur)?.alive || world.players.get(cur)?.overlord !== null)) setDominant(world, null);
-  if (playSeconds(world) < D.fromMinute * 60) return;
-  const { by, total } = kingdomPowers(world);
-  if (total <= 0) return;
-  const lord = world.dominant.lord;
-  if (lord !== null) {
-    if ((by.get(lord) ?? 0) / total >= D.endShare) return;
-    setDominant(world, null);
-  }
-  const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (top && top[1] / total >= D.share) setDominant(world, top[0]);
 }
 
 /** Part de la puissance totale tenue par un royaume (0..1). */

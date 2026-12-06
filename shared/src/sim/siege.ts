@@ -8,7 +8,7 @@ import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
 import { alertVassalAttacked } from './diplomacy';
 import { leavePacts } from './pacts';
-import { siegeDamageMult } from './endgame';
+import { siegeDamageMult, truceProtects } from './endgame';
 import { eliminate, respawnVassal } from './lifecycle';
 import { SpatialHash } from './spatial';
 import { allied, kingdomOf, type Army, type Building, type World } from './state';
@@ -22,6 +22,7 @@ export function stepSieges(world: World, dt: number) {
       a.sieging = null; // mur tombé ou bâtiment passé dans notre camp : l'armée reprend sa route
       continue;
     }
+    if (truceProtects(world, b)) continue; // trêve du début : l'armée attend devant le château
     if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
     if (a.battle !== null) continue; // engagée : pas de dégâts aux murs avant la fin de la bataille
     if (hasGarrison(b.kind) && b.garrison >= 1) {
@@ -46,7 +47,7 @@ function buildingFalls(world: World, b: Building, a: Army) {
     a.sieging = null;
     return;
   }
-  if (b.kind === 'village' || b.kind === 'hamlet' || b.kind === 'mine' || b.kind === 'city') return capture(world, b, a);
+  if (b.kind === 'village' || b.kind === 'site') return capture(world, b, a);
   removeBuilding(world, b, a.owner);
   if (a.target?.t === 'building' && a.target.id === b.id) holdArmy(a);
   a.sieging = null;
@@ -130,9 +131,7 @@ export function capture(world: World, v: Building, a: Army) {
   v.prodAcc = 0;
   a.dead = true;
   if (from === NEUTRAL) {
-    const reward = v.kind === 'hamlet' ? CONFIG.neutrals.hamlet.reward : CONFIG.neutrals[v.kind as 'mine' | 'city'].reward ?? 0;
-    if (reward > 0) addGold(world, a.owner, reward);
-    world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: reward });
+    world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: 0 });
     return;
   }
   world.events.push({ e: 'captured', x: v.x, y: v.y, id: v.id, from, by: a.owner });

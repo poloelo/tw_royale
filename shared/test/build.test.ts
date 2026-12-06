@@ -43,13 +43,9 @@ describe('construction et collisions', () => {
     expect(a.x).toBeLessThan(800);
   });
 
-  it('une porte laisse passer le propriétaire', () => {
+  it('un mur laisse passer son propriétaire, arrête l’ennemi', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'build', kind: 'wall', x: 900, y: 350, x2: 900, y2: 650 });
-    m.step();
-    const wall = [...m.world.buildings.values()].find((b) => b.kind === 'wall')!;
-    expect(blockingWall(m.world, 'p0', 900, 500, 15)).not.toBeNull();
-    m.queueCommand('p0', { t: 'gate', id: wall.id });
     m.step();
     expect(blockingWall(m.world, 'p0', 900, 500, 15)).toBeNull();
     expect(blockingWall(m.world, 'p1', 900, 500, 15)).not.toBeNull();

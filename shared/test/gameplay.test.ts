@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match, stepDominant, offerPact, acceptPact, breakPact, colorDistance, towerCost, routeCost, routeGold } from '../src';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, fieldCost, garrisonMult, incomeOf, kingdomScores, cellOf, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeCost, routeGold } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -61,7 +61,7 @@ describe('économie', () => {
     expect(c.garrison).toBe(g);
   });
 
-  it('une armée ennemie pille un champ : il est détruit et son grain est volé', () => {
+  it('une armée ennemie pille un champ : son grain et une part du trésor sont volés, il prend feu', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p1', 'field', 2700, 3000);
     f.grain = 30;
@@ -69,8 +69,8 @@ describe('économie', () => {
     const a = spawnArmy(m.world, 'p0', 5, 2600, 3000);
     m.queueCommand('p0', { t: 'move', army: a.id, x: f.x, y: f.y, target: { t: 'building', id: f.id } });
     run(m, 4);
-    expect(m.world.buildings.has(f.id)).toBe(false);
-    expect(p0.gold).toBeCloseTo(10000 + 30 + CONFIG.economy.raidMinGold, -1);
+    expect(m.world.fire.burning[cellOf(m.world, f.x, f.y)]).toBeGreaterThanOrEqual(0);
+    expect(p0.gold).toBeCloseTo(10000 + 30 + CONFIG.economy.raidMaxGold, -1);
     expect(p1.gold).toBeLessThan(10000);
   });
 });
@@ -209,15 +209,15 @@ describe('armées et sites neutres', () => {
     expect(march.count).toBe(200);
     // puissance : exacte pour soi, arrondie pour les autres
     const p1 = v2.players.find((p) => p.id === 'p1')!;
-    expect(p1.power % 10).toBe(0);
+    expect(p1.power < 100 || p1.power % 10 === 0).toBe(true);
     expect(v2.me.soldiers).toBe(v2.me.garrisoned + v2.me.inArmies);
   });
 
-  it('prendre un camp de bandits rapporte de l’or ; un hameau rapporte un revenu', () => {
+  it('prendre un camp de bandits rapporte de l’or ; un site rapporte un revenu', () => {
     const m = playingMatch();
     const camp = createBuilding(m.world, NEUTRAL, 'camp', 1200, 600);
     camp.garrison = 10;
-    const hamlet = createBuilding(m.world, NEUTRAL, 'hamlet', 600, 1200);
+    const hamlet = createBuilding(m.world, NEUTRAL, 'site', 600, 1200);
     hamlet.garrison = 8;
     const p0 = m.world.players.get('p0')!;
     const g0 = p0.gold;
@@ -228,17 +228,18 @@ describe('armées et sites neutres', () => {
     run(m, 30);
     expect(m.world.buildings.has(camp.id)).toBe(false);
     expect(hamlet.owner).toBe('p0');
-    expect(p0.gold).toBeGreaterThan(g0 + CONFIG.neutrals.camp.reward + CONFIG.neutrals.hamlet.reward - 1);
-    expect(incomeOf(m.world, 'p0').holdings).toBeCloseTo(CONFIG.neutrals.hamlet.income, 5);
+    expect(p0.gold).toBeGreaterThan(g0 + CONFIG.neutrals.camp.reward - 1);
+    expect(incomeOf(m.world, 'p0').holdings).toBeCloseTo(CONFIG.neutrals.site.income, 5);
   });
 
   it('la partie génère des sites neutres, dont la mine et la ville au centre', () => {
     const m = new (playingMatch().constructor as typeof Match)(11, [{ id: 'a', name: 'A', isBot: true }]);
     const kinds = [...m.world.buildings.values()].map((b) => b.kind);
-    expect(kinds).toContain('mine');
-    expect(kinds).toContain('city');
+    const rich = [...m.world.buildings.values()].filter((b) => b.kind === 'site' && b.level > 0);
+    expect(rich.length).toBe(CONFIG.neutrals.richSites);
+    expect(new Set(kinds.filter((k) => k !== 'wall'))).toEqual(new Set(['camp', 'site']));
     expect(kinds.filter((k) => k === 'camp').length).toBeGreaterThan(CONFIG.neutrals.camps / 2);
-    for (const b of m.world.buildings.values()) if (b.kind === 'mine' || b.kind === 'city') {
+    for (const b of rich) {
       expect(Math.hypot(b.x - 2400, b.y - 2400)).toBeLessThan(CONFIG.neutrals.centerSpread * 1.6);
     }
   });
@@ -276,31 +277,39 @@ describe('fin de partie garantie', () => {
     }
   });
 
-  it('fin de partie : seule la production augmente, les défenses ne bougent pas', () => {
+  it('caisse vide : les soldats impayés désertent, le plus gros groupe d’abord', () => {
     const m = playingMatch();
-    const c = castleOf(m, 'p1');
-    c.level = 2;
-    at(m, CONFIG.endgame.from - 1);
-    expect(endgameK(m.world)).toBe(0);
-    const base = garrisonMult(m.world, c);
-    at(m, CONFIG.endgame.full);
-    expect(endgameK(m.world)).toBe(1);
-    expect(garrisonMult(m.world, c)).toBeCloseTo(base, 5);
-    expect(productionMult(m.world)).toBeCloseTo(1 + CONFIG.endgame.productionBoost, 5);
+    const p = m.world.players.get('p0')!;
+    const big = spawnArmy(m.world, 'p0', 3000, 900, 900);
+    p.gold = 0;
+    run(m, 10);
+    expect(big.count).toBeLessThan(3000);
+    expect(m.world.stats.deserted).toBeGreaterThan(0);
+    expect(m.viewFor('p0').me.deserting).toBe(true);
   });
 
-  it('tours : le prix augmente avec chaque tour possédée, et elles signalent les troupes ennemies en vue', () => {
+  it('trêve du début : les châteaux des joueurs sont inattaquables, les camps neutres non', () => {
+    const m = playingMatch();
+    m.world.truceEnds = m.world.tick + 60 * CONFIG.tickRate;
+    const a = spawnArmy(m.world, 'p0', 200, 2900, 2900);
+    const enemy = castleOf(m, 'p1');
+    expect(orderArmy(m.world, a, enemy.x, enemy.y, { t: 'building', id: enemy.id })).toMatch(/Trêve/);
+    a.x = enemy.x + enemy.r + a.r; a.y = enemy.y; // collée au château : pas de siège pendant la trêve
+    run(m, 5);
+    expect(castleOf(m, 'p1').owner).toBe('p1');
+    expect(m.viewFor('p0').truce).toBeGreaterThan(0);
+  });
+
+  it('tours : prix fixe, et elles signalent les troupes ennemies en vue', () => {
     const m = playingMatch();
     const p = m.world.players.get('p0')!;
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
     m.step();
-    expect(10000 - p.gold).toBeCloseTo(towerCost(0), 0);
-    expect(m.viewFor('p0').me.towerCost).toBe(towerCost(1));
-    expect(towerCost(1)).toBeGreaterThan(towerCost(0));
+    expect(10000 - p.gold).toBeCloseTo(CONFIG.buildings.tower.cost, 0);
     const before = p.gold;
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 600, y: 850 });
     m.step();
-    expect(before - p.gold).toBeCloseTo(towerCost(1), 0);
+    expect(before - p.gold).toBeCloseTo(CONFIG.buildings.tower.cost, 0);
     // une troupe ennemie passe en vue (hors de portée de tir) : alerte au propriétaire, pas à l'ennemi
     spawnArmy(m.world, 'p1', 40, 800 + CONFIG.buildings.tower.vision - 60, 600);
     m.step();
@@ -346,36 +355,15 @@ describe('couleurs', () => {
   });
 });
 
-describe('royaume dominant et pactes', () => {
+describe('allégeance et pactes', () => {
   const six: [number, number][] = [[600, 600], [1800, 600], [3000, 600], [4200, 600], [600, 3000], [3000, 3600]];
-  const atCheck = (m: Match, minutes: number) => {
-    const every = CONFIG.dominant.checkSeconds * CONFIG.tickRate;
-    m.world.tick = Math.ceil((m.world.placementEnds + minutes * 60 * CONFIG.tickRate) / every) * every;
-  };
-  const big = () => {
+  it('un royaume très puissant peut toujours recevoir une allégeance', () => {
     const m = playingMatch(flatTerrain(), six);
-    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = 'p0'; // 3 joueurs sur 6 : pas de domination
+    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = 'p0';
     castleOf(m, 'p0').garrison = 300;
-    return m;
-  };
-
-  it('au-delà de la part de puissance, le royaume devient dominant (annoncé) et ne reçoit plus d’allégeance', () => {
-    const m = big();
-    atCheck(m, CONFIG.dominant.fromMinute + 1);
-    stepDominant(m.world);
-    expect(m.world.dominant.lord).toBe('p0');
-    expect(m.world.events).toContainEqual({ e: 'dominant', lord: 'p0', on: true });
-    expect(m.viewFor('p4').dominant.lord).toBe('p0');
     m.queueCommand('p4', { t: 'fealty', to: 'p0' });
     m.step();
-    expect(m.world.players.get('p4')!.fealtyTo).toBeNull();
-    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p4')).toBe(true);
-    // il s'affaiblit : il redevient un royaume ordinaire
-    for (const b of m.world.buildings.values()) if (b.owner === 'p0') b.garrison = 0;
-    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = null;
-    atCheck(m, CONFIG.dominant.fromMinute + 2);
-    stepDominant(m.world);
-    expect(m.world.dominant.lord).toBeNull();
+    expect(m.world.players.get('p4')!.fealtyTo).toBe('p0');
   });
 
   it('pacte : pas d’attaque entre alliés, portes et vision partagées, 3 seigneurs au plus, rupture = Traître', () => {
@@ -409,7 +397,7 @@ describe('commerce', () => {
     return { m, a1: mk('p0', 750, 600), a2: mk('p0', 600, 800), b: mk('p1', 2250, 600), c: mk('p2', 600, 2450) };
   };
 
-  it('route entre ses marchés : prix selon la longueur, caravanes qui rapportent, armées plus rapides dessus', () => {
+  it('route entre ses marchés : prix selon la longueur, convois qui rapportent, armées plus rapides dessus', () => {
     const { m, a1, a2 } = setup();
     const p = m.world.players.get('p0')!;
     const g0 = p.gold;
@@ -423,7 +411,7 @@ describe('commerce', () => {
     expect(m.viewFor('p1').caravans.length).toBeGreaterThan(0);
     expect(armySpeed(m.world, r.path[1].x, r.path[1].y, 30)).toBeGreaterThan(armySpeed(m.world, 1500, 1500, 30));
     const g1 = p.gold;
-    run(m, r.length / CONFIG.trade.caravanSpeed + 2);
+    run(m, r.length / CONFIG.carts.roadSpeed + 2);
     expect(p.gold - g1).toBeGreaterThanOrEqual(r.gold);
   });
 
@@ -442,11 +430,11 @@ describe('commerce', () => {
     expect(r).toBeTruthy();
     expect(g0 - m.world.players.get('p0')!.gold).toBeCloseTo(routeCost(r.length), 0); // le proposant paie
     // une arrivée paie les deux bouts
-    run(m, r.length / CONFIG.trade.caravanSpeed + 1);
+    run(m, r.length / CONFIG.carts.roadSpeed + 1);
     expect(m.world.players.get('p1')!.gold - g1).toBeGreaterThanOrEqual(r.gold);
   });
 
-  it('une armée ennemie pille les caravanes, et coupe la route si elle s’y arrête', () => {
+  it('convois de marchandises : mêmes règles que le grain (pillés au contact, sauf escorte)', () => {
     const { m, a1, a2 } = setup();
     m.queueCommand('p0', { t: 'route', from: a1.id, to: a2.id });
     m.step();
@@ -454,16 +442,14 @@ describe('commerce', () => {
     const mid = r.path[Math.floor(r.path.length / 2)];
     const thief = spawnArmy(m.world, 'p2', 20, mid.x, mid.y);
     const g2 = m.world.players.get('p2')!.gold;
-    run(m, r.length / CONFIG.trade.caravanSpeed + 2);
+    run(m, r.length / CONFIG.carts.roadSpeed + 2);
     expect(m.world.players.get('p2')!.gold - g2).toBeGreaterThanOrEqual(r.gold);
-    expect(r.cut).toBe(true);
-    expect(m.viewFor('p0').routes[0].cut).toBe(true);
-    const n = m.world.caravans.size;
-    run(m, CONFIG.trade.caravanEvery * 2);
-    expect(m.world.caravans.size).toBeLessThanOrEqual(n); // plus de départ
-    thief.dead = true;
-    run(m, 2);
-    expect(r.cut).toBe(false);
+    // escorte plus nombreuse que le pillard : les convois passent
+    spawnArmy(m.world, 'p0', 40, mid.x + 60, mid.y);
+    const loot = m.world.players.get('p2')!.stats.lootGold;
+    run(m, CONFIG.trade.caravanEvery * 3);
+    expect(m.world.players.get('p2')!.stats.lootGold).toBe(loot);
+    expect(thief.dead).toBe(false);
   });
 
   it('un allié commerce sans accord ; la route disparaît avec un marché', () => {
@@ -587,66 +573,39 @@ describe('mercenaires', () => {
   });
 });
 
-describe('feu', () => {
-  /** Terrain : forêt partout, sauf une rivière verticale en x ∈ [2400, 2440[. */
-  const forestTerrain = () => flatTerrain((i) => (i * 20 >= 2400 && i * 20 < 2440 ? T.river : T.forest));
+describe('pillage et feu', () => {
+  const burning = (m: ReturnType<typeof playingMatch>, b: { x: number; y: number }) => m.world.fire.burning[cellOf(m.world, b.x, b.y)] >= 0;
 
-  it('se propage sous le vent seulement, s’arrête à la rivière, marque l’incendiaire', () => {
-    const m = playingMatch(forestTerrain(), [[600, 600], [4200, 4200]]);
-    m.world.wind.dir = 0; // vers l'est
-    m.world.wind.changeAt = Number.MAX_SAFE_INTEGER;
-    const a = spawnArmy(m.world, 'p0', 10, 2000, 2000);
-    m.queueCommand('p0', { t: 'ignite', army: a.id });
-    m.step();
-    expect(m.world.fire.active.size).toBe(1);
-    expect(m.viewFor('p1').players.find((p) => p.id === 'p0')!.arsonist).toBe(true);
-    a.x = 300; a.y = 4500; // l'armée s'éloigne (sinon elle éteint le feu)
-    run(m, 40);
-    const f = m.world.fire, cell = CONFIG.fire.cell;
-    const xs = [...f.active].map((k) => (k % f.n) * cell);
-    const burnt = [...f.bareUntil.keys()].filter((k) => f.bareUntil[k] > 0).map((k) => (k % f.n) * cell);
-    const all = [...xs, ...burnt];
-    expect(all.length).toBeGreaterThan(5);
-    expect(Math.min(...all)).toBeGreaterThanOrEqual(2000 - cell); // rien en amont du vent
-    expect(Math.max(...all)).toBeLessThan(2400); // la rivière arrête le feu
-  });
-
-  it('une armée au contact l’éteint ; le coupe-feu l’arrête ; les bâtiments brûlent', () => {
-    const m = playingMatch(forestTerrain(), [[600, 600], [4200, 4200]]);
-    m.world.wind.dir = 0;
-    m.world.wind.changeAt = Number.MAX_SAFE_INTEGER;
-    const tower = createBuilding(m.world, 'p1', 'tower', 2300, 2010); // hors de portée de l'armée
-    const a = spawnArmy(m.world, 'p0', 10, 2000, 2000);
-    m.queueCommand('p0', { t: 'ignite', army: a.id });
-    m.step();
-    run(m, CONFIG.fire.extinguishSeconds + 1);
-    expect(m.world.fire.active.size).toBe(0); // l'armée restée sur place l'a éteint
-    expect(m.world.stats.fireSoldiersKilled).toBeGreaterThan(0);
-    // nouveau feu, l'armée part : la tour sous le vent brûle
-    m.world.fire.bareUntil.fill(0);
-    const p0 = m.world.players.get('p0')!;
-    expect(p0.fireReady).toBeGreaterThan(m.world.tick); // délai de recharge
-    p0.fireReady = 0;
-    p0.gold = 1000;
-    m.queueCommand('p0', { t: 'ignite', army: a.id });
-    m.step();
-    a.x = 300; a.y = 4500;
-    const hp = tower.hp;
-    run(m, 45);
-    expect(tower.hp < hp || !m.world.buildings.has(tower.id)).toBe(true);
-    // coupe-feu : abattre la forêt devant le front
-    const b = spawnArmy(m.world, 'p1', 10, 1000, 1000);
-    m.queueCommand('p1', { t: 'firebreak', army: b.id });
-    m.step();
-    expect(m.world.fire.bareUntil[cellOf(m.world, 1000, 1000)]).toBeGreaterThan(m.world.tick);
-  });
-
-  it('le vent change à des moments annoncés', () => {
+  it('le pillard emporte une part du trésor, le champ prend feu et gagne ses voisins', () => {
     const m = playingMatch();
-    const v = m.viewFor('p0');
-    expect(v.wind.inSec).toBeGreaterThan(0);
-    const next = v.wind.next;
-    run(m, v.wind.inSec + 1);
-    expect(m.viewFor('p0').wind.dir).toBe(next);
+    const fs = [[800, 750], [880, 750], [960, 750]].map(([x, y]) => createBuilding(m.world, 'p0', 'field', x, y));
+    const p0 = m.world.players.get('p0')!, p1 = m.world.players.get('p1')!;
+    p0.gold = 1000; p1.gold = 0;
+    const a = spawnArmy(m.world, 'p1', 10, 800, 750);
+    m.step();
+    const e = CONFIG.economy, taken = Math.min(e.raidMaxGold, Math.max(e.raidMinGold, 1000 * e.raidGoldShare));
+    expect(p1.gold).toBeGreaterThanOrEqual(taken - 1);
+    expect(burning(m, fs[0])).toBe(true);
+    m.world.armies.delete(a.id);
+    run(m, 4);
+    expect(fs.every((f) => burning(m, f) || !m.world.buildings.has(f.id))).toBe(true);
+    run(m, 15);
+    expect(fs.some((f) => !m.world.buildings.has(f.id))).toBe(true); // les champs brûlent
+  });
+
+  it('le pillard ne souffre pas du feu ; une armée du propriétaire l’éteint en y laissant des soldats', () => {
+    const m = playingMatch();
+    const f = createBuilding(m.world, 'p0', 'field', 800, 750);
+    const a = spawnArmy(m.world, 'p1', 10, 800, 750);
+    m.step();
+    expect(burning(m, f)).toBe(true);
+    run(m, CONFIG.fire.extinguishSeconds + 1);
+    expect(a.count).toBe(10);
+    expect(burning(m, f)).toBe(true); // le pillard laisse brûler
+    m.world.armies.delete(a.id);
+    spawnArmy(m.world, 'p0', 10, 800, 750);
+    run(m, CONFIG.fire.extinguishSeconds + 1);
+    expect(burning(m, f)).toBe(false);
+    expect(m.world.stats.fireSoldiersKilled).toBeGreaterThan(0);
   });
 });
