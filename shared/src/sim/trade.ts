@@ -27,7 +27,13 @@ export function routeIncome(length: number): number {
   return routeGold(length) / CONFIG.trade.caravanEvery;
 }
 
-function pathOf(world: World, a: Vec, b: Vec): { path: Vec[]; cum: number[]; length: number } | null {
+/** Prix d'une route simple. */
+export function roadCost(length: number): number {
+  return Math.round(CONFIG.roads.base + CONFIG.roads.perUnit * length);
+}
+
+/** Trajet praticable de a à b, avec longueurs cumulées (routes, charrettes). */
+export function pathOf(world: World, a: Vec, b: Vec): { path: Vec[]; cum: number[]; length: number } | null {
   const raw = world.nav.findPath(a, b);
   if (!raw) return null;
   const path = [{ x: a.x, y: a.y }, ...raw.map((p) => ({ x: p.x, y: p.y }))];
@@ -38,7 +44,8 @@ function pathOf(world: World, a: Vec, b: Vec): { path: Vec[]; cum: number[]; len
   return { path, cum, length: cum[cum.length - 1] };
 }
 
-const routesOf = (world: World, market: EntityId) => [...world.routes.values()].filter((r) => r.a === market || r.b === market).length;
+const routesOf = (world: World, id: EntityId, kind: Route['kind']) => [...world.routes.values()].filter((r) => r.kind === kind && (r.a === id || r.b === id)).length;
+const linked = (world: World, a: EntityId, b: EntityId) => [...world.routes.values()].some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
 
 /** Vérifie une route entre deux marchés ; renvoie le trajet ou une erreur. */
 function checkRoute(world: World, pid: PlayerId, a: EntityId, b: EntityId): { err: string } | { path: Vec[]; cum: number[]; length: number; cost: number } {
@@ -46,8 +53,8 @@ function checkRoute(world: World, pid: PlayerId, a: EntityId, b: EntityId): { er
   const ma = world.buildings.get(a), mb = world.buildings.get(b);
   if (!ma || ma.kind !== 'market' || ma.owner !== pid) return { err: 'Choisissez d’abord un de vos marchés' };
   if (!mb || mb.kind !== 'market' || a === b) return { err: 'La route doit relier deux marchés' };
-  if ([...world.routes.values()].some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))) return { err: 'Ces deux marchés sont déjà reliés' };
-  if (routesOf(world, a) >= T.maxPerMarket || routesOf(world, b) >= T.maxPerMarket) return { err: `Un marché accueille ${T.maxPerMarket} routes au plus` };
+  if (linked(world, a, b)) return { err: 'Ces deux marchés sont déjà reliés' };
+  if (routesOf(world, a, 'trade') >= T.maxPerMarket || routesOf(world, b, 'trade') >= T.maxPerMarket) return { err: `Un marché accueille ${T.maxPerMarket} routes au plus` };
   const p = pathOf(world, ma, mb);
   if (!p) return { err: 'Aucun chemin praticable entre ces marchés' };
   if (p.length > T.maxLength) return { err: `Route trop longue (${Math.round(p.length)} / ${T.maxLength})` };
@@ -61,20 +68,35 @@ function setRoad(world: World, cells: number[], add: boolean) {
   }
 }
 
-function createRoute(world: World, by: PlayerId, a: EntityId, b: EntityId, p: { path: Vec[]; cum: number[]; length: number }): Route {
+/** Vérifie une route simple entre deux bâtiments (le premier à soi, le second à soi ou à un allié). */
+function checkRoad(world: World, pid: PlayerId, a: EntityId, b: EntityId): { err: string } | { path: Vec[]; cum: number[]; length: number; cost: number } {
+  const R = CONFIG.roads;
+  const ba = world.buildings.get(a), bb = world.buildings.get(b);
+  if (!ba || ba.kind === 'wall' || ba.owner !== pid) return { err: 'Choisissez d’abord un de vos bâtiments' };
+  if (!bb || bb.kind === 'wall' || a === b) return { err: 'La route doit relier deux bâtiments' };
+  if (!allied(world, bb.owner, pid)) return { err: 'Une route relie vos bâtiments ou ceux d’un allié' };
+  if (linked(world, a, b)) return { err: 'Ces deux bâtiments sont déjà reliés' };
+  if (routesOf(world, a, 'road') >= R.maxPerBuilding || routesOf(world, b, 'road') >= R.maxPerBuilding) return { err: `${R.maxPerBuilding} routes au plus par bâtiment` };
+  const p = pathOf(world, ba, bb);
+  if (!p) return { err: 'Aucun chemin praticable' };
+  if (p.length > R.maxLength) return { err: `Route trop longue (${Math.round(p.length)} / ${R.maxLength})` };
+  return { ...p, cost: roadCost(p.length) };
+}
+
+function createRoute(world: World, by: PlayerId, a: EntityId, b: EntityId, p: { path: Vec[]; cum: number[]; length: number }, kind: Route['kind'] = 'trade'): Route {
   const cellSet = new Set<number>();
   for (let i = 1; i < p.path.length; i++) {
     const u = p.path[i - 1], v = p.path[i];
     forCellsNearSegment(world.terrain, u.x, u.y, v.x, v.y, CONFIG.trade.roadWidth / 2, (idx) => cellSet.add(idx));
   }
   const r: Route = {
-    id: world.nextId++, a, b, path: p.path, cum: p.cum, length: p.length, cut: false,
-    nextDeparture: world.tick, side: 0, cells: [...cellSet], gold: routeGold(p.length), by,
+    id: world.nextId++, kind, a, b, path: p.path, cum: p.cum, length: p.length, cut: false,
+    nextDeparture: world.tick, side: 0, cells: [...cellSet], gold: kind === 'trade' ? routeGold(p.length) : 0, by,
   };
   setRoad(world, r.cells, true);
   world.routes.set(r.id, r);
   const ma = world.buildings.get(a)!, mb = world.buildings.get(b)!;
-  world.events.push({ e: 'route', id: r.id, a: ma.owner, b: mb.owner, length: Math.round(p.length) });
+  world.events.push({ e: 'route', id: r.id, a: ma.owner, b: mb.owner, length: Math.round(p.length), road: kind === 'road' });
   return r;
 }
 
@@ -84,10 +106,19 @@ export function removeRoute(world: World, r: Route) {
   for (const c of [...world.caravans.values()]) if (c.route === r.id) world.caravans.delete(c.id);
 }
 
-/** Trace une route depuis l'un de ses marchés. Vers un joueur non allié, c'est une proposition à accepter. */
+/** Trace une route depuis l'un de ses bâtiments : de marché à marché, une route commerciale (vers un joueur non allié,
+ *  c'est une proposition à accepter) ; sinon une route simple entre ses bâtiments (ou vers un allié). */
 export function drawRoute(world: World, pid: PlayerId, a: EntityId, b: EntityId): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Joueur inconnu';
+  if (world.buildings.get(a)?.kind !== 'market' || world.buildings.get(b)?.kind !== 'market') {
+    const r = checkRoad(world, pid, a, b);
+    if ('err' in r) return r.err;
+    if (p.gold < r.cost) return `Pas assez d’or (${r.cost})`;
+    p.gold -= r.cost;
+    createRoute(world, pid, a, b, r, 'road');
+    return null;
+  }
   const c = checkRoute(world, pid, a, b);
   if ('err' in c) return c.err;
   const other = world.buildings.get(b)!.owner;
@@ -127,7 +158,7 @@ export function deleteRoute(world: World, pid: PlayerId, id: EntityId): string |
 }
 
 /** Position à la distance `d` le long du trajet (depuis a). */
-export function pointAt(r: Route, d: number): Vec {
+export function pointAt(r: Pick<Route, 'path' | 'cum' | 'length'>, d: number): Vec {
   const k = Math.max(0, Math.min(r.length, d));
   let i = 1;
   while (i < r.cum.length - 1 && r.cum[i] < k) i++;
@@ -138,6 +169,27 @@ export function pointAt(r: Route, d: number): Vec {
 
 /** Une armée est-elle hostile aux deux bouts d'une route ? */
 const hostile = (world: World, a: Army, ownerA: PlayerId, ownerB: PlayerId) => !allied(world, a.owner, ownerA) && !allied(world, a.owner, ownerB);
+
+/** Escorte : une armée alliée au moins aussi nombreuse que le pillard, à portée d'escorte, protège le convoi. */
+export function escorted(world: World, hash: SpatialHash<Army>, x: number, y: number, owner: PlayerId, thief: Army): boolean {
+  const R = CONFIG.escort.radius;
+  for (const a of hash.query(x, y, R)) {
+    if (a.dead || a === thief || a.count < thief.count || !allied(world, a.owner, owner)) continue;
+    if (Math.hypot(a.x - x, a.y - y) <= R + a.r) return true;
+  }
+  return false;
+}
+
+/** Pillard au contact d'un convoi (hostile à tous les `owners`, assez nombreux, pas repoussé par une escorte). */
+export function findThief(world: World, hash: SpatialHash<Army>, x: number, y: number, radius: number, min: number, owners: PlayerId[]): Army | null {
+  for (const a of hash.query(x, y, radius + 40)) {
+    if (a.dead || a.count < min || owners.some((o) => allied(world, a.owner, o))) continue;
+    if (Math.hypot(a.x - x, a.y - y) > radius + a.r) continue;
+    if (owners.some((o) => escorted(world, hash, x, y, o, a))) continue;
+    return a;
+  }
+  return null;
+}
 
 export function stepTrade(world: World, dt: number) {
   if (world.routes.size === 0 && world.caravans.size === 0) return;
@@ -161,13 +213,13 @@ export function stepTrade(world: World, dt: number) {
       }
       if (cut !== r.cut) {
         r.cut = cut;
-        world.events.push({ e: 'routeCut', id: r.id, cut, a: oa, b: ob });
+        if (r.kind === 'trade') world.events.push({ e: 'routeCut', id: r.id, cut, a: oa, b: ob });
       }
     }
   }
   // départs
   for (const r of world.routes.values()) {
-    if (r.cut || world.tick < r.nextDeparture) continue;
+    if (r.kind !== 'trade' || r.cut || world.tick < r.nextDeparture) continue;
     r.nextDeparture = world.tick + Math.round(T.caravanEvery * CONFIG.tickRate);
     const from = r.side;
     r.side = from === 0 ? 1 : 0;
@@ -183,11 +235,7 @@ export function stepTrade(world: World, dt: number) {
     const p = pointAt(r, c.from === 0 ? c.dist : r.length - c.dist);
     c.x = p.x; c.y = p.y;
     const oa = world.buildings.get(r.a)!.owner, ob = world.buildings.get(r.b)!.owner;
-    let thief: Army | null = null;
-    for (const a of hash.query(c.x, c.y, T.lootRadius + 40)) {
-      if (a.dead || a.count < T.lootMin || !hostile(world, a, oa, ob)) continue;
-      if (Math.hypot(a.x - c.x, a.y - c.y) <= T.lootRadius + a.r) { thief = a; break; }
-    }
+    const thief = findThief(world, hash, c.x, c.y, T.lootRadius, T.lootMin, [oa, ob]);
     if (thief) {
       world.caravans.delete(c.id);
       addGold(world, thief.owner, r.gold);

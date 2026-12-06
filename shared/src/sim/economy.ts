@@ -1,12 +1,13 @@
 // Or (production, entretien, tribut des vassaux) et production de soldats.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { fieldIncome, garrisonCap, holdingIncome, production } from './buildings';
+import { fieldGrown, fieldIncome, fieldSupplied, fisheryIncome, garrisonCap, holdingIncome, production } from './buildings';
 import { productionMult } from './endgame';
-import type { World } from './state';
+import type { Building, World } from './state';
 
 export interface IncomeBreakdown {
   castle: number;
+  /** Champs : grain produit (estimation ; l'or n'arrive qu'avec les charrettes). */
   fields: number;
   /** Sites neutres conquis (hameaux, mine, ville). */
   holdings: number;
@@ -36,8 +37,9 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     const r = out.get(b.owner);
     if (!r) continue;
     if (b.kind === 'castle') r.castle += CONFIG.economy.castleIncome[b.level];
-    else if (b.kind === 'field') r.fields += fieldIncome(b, world.tick);
-    else r.holdings += holdingIncome(b);
+    else if (b.kind === 'field') {
+      if (fieldSupplied(world, b)) { r.fields += fieldIncome(b, world.tick); r.holdings += fisheryIncome(b, world.tick); }
+    } else r.holdings += holdingIncome(b);
     r.soldiers += Math.floor(b.garrison);
   }
   for (const a of world.armies.values()) {
@@ -87,25 +89,52 @@ export function cachedPowers(world: World): Map<PlayerId, number> {
   return (c.powers ??= powers(world, cachedIncomes(world)));
 }
 
+/** Verse de l'or gagné par un joueur, tribut à son seigneur déduit (charrettes, revenus continus). */
+export function earn(world: World, pid: PlayerId, amount: number) {
+  const p = world.players.get(pid);
+  if (!p || !p.alive || amount <= 0) return;
+  const lord = p.overlord !== null ? world.players.get(p.overlord) : undefined;
+  const tribute = lord?.alive ? amount * CONFIG.conquest.tribute : 0;
+  if (lord && tribute > 0) addGold(world, lord.id, tribute);
+  addGold(world, pid, amount - tribute);
+}
+
+/** Pâturages : bonus de production de soldats de la garnison la plus proche de chacun (château ou village du même joueur). */
+export function pastureBonus(world: World): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const f of world.buildings.values()) {
+    if (f.kind !== 'field' || f.resource !== 'pasture' || !fieldGrown(f, world.tick) || !fieldSupplied(world, f)) continue;
+    let best: Building | null = null, bestD = Infinity;
+    for (const b of world.buildings.values()) {
+      if (b.owner !== f.owner || (b.kind !== 'castle' && b.kind !== 'village')) continue;
+      const d = Math.hypot(b.x - f.x, b.y - f.y);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    if (best) out.set(best.id, (out.get(best.id) ?? 0) + CONFIG.resources.pasture.production);
+  }
+  return out;
+}
+
 export function stepEconomy(world: World, dt: number) {
   const incomes = incomeBreakdowns(world);
   tickCache.set(world, { tick: world.tick, incomes });
+  // revenus continus : château, sites, pêcheries (les champs paient à l'arrivée des charrettes)
   for (const [id, r] of incomes) {
     const p = world.players.get(id)!;
     if (!p.alive) continue;
-    const gain = (r.castle + r.fields + r.holdings + r.tributeIn - r.tributeOut) * dt;
-    p.stats.goldEarned += gain;
-    p.gold = Math.max(0, p.gold + gain - r.upkeep * dt);
+    earn(world, id, (r.castle + r.holdings) * dt);
+    p.gold = Math.max(0, p.gold - r.upkeep * dt);
   }
-  // or récent des champs (ce qu'un pillard peut voler)
-  const decay = Math.exp(-dt / CONFIG.economy.raidWindow);
   const boost = productionMult(world);
+  const pasture = pastureBonus(world);
+  // une garnison engagée dans une bataille ne lève plus de soldats
+  const fighting = new Set<number>();
+  for (const bt of world.battles.values()) for (const sd of bt.sides) if (sd.garrison !== null) fighting.add(sd.garrison);
   for (const b of world.buildings.values()) {
-    if (b.kind === 'field') b.recent = b.recent * decay + fieldIncome(b, world.tick) * dt;
     const p = world.players.get(b.owner);
-    const rate = production(b);
+    const rate = production(b) * (1 + (pasture.get(b.id) ?? 0));
     // à court d'or (entretien impayé), la production de soldats s'arrête
-    if (!p || !p.alive || rate <= 0 || p.gold <= 0 || b.garrison >= garrisonCap(b)) continue;
+    if (!p || !p.alive || rate <= 0 || p.gold <= 0 || b.garrison >= garrisonCap(b) || fighting.has(b.id)) continue;
     b.prodAcc += rate * boost * dt;
     const n = Math.floor(b.prodAcc);
     if (n > 0) {

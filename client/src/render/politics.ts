@@ -1,8 +1,8 @@
-// Carte politique, purement visuelle : zone d'influence de chaque royaume (château, villages, tours…),
-// fusionnée en une forme douce sur une grille basse résolution lissée à l'affichage. Sert aussi à la minimap,
-// au placement du nom des royaumes et à l'infobulle de zone.
+// Carte politique : le territoire de chaque royaume (calculé par la simulation : construction, ravitaillement,
+// vision), fusionné en une forme douce sur une grille basse résolution lissée à l'affichage. Sert aussi à la
+// minimap, au placement du nom des royaumes et à l'infobulle de zone.
 import { Texture } from 'pixi.js';
-import { CONFIG, NEUTRAL, type BuildingView, type PlayerId, type PlayerView } from '@tdr/shared';
+import { CONFIG, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
 export interface KingdomArea {
   lord: PlayerId;
@@ -56,8 +56,7 @@ export class PoliticalMap {
   private owners: PlayerId[] = [];
 
   constructor() {
-    const P = CONFIG.politics;
-    this.n = Math.ceil(CONFIG.world.size / P.cell);
+    this.n = Math.ceil(CONFIG.world.size / CONFIG.territory.cell);
     this.canvas.width = this.canvas.height = this.n;
     this.ctx = this.canvas.getContext('2d')!;
     this.img = this.ctx.createImageData(this.n, this.n);
@@ -73,35 +72,31 @@ export class PoliticalMap {
     this.flatTexture.source.scaleMode = 'linear';
   }
 
-  update(buildings: BuildingView[], players: PlayerView[], colorOf: (p: PlayerId) => number) {
-    const P = CONFIG.politics, n = this.n, cell = P.cell;
+  /** Version du territoire déjà dessinée (pas de recalcul inutile). */
+  private drawn = -1;
+
+  update(t: TerritoryGrid | null, players: PlayerView[], colorOf: (p: PlayerId) => number, force = false) {
+    const P = CONFIG.politics, n = this.n, cell = CONFIG.territory.cell;
+    if (t && t.version === this.drawn && !force) return;
+    this.drawn = t?.version ?? -1;
     const byId = new Map(players.map((p) => [p.id, p]));
     const lordOf = (id: PlayerId) => byId.get(id)?.overlord ?? id;
     this.best.fill(0);
     this.kingdom.fill(-1);
     this.owner.fill(-1);
-    const lordIdx = new Map<PlayerId, number>(), ownerIdx = new Map<PlayerId, number>();
-    this.lords = []; this.owners = [];
-    const idx = (m: Map<PlayerId, number>, list: PlayerId[], id: PlayerId) => {
-      let i = m.get(id);
-      if (i === undefined) { i = list.length; list.push(id); m.set(id, i); }
+    const lordIdx = new Map<PlayerId, number>();
+    this.lords = []; this.owners = t ? [...t.ids] : [];
+    const kOf = t ? t.ids.map((id) => {
+      const l = lordOf(id);
+      let i = lordIdx.get(l);
+      if (i === undefined) { i = this.lords.length; this.lords.push(l); lordIdx.set(l, i); }
       return i;
-    };
-    for (const b of buildings) {
-      const R = P.radius[b.kind];
-      if (!R || b.owner === NEUTRAL || !byId.get(b.owner)?.alive) continue;
-      const R2 = b.kind === 'castle' ? R * (1 + 0.15 * b.level) : R;
-      const k = idx(lordIdx, this.lords, lordOf(b.owner)), o = idx(ownerIdx, this.owners, b.owner);
-      const i0 = Math.max(0, Math.floor((b.x - R2) / cell)), i1 = Math.min(n - 1, Math.floor((b.x + R2) / cell));
-      const j0 = Math.max(0, Math.floor((b.y - R2) / cell)), j1 = Math.min(n - 1, Math.floor((b.y + R2) / cell));
-      for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-          const d = Math.hypot((i + 0.5) * cell - b.x, (j + 0.5) * cell - b.y);
-          const v = 1 - d / R2;
-          if (v <= 0) continue;
-          const c = j * n + i;
-          if (v > this.best[c]) { this.best[c] = v; this.kingdom[c] = k; this.owner[c] = o; }
-        }
+    }) : [];
+    if (t) {
+      for (let c = 0; c < n * n; c++) {
+        const o = t.owner[c];
+        if (o < 0) continue;
+        this.owner[c] = o; this.kingdom[c] = kOf[o]; this.best[c] = 1;
       }
     }
     // couleurs, bordures et centres
@@ -154,7 +149,7 @@ export class PoliticalMap {
 
   /** Royaume dont la zone couvre ce point (null : aucun). */
   lordAt(x: number, y: number): PlayerId | null {
-    const cell = CONFIG.politics.cell, i = Math.floor(x / cell), j = Math.floor(y / cell);
+    const cell = CONFIG.territory.cell, i = Math.floor(x / cell), j = Math.floor(y / cell);
     if (i < 0 || j < 0 || i >= this.n || j >= this.n) return null;
     const k = this.kingdom[j * this.n + i];
     return k < 0 ? null : this.lords[k];

@@ -16,8 +16,10 @@ export interface UiState {
   sendPercent: number;
   /** Trajet prévu vers la position de la souris. */
   plannedPath: Vec[] | null;
+  /** Calque de fertilité (touche F). */
+  showFertility: boolean;
 }
 
 export const createUiState = (): UiState => ({
-  tool: { type: 'none' }, wallStart: null, hover: null, hoverScreen: null, selected: null, sendPercent: 50, plannedPath: null,
+  tool: { type: 'none' }, wallStart: null, hover: null, hoverScreen: null, selected: null, sendPercent: 50, plannedPath: null, showFertility: false,
 });

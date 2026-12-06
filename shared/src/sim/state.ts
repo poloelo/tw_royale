@@ -1,7 +1,7 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
 import type { GameEvent, VictoryKind } from '../messages';
 import { Rng } from '../rng';
-import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, Vec } from '../types';
+import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
 import { CONFIG } from '../config';
 import { T, generateTerrain, type Terrain } from '../world/terrain';
@@ -18,6 +18,8 @@ export interface PlayerStats {
   /** Or rapporté par les caravanes arrivées, et volé aux caravanes des autres. */
   tradeGold: number;
   lootGold: number;
+  /** Or livré par les charrettes de grain. */
+  grainGold: number;
 }
 
 export interface Player {
@@ -83,16 +85,18 @@ export interface Building {
   x2: number;
   y2: number;
   gate: boolean;
-  /** Champ : bonus de rendement lié à l'eau (0..fieldWaterBonus). */
-  waterBonus: number;
+  /** Champ : fertilité du sol (multiplicateur du grain), ressource spéciale exploitée. */
+  fertility: number;
+  resource: ResourceKind | null;
   /** Tour : temps écoulé depuis le dernier tir (s), tick de la dernière alerte de passage. */
   shotAcc: number;
   alertAt: number;
   lastHitBy: PlayerId | null;
   lastHitCount: number;
-  /** Champ : tick de construction (pousse), or produit récemment (pillable), nombre de champs voisins. */
+  /** Champ : tick de construction (pousse), grain stocké (en or, pillable), prochaine charrette possible (tick). */
   builtTick: number;
-  recent: number;
+  grain: number;
+  cartReady: number;
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
 }
@@ -117,8 +121,14 @@ export interface Army {
   siegeSince: number | null;
   /** Compagnie de mercenaires : disparaît à ce tick, n'entre jamais en garnison. */
   mercUntil: number | null;
-  /** Pertes au feu en cours d'accumulation. */
+  /** Pertes au feu, à l'usure et en bataille en cours d'accumulation. */
   fireAcc: number;
+  supplyAcc: number;
+  lossAcc: number;
+  /** Bataille en cours (armée immobilisée). */
+  battle: EntityId | null;
+  /** Fin de la retraite (tick) : pas de nouvel accrochage avant. */
+  retreatUntil: number;
   repathAt: number;
   dead: boolean;
 }
@@ -148,18 +158,63 @@ export interface World {
   caravans: Map<EntityId, Caravan>;
   /** Nombre de routes qui passent sur chaque cellule de navigation (les armées y vont plus vite). */
   roadCount: Uint16Array;
+  /** Ressources spéciales (visibles de tous dès le départ). */
+  resources: Resource[];
+  /** Charrettes de grain en chemin, batailles en cours. */
+  carts: Map<EntityId, Cart>;
+  battles: Map<EntityId, Battle>;
   /** Mercenaires achetés, pas encore apparus. */
   pendingMercs: PendingMercs[];
   /** Incendies et vent. */
   fire: FireState;
   wind: { dir: number; next: number; changeAt: number; index: number };
   /** Statistiques globales (diagnostic). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; attritionDeaths: number; battles: number; battleTicks: number };
 }
 
-/** Route commerciale entre deux marchés (les propriétaires sont ceux des marchés, à tout instant). */
+export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
+
+/** Charrette : apporte la charge d'un champ au château ou village le plus proche, puis revient à vide. */
+export interface Cart {
+  id: EntityId;
+  field: EntityId;
+  owner: PlayerId;
+  dest: EntityId;
+  path: Vec[];
+  cum: number[];
+  length: number;
+  dist: number;
+  load: number;
+  back: boolean;
+  x: number;
+  y: number;
+}
+
+/** Un camp d'une bataille : armées (et garnison) alliées entre elles ; multiplicateur défensif de chaque armée. */
+export interface BattleSide {
+  owner: PlayerId;
+  armies: EntityId[];
+  mult: Record<number, number>;
+  garrison: EntityId | null;
+  garrisonAcc: number;
+  /** Soldats engagés en tout (bilan). */
+  engaged: number;
+}
+
+/** Bataille : chaque camp perd `rate` de force effective par seconde jusqu'à ce que l'un disparaisse. */
+export interface Battle {
+  id: EntityId;
+  x: number;
+  y: number;
+  sides: [BattleSide, BattleSide];
+  rate: number;
+  start: number;
+}
+
+/** Route entre deux bâtiments : commerciale (marché à marché, caravanes) ou simple (charrettes, armées). */
 export interface Route {
   id: EntityId;
+  kind: 'trade' | 'road';
   a: EntityId;
   b: EntityId;
   path: Vec[];
@@ -234,10 +289,13 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     routes: new Map(),
     caravans: new Map(),
     roadCount: new Uint16Array(nav.road.length),
+    resources: [],
+    carts: new Map(),
+    battles: new Map(),
     pendingMercs: [],
     fire: createFire(terrain, nav),
     wind: { dir: 0, next: 0, changeAt: 0, index: 0 },
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, attritionDeaths: 0, battles: 0, battleTicks: 0 },
   };
 }
 

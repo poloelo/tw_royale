@@ -1,7 +1,7 @@
 // Brouillard de guerre côté affichage : voile léger d'encre sépia hors de la vision (le terrain reste lisible),
 // clair là où l'on voit. Bords doux (dégradés + lissage à l'affichage).
 import { Sprite, Texture } from 'pixi.js';
-import { CONFIG, type VisionCircle } from '@tdr/shared';
+import { CONFIG, type PlayerId, type TerritoryGrid, type VisionCircle } from '@tdr/shared';
 
 /** Résolution du brouillard (pixels de côté). */
 const PX = 720;
@@ -61,9 +61,38 @@ export class Fog {
     this.sprite.width = this.sprite.height = CONFIG.world.size;
   }
 
-  update(circles: VisionCircle[]) {
+  /** Masque de son territoire (et de ceux des alliés), tout y est visible. */
+  private terrCanvas = document.createElement('canvas');
+
+  private territoryMask(t: TerritoryGrid | null, friend: (p: PlayerId) => boolean): HTMLCanvasElement | null {
+    if (!t) return null;
+    const c = this.terrCanvas;
+    if (c.width !== t.n) { c.width = c.height = t.n; }
+    const cx = c.getContext('2d')!, img = cx.createImageData(t.n, t.n);
+    const ok = t.ids.map(friend);
+    let any = false;
+    for (let k = 0; k < t.n * t.n; k++) {
+      const o = t.owner[k];
+      if (o >= 0 && ok[o]) { img.data[k * 4 + 3] = 255; any = true; }
+    }
+    cx.putImageData(img, 0, 0);
+    return any ? c : null;
+  }
+
+  update(circles: VisionCircle[], territory: TerritoryGrid | null = null, friend: (p: PlayerId) => boolean = () => false) {
     const { ctx, ectx, scale } = this;
     const px = this.canvas.width;
+    const mask = this.territoryMask(territory, friend);
+    const drawMask = (c: CanvasRenderingContext2D) => {
+      if (!mask || !territory) return;
+      const size = territory.n * territory.cell * scale;
+      c.imageSmoothingEnabled = true;
+      c.filter = `blur(${Math.max(2, territory.cell * scale * 0.5)}px)`;
+      c.drawImage(mask, 0, 0, size, size);
+      c.filter = 'none';
+    };
+    ectx.globalCompositeOperation = 'source-over';
+    drawMask(ectx);
     // mémoire de l'exploré : disques aux bords doux
     for (const c of circles) {
       const x = c.x * scale, y = c.y * scale, r = c.r * scale;
@@ -93,6 +122,7 @@ export class Fog {
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawMask(ctx);
     ctx.globalCompositeOperation = 'source-over';
     this.texture.source.update();
   }

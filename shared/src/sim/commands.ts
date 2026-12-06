@@ -12,6 +12,8 @@ import { hireMercs } from './mercs';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import { acceptRoute, deleteRoute, drawRoute } from './trade';
 import type { World } from './state';
+import { territory } from './territory';
+import { retreat } from './battles';
 import { distToSegment } from '../world/terrain';
 
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
@@ -26,7 +28,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   switch (cmd.t) {
     case 'build': {
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
-      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values() }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
       if (err) return err;
       const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, countOwned(world, pid, cmd.kind));
       if (p.gold < cost) return 'Pas assez d’or';
@@ -117,8 +119,15 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
+      if (cmd.t === 'hold') { if (a.battle === null) holdArmy(a); return null; }
+      if (cmd.t === 'split' && a.battle !== null) return 'Armée engagée dans une bataille';
+      // ordre de marche pendant une bataille : retraite (avec pertes)
+      if ((cmd.t === 'move' || cmd.t === 'recall') && a.battle !== null) {
+        retreat(world, a);
+        if (a.dead) return null;
+        a.sieging = null;
+      }
       if (cmd.t === 'move') return orderArmy(world, a, cmd.x, cmd.y, cmd.target);
-      if (cmd.t === 'hold') { holdArmy(a); return null; }
       if (cmd.t === 'recall') {
         const g = nearestGarrison(world, a);
         return g ? orderArmy(world, a, g.x, g.y, { t: 'building', id: g.id }) : 'Aucune garnison';

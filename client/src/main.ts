@@ -16,7 +16,8 @@ async function main() {
   const host = new LocalHost(seed, Number.isFinite(bots) ? bots : undefined, auto && PERSONALITIES.includes(auto) ? auto : null);
   const info = await host.init();
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
-  new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) }, { debugLabels: params.get('debug') !== '0' });
+  const game = new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) }, { debugLabels: params.get('debug') !== '0' });
+  if (import.meta.env.DEV) (window as unknown as { __game: GameClient }).__game = game; // captures d'écran
 }
 
 main();

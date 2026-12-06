@@ -1,0 +1,31 @@
+Géographie stratégique — 4 parties de diagnostic (49 bots, graines 1 à 4, mêmes graines que v5).
+Avant = v5-rythme (après le lot « rythme »), après = ce lot (territoire, fertilité, charrettes, routes simples,
+ressources spéciales, feu des champs, escorte, tours espacées, batailles progressives).
+
+                                  avant (v5)            après (v6)
+décisions des bots / min / joueur
+  0-3 min                         7,9                   7,4
+  3-8 min                         16,7                  15,5
+  8-15 min                        28,1                  22,5
+combats / min / joueur (8-15)     8,4                   6,2   (une bataille dure ; moins d'événements)
+attaques de château / min (8-15)  0,237                 0,227
+1re attaque de château (médiane)  4-4,9 min             4-5 min
+royaumes à 10 min                 15/16/16/12           22/15/17/11
+fins                              2 score, 2 domination 4 score (30 min)
+calcul par partie                 93-129 s              92-132 s
+
+Nouveaux mécanismes (par partie) :
+  or livré par les charrettes     208 000 à 263 000 (≈ 3 or/s par joueur en moyenne)
+  charrettes interceptées         246 à 356
+  caravanes pillées               94 à 254
+  routes simples tracées          85 à 101
+  ressources exploitées           11 à 14 sur 16
+  morts d'usure (hors zone)       3 000 à 8 800
+  batailles                       2 100 à 3 200, durée moyenne 2,3 à 2,7 s (beaucoup de petits accrochages ;
+                                  deux armées comparables de 100 se battent ~5 s)
+  feux                            1 à 3, 0 à 6 bâtiments détruits
+
+Lecture : rythme du début inchangé, fin de partie un peu plus lente (−20 % de décisions entre 8 et 15 min),
+attaques de château au même niveau. Aucune victoire par domination sur 4 parties (2 sur 4 avant) : avec 4 parties,
+l'écart reste dans le bruit, mais il va dans le sens attendu (l'usure freine les conquêtes lointaines).
+Levier si cela se confirme : territory.attrition (0,003 → 0,002) ou army.speed.road.

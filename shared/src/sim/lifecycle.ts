@@ -1,6 +1,8 @@
 // Placement initial, sites neutres, renaissance des vassaux, rébellion, élimination, victoire.
 import { CONFIG } from '../config';
-import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
+import { NEUTRAL, RESOURCE_KINDS, type BuildingKind, type PlayerId, type ResourceKind } from '../types';
+import { Rng } from '../rng';
+import { fertilityAt, T, typeAt } from '../world/terrain';
 import { buildCheck, siteCheck } from './build';
 import { createBuilding, removeBuilding } from './buildings';
 import { leavePacts } from './pacts';
@@ -9,7 +11,7 @@ import { allied, type World } from './state';
 export function placeCastle(world: World, pid: PlayerId, x: number, y: number): string | null {
   const p = world.players.get(pid)!;
   const others = [...world.buildings.values()].filter((b) => b.id !== p.castleId);
-  const err = buildCheck({ terrain: world.terrain, buildings: others }, pid, 'castle', x, y);
+  const err = buildCheck({ terrain: world.terrain, buildings: others, resources: world.resources }, pid, 'castle', x, y);
   if (err) return err;
   const existing = p.castleId !== null ? world.buildings.get(p.castleId) : undefined;
   if (existing) {
@@ -50,6 +52,7 @@ export function placeStartCamps(world: World) {
       // assez loin des autres châteaux pour rester « le sien », sans chevaucher ni coller un autre site
       if (castles.some((o) => o !== c && Math.hypot(o.x - x, o.y - y) < d)) continue;
       if ([...world.buildings.values()].some((b) => b.kind !== 'field' && b.kind !== 'wall' && Math.hypot(b.x - x, b.y - y) < b.r + 90)) continue;
+      if (world.resources.some((r) => Math.hypot(r.x - x, r.y - y) < 150)) continue;
       if (siteCheck({ terrain: world.terrain, buildings: [...world.buildings.values()] }, 'camp', x, y)) continue;
       const b = createBuilding(world, NEUTRAL, 'camp', x, y);
       b.garrison = Math.round(S.garrison[0] + rng.next() * (S.garrison[1] - S.garrison[0]));
@@ -98,6 +101,44 @@ export function generateNeutrals(world: World) {
   for (let i = 0; i < n.hamlets; i++) place('hamlet', between(n.hamlet.garrison), anywhere);
 }
 
+/**
+ * Ressources spéciales, visibles dès le départ : filon d'or près des montagnes, pêcherie au bord d'un lac,
+ * pâturage sur une plaine fertile. Une pour `perPlayers` joueurs : elles sont disputées.
+ */
+export function generateResources(world: World, players: number) {
+  const R = CONFIG.resources, size = world.terrain.size, t = world.terrain;
+  const rng = new Rng(world.seed ^ 0x2545f491);
+  const count = Math.max(R.min, Math.round(players / R.perPlayers));
+  const near = (x: number, y: number, d: number, ok: (type: number) => boolean) => {
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      if (ok(typeAt(t, x + Math.cos(a) * d, y + Math.sin(a) * d))) return true;
+    }
+    return false;
+  };
+  const fits: Record<ResourceKind, (x: number, y: number) => boolean> = {
+    gold: (x, y) => near(x, y, 75, (ty) => ty === T.mountain || ty === T.peak) || near(x, y, 110, (ty) => ty === T.peak),
+    fish: (x, y) => near(x, y, 65, (ty) => ty === T.lake),
+    pasture: (x, y) => typeAt(t, x, y) === T.plain && fertilityAt(t, x, y) >= 1.3,
+  };
+  for (let n = 0; n < count; n++) {
+    const first = n % RESOURCE_KINDS.length;
+    for (let k = 0; k < RESOURCE_KINDS.length; k++) {
+      const kind = RESOURCE_KINDS[(first + k) % RESOURCE_KINDS.length];
+      let placed = false;
+      for (let i = 0; i < 1500 && !placed; i++) {
+        const x = 200 + rng.next() * (size - 400), y = 200 + rng.next() * (size - 400);
+        if (world.resources.some((r) => Math.hypot(r.x - x, r.y - y) < R.spacing)) continue;
+        if ([...world.buildings.values()].some((b) => Math.hypot(b.x - x, b.y - y) < b.r + 160)) continue;
+        if (siteCheck({ terrain: t, buildings: [] }, 'field', x, y) || !fits[kind](x, y)) continue;
+        world.resources.push({ id: world.nextId++, kind, x: Math.round(x), y: Math.round(y) });
+        placed = true;
+      }
+      if (placed) break;
+    }
+  }
+}
+
 /** Le vaincu repart avec un petit camp, loin de ses ennemis. Renvoie false s'il n'y a plus de place. */
 export function respawnVassal(world: World, pid: PlayerId): boolean {
   const p = world.players.get(pid)!;
@@ -107,7 +148,7 @@ export function respawnVassal(world: World, pid: PlayerId): boolean {
     for (let i = 0; i < 1500; i++) {
       const x = world.rng.next() * size, y = world.rng.next() * size;
       if (minD > 0 && all.some((b) => b.owner !== NEUTRAL && b.owner !== pid && Math.hypot(b.x - x, b.y - y) < minD)) continue;
-      if (buildCheck({ terrain: world.terrain, buildings: all }, pid, 'castle', x, y)) continue;
+      if (buildCheck({ terrain: world.terrain, buildings: all, resources: world.resources }, pid, 'castle', x, y)) continue;
       const c = createBuilding(world, pid, 'castle', x, y);
       c.garrison = CONFIG.conquest.respawnGarrison;
       p.castleId = c.id;

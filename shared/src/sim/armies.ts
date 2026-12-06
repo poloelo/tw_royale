@@ -5,13 +5,13 @@ import type { PlayerId } from '../types';
 import { terrainSpeed, typeAt } from '../world/terrain';
 import { addGold } from './economy';
 import { armyExtraCost, blockingWall, canSendFrom, removeBuilding } from './buildings';
-import { defenseMult, fight } from './combat';
-import { garrisonMult } from './endgame';
+import { engage, reinforce } from './battles';
 import { SpatialHash } from './spatial';
+import { homeSpeed } from './territory';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, supplyAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -73,22 +73,22 @@ export function nearestGarrison(world: World, a: Army): Building | null {
   return best;
 }
 
-/** Vitesse d'une armée : terrain × route × effectif (les petites armées sont rapides). */
-export function armySpeed(world: World, x: number, y: number, count: number): number {
+/** Vitesse d'une armée : terrain × route × effectif (les petites armées sont rapides) × avantage du terrain (si `owner`). */
+export function armySpeed(world: World, x: number, y: number, count: number, owner?: PlayerId): number {
   const s = terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford;
   const road = world.nav.road[Math.floor(y / world.terrain.cell) * world.terrain.w + Math.floor(x / world.terrain.cell)] ?? 1;
-  return CONFIG.speed.base * s * road * sizeSpeed(count);
+  return CONFIG.speed.base * s * road * sizeSpeed(count) * (owner !== undefined ? homeSpeed(world, owner, x, y) : 1);
 }
 
 export function moveArmies(world: World, dt: number) {
   for (const a of world.armies.values()) {
-    if (a.dead || a.sieging !== null) continue;
+    if (a.dead || a.sieging !== null || a.battle !== null) continue;
     if (a.target?.t === 'army' && world.tick >= a.repathAt) {
       const t = world.armies.get(a.target.id);
       if (!t || t.dead) holdArmy(a);
       else orderArmy(world, a, t.x, t.y, { t: 'army', id: t.id });
     }
-    let budget = armySpeed(world, a.x, a.y, a.count) * dt;
+    let budget = armySpeed(world, a.x, a.y, a.count, a.owner) * dt;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
       const d = Math.hypot(next.x - a.x, next.y - a.y);
@@ -121,20 +121,26 @@ export function resolveContacts(world: World) {
       if (b.id <= a.id || b.dead || a.dead) continue;
       if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r) continue;
       if (allied(world, a.owner, b.owner)) {
+        // renfort : une armée alliée touche une armée engagée et rejoint son camp
+        if ((a.battle === null) !== (b.battle === null)) {
+          if (a.battle === null) reinforce(world, a, b); else reinforce(world, b, a);
+          continue;
+        }
+        if (a.battle !== null) continue;
         // fusion volontaire : l'une vise l'autre
         if (a.mercUntil !== null || b.mercUntil !== null) continue; // les mercenaires restent entre eux
         if (a.owner === b.owner && a.target?.t === 'army' && a.target.id === b.id) merge(b, a);
         else if (a.owner === b.owner && b.target?.t === 'army' && b.target.id === a.id) merge(a, b);
         continue;
       }
-      armyBattle(world, a, b);
+      engage(world, a, b);
     }
   }
 
   raidFields(world, hash);
 
   for (const a of world.armies.values()) {
-    if (a.dead || a.target?.t !== 'building' || a.sieging !== null) continue;
+    if (a.dead || a.target?.t !== 'building' || a.sieging !== null || a.battle !== null) continue;
     const b = world.buildings.get(a.target.id);
     if (!b) { holdArmy(a); continue; }
     if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 2) continue;
@@ -150,16 +156,17 @@ export function resolveContacts(world: World) {
   }
 }
 
-/** Une armée ennemie au contact d'un champ le détruit et vole une partie de son or récent. */
+/** Une armée ennemie au contact d'un champ le détruit et emporte son grain stocké (plus un peu d'or du propriétaire). */
 function raidFields(world: World, hash: SpatialHash<Army>) {
   const e = CONFIG.economy;
   for (const f of [...world.buildings.values()]) {
     if (f.kind !== 'field') continue;
-    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
+    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
     if (!raider) continue;
     const victim = world.players.get(f.owner);
-    const steal = Math.min(victim?.gold ?? 0, Math.max(e.raidMinGold, f.recent * e.raidStealShare));
-    if (victim) victim.gold -= steal;
+    const taken = Math.min(victim?.gold ?? 0, e.raidMinGold);
+    if (victim) victim.gold -= taken;
+    const steal = taken + f.grain;
     addGold(world, raider.owner, steal);
     removeBuilding(world, f, raider.owner);
     world.events.push({ e: 'raided', x: f.x, y: f.y, owner: f.owner, by: raider.owner, gold: Math.round(steal) });
@@ -172,30 +179,7 @@ function merge(into: Army, from: Army) {
   from.dead = true;
 }
 
-function armyBattle(world: World, a: Army, b: Army) {
-  const before = { a: { owner: a.owner, count: a.count }, b: { owner: b.owner, count: b.count } };
-  const r = fight(a.count, defenseMult(world, a.owner, a.x, a.y), b.count, defenseMult(world, b.owner, b.x, b.y));
-  setCount(a, r.aLeft);
-  setCount(b, r.bLeft);
-  creditKills(world, a.owner, before.b.count - r.bLeft);
-  creditKills(world, b.owner, before.a.count - r.aLeft);
-  const winner = r.aLeft > 0 ? a.owner : r.bLeft > 0 ? b.owner : null;
-  world.events.push({ e: 'combat', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: before.a, b: before.b, winner, left: r.aLeft + r.bLeft });
-}
-
 export function creditKills(world: World, owner: PlayerId, n: number) {
   const p = world.players.get(owner);
   if (p) p.stats.soldiersKilled += n;
-}
-
-/** Combat d'une armée contre la garnison d'un bâtiment. */
-export function garrisonBattle(world: World, a: Army, b: Building) {
-  const before = { a: { owner: a.owner, count: a.count }, b: { owner: b.owner, count: b.garrison } };
-  const r = fight(a.count, defenseMult(world, a.owner, a.x, a.y), b.garrison, garrisonMult(world, b, a));
-  setCount(a, r.aLeft);
-  b.garrison = r.bLeft;
-  creditKills(world, a.owner, before.b.count - r.bLeft);
-  creditKills(world, b.owner, before.a.count - r.aLeft);
-  const winner = r.aLeft > 0 ? a.owner : r.bLeft > 0 ? b.owner : null;
-  world.events.push({ e: 'combat', x: b.x, y: b.y, a: before.a, b: before.b, winner, left: r.aLeft + r.bLeft });
 }

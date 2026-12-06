@@ -1,0 +1,190 @@
+// Batailles progressives : les armées ennemies au contact s'accrochent (immobilisées) et perdent des soldats en continu.
+// Chaque camp perd la même force effective par seconde (`rate` = plus petite force / durée), si bien que deux armées
+// comparables se battent environ CONFIG.battle.seconds et que le résultat reste celui de la soustraction.
+// Les renforts rejoignent leur camp (le rythme est recalculé), une retraite coûte des soldats ; les sièges
+// contre une garnison suivent la même logique.
+import { CONFIG } from '../config';
+import type { PlayerId } from '../types';
+import { creditKills, setCount } from './armies';
+import { defenseMult } from './combat';
+import { garrisonMult } from './endgame';
+import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
+
+const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, garrison: null, garrisonAcc: 0, engaged: 0 });
+
+function armiesOf(world: World, s: BattleSide): Army[] {
+  const out: Army[] = [];
+  for (const id of s.armies) { const a = world.armies.get(id); if (a && !a.dead && a.count > 0) out.push(a); }
+  return out;
+}
+
+function garrisonOf(world: World, s: BattleSide): Building | null {
+  return s.garrison !== null ? world.buildings.get(s.garrison) ?? null : null;
+}
+
+/** Force effective d'un camp (effectif × bonus défensif). */
+function sideEff(world: World, b: Battle, k: 0 | 1): { eff: number; count: number } {
+  const s = b.sides[k];
+  let eff = 0, count = 0;
+  for (const a of armiesOf(world, s)) { eff += a.count * (s.mult[a.id] ?? 1); count += a.count; }
+  const g = garrisonOf(world, s);
+  if (g && g.garrison >= 1) {
+    const attacker = armiesOf(world, b.sides[k === 0 ? 1 : 0])[0];
+    eff += g.garrison * garrisonMult(world, g, attacker);
+    count += g.garrison;
+  }
+  return { eff, count };
+}
+
+function resetRate(world: World, b: Battle) {
+  const B = CONFIG.battle;
+  b.rate = Math.max(B.minRate, Math.min(sideEff(world, b, 0).eff, sideEff(world, b, 1).eff) / B.seconds);
+}
+
+function addArmy(world: World, b: Battle, k: 0 | 1, a: Army) {
+  const s = b.sides[k];
+  s.armies.push(a.id);
+  s.mult[a.id] = defenseMult(world, a.owner, a.x, a.y);
+  s.engaged += a.count;
+  a.battle = b.id;
+  a.lossAcc = 0;
+}
+
+function createBattle(world: World, x: number, y: number, o0: PlayerId, o1: PlayerId): Battle {
+  const b: Battle = { id: world.nextId++, x, y, sides: [newSide(o0), newSide(o1)], rate: 0, start: world.tick };
+  world.battles.set(b.id, b);
+  return b;
+}
+
+/** Camp de la bataille où se range cette armée : celui de ses alliés, sinon l'opposé de `foe`. */
+function sideFor(world: World, b: Battle, a: Army, foe: Army | null): 0 | 1 | null {
+  if (allied(world, b.sides[0].owner, a.owner)) return 0;
+  if (allied(world, b.sides[1].owner, a.owner)) return 1;
+  if (!foe) return null;
+  return b.sides[0].armies.includes(foe.id) ? 1 : 0;
+}
+
+/** Deux armées ennemies au contact : bataille nouvelle, ou l'une rejoint celle de l'autre. */
+export function engage(world: World, a: Army, b: Army) {
+  if (a.battle !== null && b.battle !== null) return; // déjà engagées (même bataille, ou deux batailles distinctes)
+  if (world.tick < a.retreatUntil || world.tick < b.retreatUntil) return; // retraite en cours : on la laisse filer
+  if (a.battle === null && b.battle === null) {
+    const bt = createBattle(world, (a.x + b.x) / 2, (a.y + b.y) / 2, a.owner, b.owner);
+    addArmy(world, bt, 0, a);
+    addArmy(world, bt, 1, b);
+    resetRate(world, bt);
+    return;
+  }
+  const [free, busy] = a.battle === null ? [a, b] : [b, a];
+  const bt = world.battles.get(busy.battle!);
+  if (!bt) { busy.battle = null; return; }
+  const k = sideFor(world, bt, free, busy);
+  if (k === null) return;
+  addArmy(world, bt, k, free);
+  resetRate(world, bt);
+}
+
+/** Renfort : une armée alliée touche une armée engagée et rejoint son camp. */
+export function reinforce(world: World, free: Army, busy: Army) {
+  const bt = busy.battle !== null ? world.battles.get(busy.battle) : undefined;
+  if (!bt || free.battle !== null) return;
+  const k = sideFor(world, bt, free, null);
+  if (k === null) return;
+  addArmy(world, bt, k, free);
+  resetRate(world, bt);
+}
+
+/** Une armée assiège un bâtiment dont la garnison résiste : elle rejoint (ou ouvre) la bataille contre cette garnison. */
+export function engageGarrison(world: World, a: Army, g: Building) {
+  if (a.battle !== null) return;
+  for (const bt of world.battles.values()) {
+    const k: 0 | 1 | null = bt.sides[0].garrison === g.id ? 0 : bt.sides[1].garrison === g.id ? 1 : null;
+    if (k === null) continue;
+    const side = k === 0 ? 1 : 0;
+    if (allied(world, bt.sides[k].owner, a.owner)) return;
+    addArmy(world, bt, side, a);
+    resetRate(world, bt);
+    return;
+  }
+  const bt = createBattle(world, g.x, g.y, a.owner, g.owner);
+  addArmy(world, bt, 0, a);
+  bt.sides[1].garrison = g.id;
+  bt.sides[1].engaged = Math.floor(g.garrison);
+  resetRate(world, bt);
+}
+
+/** Retraite d'une armée engagée : elle quitte la bataille en perdant une part de ses soldats. */
+export function retreat(world: World, a: Army) {
+  const bt = a.battle !== null ? world.battles.get(a.battle) : undefined;
+  a.battle = null;
+  a.retreatUntil = world.tick + Math.round(CONFIG.battle.retreatGrace * CONFIG.tickRate);
+  if (!bt) return;
+  const k = bt.sides[0].armies.includes(a.id) ? 0 : 1;
+  const s = bt.sides[k];
+  s.armies = s.armies.filter((id) => id !== a.id);
+  const lost = Math.min(a.count, Math.ceil(a.count * CONFIG.battle.retreatLoss));
+  setCount(a, a.count - lost);
+  creditKills(world, bt.sides[k === 0 ? 1 : 0].owner, lost);
+  resetRate(world, bt);
+}
+
+function endBattle(world: World, bt: Battle) {
+  world.battles.delete(bt.id);
+  world.stats.battles++;
+  world.stats.battleTicks += world.tick - bt.start;
+  const left = [0, 1].map((k) => {
+    const s = bt.sides[k];
+    let n = 0;
+    for (const a of armiesOf(world, s)) { a.battle = null; n += a.count; }
+    for (const id of s.armies) { const a = world.armies.get(id); if (a) a.battle = null; }
+    const g = garrisonOf(world, s);
+    if (g) n += Math.floor(g.garrison);
+    return n;
+  });
+  const winner = left[0] > 0 && left[1] <= 0 ? bt.sides[0].owner : left[1] > 0 && left[0] <= 0 ? bt.sides[1].owner : null;
+  world.events.push({
+    e: 'combat', x: bt.x, y: bt.y,
+    a: { owner: bt.sides[0].owner, count: bt.sides[0].engaged },
+    b: { owner: bt.sides[1].owner, count: bt.sides[1].engaged },
+    winner, left: left[0] + left[1],
+  });
+}
+
+export function stepBattles(world: World, dt: number) {
+  for (const bt of [...world.battles.values()]) {
+    // ménage : armées mortes, garnison perdue ou passée dans l'autre camp
+    for (const k of [0, 1] as const) {
+      const s = bt.sides[k];
+      s.armies = s.armies.filter((id) => { const a = world.armies.get(id); return !!a && !a.dead && a.count > 0; });
+      const g = garrisonOf(world, s);
+      if (s.garrison !== null && (!g || !allied(world, g.owner, s.owner))) s.garrison = null;
+    }
+    if (allied(world, bt.sides[0].owner, bt.sides[1].owner)) { endBattle(world, bt); continue; }
+    const e = [sideEff(world, bt, 0), sideEff(world, bt, 1)];
+    if (e[0].count < 1 || e[1].count < 1 || bt.rate <= 0) { endBattle(world, bt); continue; }
+    for (const k of [0, 1] as const) {
+      const s = bt.sides[k], foe = bt.sides[k === 0 ? 1 : 0].owner;
+      // chaque soldat d'un camp perd la même part : pertes = rythme × dt × effectif / force du camp
+      const perSoldier = Math.min(1, (bt.rate * dt) / e[k].eff);
+      for (const a of armiesOf(world, s)) {
+        a.lossAcc += a.count * perSoldier;
+        const n = Math.min(a.count, Math.floor(a.lossAcc + 1e-9));
+        if (n > 0) { a.lossAcc -= n; setCount(a, a.count - n); creditKills(world, foe, n); }
+      }
+      const g = garrisonOf(world, s);
+      if (g && g.garrison >= 1) {
+        const loss = Math.min(g.garrison, g.garrison * perSoldier);
+        g.garrison -= loss;
+        s.garrisonAcc += loss;
+        const n = Math.floor(s.garrisonAcc + 1e-9);
+        if (n > 0) { s.garrisonAcc -= n; creditKills(world, foe, n); }
+        if (g.garrison < 1 - 1e-6) g.garrison = 0;
+      }
+    }
+    const after = [sideEff(world, bt, 0), sideEff(world, bt, 1)];
+    if (after[0].count < 1 || after[1].count < 1) endBattle(world, bt);
+  }
+}
+
+/** L'armée est-elle engagée (immobilisée) ? */
+export const engaged = (a: Army) => a.battle !== null;

@@ -1,8 +1,9 @@
 // Sièges de bâtiments, prises de châteaux (absorption, vassalité), captures et tirs des tours.
 import { CONFIG } from '../config';
 import { NEUTRAL } from '../types';
-import { buildRadiusOf } from './build';
-import { garrisonBattle, holdArmy, creditKills, setCount } from './armies';
+import { markTerritoryDirty, territoryRadius } from './territory';
+import { holdArmy, creditKills, setCount } from './armies';
+import { engageGarrison } from './battles';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
 import { alertVassalAttacked } from './diplomacy';
@@ -22,9 +23,10 @@ export function stepSieges(world: World, dt: number) {
       continue;
     }
     if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
+    if (a.battle !== null) continue; // engagée : pas de dégâts aux murs avant la fin de la bataille
     if (hasGarrison(b.kind) && b.garrison >= 1) {
-      garrisonBattle(world, a, b);
-      if (a.dead || b.garrison >= 1) continue;
+      engageGarrison(world, a, b);
+      continue;
     }
     b.hp -= a.count * CONFIG.army.siegeDamagePerSoldier * siegeDamageMult(world, a) * dt;
     b.lastHitBy = a.owner;
@@ -62,6 +64,7 @@ export function conquer(world: World, castle: Building, a: Army) {
   const winner = world.players.get(winnerId);
   if (!loser || !winner) return;
   const lord = kingdomOf(world, winnerId);
+  markTerritoryDirty(world);
 
   const gold = loser.gold * CONFIG.conquest.goldShare;
   loser.gold -= gold;
@@ -121,6 +124,7 @@ export function conquer(world: World, castle: Building, a: Army) {
 export function capture(world: World, v: Building, a: Army) {
   const from = v.owner;
   v.owner = a.owner;
+  markTerritoryDirty(world);
   v.hp = v.maxHp * CONFIG.village.captureHp;
   v.garrison = a.mercUntil !== null ? 0 : a.count;
   v.prodAcc = 0;
@@ -132,12 +136,12 @@ export function capture(world: World, v: Building, a: Army) {
     return;
   }
   world.events.push({ e: 'captured', x: v.x, y: v.y, id: v.id, from, by: a.owner });
-  const radius = buildRadiusOf(v);
+  const radius = territoryRadius(v);
   if (radius <= 0) return;
   const covered = (o: Building) => {
     for (const c of world.buildings.values()) {
       if (c === v || c.owner !== from) continue;
-      const r = buildRadiusOf(c);
+      const r = territoryRadius(c);
       if (r > 0 && Math.hypot(c.x - o.x, c.y - o.y) <= r) return true;
     }
     return false;

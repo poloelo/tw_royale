@@ -62,7 +62,7 @@ const done: Attack[] = [];
 const buckets: Bucket[] = [];
 let cur = { falls: 0, vassalised: 0, rebellions: 0, eliminations: 0 };
 let firstFall: number | null = null;
-const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0, dominants: 0, dominantMin: [] as number[], pacts: 0, pactOffers: 0, pactsBroken: 0, routes: 0, routeOffers: 0, routeCuts: 0, caravansLooted: 0, lootGold: 0, towerAlerts: 0 };
+const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0, dominants: 0, dominantMin: [] as number[], pacts: 0, pactOffers: 0, pactsBroken: 0, routes: 0, routeOffers: 0, routeCuts: 0, caravansLooted: 0, lootGold: 0, towerAlerts: 0, roads: 0, cartsLooted: 0, cartLootGold: 0 };
 const kingdomsAt: Record<number, number> = {};
 const launchedBy = new Set<string>();
 const lastLaunch = new Map<string, number>();
@@ -191,7 +191,8 @@ while (w.tick < maxTicks) {
     else if (e.e === 'fealty') diplo.fealties++;
     else if (e.e === 'dominant') { if (e.on) { diplo.dominants++; diplo.dominantMin.push(Math.round(playMin() * 10) / 10); } }
     else if (e.e === 'pactBroken') diplo.pactsBroken++;
-    else if (e.e === 'route') diplo.routes++;
+    else if (e.e === 'route') { if (e.road) diplo.roads++; else diplo.routes++; }
+    else if (e.e === 'cartLooted') { diplo.cartsLooted++; diplo.cartLootGold += e.gold; }
     else if (e.e === 'routeOffer') diplo.routeOffers++;
     else if (e.e === 'routeCut') { if (e.cut) diplo.routeCuts++; }
     else if (e.e === 'caravanLooted') { diplo.caravansLooted++; diplo.lootGold += e.gold; }
@@ -275,6 +276,14 @@ for (const p of w.players.values()) {
 }
 const result = {
   rhythm: rhythmOut,
+  geo: {
+    grainGold: Math.round([...w.players.values()].reduce((s2, p) => s2 + p.stats.grainGold, 0)),
+    resourcesExploited: w.resources.filter((r) => [...w.buildings.values()].some((b) => b.kind === 'field' && b.resource === r.kind && Math.hypot(b.x - r.x, b.y - r.y) < 45)).length,
+    resources: w.resources.length,
+    attritionDeaths: w.stats.attritionDeaths,
+    battles: w.stats.battles,
+    battleAvgSec: Math.round(w.stats.battleTicks / Math.max(1, w.stats.battles) / CONFIG.tickRate * 10) / 10,
+  },
   trade: { routesAtEnd: w.routes.size, byPersonality: Object.fromEntries(Object.entries(tradeBy).map(([k, v]) => [k, { goldPerBot: Math.round(v.gold / v.n), lootPerBot: Math.round(v.loot / v.n) }])) },
   diplo, fireStats: w.stats,
   kingdomsAt,

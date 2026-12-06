@@ -11,6 +11,7 @@ import { Labels } from './labels';
 import { darken, drawArmy, drawBuilding, hpBar, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
 import { PoliticalMap } from './politics';
+import { fertilitySprite } from './fertility';
 
 export interface Scene {
   view: WorldView;
@@ -27,7 +28,14 @@ export interface Scene {
   /** Tracé d'une route commerciale en cours : trajet prévu, marché de départ. */
   routePreview: Vec[] | null;
   routeFrom: number | null;
+  /** L'aperçu de route relie deux marchés (route commerciale) ou non (route simple). */
+  routePreviewTrade: boolean;
+  /** Calque de fertilité forcé (touche F). */
+  showFertility: boolean;
 }
+
+const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8, pasture: 0x7cc457 } as const;
+export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie', pasture: 'Pâturage' } as const;
 
 export class WorldRenderer {
   readonly world = new Container();
@@ -56,13 +64,21 @@ export class WorldRenderer {
   private names = new Container();
   private namePool: Text[] = [];
   private fxTexts = new Container();
+  private fertility: Sprite;
+  /** Ressources spéciales, batailles en cours (poussière, barre d'équilibre). */
+  private resourcesG = new Graphics();
+  private battlesG = new Graphics();
+  /** Contour de sa zone constructible (recalculé à chaque nouvelle version du territoire). */
+  private ownZone = new Graphics();
+  private ownZoneVersion = -1;
 
   constructor(terrain: Terrain, private cam: Camera) {
     this.terrain = new TerrainMesh(terrain);
     // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
     this.politicsSprite = new Sprite(this.politics.texture);
-    this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.politics.cell;
-    this.world.addChild(this.terrain.mesh, this.politicsSprite, this.ashG, this.zone, this.routesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
+    this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
+    this.fertility = fertilitySprite(terrain);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.ashG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -107,6 +123,7 @@ export class WorldRenderer {
       if (a.assault > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
     }
     this.drawRoutes(s, now);
+    this.drawResources(s, ui);
 
     this.drawFire(s, now);
 
@@ -117,7 +134,14 @@ export class WorldRenderer {
       if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+      // usure (hors ravitaillement) : petit sablier orange au flanc de l'armée
+      if (a.attrition) {
+        const ix = a.x + a.r + 7 / z, iy = a.y - a.r * 0.4, q = 5 / Math.max(z, 0.35);
+        ag.poly([ix - q, iy - q * 1.2, ix + q, iy - q * 1.2, ix, iy]).fill({ color: 0xff9a2a }).stroke({ width: 1 / z, color: INK, alpha: 0.8 });
+        ag.poly([ix - q, iy + q * 1.2, ix + q, iy + q * 1.2, ix, iy]).fill({ color: 0xff9a2a, alpha: 0.6 }).stroke({ width: 1 / z, color: INK, alpha: 0.8 });
+      }
     }
+    this.drawBattles(s, now);
 
     this.drawPaths(s, ui);
     this.drawOver(s);
@@ -182,10 +206,21 @@ export class WorldRenderer {
         g.stroke({ width: w * 1.1, color: 0xd9302a, alpha: pulse });
       }
     };
-    for (const r of s.view.routes) rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB), r.cut);
+    // routes simples : chemin de terre clair bordé d'encre (charrettes et armées y vont vite)
+    const road = (path: Vec[], col: number, cut: boolean, alpha = 1) => {
+      if (path.length < 2) return;
+      const line = () => { g.moveTo(path[0].x, path[0].y); for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y); };
+      line(); g.stroke({ width: w * 1.9, color: 0x3a2a1a, alpha: 0.5 * alpha, join: 'round', cap: 'round' });
+      line(); g.stroke({ width: w * 1.3, color: 0xd8c08a, alpha: 0.95 * alpha, join: 'round', cap: 'round' });
+      line(); g.stroke({ width: Math.max(1.2, w * 0.25), color: cut ? 0xd9302a : col, alpha: 0.7 * alpha, join: 'round' });
+    };
+    for (const r of s.view.routes) {
+      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA), r.cut);
+      else rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB), r.cut);
+    }
     if (s.routePreview) {
       const c = s.colorOf(s.me);
-      rail(s.routePreview, c, c, false, 0.5);
+      if (s.routePreviewTrade) rail(s.routePreview, c, c, false, 0.5); else road(s.routePreview, c, false, 0.55);
     }
     // caravanes : chariot + bœuf (deux petits rectangles), contour d'encre
     const sz = Math.max(6, 5 / z);
@@ -194,6 +229,59 @@ export class WorldRenderer {
       cg.roundRect(k.x - sz, k.y - sz * 0.6, sz * 1.4, sz * 1.2, sz * 0.25).fill({ color: 0xf2e2b8 }).stroke({ width: Math.max(1.2, 1 / z), color: INK, alpha: 0.85 });
       cg.circle(k.x + sz * 0.9, k.y, sz * 0.45).fill({ color: col }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.8 });
       cg.rect(k.x - sz * 0.8, k.y - sz * 0.35, sz, sz * 0.7).fill({ color: col, alpha: 0.9 });
+    }
+    // charrettes de grain : caisse de bois, tas de blé doré si chargée
+    const cs = Math.max(4, 3.6 / z);
+    for (const c of s.view.carts) {
+      cg.roundRect(c.x - cs, c.y - cs * 0.6, cs * 2, cs * 1.2, cs * 0.2).fill({ color: 0x8a5a2b }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.85 });
+      if (c.loaded) cg.ellipse(c.x, c.y - cs * 0.6, cs * 0.85, cs * 0.55).fill({ color: 0xf0c64a }).stroke({ width: Math.max(0.8, 0.6 / z), color: INK, alpha: 0.6 });
+      cg.circle(c.x - cs * 0.6, c.y + cs * 0.7, cs * 0.35).fill({ color: s.colorOf(c.owner) }).circle(c.x + cs * 0.6, c.y + cs * 0.7, cs * 0.35).fill({ color: s.colorOf(c.owner) });
+    }
+  }
+
+  /** Ressources spéciales : pastille colorée et pictogramme (filon, poisson, mouton), visibles de tous dès le départ. */
+  private drawResources(s: Scene, ui: UiState) {
+    const g = this.resourcesG, z = this.cam.zoom;
+    g.clear();
+    const k = Math.max(1, 0.45 / Math.max(z, 0.05)); // reste lisible de loin
+    const R = (CONFIG.resources.snap + 6) * Math.min(k, 3);
+    const fieldTool = ui.tool.type === 'build' && ui.tool.kind === 'field';
+    for (const r of s.view.resources) {
+      const col = RES_COLORS[r.kind];
+      const taken = s.view.buildings.some((b) => b.kind === 'field' && Math.hypot(b.x - r.x, b.y - r.y) <= CONFIG.resources.snap);
+      g.circle(r.x, r.y, R).fill({ color: col, alpha: taken ? 0.12 : 0.28 }).stroke({ width: (fieldTool ? 3 : 2) / z, color: col, alpha: taken ? 0.5 : 0.95 });
+      if (taken) continue;
+      const q = 9 * Math.min(k, 3);
+      if (r.kind === 'gold') g.poly([r.x, r.y - q * 1.3, r.x + q, r.y, r.x, r.y + q * 1.3, r.x - q, r.y]).fill({ color: 0xffe27a }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+      else if (r.kind === 'fish') g.ellipse(r.x - 2, r.y, q * 1.1, q * 0.6).fill({ color: 0xbfe0ff }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 }).poly([r.x + q * 0.8, r.y, r.x + q * 1.6, r.y - q * 0.6, r.x + q * 1.6, r.y + q * 0.6]).fill({ color: 0xbfe0ff }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+      else g.ellipse(r.x, r.y, q * 1.1, q * 0.75).fill({ color: 0xf4f1e6 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 }).circle(r.x + q * 1.05, r.y - q * 0.25, q * 0.42).fill({ color: 0x3a3028 });
+    }
+  }
+
+  /** Batailles en cours : nuage de poussière, soldats qui tombent, barre d'équilibre et compteurs. */
+  private drawBattles(s: Scene, now: number) {
+    const g = this.battlesG, z = this.cam.zoom, t = now / 1000;
+    g.clear();
+    for (const b of s.view.battles) {
+      const total = Math.max(1, b.a.count + b.b.count), R = 26 + Math.sqrt(total) * 2.2;
+      for (let q = 0; q < 7; q++) {
+        const ph = (t * 0.6 + q / 7) % 1, ang = q * 2.4 + t * 0.7;
+        g.circle(b.x + Math.cos(ang) * R * 0.6 * ph, b.y + Math.sin(ang) * R * 0.45 * ph - ph * 12, 14 + ph * R * 0.7).fill({ color: 0xd8c49a, alpha: 0.5 * (1 - ph) });
+      }
+      // soldats qui tombent : petites croix qui apparaissent et s'effacent
+      for (let q = 0; q < 6; q++) {
+        const ph = (t * 1.4 + q / 6) % 1, h = ((b.id * 7919 + q * 104729 + Math.floor(t * 1.4 + q / 6) * 31) >>> 0) % 1000;
+        const x = b.x + ((h % 100) / 100 - 0.5) * R * 1.4, y = b.y + (Math.floor(h / 100) / 10 - 0.5) * R;
+        const k = 3.5 / Math.max(z, 0.4);
+        g.moveTo(x - k, y - k).lineTo(x + k, y + k).moveTo(x + k, y - k).lineTo(x - k, y + k).stroke({ width: 1.6 / z, color: q % 2 ? s.colorOf(b.a.owner) : s.colorOf(b.b.owner), alpha: 1 - ph });
+      }
+      // barre d'équilibre : part de chaque camp
+      const W = Math.max(70, 60 / z), H = Math.max(7, 6 / z), x0 = b.x - W / 2, y0 = b.y - R - 26 / Math.max(z, 0.4);
+      const ka = b.a.count / total;
+      g.rect(x0 - 1.5 / z, y0 - 1.5 / z, W + 3 / z, H + 3 / z).fill({ color: INK, alpha: 0.75 });
+      g.rect(x0, y0, W * ka, H).fill({ color: s.colorOf(b.a.owner) });
+      g.rect(x0 + W * ka, y0, W * (1 - ka), H).fill({ color: s.colorOf(b.b.owner) });
+      g.moveTo(b.x, y0 - 2 / z).lineTo(b.x, y0 + H + 2 / z).stroke({ width: 1.5 / z, color: 0xffffff, alpha: 0.8 });
     }
   }
 
@@ -333,6 +421,9 @@ export class WorldRenderer {
   private drawZone(s: Scene, ui: UiState) {
     const g = this.zone;
     g.clear();
+    this.updateOwnZone(s);
+    this.ownZone.visible = false;
+    this.fertility.visible = s.showFertility || (ui.tool.type === 'build' && ui.tool.kind === 'field');
     if (ui.tool.type !== 'build') return;
     if (ui.tool.kind === 'castle') {
       // pendant le placement : les zones interdites autour des autres châteaux
@@ -342,10 +433,38 @@ export class WorldRenderer {
       }
       return;
     }
-    for (const b of s.view.buildings) {
-      const r = CONFIG.buildings[b.kind].buildRadius;
-      if (b.owner === s.me && r > 0) g.circle(b.x, b.y, r).fill({ color: 0xfff8e0, alpha: 0.12 });
+    // sa zone constructible : son propre territoire (contour clair)
+    this.ownZone.visible = true;
+    // tours : distance minimale entre deux de ses tours
+    if (ui.tool.kind === 'tower') {
+      for (const b of s.view.buildings) if (b.kind === 'tower' && b.owner === s.me) g.circle(b.x, b.y, CONFIG.tower.minSpacing).fill({ color: 0xc0392b, alpha: 0.1 }).stroke({ width: 2 / this.cam.zoom, color: 0xc0392b, alpha: 0.6 });
     }
+    // champs : portée de propagation du feu autour de ses champs (l'entassement se paie)
+    if (ui.tool.kind === 'field') {
+      for (const b of s.view.buildings) if (b.kind === 'field' && b.owner === s.me && b.resource !== 'fish') g.circle(b.x, b.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / this.cam.zoom, color: 0xff7a1a, alpha: 0.45 });
+    }
+  }
+
+  private updateOwnZone(s: Scene) {
+    const t = s.view.territory;
+    if (!t || t.version === this.ownZoneVersion) return;
+    this.ownZoneVersion = t.version;
+    const g = this.ownZone, n = t.n, c = t.cell, me = t.ids.indexOf(s.me);
+    g.clear();
+    if (me < 0) return;
+    const own = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && t.owner[j * n + i] === me;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (own(i, j)) g.rect(i * c, j * c, c, c);
+    g.fill({ color: 0xfff8e0, alpha: 0.1 });
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        if (!own(i, j)) continue;
+        if (!own(i - 1, j)) g.moveTo(i * c, j * c).lineTo(i * c, (j + 1) * c);
+        if (!own(i + 1, j)) g.moveTo((i + 1) * c, j * c).lineTo((i + 1) * c, (j + 1) * c);
+        if (!own(i, j - 1)) g.moveTo(i * c, j * c).lineTo((i + 1) * c, j * c);
+        if (!own(i, j + 1)) g.moveTo(i * c, (j + 1) * c).lineTo((i + 1) * c, (j + 1) * c);
+      }
+    }
+    g.stroke({ width: 4, color: 0xfff1c8, alpha: 0.7 });
   }
 
   private drawPaths(s: Scene, ui: UiState) {
@@ -404,9 +523,13 @@ export class WorldRenderer {
     const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, gate: false, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
-    const br = CONFIG.buildings[kind].buildRadius;
-    if (br > 0) g.circle(p.x, p.y, br).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.5 });
-    if (kind === 'tower') g.circle(p.x, p.y, CONFIG.tower.range).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.6 });
+    const tr = CONFIG.territory.radius[kind] ?? 0;
+    if (tr > 0) g.circle(p.x, p.y, tr).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.5 });
+    if (kind === 'tower') {
+      g.circle(p.x, p.y, CONFIG.tower.range).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.6 });
+      g.circle(p.x, p.y, CONFIG.tower.minSpacing).stroke({ width: 1.5 / z, color: 0xc0392b, alpha: 0.5 });
+    }
+    if (kind === 'field') g.circle(p.x, p.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / z, color: 0xff7a1a, alpha: 0.6 });
   }
 
   /**
@@ -462,6 +585,13 @@ export class WorldRenderer {
       const p = cam.toScreen(a.x, a.y);
       const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
       L.add(a.approx ? `~${a.count}` : String(a.count), p.x, p.y - a.r * z - 11, mine ? 0xffffff : lighten(s.colorOf(a.owner), 0.35), a.count >= 100 ? 17 : 15, a.approx ? prio - 10 : prio);
+    }
+    // batailles : compteurs en direct au-dessus de la barre d'équilibre
+    for (const b of s.view.battles) {
+      if (!inView(b.x, b.y)) continue;
+      const total = Math.max(1, b.a.count + b.b.count), R = 26 + Math.sqrt(total) * 2.2;
+      const p = cam.toScreen(b.x, b.y - R);
+      L.add(`${b.a.count} ⚔ ${b.b.count}`, p.x, p.y - 40, 0xfff1c8, 15, 105);
     }
     // grandes marches hors de vue : effectif arrondi au départ de la flèche
     const shown = new Set(s.armies.map((a) => a.id));

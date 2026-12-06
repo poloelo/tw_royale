@@ -19,7 +19,7 @@ export class Minimap {
     this.fogSprite.width = this.fogSprite.height = size;
     // carte politique aux couleurs des royaumes, plus soutenue que sur la carte principale
     const pol = new Sprite(politics);
-    pol.width = pol.height = size * (Math.ceil(CONFIG.world.size / CONFIG.politics.cell) * CONFIG.politics.cell) / CONFIG.world.size;
+    pol.width = pol.height = size * (Math.ceil(CONFIG.world.size / CONFIG.territory.cell) * CONFIG.territory.cell) / CONFIG.world.size;
     // la version unie a une opacité faible (carte principale) : on la renforce pour la minimap
     pol.alpha = 1;
     const polBoost = new Sprite(politics);

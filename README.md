@@ -26,11 +26,34 @@ le multijoueur réseau, sans changer le format des données du client.
 
 ### Règles en bref
 
-- **Or** (seule ressource) : château, champs (après 45 s de pousse ; meilleurs près de l'eau ; chaque champ coûte
-  25 % de plus), sites neutres conquis, tribut des vassaux, **commerce** (caravanes).
+- **Or** (seule ressource) : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres
+  conquis, pêcheries, tribut des vassaux, **commerce** (caravanes).
   **Entretien** par soldat ; caisse vide = plus de production de soldats. Survolez l'or pour le détail.
-- **Pillage** : une armée ennemie qui touche un champ le détruit et vole une partie de son or récent.
+- **Territoire** (la zone colorée de chaque royaume, calculée par la simulation) : on ne **construit** que dans sa zone ;
+  on y **voit tout** ; on y va plus vite (×1,15), et moins vite chez l'ennemi (×0,88). **Hors de sa zone (ou d'une zone
+  alliée) et hors route, une armée s'use** : 0,3 % de ses soldats par seconde (sablier orange sur l'armée, ligne
+  « En territoire allié / ennemi / neutre (usure) » dans l'infobulle). Les mercenaires ne s'usent pas.
+- **Fertilité** : sols riches le long des rivières et dans certaines plaines, pauvres ailleurs (×0,3 à ×2). Calque
+  affiché avec l'outil Champ ou la touche `F` ; l'aperçu donne le rendement avant de poser.
+- **Charrettes** : un champ stocke son grain ; une charrette l'apporte au château ou village le plus proche, qui le paie
+  en or à l'arrivée, puis revient à vide. Lentes hors route, ×3 sur route. Visibles : une armée ennemie (≥ 3) au contact
+  **vole la cargaison** (sauf escorte : une armée alliée au moins aussi nombreuse à proximité). Un champ hors de sa zone
+  ne produit plus.
+- **Routes simples** : sélectionnez un de vos bâtiments → `T` → cliquez sur un autre de vos bâtiments (ou d'un allié).
+  Peu chères, visibles de tous ; charrettes et armées y vont vite, sans usure. De marché à marché, c'est une route commerciale.
+- **Ressources spéciales** (une pour trois joueurs, visibles dès le placement) : posez un **champ** dessus, dans votre
+  zone. **Filon d'or** (près des montagnes) : gros revenu fixe, grosses charrettes à protéger. **Pêcherie** (rive d'un
+  lac) : revenu continu, sans charrette, ne brûle pas. **Pâturage** (plaine fertile) : la garnison la plus proche lève
+  50 % de soldats en plus.
+- **Pillage** : une armée ennemie qui touche un champ le détruit et emporte son grain stocké.
+- **Feu et champs** : un champ en feu enflamme en 1,5 s tous les champs à moins de 110, quel que soit le vent.
+  L'infobulle donne le **risque d'incendie** du groupe ; l'entassement se paie.
 - **Armées** : plus elles sont grosses, plus elles sont lentes et visibles de loin.
+- **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent et perdent des soldats en continu ; le
+  résultat reste celui de la soustraction (40 contre 25 → 15). Compteurs, barre d'équilibre et poussière pendant la
+  bataille, bilan au-dessus du lieu ensuite. Les **renforts** rejoignent leur camp et peuvent faire basculer la
+  bataille ; un ordre de marche à une armée engagée est une **retraite** (−15 %). Les sièges affrontent la garnison de
+  la même façon (pendant la bataille, la garnison ne lève plus de soldats).
 - **Prise de château** : le vainqueur absorbe une grosse part de l'or, les soldats, villages et bâtiments du
   vaincu ; le château devient son village. Le vaincu repart d'un petit camp comme vassal : il paie un tribut et
   ne peut pas attaquer son seigneur. Bouton **Se rebeller** pour se libérer (le seigneur est prévenu) : impossible
@@ -64,7 +87,8 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
   à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.
 - **Tours de guet** : grande vision, et une **alerte** quand une troupe ennemie passe en vue. Tir lent (1 soldat toutes
-  les 2,5 s), moins loin qu'elles ne voient, et jamais sur les groupes de moins de 15 soldats. Chaque tour coûte 60 % de plus.
+  les 2,5 s), moins loin qu'elles ne voient, et jamais sur les groupes de moins de 15 soldats. Chaque tour coûte 60 % de plus,
+  et deux de vos tours sont à 225 u au moins l'une de l'autre (cercles affichés pendant la pose).
 - **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : sélectionnez un château ou village ennemi et
   achetez une compagnie (taille selon le prix). Elle apparaît au bord de carte le plus proche de la cible et marche
   dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
@@ -77,7 +101,7 @@ le multijoueur réseau, sans changer le format des données du client.
   les châteaux de tous les joueurs sont toujours visibles (couleur, niveau ; garnison inconnue hors vue), les autres
   bâtiments restent affichés une fois découverts. Hors vision, une armée proche du champ de vision (rayon élargi) est
   vue avec un effectif arrondi (~20, ~50, ~100…) ; les grandes armées en marche sont signalées à tous par une flèche.
-  **Carte politique** : zone colorée de chaque royaume (château, villages, tours ; vassaux en nuance du seigneur), nom
+  **Carte politique** : territoire de chaque royaume (château, villages, tours ; vassaux en nuance du seigneur), nom
   du royaume au centre, en grand pour les puissants ; minimap aux couleurs des royaumes. **Classement** des royaumes
   (puissance estimée = soldats + revenu + vassaux) en haut à gauche, panneau **Mon royaume** en bas à droite, fiche
   au survol d'un château ou d'une zone (seigneur, vassaux, alliés, puissance, niveau, Traître / Incendiaire),
@@ -86,8 +110,9 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Neutres** : deux petits camps autour de chaque château (action dès la première minute), camps de bandits (or
   immédiat), hameaux (or + petit revenu), mine d'or et ville libre au centre (riches, très défendues).
 - **Bots** : huit personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
-  Pillard (petits raids rapides, embuscades sur les routes), Rusher (attaque tôt le voisin), Avide (beaucoup de champs),
-  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines). Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
+  Pillard (petits raids rapides, embuscades sur les routes et les charrettes), Rusher (attaque tôt le voisin), Avide (beaucoup de champs),
+  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines, escorte la plus longue). Tous
+  cherchent les sols fertiles et les ressources spéciales, évitent d'entasser leurs champs et tracent des routes vers leurs champs éloignés. Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
 
 ### Commandes
 
@@ -101,7 +126,8 @@ le multijoueur réseau, sans changer le format des données du client.
 | Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop ; boutons Incendier / Coupe-feu |
 | Mercenaires | sélectionner un château ou village ennemi → boutons « merc. » |
 | Allégeance / pacte | survol d'un seigneur dans la liste des royaumes → ⚑ / 🤝 (✂ rompre) ; accepter : bandeau en haut à droite |
-| Route commerciale | sélectionner un de vos marchés → `T` ou « Tracer une route » → clic sur un autre marché |
+| Route commerciale / simple | sélectionner un de vos bâtiments → `T` ou « Tracer une route » → clic sur un autre marché (commerciale) ou bâtiment (simple) |
+| Calque de fertilité | `F` (aussi affiché avec l'outil Champ) |
 | Recentrer sur le château | `Espace` |
 | Afficher toutes les étiquettes et les lignes diplomatiques (vassalité, alliances) | `Tab` maintenu |
 | Vitesse de la partie locale | boutons ×1 / ×2 / ×4 |
@@ -135,7 +161,7 @@ rébellions, éliminations…) · `cmd` et `refused` (avec `cmds=1` : chaque ord
 ## Modifier l'équilibrage
 
 Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
-vitesses par terrain, coûts/PV/vision/zone constructible des bâtiments, production, bonus défensifs,
+vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, routes, ressources, batailles, production, bonus défensifs,
 combat, tours, murs, sites neutres, conquête/vassalité, vitesse selon l'effectif, bots (temps de réaction,
 qualité des décisions, profil de chaque personnalité). Les noms et descriptions sont dans `shared/src/defs.ts`.
 

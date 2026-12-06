@@ -4,7 +4,7 @@ import type { Command, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { buildCheck } from '../sim/build';
 import type { BuildableKind, PlayerId } from '../types';
-import { waterDistance, type Terrain } from '../world/terrain';
+import { fertilityAt, type Terrain } from '../world/terrain';
 import type { Bot } from './bot';
 
 export class PassiveBot implements Bot {
@@ -32,8 +32,8 @@ export class PassiveBot implements Bot {
     let best: { x: number; y: number; s: number } | null = null;
     for (let i = 0; i < 300; i++) {
       const x = this.rng.next() * this.terrain.size, y = this.rng.next() * this.terrain.size;
-      if (buildCheck({ terrain: this.terrain, buildings: view.buildings }, this.id, 'castle', x, y)) continue;
-      const s = -waterDistance(this.terrain, x, y, 300) + this.rng.next() * 120;
+      if (buildCheck({ terrain: this.terrain, buildings: view.buildings, resources: view.resources }, this.id, 'castle', x, y)) continue;
+      const s = fertilityAt(this.terrain, x, y) * 100 + this.rng.next() * 120;
       if (!best || s > best.s) best = { x, y, s };
     }
     if (!best) return [];
@@ -42,13 +42,13 @@ export class PassiveBot implements Bot {
   }
 
   private buildNear(view: WorldView, castle: { x: number; y: number }, kind: BuildableKind): Command[] {
-    const reach = CONFIG.buildings.castle.buildRadius - 30;
+    const reach = CONFIG.territory.radius.castle * 0.8;
     let best: { x: number; y: number; s: number } | null = null;
     for (let i = 0; i < 60; i++) {
       const a = this.rng.next() * Math.PI * 2, d = 90 + this.rng.next() * (reach - 90);
       const x = castle.x + Math.cos(a) * d, y = castle.y + Math.sin(a) * d;
-      if (buildCheck({ terrain: this.terrain, buildings: view.buildings }, this.id, kind, x, y)) continue;
-      const s = kind === 'field' ? -waterDistance(this.terrain, x, y, 200) : -Math.abs(d - 200);
+      if (buildCheck({ terrain: this.terrain, buildings: view.buildings, territory: view.territory, resources: view.resources }, this.id, kind, x, y)) continue;
+      const s = kind === 'field' ? fertilityAt(this.terrain, x, y) : -Math.abs(d - 200);
       if (!best || s > best.s) best = { x, y, s };
     }
     return best ? [{ t: 'build', kind, x: Math.round(best.x), y: Math.round(best.y) }] : [];

@@ -14,6 +14,7 @@ export function flatTerrain(paint?: (i: number, j: number) => number | undefined
 /** Partie à deux joueurs sur terrain plat, châteaux posés, phase de jeu lancée. */
 export function playingMatch(terrain = flatTerrain(), castles: [number, number][] = [[600, 600], [3000, 3000]]) {
   const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), terrain, { neutrals: false });
+  m.world.resources = []; // ressources spéciales : posées par chaque test qui en a besoin
   castles.forEach(([x, y], i) => m.queueCommand(`p${i}`, { t: 'placeCastle', x, y }));
   m.step();
   m.world.tick = m.world.placementEnds - 1;

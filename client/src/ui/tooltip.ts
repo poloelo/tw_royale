@@ -1,6 +1,6 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, T, TERRAIN_NAMES, fieldWaterBonusAt, typeAt, type ArmyView, type BuildingView, type Terrain,
+  BUILDING_DEFS, CONFIG, NEUTRAL, T, TERRAIN_NAMES, fertilityAt, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
 } from '@tdr/shared';
 
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
@@ -33,7 +33,16 @@ export class Tooltip {
     if (broke && b.owner === me && (b.kind === 'castle' || b.kind === 'village')) s += '<br><span class="err">Caisse vide : production de soldats arrêtée</span>';
     if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
     if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
-    if (b.kind === 'field' && b.income) s += `<br>+${b.income} or/s`;
+    if (b.kind === 'field') {
+      const R = CONFIG.resources;
+      if (b.resource === 'gold') s += `<br><b>Filon d’or</b> : +${R.gold.yield} or/s de minerai`;
+      else if (b.resource === 'fish') s += `<br><b>Pêcherie</b> : +${R.fish.income} or/s en continu, ne brûle pas`;
+      else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : production de la garnison la plus proche +${Math.round(R.pasture.production * 100)} %`;
+      else if (b.fertility !== undefined) s += `<br>Fertilité du sol ×${b.fertility}`;
+      if (b.income) s += ` · +${b.income} or/s de grain`;
+      if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') s += `<br>Grain stocké : ${b.grain} or <span class="muted">(une charrette part à ${CONFIG.carts.capacity * (b.resource === 'gold' ? R.gold.cartLoad : 1)})</span>`;
+      if (b.supplied === false) s += '<br><span class="err">Hors de votre zone : ne produit plus</span>';
+    }
     if (b.kind === 'tower') {
       const tw = CONFIG.tower;
       s += `<br>Vision ${CONFIG.buildings.tower.vision} · alerte quand une troupe ennemie passe<br>Tir : ${tw.damage} soldat toutes les ${tw.shotEvery} s, portée ${tw.range}, ignore les groupes de moins de ${tw.minTarget}`;
@@ -63,13 +72,27 @@ export class Tooltip {
     return `<b>Armée</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> soldats${state}`;
   }
 
-  terrainAt(x: number, y: number, fieldPreview: boolean): string {
+  terrainAt(x: number, y: number, fertility: boolean): string {
     const t = typeAt(this.terrain, x, y);
     let s = `${TERRAIN_NAMES[t]}${TERRAIN_HINTS[t] ? ` <span class="muted">— ${TERRAIN_HINTS[t]}</span>` : ''}`;
-    if (fieldPreview) {
-      const bonus = fieldWaterBonusAt({ terrain: this.terrain }, x, y);
-      s += `<br>Champ ici : <b>+${(CONFIG.economy.fieldIncome * (1 + bonus)).toFixed(2)} or/s</b>${bonus > 0 ? ` (eau +${Math.round(bonus * 100)} %)` : ''}`;
-    }
+    if (fertility) s += `<br>Fertilité des sols ici : ×${fertilityAt(this.terrain, x, y).toFixed(2)} <span class="muted">(touche F : calque)</span>`;
     return s;
+  }
+
+  /** Risque d'incendie d'un groupe de champs reliés par la propagation du feu. */
+  fireRisk(group: number, immune: boolean): string {
+    if (immune) return '<br><span class="muted">Risque d’incendie : nul</span>';
+    const word = group <= 1 ? '<span class="ok">faible</span>' : group <= 3 ? '<span class="warn">moyen</span>' : '<span class="err">élevé</span>';
+    return `<br>Risque d’incendie : ${word}${group > 1 ? ` — un feu gagnerait ${group} champs voisins en quelques secondes` : ' (champ isolé)'}`;
+  }
+
+  resource(kind: ResourceKind): string {
+    const R = CONFIG.resources;
+    const txt = {
+      gold: `<b>Filon d’or</b> : posez un champ dessus (dans votre zone) : +${R.gold.yield} or/s, grosses charrettes à protéger`,
+      fish: `<b>Pêcherie</b> : posez un champ dessus (dans votre zone) : +${R.fish.income} or/s en continu, sans charrette, ne brûle pas`,
+      pasture: `<b>Pâturage</b> : posez un champ dessus (dans votre zone) : la garnison la plus proche lève ${Math.round(R.pasture.production * 100)} % de soldats en plus`,
+    };
+    return txt[kind] + '<br><span class="muted">Ressource unique, disputée</span>';
   }
 }

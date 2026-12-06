@@ -82,7 +82,15 @@ export class SelectionPanel {
       }
     }
     if (b.kind === 'field' && mine) {
-      body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Rendement</span><b>+${b.income} or/s</b></div>`;
+      body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Grain</span><b>+${b.income} or/s</b></div>`;
+      if (b.fertility !== undefined && !b.resource) body += `<div class="row"><span>Fertilité</span><b>×${b.fertility}</b></div>`;
+      if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') body += `<div class="row"><span>Stock</span><b>${b.grain} or</b></div>`;
+      if (b.supplied === false) body += '<div class="row err">Hors de votre zone : ne produit plus</div>';
+    }
+    if (mine && b.kind !== 'wall' && b.kind !== 'market') {
+      const R = CONFIG.roads;
+      body += `<div class="actions"><button data-action="route" data-id="${b.id}">🛤 Tracer une route [T]</button></div>
+        <div class="hint">Cliquez ensuite sur un autre de vos bâtiments (ou d’un allié). Prix : ${R.base} + ${R.perUnit} or par unité. Les charrettes y vont ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus vite, les armées ×${CONFIG.speed.road}, sans usure. Visible de tous.</div>`;
     }
     if (b.kind === 'market') {
       const T = CONFIG.trade;

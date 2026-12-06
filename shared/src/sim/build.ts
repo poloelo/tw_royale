@@ -3,6 +3,7 @@
 import { CONFIG, fieldCost, towerCost } from '../config';
 import { NEUTRAL_KINDS, type BuildingKind, type PlayerId } from '../types';
 import { distToSegment, inWorld, isBuildableTerrain, typeAt, type Terrain } from '../world/terrain';
+import { computeTerritory, territoryAt, type TerritoryGrid } from './territory';
 
 export interface BuildingShape {
   owner: PlayerId;
@@ -18,6 +19,10 @@ export interface BuildingShape {
 export interface BuildCtx {
   terrain: Terrain;
   buildings: Iterable<BuildingShape>;
+  /** Territoire courant (sinon recalculé à partir des bâtiments). */
+  territory?: TerritoryGrid;
+  /** Ressources spéciales : seul un champ peut s'y poser. */
+  resources?: readonly { x: number; y: number }[];
 }
 
 const GAP = 4;
@@ -41,18 +46,10 @@ export function shapeCircleGap(b: BuildingShape, x: number, y: number, r: number
   return Math.hypot(b.x - x, b.y - y) - b.r - r;
 }
 
-export function buildRadiusOf(b: BuildingShape): number {
-  return CONFIG.buildings[b.kind].buildRadius;
-}
-
-/** Le point est-il dans la zone constructible du joueur ? */
+/** Le point est-il dans la zone constructible du joueur (son propre territoire) ? */
 export function inBuildZone(ctx: BuildCtx, owner: PlayerId, x: number, y: number): boolean {
-  for (const b of ctx.buildings) {
-    if (b.owner !== owner) continue;
-    const r = buildRadiusOf(b);
-    if (r > 0 && Math.hypot(b.x - x, b.y - y) <= r) return true;
-  }
-  return false;
+  const t = ctx.territory ?? computeTerritory(ctx.buildings, () => true);
+  return territoryAt(t, x, y) === owner;
 }
 
 export function wallCost(len: number): number {
@@ -87,7 +84,13 @@ export function siteCheck(ctx: { terrain: Terrain; buildings: BuildingShape[] },
 
 /** Vérifie qu'un bâtiment peut être posé. Renvoie un message d'erreur ou null. */
 export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKind, x: number, y: number, x2 = x, y2 = y): string | null {
-  const ctx = { terrain: context.terrain, buildings: [...context.buildings] }; // un itérateur ne se parcourt qu'une fois
+  const ctx = { terrain: context.terrain, buildings: [...context.buildings], territory: context.territory }; // un itérateur ne se parcourt qu'une fois
+  if (kind !== 'field' && context.resources) {
+    for (const r of context.resources) {
+      const gap = kind === 'wall' ? distToSegment(r.x, r.y, x, y, x2, y2) - CONFIG.wall.thickness / 2 : Math.hypot(r.x - x, r.y - y) - CONFIG.buildings[kind].radius;
+      if (gap < CONFIG.buildings.field.radius) return 'Emplacement réservé à une ressource';
+    }
+  }
   const t = ctx.terrain;
   if (![x, y, x2, y2].every(Number.isFinite)) return 'Position invalide';
   if (kind === 'wall') {
@@ -119,5 +122,8 @@ export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKin
     return null;
   }
   if (!inBuildZone(ctx, owner, x, y)) return 'Hors de votre zone constructible';
+  if (kind === 'tower') {
+    for (const b of ctx.buildings) if (b.kind === 'tower' && b.owner === owner && Math.hypot(b.x - x, b.y - y) < CONFIG.tower.minSpacing) return 'Trop près d’une autre de vos tours';
+  }
   return null;
 }

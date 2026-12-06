@@ -21,3 +21,7 @@ export type PlayerId = string;
 export type EntityId = number;
 
 export type GamePhase = 'placement' | 'play' | 'over';
+
+/** Ressources spéciales : filon d'or, pêcherie, pâturage. */
+export const RESOURCE_KINDS = ['gold', 'fish', 'pasture'] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];

@@ -2,8 +2,9 @@
 import { CONFIG } from '../config';
 import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
 import type { ExtraCost } from '../world/nav';
-import { distToSegment, forCellsNearSegment, waterDistance } from '../world/terrain';
-import { allied, type Building, type World } from './state';
+import { distToSegment, fertilityAt, forCellsNearSegment } from '../world/terrain';
+import { allied, type Building, type Resource, type World } from './state';
+import { markTerritoryDirty, territory, territoryAt } from './territory';
 
 export function maxHpOf(kind: BuildingKind, level: number, wallLen = 0): number {
   if (kind === 'castle') return CONFIG.castle.hp[level];
@@ -15,9 +16,29 @@ export function visionOf(b: { kind: BuildingKind; level: number }): number {
   return b.kind === 'castle' ? CONFIG.castle.vision[b.level] : CONFIG.buildings[b.kind].vision;
 }
 
-/** Rendement potentiel d'un champ (eau), sans tenir compte de la pousse. */
-export function fieldYield(b: Pick<Building, 'waterBonus'>): number {
-  return CONFIG.economy.fieldIncome * (1 + b.waterBonus);
+/** Grain potentiel d'un champ par seconde (fertilité, ou filon d'or), sans tenir compte de la pousse.
+ *  Pêcherie : revenu continu (pas de grain) ; pâturage : aucun or. */
+export function fieldYield(b: Pick<Building, 'fertility' | 'resource'>): number {
+  if (b.resource === 'gold') return CONFIG.resources.gold.yield;
+  if (b.resource === 'fish' || b.resource === 'pasture') return 0;
+  return CONFIG.economy.fieldIncome * b.fertility;
+}
+
+/** Ressource spéciale libre à portée d'un point (un champ posé là l'exploite). */
+export function resourceAt(world: Pick<World, 'resources'>, x: number, y: number, buildings?: Iterable<{ kind: string; x: number; y: number }>): Resource | null {
+  const snap = CONFIG.resources.snap;
+  for (const r of world.resources) {
+    if (Math.hypot(r.x - x, r.y - y) > snap) continue;
+    if (buildings) for (const b of buildings) if (b.kind === 'field' && Math.hypot(b.x - r.x, b.y - r.y) <= snap) return null;
+    return r;
+  }
+  return null;
+}
+
+/** Le champ est-il dans sa zone (ou une zone alliée) ? Sinon il ne produit rien. */
+export function fieldSupplied(world: World, b: Building): boolean {
+  const o = territoryAt(territory(world), b.x, b.y);
+  return o !== null && allied(world, o, b.owner);
 }
 
 export function fieldGrown(b: Building, tick: number): boolean {
@@ -28,6 +49,11 @@ export function fieldIncome(b: Building, tick: number): number {
   return fieldGrown(b, tick) ? fieldYield(b) : 0;
 }
 
+/** Revenu continu d'une pêcherie mûre. */
+export function fisheryIncome(b: Building, tick: number): number {
+  return b.resource === 'fish' && fieldGrown(b, tick) ? CONFIG.resources.fish.income : 0;
+}
+
 /** Nombre de bâtiments d'un type possédés (prix croissant des champs et des tours). */
 export function countOwned(world: World, owner: PlayerId, kind: BuildingKind): number {
   let n = 0;
@@ -36,24 +62,21 @@ export function countOwned(world: World, owner: PlayerId, kind: BuildingKind): n
 }
 export const fieldsOwned = (world: World, owner: PlayerId) => countOwned(world, owner, 'field');
 
-/** Bonus d'un champ selon la distance à l'eau (même formule pour l'aperçu client). */
-export function fieldWaterBonusAt(world: Pick<World, 'terrain'>, x: number, y: number): number {
-  const e = CONFIG.economy;
-  const d = waterDistance(world.terrain, x, y, e.fieldWaterRange);
-  return e.fieldWaterBonus * Math.max(0, 1 - d / e.fieldWaterRange);
-}
 
 export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind, x: number, y: number, x2 = x, y2 = y): Building {
   const len = Math.hypot(x2 - x, y2 - y);
   const hp = maxHpOf(kind, 0, len);
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
-    garrison: 0, prodAcc: 0, x2, y2, gate: false, waterBonus: 0, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, recent: 0,
+    garrison: 0, prodAcc: 0, x2, y2, gate: false, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
+    builtTick: world.tick, grain: 0, cartReady: 0,
   };
   if (kind === 'field') {
-    b.waterBonus = fieldWaterBonusAt(world, x, y);
+    b.fertility = fertilityAt(world.terrain, x, y);
+    const res = resourceAt(world, x, y, world.buildings.values());
+    if (res) b.resource = res.kind;
   }
+  markTerritoryDirty(world);
   if (kind === 'wall') rasterizeWall(world, b, true);
   world.buildings.set(b.id, b);
   const p = world.players.get(owner);
@@ -73,6 +96,7 @@ function rasterizeWall(world: World, b: Building, add: boolean) {
 export function removeBuilding(world: World, b: Building, by: PlayerId | null) {
   if (b.kind === 'wall') rasterizeWall(world, b, false);
   world.buildings.delete(b.id);
+  markTerritoryDirty(world);
   world.events.push({ e: 'destroyed', x: b.x, y: b.y, kind: b.kind, owner: b.owner, by });
 }
 

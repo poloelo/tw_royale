@@ -47,10 +47,31 @@ function buildingCells(world: World) {
       for (let s = 0; s <= steps; s++) walls.add(cellOf(world, b.x + ((b.x2 - b.x) * s) / steps, b.y + ((b.y2 - b.y) * s) / steps));
       continue;
     }
+    if (b.resource === 'fish') continue; // les pêcheries ne brûlent pas
     const k = cellOf(world, b.x, b.y);
     by.set(k, [...(by.get(k) ?? []), b]);
   }
   return { by, walls };
+}
+
+/** Champs voisins (à portée de propagation du feu) d'un champ, par position : les champs entassés brûlent ensemble. */
+export function fieldNeighbors(fields: readonly { x: number; y: number }[], x: number, y: number): number {
+  const R = CONFIG.fire.fieldSpread;
+  let n = 0;
+  for (const f of fields) { const d = Math.hypot(f.x - x, f.y - y); if (d > 1 && d <= R) n++; }
+  return n;
+}
+
+/** Groupe de champs reliés par la propagation du feu (indices dans `fields`) contenant le point (x, y). */
+export function fieldGroup(fields: readonly { x: number; y: number }[], x: number, y: number): number[] {
+  const R = CONFIG.fire.fieldSpread, seen = new Set<number>(), stack: { x: number; y: number }[] = [{ x, y }];
+  while (stack.length) {
+    const p = stack.pop()!;
+    fields.forEach((f, i) => {
+      if (!seen.has(i) && Math.hypot(f.x - p.x, f.y - p.y) <= R) { seen.add(i); stack.push(f); }
+    });
+  }
+  return [...seen];
 }
 
 function burnable(world: World, k: number, cells: ReturnType<typeof buildingCells>) {
@@ -141,6 +162,17 @@ export function stepFire(world: World) {
         if (ni < 0 || nj < 0 || ni >= f.n || nj >= f.n) continue;
         const nk = nj * f.n + ni;
         if (burnable(world, nk, cells)) lightCell(world, nk, f.fireOf[k]);
+      }
+    }
+    // un champ en feu enflamme vite les champs proches, quel que soit le vent
+    if (age >= c.fieldSpreadSeconds && age < c.fieldSpreadSeconds + dt && fire) {
+      for (const b of cells.by.get(k) ?? []) {
+        if (b.kind !== 'field') continue;
+        for (const o of world.buildings.values()) {
+          if (o.kind !== 'field' || o === b || o.resource === 'fish' || Math.hypot(o.x - b.x, o.y - b.y) > c.fieldSpread) continue;
+          const nk = cellOf(world, o.x, o.y);
+          if (f.burning[nk] < 0 && !cells.walls.has(nk) && world.tick >= f.bareUntil[nk]) lightCell(world, nk, f.fireOf[k]);
+        }
       }
     }
     if (age >= c.burnSeconds) putOut(world, k);

@@ -1,5 +1,6 @@
 // Messages échangés entre la simulation (serveur / hôte local) et les clients.
-import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, Vec } from './types';
+import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from './types';
+import type { TerritoryGrid } from './sim/territory';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
@@ -45,6 +46,7 @@ export type Command =
 export interface Side { owner: PlayerId; count: number }
 
 export type GameEvent =
+  /** Fin d'une bataille : bilan (soldats engagés de chaque camp, survivants). */
   | { e: 'combat'; x: number; y: number; a: Side; b: Side; winner: PlayerId | null; left: number }
   | { e: 'destroyed'; x: number; y: number; kind: BuildingKind; owner: PlayerId; by: PlayerId | null }
   | { e: 'captured'; x: number; y: number; id: EntityId; from: PlayerId; by: PlayerId }
@@ -59,7 +61,9 @@ export type GameEvent =
   /** Un royaume devient dominant (on) ou cesse de l'être. */
   | { e: 'dominant'; lord: PlayerId; on: boolean }
   | { e: 'pactBroken'; player: PlayerId }
-  | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number }
+  | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number; road?: boolean }
+  /** Charrette de grain interceptée (cargaison volée). */
+  | { e: 'cartLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'routeOffer'; from: PlayerId; to: PlayerId; length: number; gold: number }
   | { e: 'routeCut'; id: EntityId; cut: boolean; a: PlayerId; b: PlayerId }
   | { e: 'caravanLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
@@ -98,6 +102,11 @@ export interface BuildingView {
   income: number;
   /** Champ : avancement de la pousse (0..1, 1 = productif). */
   growth: number;
+  /** Champ : fertilité du sol, ressource spéciale exploitée ; grain stocké et ravitaillement (champs du joueur). */
+  fertility?: number;
+  resource?: ResourceKind;
+  grain?: number;
+  supplied?: boolean;
   /** Château hors de vue (toujours visible) : garnison et PV inconnus (garrison = -1). */
   stale?: boolean;
 }
@@ -119,12 +128,47 @@ export interface ArmyView {
   merc?: boolean;
   /** Vue de loin : effectif arrondi par tranches, position seulement. */
   approx?: boolean;
+  /** Engagée dans une bataille (immobilisée). */
+  battle?: EntityId;
+  /** Hors ravitaillement (hors de sa zone et hors route) : perd des soldats. */
+  attrition?: boolean;
+}
+
+/** Charrette de grain (vue si dans la vision). */
+export interface CartView {
+  id: EntityId;
+  owner: PlayerId;
+  x: number;
+  y: number;
+  /** Chargée (à l'aller) ou à vide (retour). */
+  loaded: boolean;
+}
+
+/** Bataille en cours : effectifs actuels et engagés de chaque camp. */
+export interface BattleView {
+  id: EntityId;
+  x: number;
+  y: number;
+  a: { owner: PlayerId; count: number; engaged: number };
+  b: { owner: PlayerId; count: number; engaged: number };
+  /** Secondes écoulées. */
+  since: number;
+}
+
+/** Ressource spéciale (visible de tous dès le départ). */
+export interface ResourceView {
+  id: EntityId;
+  kind: ResourceKind;
+  x: number;
+  y: number;
 }
 
 /** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
 /** Route commerciale (visible de tous). */
 export interface RouteView {
   id: EntityId;
+  /** Commerciale (caravanes) ou simple (charrettes, armées). */
+  kind: 'trade' | 'road';
   a: EntityId;
   b: EntityId;
   ownerA: PlayerId;
@@ -234,6 +278,11 @@ export interface WorldView {
   marches: MarchView[];
   routes: RouteView[];
   caravans: CaravanView[];
+  carts: CartView[];
+  battles: BattleView[];
+  resources: ResourceView[];
+  /** Territoire de chaque royaume (grille partagée, ne pas modifier). */
+  territory: TerritoryGrid;
   events: GameEvent[];
   winners: PlayerId[];
   /** Royaumes indépendants restants. */

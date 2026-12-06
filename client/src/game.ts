@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, routeCost, routeGold, routeIncome, type ArmyView, type BuildingView, type Command, type PlayerId,
+  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, fertilityAt, fieldGroup, roadCost, routeCost, routeGold, routeIncome, territoryAt, type ArmyView, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -130,7 +130,7 @@ export class GameClient {
     const now = performance.now();
     if (now - this.lastPolitics > CONFIG.politics.refresh * 1000) {
       this.lastPolitics = now;
-      this.renderer.politics.update(view.phase === 'placement' ? [] : this.knownBuildings(view), view.players, (p) => this.colorOf(p));
+      this.renderer.politics.update(view.phase === 'placement' ? null : view.territory, view.players, (p) => this.colorOf(p), true);
     }
     if (!this.overShown && (!view.me.alive || view.phase === 'over')) {
       this.overShown = true;
@@ -145,11 +145,17 @@ export class GameClient {
         case 'error': this.toasts.show(ev.msg, 'error'); break;
         case 'shot': fx.line(ev.x, ev.y, ev.tx, ev.ty, 0xffe08a, 180); break;
         case 'combat': {
+          // bilan de la bataille, quelques secondes au-dessus du lieu
           const color = ev.winner ? this.colorOf(ev.winner) : 0xffffff;
           fx.ring(ev.x, ev.y, 10, 70, 0xffffff, 500);
-          fx.text(ev.x, ev.y, `${ev.a.count} ⚔ ${ev.b.count} → ${ev.left}`, color, 16);
+          fx.text(ev.x, ev.y, `${ev.a.count} ⚔ ${ev.b.count} → ${ev.left} survivant${ev.left > 1 ? 's' : ''}`, color, 16, CONFIG.battle.summarySeconds * 1000);
           break;
         }
+        case 'cartLooted':
+          fx.text(ev.x, ev.y, `Charrette interceptée −${ev.gold}`, 0xd9a520, 14);
+          if (ev.owner === this.me) this.toasts.show(`⚠ ${this.nameOf(ev.by)} a intercepté une charrette de grain (−${ev.gold} or)`, 'error', 3000);
+          else if (ev.by === this.me) this.toasts.show(`Charrette de ${this.nameOf(ev.owner)} interceptée : +${ev.gold} or`, '', 2500);
+          break;
         case 'destroyed':
           fx.ring(ev.x, ev.y, 10, 90, 0xff5030, 800);
           fx.text(ev.x, ev.y, `${BUILDING_DEFS[ev.kind].name} détruit`, 0xff8060, 15);
@@ -207,6 +213,7 @@ export class GameClient {
           this.toasts.show(ev.player === this.me ? 'Vous avez rompu vos pactes : vous êtes « Traître » aux yeux de tous' : `✂ ${this.nameOf(ev.player)} rompt ses pactes : Traître !`, ev.player === this.me ? '' : 'error');
           break;
         case 'route':
+          if (ev.road) { if (ev.a === this.me) this.toasts.show(`Route tracée (${ev.length} u) : charrettes et armées plus rapides`); break; }
           if (ev.a === this.me || ev.b === this.me) this.toasts.show(`⛺ Route commerciale ouverte${ev.a !== ev.b ? ` avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)}` : ''} (${ev.length} u)`, 'big');
           break;
         case 'routeOffer':
@@ -279,7 +286,7 @@ export class GameClient {
     this.displayed = armies;
     if (now - this.lastFog > 120) {
       this.lastFog = now;
-      this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend));
+      this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.phase === 'play' ? view.territory : null, this.isFriend);
     }
     this.updatePlannedPath(view, now);
     this.updateRoutePreview(view);
@@ -288,6 +295,7 @@ export class GameClient {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
       previewError: preview.error, previewPos: preview.pos, routePreview: this.routePreview?.path ?? null, routeFrom: this.ui.tool.type === 'route' ? this.ui.tool.from : null,
+      routePreviewTrade: !!this.routePreview?.trade, showFertility: this.ui.showFertility,
     };
     this.renderer.render(scene, this.ui, now);
     this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.phase !== 'placement' && view.me.alive);
@@ -308,7 +316,7 @@ export class GameClient {
     const tool = this.ui.tool;
     const h = this.ui.hover;
     if (tool.type !== 'build' || !h) return { error: null, pos: null };
-    const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view) };
+    const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view), territory: view.territory, resources: view.resources };
     if (tool.kind === 'castle') {
       return { pos: h, error: buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
     }
@@ -320,9 +328,20 @@ export class GameClient {
       const cost = Math.ceil(Math.hypot(end.x - s.x, end.y - s.y) * CONFIG.wall.costPerUnit);
       return { pos: end, error: err ?? (view.me.gold < cost ? 'Pas assez d’or' : null) };
     }
-    const err = buildCheck(ctx, this.me, tool.kind, h.x, h.y);
+    const pos = tool.kind === 'field' ? this.snapResource(view, h) : h;
+    const err = buildCheck(ctx, this.me, tool.kind, pos.x, pos.y);
     const price = tool.kind === 'field' ? view.me.fieldCost : tool.kind === 'tower' ? view.me.towerCost : CONFIG.buildings[tool.kind].cost;
-    return { pos: h, error: err ?? (view.me.gold < price ? 'Pas assez d’or' : null) };
+    return { pos, error: err ?? (view.me.gold < price ? 'Pas assez d’or' : null) };
+  }
+
+  /** Un champ posé près d'une ressource spéciale libre s'y accroche. */
+  private snapResource(view: WorldView, h: Vec): Vec {
+    for (const r of view.resources) {
+      if (Math.hypot(r.x - h.x, r.y - h.y) > CONFIG.resources.snap + 25) continue;
+      if (view.buildings.some((b) => b.kind === 'field' && Math.hypot(b.x - r.x, b.y - r.y) <= CONFIG.resources.snap)) continue;
+      return { x: r.x, y: r.y };
+    }
+    return h;
   }
 
   private selectedSource(view: WorldView): { x: number; y: number; owner: PlayerId } | null {
@@ -334,14 +353,19 @@ export class GameClient {
   }
 
   /** Aperçu du trajet d'une route commerciale (marché de départ → marché survolé). */
-  private routePreview: { to: number; path: Vec[]; length: number } | null = null;
+  private routePreview: { to: number; path: Vec[]; length: number; trade: boolean } | null = null;
+
+  /** Cible possible d'une route depuis le bâtiment `from` : un autre bâtiment (pas un mur). */
+  private routeTarget(view: WorldView, from: number, w: Vec): BuildingView | null {
+    const p = this.pick(view, this.displayed, w);
+    return p?.t === 'building' && p.b.kind !== 'wall' && p.b.id !== from && !p.ghost ? p.b : null;
+  }
 
   private updateRoutePreview(view: WorldView) {
     const tool = this.ui.tool, h = this.ui.hover;
     if (tool.type !== 'route' || !h) { this.routePreview = null; return; }
     const from = view.buildings.find((b) => b.id === tool.from);
-    const p = this.pick(view, this.displayed, h);
-    const to = p?.t === 'building' && p.b.kind === 'market' && p.b.id !== tool.from ? p.b : null;
+    const to = this.routeTarget(view, tool.from, h);
     if (!from || !to) { this.routePreview = null; return; }
     if (this.routePreview?.to === to.id) return;
     const raw = this.nav.rawPath(from, to);
@@ -349,7 +373,7 @@ export class GameClient {
     const path = [{ x: from.x, y: from.y }, ...raw];
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-    this.routePreview = { to: to.id, path, length };
+    this.routePreview = { to: to.id, path, length, trade: from.kind === 'market' && to.kind === 'market' };
   }
 
   private updatePlannedPath(view: WorldView, now: number) {
@@ -366,10 +390,18 @@ export class GameClient {
     if (!s || !w) return this.tooltip.hide();
     const tool = this.ui.tool;
     if (tool.type === 'route') {
-      const pick = this.pick(view, armies, w);
-      const target = pick?.t === 'building' && pick.b.kind === 'market' && pick.b.id !== tool.from ? pick.b : null;
-      let html = '<b>Route commerciale</b> : cliquez sur un autre marché (clic droit : annuler)';
-      if (target && this.routePreview) {
+      const target = this.routeTarget(view, tool.from, w);
+      const fromB = view.buildings.find((b) => b.id === tool.from);
+      let html = fromB?.kind === 'market'
+        ? '<b>Route</b> : cliquez sur un autre marché (route commerciale) ou un autre de vos bâtiments (route simple) — clic droit : annuler'
+        : '<b>Route simple</b> : cliquez sur un autre de vos bâtiments (ou d’un allié) — clic droit : annuler';
+      if (target && this.routePreview && !this.routePreview.trade) {
+        const len = this.routePreview.length, R = CONFIG.roads;
+        const ok = target.owner === this.me || this.isFriend(target.owner);
+        html = `<b>Route simple</b> vers ${BUILDING_DEFS[target.kind].name.toLowerCase()} · ${Math.round(len)} u`;
+        html += !ok ? '<br><span class="err">Seulement vers vos bâtiments ou ceux d’un allié</span>' : len > R.maxLength ? `<br><span class="err">Trop longue (max ${R.maxLength})</span>` : `<br>Coût ${roadCost(len)} or · charrettes ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus rapides, armées ×${CONFIG.speed.road} ; pas d’usure sur la route`;
+        html += '<br><span class="muted">Visible de tous : une armée ennemie peut y attendre vos charrettes</span>';
+      } else if (target && this.routePreview) {
         const len = this.routePreview.length, T = CONFIG.trade;
         const friend = target.owner === this.me || this.isFriend(target.owner);
         html = `<b>Route ${len < T.nearLength ? 'proche' : 'lointaine'}</b> vers ${target.owner === this.me ? 'votre marché' : `le marché de ${this.nameOf(target.owner)}`} · ${Math.round(len)} u`;
@@ -384,20 +416,70 @@ export class GameClient {
         const end = this.wallEnd(this.ui.wallStart, w);
         html += ` · coût ${Math.ceil(Math.hypot(end.x - this.ui.wallStart.x, end.y - this.ui.wallStart.y) * CONFIG.wall.costPerUnit)}`;
       }
-      if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}`;
-      if (tool.kind === 'tower') html += ` · coût ${view.me.towerCost} (chaque tour coûte plus cher)`;
-      html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'field' || tool.kind === 'castle')}`;
+      if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}<br>${this.fieldPreview(view, this.snapResource(view, w))}`;
+      if (tool.kind === 'tower') html += ` · coût ${view.me.towerCost} (chaque tour coûte plus cher) · au moins ${CONFIG.tower.minSpacing} u entre deux de vos tours`;
+      html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'castle')}`;
+      if (view.phase === 'play') html += `<br>${this.groundLine(view, w)}`;
       return this.tooltip.show(s.x, s.y, html);
     }
     const pick = this.pick(view, armies, w);
-    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me));
+    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + (pick.a.approx ? '' : `<br>${this.groundLine(view, pick.a, pick.a.owner)}`) + this.battleLine(view, pick.a));
+    const res = view.resources.find((r) => Math.hypot(r.x - w.x, r.y - w.y) <= CONFIG.resources.snap + 6);
+    if (res && pick?.t !== 'building') return this.tooltip.show(s.x, s.y, this.tooltip.resource(res.kind));
     if (pick?.t === 'building') {
       const b = pick.b;
+      if (b.kind === 'field') {
+        const mineF = view.buildings.filter((o) => o.kind === 'field' && o.owner === b.owner && o.resource !== 'fish');
+        const group = b.resource === 'fish' ? 1 : fieldGroup(mineF, b.x, b.y).length;
+        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + this.tooltip.fireRisk(group, b.resource === 'fish'));
+      }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
       return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0) + card);
     }
     const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
-    this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
+    this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false) + (view.phase === 'play' ? `<br>${this.groundLine(view, w)}` : ''));
+  }
+
+  /** « En territoire allié / ennemi / neutre (usure) » pour un joueur (soi par défaut) à cette position. */
+  private groundLine(view: WorldView, p: Vec, owner: PlayerId = this.me): string {
+    const o = territoryAt(view.territory, p.x, p.y);
+    const friend = (q: PlayerId) => q === owner || (owner === this.me ? this.isFriend(q) : q === owner);
+    const road = view.routes.some((r) => r.path.some((u, i) => i > 0 && distSeg(p, { x: r.path[i - 1].x, y: r.path[i - 1].y, x2: u.x, y2: u.y } as BuildingView) < CONFIG.trade.roadWidth));
+    const T = CONFIG.territory;
+    if (o !== null && friend(o)) return `<span class="ok">En territoire allié</span> <span class="muted">— vision complète, vitesse ×${T.homeSpeed}, pas d’usure</span>`;
+    const usure = road ? '<span class="muted">(sur une route : pas d’usure)</span>' : `<span class="err">(usure : −${(T.attrition * 100).toFixed(1)} % de soldats/s)</span>`;
+    if (o !== null) return `En territoire ennemi (${this.nameOf(o)}) <span class="muted">— vitesse ×${T.enemySpeed}</span> ${usure}`;
+    return `En territoire neutre ${usure}`;
+  }
+
+  private battleLine(view: WorldView, a: ArmyView): string {
+    const b = a.battle !== undefined ? view.battles.find((o) => o.id === a.battle) : undefined;
+    if (!b) return '';
+    return `<br><b>Bataille</b> : ${b.a.count} (${this.nameOf(b.a.owner)}) ⚔ ${b.b.count} (${this.nameOf(b.b.owner)}) · ${b.since.toFixed(0)} s<br><span class="muted">Engagée : un ordre de marche est une retraite (−${Math.round(CONFIG.battle.retreatLoss * 100)} % de soldats). Des renforts peuvent la faire basculer.</span>`;
+  }
+
+  /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des charrettes, risque d'incendie. */
+  private fieldPreview(view: WorldView, p: Vec): string {
+    const res = view.resources.find((r) => Math.hypot(r.x - p.x, r.y - p.y) < 1);
+    const R = CONFIG.resources;
+    let html: string;
+    if (res?.kind === 'gold') html = `<b>Filon d’or</b> : <b>+${R.gold.yield} or/s</b> de minerai (charrettes ×${R.gold.cartLoad})`;
+    else if (res?.kind === 'fish') html = `<b>Pêcherie</b> : <b>+${R.fish.income} or/s</b> en continu, sans charrette, ne brûle pas`;
+    else if (res?.kind === 'pasture') html = `<b>Pâturage</b> : production de soldats de la garnison la plus proche +${Math.round(R.pasture.production * 100)} %`;
+    else {
+      const f = fertilityAt(this.terrain, p.x, p.y);
+      const word = f >= 1.4 ? 'riche' : f >= 0.9 ? 'correct' : f >= 0.6 ? 'pauvre' : 'très pauvre';
+      html = `Sol ${word} (fertilité ×${f.toFixed(2)}) : <b>+${(CONFIG.economy.fieldIncome * f).toFixed(2)} or/s</b> de grain`;
+    }
+    const depots = view.buildings.filter((b) => b.owner === this.me && (b.kind === 'castle' || b.kind === 'village'));
+    const d = depots.reduce((m, b) => Math.min(m, Math.hypot(b.x - p.x, b.y - p.y)), Infinity);
+    if (res?.kind !== 'fish' && res?.kind !== 'pasture' && Number.isFinite(d)) html += `<br><span class="muted">Charrette jusqu’à la garnison la plus proche : ${Math.round(d)} u (≈ ${Math.round(d / CONFIG.carts.speed)} s hors route, ${Math.round(d / CONFIG.carts.roadSpeed)} s sur route)</span>`;
+    if (res?.kind !== 'fish') {
+      const mine = view.buildings.filter((b) => b.kind === 'field' && b.owner === this.me && b.resource !== 'fish');
+      const group = fieldGroup([...mine, p], p.x, p.y).length;
+      html += this.tooltip.fireRisk(group, false);
+    }
+    return html;
   }
 
   /** Fiche d'un joueur et de son royaume : seigneur, vassaux, alliés, puissance estimée, château, étiquettes. */
@@ -462,14 +544,15 @@ export class GameClient {
         if (!shift) this.ui.tool = { type: 'none' };
         return;
       }
-      if (tool.kind !== 'castle') this.host.send({ t: 'build', kind: tool.kind, x: Math.round(w.x), y: Math.round(w.y) });
+      const at = tool.kind === 'field' ? this.snapResource(view, w) : w;
+      if (tool.kind !== 'castle') this.host.send({ t: 'build', kind: tool.kind, x: Math.round(at.x), y: Math.round(at.y) });
       if (!shift) this.ui.tool = { type: 'none' };
       return;
     }
     if (tool.type === 'route') {
-      const p = this.pick(view, this.displayed, w);
-      if (p?.t === 'building' && p.b.kind === 'market' && p.b.id !== tool.from) this.host.send({ t: 'route', from: tool.from, to: p.b.id });
-      else this.toasts.show('Cliquez sur un marché pour tracer la route', 'error');
+      const to = this.routeTarget(view, tool.from, w);
+      if (to) this.host.send({ t: 'route', from: tool.from, to: to.id });
+      else this.toasts.show('Cliquez sur un bâtiment pour tracer la route', 'error');
       this.ui.tool = { type: 'none' };
       return;
     }
@@ -531,8 +614,8 @@ export class GameClient {
     else if (code === 'KeyH') army('hold');
     else if (code === 'KeyT' && sel?.t === 'building') {
       const b = view?.buildings.find((o) => o.id === sel.id);
-      if (b?.kind === 'market' && b.owner === this.me) this.ui.tool = { type: 'route', from: b.id };
-    }
+      if (b && b.kind !== 'wall' && b.owner === this.me) this.ui.tool = { type: 'route', from: b.id };
+    } else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
   }
 }
 

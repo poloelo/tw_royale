@@ -13,14 +13,21 @@ describe('combat par soustraction', () => {
     expect(fight(40, 1, 30, 1.5)).toEqual({ aLeft: 0, bLeft: 3 }); // 30×1.5 = 45 > 40
   });
 
-  it('deux armées ennemies qui se touchent s’affrontent', () => {
+  it('deux armées ennemies qui se touchent s’accrochent, puis le résultat est celui de la soustraction', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 40, 1500, 1500);
     const b = spawnArmy(m.world, 'p1', 25, 1530, 1500);
     m.step();
+    expect(a.battle).not.toBeNull();
+    expect(b.battle).toBe(a.battle);
+    let ended = -1;
+    for (let i = 0; i < 100 && ended < 0; i++) { m.step(); if (m.world.events.some((e) => e.e === 'combat')) ended = i + 1; }
     expect(m.world.armies.has(b.id)).toBe(false);
     expect(a.count).toBe(15);
-    expect(m.world.events.some((e) => e.e === 'combat')).toBe(true);
+    expect(a.battle).toBeNull();
+    // la plus petite force (25) s'use au rythme 25 / durée : la bataille dure ~CONFIG.battle.seconds
+    expect(ended / CONFIG.tickRate).toBeGreaterThan(CONFIG.battle.seconds - 0.5);
+    expect(ended / CONFIG.tickRate).toBeLessThan(CONFIG.battle.seconds + 0.5);
   });
 
   it('une tour ne donne pas de bonus défensif (tour de guet)', () => {

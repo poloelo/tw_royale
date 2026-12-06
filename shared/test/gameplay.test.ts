@@ -38,7 +38,7 @@ describe('économie', () => {
     expect(incomeOf(m.world, 'p0').fields).toBe(0); // pas encore poussé
     run(m, CONFIG.economy.fieldGrowTime + 1);
     const alone = incomeOf(m.world, 'p0').fields;
-    expect(alone).toBeCloseTo(CONFIG.economy.fieldIncome * (1 + lone.waterBonus), 5);
+    expect(alone).toBeCloseTo(CONFIG.economy.fieldIncome * lone.fertility, 5);
     createBuilding(m.world, 'p1', 'field', 1000, 900); // voisin à 100 unités
     run(m, CONFIG.economy.fieldGrowTime + 1);
     expect(incomeOf(m.world, 'p0').fields).toBeCloseTo(alone, 5);
@@ -61,16 +61,16 @@ describe('économie', () => {
     expect(c.garrison).toBe(g);
   });
 
-  it('une armée ennemie pille un champ : il est détruit et une partie de l’or est volée', () => {
+  it('une armée ennemie pille un champ : il est détruit et son grain est volé', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p1', 'field', 2700, 3000);
-    f.recent = 100;
+    f.grain = 30;
     const p0 = m.world.players.get('p0')!, p1 = m.world.players.get('p1')!;
     const a = spawnArmy(m.world, 'p0', 5, 2600, 3000);
     m.queueCommand('p0', { t: 'move', army: a.id, x: f.x, y: f.y, target: { t: 'building', id: f.id } });
     run(m, 4);
     expect(m.world.buildings.has(f.id)).toBe(false);
-    expect(p0.gold).toBeCloseTo(10000 + 100 * CONFIG.economy.raidStealShare, -1);
+    expect(p0.gold).toBeCloseTo(10000 + 30 + CONFIG.economy.raidMinGold, -1);
     expect(p1.gold).toBeLessThan(10000);
   });
 });

@@ -10,8 +10,6 @@ export interface BuildingStats {
   radius: number;
   hp: number;
   vision: number;
-  /** Rayon de la zone constructible autour de ce bâtiment (0 = aucune). */
-  buildRadius: number;
 }
 
 /** Comportement d'une personnalité de bot (minutes de jeu pour les dates). */
@@ -107,17 +105,13 @@ export const CONFIG = {
     fieldCost: 50,
     /** Chaque champ possédé augmente le prix du suivant (+25 %). */
     fieldCostGrowth: 0.25,
+    /** Grain produit par seconde par un champ de fertilité 1 (multiplié par la fertilité du sol). */
     fieldIncome: 1.0,
-    fieldWaterBonus: 1.3,
-    fieldWaterRange: 160,
     /** Un champ neuf ne produit qu'après ce délai. */
     fieldGrowTime: 45,
     /** Or par seconde et par soldat (garnisons + armées). À 0 or, plus de production de soldats. */
     upkeepPerSoldier: 0.01,
-    /** Pillage d'un champ : part de l'or produit récemment par ce champ volée au propriétaire. */
-    raidStealShare: 0.6,
-    /** Fenêtre (s) de « l'or récent » d'un champ. */
-    raidWindow: 90,
+    /** Pillage d'un champ : le pillard emporte le grain stocké, plus au plus N or pris au propriétaire. */
     raidMinGold: 15,
     demolishRefund: 0.25,
   },
@@ -154,6 +148,8 @@ export const CONFIG = {
     alertSeconds: 30,
     /** Chaque tour possédée augmente le prix de la suivante (+60 %). */
     costGrowth: 0.6,
+    /** Distance minimale entre deux tours d'un même joueur (1,5 × la portée de tir). */
+    minSpacing: 225,
   },
 
   wall: {
@@ -167,16 +163,16 @@ export const CONFIG = {
   },
 
   buildings: {
-    castle: { cost: 0, radius: 44, hp: 60, vision: 460, buildRadius: 430 },
-    field: { cost: 50, radius: 30, hp: 40, vision: 150, buildRadius: 0 },
-    market: { cost: 120, radius: 26, hp: 80, vision: 180, buildRadius: 0 },
-    tower: { cost: 90, radius: 17, hp: 100, vision: 420, buildRadius: 230 },
-    wall: { cost: 0, radius: 0, hp: 0, vision: 90, buildRadius: 0 },
-    village: { cost: 200, radius: 28, hp: 80, vision: 320, buildRadius: 270 },
-    camp: { cost: 0, radius: 24, hp: 60, vision: 150, buildRadius: 0 },
-    hamlet: { cost: 0, radius: 24, hp: 80, vision: 180, buildRadius: 0 },
-    mine: { cost: 0, radius: 34, hp: 150, vision: 260, buildRadius: 0 },
-    city: { cost: 0, radius: 42, hp: 200, vision: 320, buildRadius: 0 },
+    castle: { cost: 0, radius: 44, hp: 60, vision: 460 },
+    field: { cost: 50, radius: 30, hp: 40, vision: 150 },
+    market: { cost: 120, radius: 26, hp: 80, vision: 180 },
+    tower: { cost: 90, radius: 17, hp: 100, vision: 420 },
+    wall: { cost: 0, radius: 0, hp: 0, vision: 90 },
+    village: { cost: 200, radius: 28, hp: 80, vision: 320 },
+    camp: { cost: 0, radius: 24, hp: 60, vision: 150 },
+    hamlet: { cost: 0, radius: 24, hp: 80, vision: 180 },
+    mine: { cost: 0, radius: 34, hp: 150, vision: 260 },
+    city: { cost: 0, radius: 42, hp: 200, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Sites neutres. */
@@ -274,6 +270,9 @@ export const CONFIG = {
     spreadSeconds: 4,
     /** Durée de combustion d'une case (s). */
     burnSeconds: 20,
+    /** Un champ en feu enflamme les champs à moins de N unités après N s, quel que soit le vent (l'entassement se paie). */
+    fieldSpread: 110,
+    fieldSpreadSeconds: 1.5,
     /** Un incendie s'arrête de progresser au-delà de N cases ou de N secondes. */
     maxCells: 140,
     maxSeconds: 150,
@@ -397,11 +396,106 @@ export const CONFIG = {
     reusePenalty: 0.02,
   },
 
-  /** Carte politique (purement visuelle) : rayon d'influence par bâtiment. */
-  politics: {
-    radius: { castle: 620, village: 360, tower: 280, camp: 300, hamlet: 300, mine: 320, city: 380 } as Record<string, number>,
-    /** Taille des cases de calcul de la zone (unités). */
+  /** Territoire de ravitaillement : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
+   *  Sa propre zone : on y construit, on y voit tout, on y va plus vite ; dehors et hors route, les armées s'usent. */
+  territory: {
+    radius: { castle: 520, village: 320, tower: 260, hamlet: 260, mine: 300, city: 360 } as Record<string, number>,
+    /** Le rayon du château grandit de N par niveau (×). */
+    castleLevelGrowth: 0.15,
+    /** Taille des cases (unités) ; recalcul au plus toutes les N s (et à chaque construction ou destruction). */
     cell: 50,
+    refresh: 1,
+    /** Usure : part des soldats perdue par seconde hors de sa zone (ou d'une zone alliée) et hors route. */
+    attrition: 0.003,
+    /** Avantage du terrain : vitesse dans sa zone (ou alliée), et dans une zone ennemie. */
+    homeSpeed: 1.15,
+    enemySpeed: 0.88,
+  },
+
+  /** Fertilité du sol : riche le long des rivières et dans certaines plaines, pauvre ailleurs. Multiplie le grain des champs. */
+  fertility: {
+    cell: 40,
+    min: 0.3,
+    max: 2.0,
+    /** Bonus de l'eau (rivière, lac) jusqu'à N unités. */
+    waterRange: 220,
+    /** Échelle du bruit des plaines riches et seuils (bruit 0..1) : au-dessus de `richFrom`, la plaine devient riche. */
+    noiseScale: 700,
+    richFrom: 0.48,
+    richFull: 0.7,
+    /** Multiplicateurs par terrain. */
+    forest: 0.7,
+    mountain: 0.45,
+    /** Courbe : fertilité = min + (max − min) × valeur^N. */
+    curve: 1.1,
+    /** Valeur plancher (0..1) avant la courbe : un sol ordinaire. */
+    base: 0.18,
+  },
+
+  /** Charrettes : chaque champ stocke son grain ; une charrette l'apporte au château ou village le plus proche, qui le paie en or. */
+  carts: {
+    /** Charge d'une charrette (or) ; elle part dès que le champ en a stocké autant. */
+    capacity: 20,
+    /** Stock maximal d'un champ (× la charge) : au-delà, le grain est perdu. */
+    storage: 2,
+    /** Vitesse hors route (× terrain) et sur route. */
+    speed: 24,
+    roadSpeed: 75,
+    /** Une armée ennemie (≥ N soldats) au contact vole la cargaison et détruit la charrette ; nouvelle charrette après N s. */
+    lootRadius: 22,
+    lootMin: 3,
+    respawn: 20,
+    /** Trajet recalculé toutes les N s (routes neuves). */
+    repath: 60,
+  },
+
+  /** Routes simples : tracées entre deux de ses bâtiments (ou d'un allié), visibles de tous ; charrettes et armées y vont vite. */
+  roads: {
+    base: 15,
+    perUnit: 0.03,
+    maxLength: 1500,
+    /** Routes au plus par bâtiment. */
+    maxPerBuilding: 3,
+  },
+
+  /** Escorte : une armée alliée (au moins aussi nombreuse que le pillard) à moins de N d'une caravane ou charrette la protège. */
+  escort: {
+    radius: 120,
+  },
+
+  /** Ressources spéciales : points uniques, visibles dès le départ, exploités en y posant un champ dans sa zone. */
+  resources: {
+    /** Une ressource pour N joueurs (au moins `min`), espacées d'au moins `spacing`. */
+    perPlayers: 3,
+    min: 3,
+    spacing: 600,
+    /** Un champ posé à moins de N du point l'exploite. */
+    snap: 40,
+    /** Filon d'or (près des montagnes) : grain fixe (or/s), indépendant de la fertilité, charrettes de N × la charge. */
+    gold: { yield: 3.5, cartLoad: 3 },
+    /** Pêcherie (rive d'un lac) : revenu continu, sans charrette, ne brûle pas. */
+    fish: { income: 2.0 },
+    /** Pâturage (plaine fertile) : pas d'or, mais la production de soldats du château ou village le plus proche × (1 + N). */
+    pasture: { production: 0.5 },
+  },
+
+  /** Batailles : les armées au contact s'accrochent et perdent des soldats en continu ; deux armées égales se battent ~N s.
+   *  Le résultat reste celui de la soustraction (la plus faible disparaît, la plus forte perd autant). */
+  battle: {
+    seconds: 5,
+    /** Perte minimale de force effective par seconde (les petits accrochages se règlent vite ; une garnison qui se
+     *  reconstitue soldat par soldat ne tient pas indéfiniment). */
+    minRate: 2,
+    /** Une armée qui bat en retraite ne peut pas être accrochée de nouveau pendant N s. */
+    retreatGrace: 2,
+    /** Retraite d'une armée engagée : elle perd cette part de ses soldats. */
+    retreatLoss: 0.15,
+    /** Bilan affiché au-dessus du lieu (s). */
+    summarySeconds: 4,
+  },
+
+  /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
+  politics: {
     /** Opacité de la zone et de sa bordure. */
     alpha: 0.24,
     border: 0.75,
@@ -490,6 +584,13 @@ export const CONFIG = {
     /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
     tradeEvery: 15,
     caravanHuntRange: 900,
+    /** Routes simples : un champ à plus de N d'une garnison mérite une route ; N routes au plus par bot. */
+    roadFrom: 300,
+    roadsMax: 4,
+    /** Placement : poids d'une ressource spéciale à moins de N du château. */
+    resourceRange: 450,
+    /** Champs : éviter d'en avoir plus de N à portée de propagation du feu. */
+    fieldCluster: 2,
     mercsFresh: 120,
     mercsMargin: 2,
     arsonSafe: 650,

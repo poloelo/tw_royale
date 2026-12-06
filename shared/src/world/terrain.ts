@@ -29,6 +29,9 @@ export interface Terrain {
   rivers: Vec[][];
   fords: Vec[];
   fields: TerrainFields;
+  /** Fertilité du sol (multiplicateur du grain), grille de CONFIG.fertility.cell unités, `fn` cases de côté. */
+  fertility: Float32Array;
+  fn: number;
 }
 
 export function createFields(seed: number): TerrainFields {
@@ -68,9 +71,64 @@ export function generateTerrain(seed: number): Terrain {
       types[j * w + i] = classifyNatural(elev[j * w + i], fields.moist((i + 0.5) * cell, (j + 0.5) * cell), thresholds);
     }
   }
-  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields };
+  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields, fertility: new Float32Array(0), fn: 0 };
   carveRivers(terrain, new Rng(seed ^ 0x51ed27));
+  computeFertility(terrain);
   return terrain;
+}
+
+/** Distance à l'eau de chaque cellule de terrain (transformée de distance en deux passes, approchée). */
+function waterDistanceGrid(t: Terrain): Float32Array {
+  const { w, h, cell } = t, d = new Float32Array(w * h);
+  for (let k = 0; k < w * h; k++) d[k] = isWater(t.types[k]) ? 0 : 1e9;
+  const D = cell, Dd = cell * Math.SQRT2;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i;
+    if (i > 0) d[k] = Math.min(d[k], d[k - 1] + D);
+    if (j > 0) d[k] = Math.min(d[k], d[k - w] + D);
+    if (i > 0 && j > 0) d[k] = Math.min(d[k], d[k - w - 1] + Dd);
+    if (i < w - 1 && j > 0) d[k] = Math.min(d[k], d[k - w + 1] + Dd);
+  }
+  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) {
+    const k = j * w + i;
+    if (i < w - 1) d[k] = Math.min(d[k], d[k + 1] + D);
+    if (j < h - 1) d[k] = Math.min(d[k], d[k + w] + D);
+    if (i < w - 1 && j < h - 1) d[k] = Math.min(d[k], d[k + w + 1] + Dd);
+    if (i > 0 && j < h - 1) d[k] = Math.min(d[k], d[k + w - 1] + Dd);
+  }
+  return d;
+}
+
+/** Fertilité : bonus de l'eau, plaines riches tirées d'un bruit, malus de la forêt et de la montagne. */
+function computeFertility(t: Terrain) {
+  const F = CONFIG.fertility, fc = F.cell, fn = Math.ceil(t.size / fc);
+  const noise = makeNoise2D(t.seed ^ 0x7f4a7c15);
+  const wd = waterDistanceGrid(t);
+  const out = new Float32Array(fn * fn);
+  const smooth = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  for (let j = 0; j < fn; j++) {
+    for (let i = 0; i < fn; i++) {
+      const x = (i + 0.5) * fc, y = (j + 0.5) * fc;
+      const k = cellIndex(t, x, y), type = t.types[k];
+      const water = Math.max(0, 1 - wd[k] / F.waterRange);
+      const n = 0.5 + 0.5 * fbm(noise, x / F.noiseScale + 5.1, y / F.noiseScale + 1.7, 3);
+      let v = F.base + (1 - F.base) * Math.max(water, smooth(F.richFrom, F.richFull, n));
+      if (type === T.forest) v *= F.forest;
+      else if (type === T.mountain || type === T.peak) v *= F.mountain;
+      out[j * fn + i] = F.min + (F.max - F.min) * Math.pow(v, F.curve);
+    }
+  }
+  t.fertility = out;
+  t.fn = fn;
+}
+
+/** Fertilité du sol en (x, y), interpolée. */
+export function fertilityAt(t: Terrain, x: number, y: number): number {
+  const fc = CONFIG.fertility.cell, n = t.fn;
+  const gx = Math.max(0, Math.min(n - 1.001, x / fc - 0.5)), gy = Math.max(0, Math.min(n - 1.001, y / fc - 0.5));
+  const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+  const f = t.fertility, k = j * n + i;
+  return (f[k] * (1 - u) + f[k + 1] * u) * (1 - v) + (f[k + n] * (1 - u) + f[k + n + 1] * u) * v;
 }
 
 function carveRivers(t: Terrain, rng: Rng) {

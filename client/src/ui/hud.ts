@@ -78,7 +78,7 @@ export class Hud {
     this.income.classList.toggle('neg', me.income < 0);
     const b = me.breakdown;
     const row = (label: string, v: number, sign = 1) => v ? `<div class="r"><span>${label}</span><b class="${sign < 0 ? 'neg' : ''}">${sign < 0 ? '−' : '+'}${f2(v)}</b></div>` : '';
-    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs', b.fields)}${row('Sites conquis', b.holdings)}${row('Tribut reçu', b.tributeIn)}${row('Tribut versé', b.tributeOut, -1)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien (${me.soldiers} soldats)`, b.upkeep, -1)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>${me.gold <= 0 ? '<div class="warn">Caisse vide : l’entretien n’est plus payé, plus aucun soldat n’est produit.</div>' : ''}`;
+    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par charrettes)', b.fields)}${row('Sites, pêcheries', b.holdings)}${row('Tribut reçu', b.tributeIn)}${row('Tribut versé', b.tributeOut, -1)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien (${me.soldiers} soldats)`, b.upkeep, -1)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>${me.gold <= 0 ? '<div class="warn">Caisse vide : l’entretien n’est plus payé, plus aucun soldat n’est produit.</div>' : ''}`;
     if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
     this.vassal.classList.toggle('hidden', !me.overlord);
     this.rebel.classList.toggle('hidden', !me.overlord || !me.alive);
