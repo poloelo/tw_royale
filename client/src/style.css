@@ -119,3 +119,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .offers { top: auto; bottom: 280px; }
 .tip-k .tags span { margin-right: 6px; }
 #tooltip hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+#topbar .coal { color: #ff9a6a; font-weight: 600; }
+#players .krow.lead { background: rgba(255, 120, 80, 0.10); }
+#players .leader, #players .ally { font-size: 11px; }
+.offers .offer.pact { border-color: #9fd0ff; }

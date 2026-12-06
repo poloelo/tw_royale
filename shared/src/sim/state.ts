@@ -48,6 +48,11 @@ export interface Player {
   arsonUntil: number;
   /** Mercenaires de nouveau disponibles à ce tick. */
   mercsReady: number;
+  /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
+  pattern: number;
+  /** Proposition de pacte de coalition (à qui, jusqu'à quand). */
+  pactTo: PlayerId | null;
+  pactUntil: number;
   /** Prochain incendie possible (tick). */
   fireReady: number;
   /** Dernière annonce de grande armée en marche. */
@@ -129,6 +134,8 @@ export interface World {
   events: GameEvent[];
   winners: PlayerId[];
   /** Comment la partie s'est terminée. */
+  /** Coalition : royaume leader contre lequel les autres peuvent faire des pactes (null : aucune). */
+  coalition: { leader: PlayerId | null; since: number };
   victory: VictoryKind | null;
   /** Mercenaires achetés, pas encore apparus. */
   pendingMercs: PendingMercs[];
@@ -183,6 +190,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     events: [],
     winners: [],
     victory: null,
+    coalition: { leader: null, since: 0 },
     crown: null,
     pendingMercs: [],
     fire: createFire(terrain, nav),
@@ -201,7 +209,9 @@ export function allied(world: World, a: PlayerId, b: PlayerId): boolean {
   if (a === b) return true;
   const pa = world.players.get(a), pb = world.players.get(b);
   if (!pa || !pb) return false;
-  return pa.allies.has(b) || kingdomOf(world, a) === kingdomOf(world, b);
+  const ka = kingdomOf(world, a), kb = kingdomOf(world, b);
+  // les pactes lient les seigneurs : leurs vassaux en profitent
+  return ka === kb || pa.allies.has(b) || !!world.players.get(ka)?.allies.has(kb);
 }
 
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);

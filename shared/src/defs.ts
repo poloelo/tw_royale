@@ -21,9 +21,12 @@ export const PERSONALITY_NAMES: Record<Personality, string> = {
 };
 
 /** Couleurs des joueurs, bien distinctes et lisibles sur fond parchemin. */
+/** Palette très contrastée (inspirée des 22 couleurs de Kelly, sans les gris et beiges qui se confondent avec
+ *  le parchemin), attribuée selon le voisinage à la fin du placement (voir sim/colors.ts). */
 export const PLAYER_COLORS = [
-  0x2f6fe0, 0xd63a3a, 0x2a9d4f, 0xe0a020, 0x8a4fd8, 0x1fa3a8, 0xe0702a, 0xd8508f,
-  0x6a9a1f, 0x4955d8, 0xa86a2a, 0x2fb889, 0xb83a78, 0x6f7cff, 0x9aa01f, 0x2a8ad8,
+  0x2f6fe0, 0xd62828, 0x1e9e4a, 0xf3c300, 0x7b3fb8, 0x00a3ad, 0xf38400, 0xe0569a,
+  0x8db600, 0x1f2f8f, 0x882d17, 0x40e0c0, 0xb3446c, 0xa1caf1, 0x654522, 0xff6f61,
+  0x2b3d26, 0xdcd300, 0x5b2a86, 0xe25822, 0x0b6e4f, 0xc71585,
 ];
 export const NEUTRAL_COLOR = 0x8c8070;
 

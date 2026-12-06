@@ -52,7 +52,7 @@ const done: Attack[] = [];
 const buckets: Bucket[] = [];
 let cur = { falls: 0, vassalised: 0, rebellions: 0, eliminations: 0 };
 let firstFall: number | null = null;
-const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0 };
+const diplo = { fealties: 0, fealtyOffers: 0, cascades: 0, cascadeVassals: 0, mercsBought: 0, mercSoldiers: 0, fires: 0, marches: 0, vassalAlerts: 0, coalitions: 0, coalitionMin: [] as number[], pacts: 0, pactOffers: 0, fealtyToLeader: 0, fealtyDuringCoalition: 0 };
 const kingdomsAt: Record<number, number> = {};
 let crownChanges = 0, crownMax = 0, crownStart: number | null = null;
 const launchedBy = new Set<string>();
@@ -180,7 +180,10 @@ while (w.tick < maxTicks) {
     } else if (e.e === 'rebellion') cur.rebellions++;
     else if (e.e === 'crown') { crownChanges++; if (crownStart !== null) crownMax = Math.max(crownMax, playMin() - crownStart); crownStart = e.kingdom ? playMin() : null; }
     else if (e.e === 'eliminated') cur.eliminations++;
-    else if (e.e === 'fealty') diplo.fealties++;
+    else if (e.e === 'fealty') { diplo.fealties++; if (w.coalition.leader !== null) { diplo.fealtyDuringCoalition++; if (e.lord === w.coalition.leader) diplo.fealtyToLeader++; } }
+    else if (e.e === 'coalition') { if (e.on) { diplo.coalitions++; diplo.coalitionMin.push(Math.round(playMin() * 10) / 10); } }
+    else if (e.e === 'pact') diplo.pacts++;
+    else if (e.e === 'pactOffer') diplo.pactOffers++;
     else if (e.e === 'fealtyOffer') diplo.fealtyOffers++;
     else if (e.e === 'mercs') { diplo.mercsBought++; diplo.mercSoldiers += e.count; }
     else if (e.e === 'fire') diplo.fires++;

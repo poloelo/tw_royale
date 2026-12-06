@@ -29,6 +29,7 @@ export class Hud {
   private mercs = el('span', 'muted mercs hidden');
   private offers = el('div', 'offers hidden');
   private offersKey = '';
+  private coal = el('span', 'stat coal hidden');
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
 
   constructor(private cb: HudCallbacks, seed: number) {
@@ -44,9 +45,10 @@ export class Hud {
     this.offers.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.from) cb.send({ t: 'acceptFealty', from: b.dataset.from });
+      if (b?.dataset.pact) cb.send({ t: 'acceptPact', from: b.dataset.pact });
     });
     document.body.appendChild(this.offers);
-    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.mercs, this.wind, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
+    top.append(goldBox, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.crown, this.coal, this.mercs, this.wind, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of [1, 2, 4]) {
@@ -120,13 +122,20 @@ export class Hud {
     this.crown.title = CONFIG.crown.enabled
       ? `À partir de ${CONFIG.crown.from} min, le royaume qui domine le centre pendant ${CONFIG.crown.hold} s gagne. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`
       : `Dès ${CONFIG.endgame.from} min, les défenses faiblissent et la production augmente. À ${CONFIG.score.at} min, le royaume le plus puissant l'emporte.`;
-    // Offres d'allégeance reçues
+    // Coalition contre le royaume dominant
+    const co = view.coalition;
+    setText(this.coal, co.leader ? `⚔ Coalition contre ${this.cb.nameOf(co.leader)} (${Math.round(co.share * 100)} % de la puissance)` : '');
+    this.coal.classList.toggle('hidden', !co.leader);
+    this.coal.title = `Quand un royaume dépasse ${Math.round(CONFIG.coalition.share * 100)} % de la puissance totale, les autres seigneurs libres peuvent conclure des pactes entre eux (bouton 🤝 dans le classement). La coalition se disperse sous ${Math.round(CONFIG.coalition.endShare * 100)} %.`;
+    // Offres reçues : allégeance, pacte de coalition
     const incoming = view.players.filter((p) => p.alive && p.fealtyTo === me.id);
-    const key = incoming.map((p) => p.id).join();
+    const pacts = view.players.filter((p) => p.alive && p.pactTo === me.id);
+    const key = incoming.map((p) => p.id).join() + '|' + pacts.map((p) => p.id).join();
     if (key !== this.offersKey) {
       this.offersKey = key;
-      this.offers.innerHTML = incoming.map((p) => `<div class="offer">${p.name} vous propose son allégeance <button data-from="${p.id}">Accepter</button></div>`).join('');
-      this.offers.classList.toggle('hidden', incoming.length === 0);
+      this.offers.innerHTML = incoming.map((p) => `<div class="offer">${p.name} vous propose son allégeance <button data-from="${p.id}">Accepter</button></div>`).join('')
+        + pacts.map((p) => `<div class="offer pact">${p.name} propose un pacte contre le royaume dominant <button data-pact="${p.id}">Accepter</button></div>`).join('');
+      this.offers.classList.toggle('hidden', incoming.length + pacts.length === 0);
     }
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';

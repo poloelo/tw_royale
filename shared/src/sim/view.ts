@@ -3,11 +3,12 @@ import type { ArmyView, BuildingView, GameEvent, MarchView, WorldView } from '..
 import type { PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned } from './buildings';
-import { incomeBreakdowns } from './economy';
+import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, World } from './state';
 import { allied, kingdomOf } from './state';
 import { playSeconds } from './endgame';
 import { dominationNeeded, kingdomSizes } from './diplomacy';
+export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
 
@@ -36,22 +37,6 @@ function roundSig(v: number, digits: number): number {
   return Math.round(v / m) * m;
 }
 
-/** Puissance estimée de chaque joueur : soldats + revenu + vassaux + niveau du château. */
-export function powers(world: World, incomes = incomeBreakdowns(world)): Map<string, number> {
-  const P = CONFIG.power, out = new Map<string, number>();
-  const soldiers = new Map<string, number>();
-  for (const b of world.buildings.values()) soldiers.set(b.owner, (soldiers.get(b.owner) ?? 0) + b.garrison);
-  for (const a of world.armies.values()) if (!a.dead && a.mercUntil === null) soldiers.set(a.owner, (soldiers.get(a.owner) ?? 0) + a.count);
-  for (const p of world.players.values()) {
-    if (!p.alive) { out.set(p.id, 0); continue; }
-    const vassals = [...world.players.values()].filter((o) => o.alive && o.overlord === p.id).length;
-    const castle = p.castleId !== null ? world.buildings.get(p.castleId) : undefined;
-    const inc = incomes.get(p.id);
-    out.set(p.id, (soldiers.get(p.id) ?? 0) * P.perSoldier + Math.max(0, inc?.net ?? 0) * P.perIncome + vassals * P.perVassal + (castle?.kind === 'castle' ? castle.level * P.perCastleLevel : 0));
-  }
-  return out;
-}
-
 function armyView(a: Army, mine: boolean): ArmyView {
   const v: ArmyView = { id: a.id, owner: a.owner, count: a.count, x: r1(a.x), y: r1(a.y), r: r1(a.r), holding: a.path.length === 0, sieging: a.sieging };
   if (mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
@@ -63,7 +48,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
   switch (e.e) {
     case 'error': return e.player === pid;
     case 'eliminated': case 'victory': case 'conquered': case 'rebellion': case 'crown':
-    case 'fealty': case 'march': case 'fire': return true;
+    case 'fealty': case 'march': case 'fire': case 'coalition': case 'pact': return true;
+    case 'pactOffer': return e.from === pid || e.to === pid;
     case 'fealtyOffer': return e.from === pid || e.to === pid;
     case 'vassalAttacked': return e.vassal === pid || allied(world, e.lord, pid);
     case 'mercs': return e.by === pid || allied(world, e.owner, pid);
@@ -112,8 +98,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   }
   for (const b of world.buildings.values()) if (b.owner === pid) garrisoned += Math.floor(b.garrison);
   const soldiers = inArmies + garrisoned;
-  const incomes = incomeBreakdowns(world);
-  const pow = powers(world, incomes);
+  const incomes = cachedIncomes(world);
+  const pow = cachedPowers(world);
   const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, tributeIn: 0, tributeOut: 0, upkeep: 0, net: 0, soldiers: 0 };
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return {
@@ -130,9 +116,10 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     players: [...world.players.values()].map((o) => {
       const mb = o.mark !== null && kingdomOf(world, o.id) === kingdomOf(world, pid) ? world.buildings.get(o.mark.id) : undefined;
       return {
-        id: o.id, name: o.name, color: o.color, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], overlord: o.overlord, personality: o.personality,
+        id: o.id, name: o.name, color: o.color, pattern: o.pattern, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], overlord: o.overlord, personality: o.personality,
         mark: mb && o.mark ? { id: mb.id, x: mb.x, y: mb.y, rx: o.mark.rx, ry: o.mark.ry, go: o.mark.go } : null,
         fealtyTo: o.id === pid || o.fealtyTo === pid ? o.fealtyTo : null,
+        pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
         arsonist: world.tick < o.arsonUntil,
         traitor: o.rebelled && o.alive,
         power: o.id === pid ? Math.round(pow.get(o.id) ?? 0) : roundSig(pow.get(o.id) ?? 0, CONFIG.power.digits),
@@ -154,9 +141,18 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     domination: dominationView(world),
     fire: fireView(world),
     wind: { dir: world.wind.dir, next: world.wind.next, inSec: Math.max(0, Math.round((world.wind.changeAt - world.tick) / CONFIG.tickRate)) },
+    coalition: coalitionView(world, pow),
     fireIn: Math.max(0, Math.ceil((p.fireReady - world.tick) / CONFIG.tickRate)),
     mercsIn: playSeconds(world) < CONFIG.mercs.fromMinute * 60 ? null : Math.max(0, Math.ceil((p.mercsReady - world.tick) / CONFIG.tickRate)),
   };
+}
+
+function coalitionView(world: World, pow: Map<PlayerId, number>) {
+  const leader = world.coalition.leader;
+  if (leader === null) return { leader: null, share: 0 };
+  let total = 0, mine = 0;
+  for (const [id, v] of pow) { total += v; if (kingdomOf(world, id) === leader) mine += v; }
+  return { leader, share: total > 0 ? Math.round((mine / total) * 100) / 100 : 0 };
 }
 
 function dominationView(world: World) {

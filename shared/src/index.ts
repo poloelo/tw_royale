@@ -17,6 +17,8 @@ export * from './sim/economy';
 export * from './sim/lifecycle';
 export * from './sim/endgame';
 export * from './sim/diplomacy';
+export * from './sim/coalition';
+export * from './sim/colors';
 export * from './sim/mercs';
 export * from './sim/fire';
 export * from './sim/commands';

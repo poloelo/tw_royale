@@ -66,5 +66,8 @@ export function checkDomination(world: World) {
 
 /** Les propositions périmées disparaissent. */
 export function stepDiplomacy(world: World) {
-  for (const p of world.players.values()) if (p.fealtyTo !== null && world.tick > p.fealtyUntil) p.fealtyTo = null;
+  for (const p of world.players.values()) {
+    if (p.fealtyTo !== null && world.tick > p.fealtyUntil) p.fealtyTo = null;
+    if (p.pactTo !== null && world.tick > p.pactUntil) p.pactTo = null;
+  }
 }

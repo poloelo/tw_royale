@@ -66,7 +66,7 @@ export class GameClient {
     worldLayer.addChild(this.renderer.world);
     const mini = Texture.from(renderTerrain(terrain));
     mini.source.scaleMode = 'linear';
-    this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam, this.renderer.politics.texture);
+    this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam, this.renderer.politics.flatTexture);
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
@@ -188,6 +188,19 @@ export class GameClient {
           break;
         case 'eliminated':
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
+          break;
+        case 'coalition': {
+          const name = this.nameOf(ev.leader);
+          const mineK = this.isFriend(ev.leader) && (this.buffer.latest?.players.find((p) => p.id === this.me)?.overlord ?? this.me) === ev.leader;
+          if (ev.on) this.toasts.show(mineK ? `👑 Votre royaume domine : une coalition se forme contre vous !` : `⚔ Le Royaume de ${name} domine, une coalition se forme`, mineK ? 'error big' : 'big', 6000);
+          else this.toasts.show(`La coalition contre le Royaume de ${name} se disperse`, '', 4000);
+          break;
+        }
+        case 'pactOffer':
+          if (ev.to === this.me) this.toasts.show(`${this.nameOf(ev.from)} vous propose un pacte de coalition (bandeau à droite pour accepter)`, 'big');
+          break;
+        case 'pact':
+          this.toasts.show(ev.a === this.me || ev.b === this.me ? `Pacte conclu avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)}` : `${this.nameOf(ev.a)} et ${this.nameOf(ev.b)} s'allient contre le royaume dominant`, ev.a === this.me || ev.b === this.me ? 'big' : '');
           break;
         case 'fealtyOffer':
           if (ev.to === this.me) this.toasts.show(`${this.nameOf(ev.from)} vous propose son allégeance (bandeau en haut pour accepter)`, 'big');

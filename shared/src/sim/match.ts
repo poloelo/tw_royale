@@ -8,6 +8,8 @@ import { moveArmies, resolveContacts } from './armies';
 import { applyCommand } from './commands';
 import { stepEconomy } from './economy';
 import { checkDomination, stepDiplomacy } from './diplomacy';
+import { stepCoalition } from './coalition';
+import { assignColors } from './colors';
 import { checkScoreVictory, stepCrown } from './endgame';
 import { initWind, stepFire } from './fire';
 import { stepMercs } from './mercs';
@@ -36,7 +38,7 @@ export class Match {
       id: spec.id, name: spec.name, isBot: spec.isBot, color: PLAYER_COLORS[w.players.size % PLAYER_COLORS.length],
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
       rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, rebelled: false, mark: null,
-      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, arsonUntil: 0, mercsReady: 0, fireReady: 0, lastMarch: -1e9, personality: spec.personality ?? null,
+      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, arsonUntil: 0, mercsReady: 0, fireReady: 0, pattern: 0, pactTo: null, pactUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0 },
     });
   }
@@ -60,6 +62,7 @@ export class Match {
       if (w.tick < w.placementEnds) return;
       autoPlaceCastles(w);
       grantStartTowers(w);
+      assignColors(w);
       w.phase = 'play';
     }
     const dt = 1 / CONFIG.tickRate;
@@ -71,6 +74,7 @@ export class Match {
     stepMercs(w);
     stepFire(w);
     stepDiplomacy(w);
+    stepCoalition(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     stepCrown(w);
     checkVictory(w);

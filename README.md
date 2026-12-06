@@ -43,6 +43,13 @@ le multijoueur réseau, sans changer le format des données du client.
 - **Allégeance** : un seigneur libre peut proposer son allégeance à un autre (bouton ⚑ au survol de la liste des
   royaumes) ; s'il accepte (bandeau en haut à droite), le proposant et ses vassaux rejoignent son royaume.
   Les bots faibles menacés par un voisin bien plus fort le font d'eux-mêmes. Un seigneur est prévenu quand un vassal est attaqué.
+- **Coalition** (`coalition.enabled` dans `config.ts`) : quand un royaume dépasse 30 % de la puissance totale estimée
+  (au moins 4 membres, dès 6 min), une annonce prévient tout le monde (« Le Royaume de X domine, une coalition se forme »).
+  Les autres seigneurs libres peuvent conclure des pactes entre eux (bouton 🤝 dans le classement, bandeau pour accepter) ;
+  les bots ne prêtent plus allégeance au leader et se tournent vers le deuxième royaume ou un pacte. La coalition se
+  disperse sous 22 % (pactes levés).
+- **Couleurs** : palette très contrastée attribuée à la fin du placement pour maximiser l'écart entre voisins, plus
+  un motif léger par royaume dans sa zone (rayures, points, hachures…).
 - **Chute en cascade** : quand le château d'un seigneur tombe, tout son royaume passe au vainqueur.
 - **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
   à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.

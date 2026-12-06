@@ -339,6 +339,24 @@ export const CONFIG = {
     chaseRepath: 1,
   },
 
+  /** Coalition contre le leader : quand un royaume pèse trop lourd, les autres s'allient contre lui. */
+  coalition: {
+    /** Interrupteur de la règle (annonce, pactes, refus de s'allier au leader). */
+    enabled: true,
+    /** Le royaume le plus puissant devient « leader » au-delà de cette part de la puissance totale… */
+    share: 0.3,
+    /** …et cesse de l'être sous cette part (hystérésis : pas d'annonce qui clignote). */
+    endShare: 0.22,
+    /** Un autre royaume ne prend la place du leader que s'il le dépasse nettement (× N). */
+    switchMargin: 1.3,
+    /** Membres minimum du royaume leader, minute de début, période de vérification (s). */
+    minMembers: 4,
+    fromMinute: 6,
+    checkSeconds: 5,
+    /** Durée de validité d'une proposition de pacte (s). */
+    pactOfferSeconds: 60,
+  },
+
   /** Lisibilité : le macro visible, le micro caché. */
   fog: {
     /** Au-delà de la vision, dans ce rayon supplémentaire, une armée est vue avec un effectif arrondi (hors forêt). */
@@ -349,6 +367,16 @@ export const CONFIG = {
     marchArrow: 80,
     /** Opacité du voile hors vision (le terrain reste lisible). */
     shade: 0.3,
+  },
+
+  /** Couleurs des joueurs : attribution selon le voisinage (fin du placement). */
+  colors: {
+    /** Deux châteaux plus proches que ce rayon comptent comme voisins. */
+    neighborRadius: 1700,
+    /** Échelle d'écart perceptif (OKLab) : en dessous, deux couleurs se confondent. */
+    contrast: 0.12,
+    /** Pénalité de réutilisation d'une couleur (répartit la palette sur toute la carte). */
+    reusePenalty: 0.02,
   },
 
   /** Carte politique (purement visuelle) : rayon d'influence par bâtiment. */
@@ -441,6 +469,9 @@ export const CONFIG = {
     /** Mercenaires : au plus un achat toutes les N s par bot, cible observée de près il y a moins de N s,
      *  et une marge de sécurité sur l'effectif nécessaire. */
     mercsEvery: 900,
+    /** Coalition : un bot menacé par le leader cherche un partenaire de pacte dans ce rayon, au plus toutes les N s. */
+    pactRange: 1800,
+    pactEvery: 30,
     mercsFresh: 120,
     mercsMargin: 2,
     arsonSafe: 650,

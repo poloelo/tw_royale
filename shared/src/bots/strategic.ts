@@ -52,6 +52,7 @@ export class StrategicBot implements Bot {
 
   think(view: WorldView): Command[] {
     this.view = view;
+    this.refreshCamps();
     if (!view.me.alive || view.phase === 'over') return [];
     this.remember(view);
     if (view.phase === 'placement') return this.placed ? [] : this.chooseCastle(view);
@@ -77,15 +78,32 @@ export class StrategicBot implements Bot {
 
   // ---------------------------------------------------------------- camps
 
+  /** Seigneur de chaque joueur et camp ami, recalculés une fois par décision (appelés des milliers de fois). */
+  private lordOf = new Map<PlayerId, PlayerId>();
+  private friends = new Set<PlayerId>();
+
+  private refreshCamps() {
+    const v = this.view;
+    this.lordOf = new Map(v.players.map((p) => [p.id, p.overlord ?? p.id]));
+    const myK = this.kingdom(this.id);
+    const me = v.players.find((p) => p.id === this.id);
+    const lord = v.players.find((p) => p.id === myK);
+    this.friends = new Set();
+    for (const p of v.players) {
+      const k = this.kingdom(p.id);
+      // même royaume, allié direct, ou pacte de coalition conclu par notre seigneur avec son royaume
+      if (k === myK || me?.allies.includes(p.id) || lord?.allies.includes(k)) this.friends.add(p.id);
+    }
+  }
+
   private kingdom(pid: PlayerId): PlayerId {
-    return this.view.players.find((p) => p.id === pid)?.overlord ?? pid;
+    return this.lordOf.get(pid) ?? pid;
   }
 
   private friendly(pid: PlayerId): boolean {
     if (pid === this.id) return true;
     if (pid === NEUTRAL) return false;
-    const me = this.view.players.find((p) => p.id === this.id);
-    return !!me && (me.allies.includes(pid) || this.kingdom(pid) === this.kingdom(this.id));
+    return this.friends.has(pid);
   }
 
   // ---------------------------------------------------------------- mémoire
@@ -716,11 +734,40 @@ export class StrategicBot implements Bot {
     const v = this.view, B = CONFIG.bots;
     // un seigneur accepte toujours une allégeance (tribut, soldats, territoire)
     for (const o of v.players) if (o.alive && o.fealtyTo === this.id) { cmds.push({ t: 'acceptFealty', from: o.id }); this.note('allegeance_acceptee'); }
-    if (v.me.overlord || this.minute < B.fealtyFrom) return;
-    if (v.players.find((o) => o.id === this.id)?.fealtyTo) return;
+    if (v.me.overlord) return;
+    const leader = v.coalition.leader;
+    const against = leader !== null && this.kingdom(this.id) !== leader;
+    // coalition : on accepte les pactes des autres seigneurs libres contre le royaume dominant
+    if (against) for (const o of v.players) if (o.alive && o.pactTo === this.id) { cmds.push({ t: 'acceptPact', from: o.id }); this.note('pacte_accepte'); }
     const sizes = new Map<PlayerId, number>();
     for (const o of v.players) if (o.alive) sizes.set(this.kingdom(o.id), (sizes.get(this.kingdom(o.id)) ?? 0) + 1);
     const mine = sizes.get(this.id) ?? 1;
+    const power = new Map<PlayerId, number>();
+    for (const o of v.players) if (o.alive) power.set(this.kingdom(o.id), (power.get(this.kingdom(o.id)) ?? 0) + o.power);
+    const myPower = Math.max(1, power.get(this.kingdom(this.id)) ?? 1);
+    // menace du leader : ses armées près de chez nous, ou son territoire voisin
+    const leaderNear = against && (v.armies.some((a) => this.kingdom(a.owner) === leader && Math.hypot(a.x - castle.x, a.y - castle.y) < 900)
+      || [...this.memory.values()].some((k) => k.kind === 'castle' && this.kingdom(k.owner) === leader && Math.hypot(k.x - castle.x, k.y - castle.y) < B.fealtyNeighbor));
+    if (leaderNear && this.tickSec - this.lastPact > B.pactEvery && !v.players.find((o) => o.id === this.id)?.pactTo) {
+      // un partenaire : le seigneur libre le plus puissant à portée, hors du royaume dominant et pas déjà allié
+      let best: PlayerId | null = null, bs = 0;
+      for (const k of this.memory.values()) {
+        if (k.kind !== 'castle' || k.owner === NEUTRAL || this.friendly(k.owner)) continue;
+        const kk = this.kingdom(k.owner);
+        if (kk === leader || kk !== k.owner) continue;
+        const d = Math.hypot(k.x - castle.x, k.y - castle.y);
+        if (d > B.pactRange) continue;
+        const score = (power.get(kk) ?? 0) / Math.max(300, d);
+        if (score > bs) { best = kk; bs = score; }
+      }
+      if (best) {
+        this.lastPact = this.tickSec;
+        cmds.push({ t: 'pact', to: best });
+        this.note('coalition_pacte');
+      }
+    }
+    if (this.minute < B.fealtyFrom) return;
+    if (v.players.find((o) => o.id === this.id)?.fealtyTo) return;
     // 1) menacé par une armée bien plus forte que toute notre force : on se soumet à son seigneur
     const def = (v.buildings.filter((b) => b.owner === this.id).reduce((s, b) => s + b.garrison, 0) + v.armies.filter((a) => a.owner === this.id).reduce((s, a) => s + a.count, 0)) * CONFIG.castle.defense[castle.level];
     let worst: { owner: PlayerId; n: number } | null = null;
@@ -731,27 +778,27 @@ export class StrategicBot implements Bot {
       byKingdom.set(k, (byKingdom.get(k) ?? 0) + a.count);
     }
     for (const [k, n] of byKingdom) if (!worst || n > worst.n) worst = { owner: k, n };
-    if (worst && worst.n > def * B.fealtyThreat && (sizes.get(worst.owner) ?? 1) >= mine && this.rng.next() < this.profile.fealty * (dt / 60) * 4) {
+    // jamais d'allégeance au royaume dominant : on se tourne vers le deuxième (règle 2) ou vers un pacte
+    if (worst && worst.owner !== leader && worst.n > def * B.fealtyThreat && (sizes.get(worst.owner) ?? 1) >= mine && this.rng.next() < this.profile.fealty * (dt / 60) * 4) {
       cmds.push({ t: 'fealty', to: worst.owner });
       this.note('allegeance_menace');
       return;
     }
     // 2) un voisin bien plus puissant (puissance estimée, pas seulement le nombre de membres) : on prête
     //    allégeance au plus fort à proximité, pondéré par la distance (selon le tempérament)
-    const power = new Map<PlayerId, number>();
-    for (const o of v.players) if (o.alive) power.set(this.kingdom(o.id), (power.get(this.kingdom(o.id)) ?? 0) + o.power);
-    const myPower = Math.max(1, power.get(this.kingdom(this.id)) ?? 1);
     let big: PlayerId | null = null, bs = 0;
     for (const k of this.memory.values()) {
       if (k.kind !== 'castle' || this.friendly(k.owner) || k.owner === NEUTRAL) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (d > B.fealtyNeighbor) continue;
       const kk = this.kingdom(k.owner), pw = power.get(kk) ?? 0;
+      if (kk === leader) continue;
       if ((sizes.get(kk) ?? 1) < mine || pw < myPower * B.fealtyDwarf) continue;
       const score = pw / Math.max(300, d);
       if (score > bs) { big = kk; bs = score; }
     }
-    if (big && this.rng.next() < this.profile.fealty * (dt / 60)) {
+    // menacé par le leader : le ralliement au deuxième royaume devient bien plus probable
+    if (big && this.rng.next() < this.profile.fealty * (dt / 60) * (leaderNear ? 4 : 1)) {
       cmds.push({ t: 'fealty', to: big });
       this.note('allegeance_voisin');
     }
@@ -761,6 +808,7 @@ export class StrategicBot implements Bot {
 
   private lastArson = -1e9;
   private lastMercs = -1e9;
+  private lastPact = -1e9;
   private lastPrep = -1e9;
   private lastDouse = -1e9;
 

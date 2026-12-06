@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match } from '../src';
+import { CONFIG, NEUTRAL, allied, armySpeed, assaultK, createBuilding, endgameK, fieldCost, garrisonMult, incomeOf, kingdomScores, T, cellOf, productionMult, sizeSpeed, spawnArmy, orderArmy, Match, stepCoalition, offerPact, acceptPact, colorDistance } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -355,6 +355,81 @@ describe('fin de partie garantie', () => {
     expect(m.viewFor('p0').kingdoms).toBe(3);
     takeCastle(m, 'p0', 'p1');
     expect(m.viewFor('p0').kingdoms).toBe(2);
+  });
+});
+
+describe('couleurs', () => {
+  it('49 joueurs : voisins proches de couleurs bien distinctes, jamais même couleur et même motif', () => {
+    const specs = [...Array(49).keys()].map((i) => ({ id: `p${i}`, name: `P${i}`, isBot: false }));
+    const m = new Match(11, specs, flatTerrain());
+    run(m, CONFIG.placement.duration + 1);
+    const ps = [...m.world.players.values()].map((p) => ({ p, c: m.world.buildings.get(p.castleId!)! }));
+    let minClose = Infinity;
+    for (const a of ps) for (const b of ps) {
+      if (a === b) continue;
+      const d = Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y);
+      if (d < 700) minClose = Math.min(minClose, colorDistance(a.p.color, b.p.color));
+      if (d < CONFIG.colors.neighborRadius / 2) expect(a.p.color === b.p.color && a.p.pattern === b.p.pattern).toBe(false);
+    }
+    expect(minClose).toBeGreaterThan(0.08);
+  });
+});
+
+describe('coalition contre le leader', () => {
+  const six: [number, number][] = [[600, 600], [1800, 600], [3000, 600], [4200, 600], [600, 3000], [3000, 3600]];
+  const atCheck = (m: Match, minutes: number) => {
+    const every = CONFIG.coalition.checkSeconds * CONFIG.tickRate;
+    m.world.tick = Math.ceil((m.world.placementEnds + minutes * 60 * CONFIG.tickRate) / every) * every;
+  };
+  const dominant = () => {
+    const m = playingMatch(flatTerrain(), six);
+    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = 'p0';
+    castleOf(m, 'p0').garrison = 300;
+    return m;
+  };
+
+  it('un royaume trop puissant déclenche une coalition annoncée à tous, avec hystérésis', () => {
+    const m = dominant();
+    atCheck(m, CONFIG.coalition.fromMinute - 1);
+    stepCoalition(m.world);
+    expect(m.world.coalition.leader).toBeNull(); // trop tôt
+    atCheck(m, CONFIG.coalition.fromMinute + 1);
+    stepCoalition(m.world);
+    expect(m.world.coalition.leader).toBe('p0');
+    expect(m.world.events).toContainEqual({ e: 'coalition', leader: 'p0', on: true });
+    expect(m.viewFor('p4').events.some((e) => e.e === 'coalition')).toBe(true);
+    expect(m.viewFor('p4').coalition.leader).toBe('p0');
+    // le royaume s'affaiblit : la coalition se disperse
+    for (const b of m.world.buildings.values()) if (b.owner === 'p0') b.garrison = 0;
+    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = null;
+    m.world.events = [];
+    atCheck(m, CONFIG.coalition.fromMinute + 2);
+    stepCoalition(m.world);
+    expect(m.world.coalition.leader).toBeNull();
+    expect(m.world.events).toContainEqual({ e: 'coalition', leader: 'p0', on: false });
+  });
+
+  it('pactes entre seigneurs libres hors du royaume dominant, levés à la fin de la coalition', () => {
+    const m = dominant();
+    expect(offerPact(m.world, 'p4', 'p5')).not.toBeNull(); // pas de coalition : pas de pacte
+    atCheck(m, CONFIG.coalition.fromMinute + 1);
+    stepCoalition(m.world);
+    expect(offerPact(m.world, 'p4', 'p0')).not.toBeNull(); // pas avec le leader
+    expect(offerPact(m.world, 'p1', 'p4')).not.toBeNull(); // pas un vassal
+    expect(offerPact(m.world, 'p4', 'p5')).toBeNull();
+    expect(m.viewFor('p5').players.find((p) => p.id === 'p4')!.pactTo).toBe('p5');
+    expect(acceptPact(m.world, 'p5', 'p4')).toBeNull();
+    expect(allied(m.world, 'p4', 'p5')).toBe(true);
+    // le pacte lie aussi les vassaux du seigneur
+    m.world.players.get('p3')!.overlord = 'p5';
+    expect(allied(m.world, 'p4', 'p3')).toBe(true);
+    m.world.players.get('p3')!.overlord = 'p0';
+    // fin de la coalition : plus de pacte
+    for (const b of m.world.buildings.values()) if (b.owner === 'p0') b.garrison = 0;
+    for (const v of ['p1', 'p2', 'p3']) m.world.players.get(v)!.overlord = null;
+    atCheck(m, CONFIG.coalition.fromMinute + 2);
+    stepCoalition(m.world);
+    expect(allied(m.world, 'p4', 'p5')).toBe(false);
   });
 });
 

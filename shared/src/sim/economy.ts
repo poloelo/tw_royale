@@ -66,8 +66,31 @@ export function incomeOf(world: World, pid: PlayerId): IncomeBreakdown {
   return incomeBreakdowns(world).get(pid) ?? zero();
 }
 
+/**
+ * Revenus et puissances mémorisés pour le tick courant : les vues des joueurs (une par bot qui réfléchit) en ont
+ * besoin à chaque fois, alors qu'ils ne changent qu'une fois par tick.
+ */
+const tickCache = new WeakMap<World, { tick: number; incomes?: Map<PlayerId, IncomeBreakdown>; powers?: Map<PlayerId, number> }>();
+
+function cacheOf(world: World) {
+  let c = tickCache.get(world);
+  if (!c || c.tick !== world.tick) { c = { tick: world.tick }; tickCache.set(world, c); }
+  return c;
+}
+
+export function cachedIncomes(world: World): Map<PlayerId, IncomeBreakdown> {
+  const c = cacheOf(world);
+  return (c.incomes ??= incomeBreakdowns(world));
+}
+
+export function cachedPowers(world: World): Map<PlayerId, number> {
+  const c = cacheOf(world);
+  return (c.powers ??= powers(world, cachedIncomes(world)));
+}
+
 export function stepEconomy(world: World, dt: number) {
   const incomes = incomeBreakdowns(world);
+  tickCache.set(world, { tick: world.tick, incomes });
   for (const [id, r] of incomes) {
     const p = world.players.get(id)!;
     if (!p.alive) continue;
@@ -93,3 +116,20 @@ export function stepEconomy(world: World, dt: number) {
     }
   }
 }
+
+/** Puissance estimée de chaque joueur : soldats + revenu + vassaux + niveau du château. */
+export function powers(world: World, incomes = incomeBreakdowns(world)): Map<PlayerId, number> {
+  const P = CONFIG.power, out = new Map<PlayerId, number>();
+  const soldiers = new Map<PlayerId, number>();
+  for (const b of world.buildings.values()) soldiers.set(b.owner, (soldiers.get(b.owner) ?? 0) + b.garrison);
+  for (const a of world.armies.values()) if (!a.dead && a.mercUntil === null) soldiers.set(a.owner, (soldiers.get(a.owner) ?? 0) + a.count);
+  for (const p of world.players.values()) {
+    if (!p.alive) { out.set(p.id, 0); continue; }
+    const vassals = [...world.players.values()].filter((o) => o.alive && o.overlord === p.id).length;
+    const castle = p.castleId !== null ? world.buildings.get(p.castleId) : undefined;
+    const inc = incomes.get(p.id);
+    out.set(p.id, (soldiers.get(p.id) ?? 0) * P.perSoldier + Math.max(0, inc?.net ?? 0) * P.perIncome + vassals * P.perVassal + (castle?.kind === 'castle' ? castle.level * P.perCastleLevel : 0));
+  }
+  return out;
+}
+

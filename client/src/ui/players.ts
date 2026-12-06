@@ -33,6 +33,7 @@ export class PlayersPanel {
     this.root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b) return;
+      if (b.dataset.pact) this.send({ t: 'pact', to: b.dataset.pact === '-' ? null : b.dataset.pact });
       if (b.dataset.fealty) {
         const to = b.dataset.fealty === '-' ? null : b.dataset.fealty;
         if (to === null || confirm('Proposer votre allégeance ? S’il accepte, vous et vos vassaux rejoignez son royaume et lui versez un tribut.')) this.send({ t: 'fealty', to });
@@ -44,7 +45,9 @@ export class PlayersPanel {
     const now = performance.now();
     const me = view.players.find((p) => p.id === view.me.id);
     const free = !!me?.alive && !me.overlord && view.phase === 'play';
-    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.arsonist}${p.traitor}`).join() + `|${free}|${me?.fealtyTo}`;
+    const leader = view.coalition.leader;
+    const myK = me ? (me.overlord ?? me.id) : null;
+    const key = view.players.map((p) => `${p.id}${p.alive}${p.overlord}${p.arsonist}${p.traitor}${p.allies.length}`).join() + `|${free}|${me?.fealtyTo}|${me?.pactTo}|${leader}`;
     if (key === this.key && now - this.last < 1000) return;
     this.key = key;
     this.last = now;
@@ -60,8 +63,13 @@ export class PlayersPanel {
       const fealty = free && l.id !== view.me.id
         ? (me!.fealtyTo === l.id ? ' <button data-fealty="-" class="fealty on" title="Retirer l’offre">offre ✕</button>' : ` <button data-fealty="${l.id}" class="fealty" title="Prêter allégeance à ce seigneur">⚑</button>`)
         : '';
-      let html = `<div class="krow ${mine ? 'mine' : ''}"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
-        `<span class="kn">${l.name}${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span>${fealty}` +
+      const allyOfMine = !!me && myK !== null && (view.players.find((p) => p.id === myK)?.allies.includes(l.id) ?? false);
+      const pact = free && leader && myK !== leader && l.id !== leader && l.id !== view.me.id && !allyOfMine
+        ? (me!.pactTo === l.id ? ' <button data-pact="-" class="fealty on" title="Retirer l’offre de pacte">pacte ✕</button>' : ` <button data-pact="${l.id}" class="fealty" title="Proposer un pacte de coalition contre le royaume dominant">🤝</button>`)
+        : '';
+      const badge = l.id === leader ? ' <span class="leader" title="Royaume dominant : une coalition se forme contre lui">👑</span>' : allyOfMine ? ' <span class="ally" title="Pacte de coalition avec vous">🤝</span>' : '';
+      let html = `<div class="krow ${mine ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
+        `<span class="kn">${l.name}${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span><span>${fealty}${pact}</span>` +
         `<div class="bar" title="Puissance estimée ≈ ${r.power} (soldats + revenu + vassaux)"><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
       if (mine) for (const v of r.members.filter((m) => m.id !== l.id)) html += `<div class="kvassal"><span class="sw" style="background:${hex(v.color)}"></span>${v.name}${v.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(v)}</div>`;
       return html;

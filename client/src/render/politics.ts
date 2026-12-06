@@ -18,8 +18,25 @@ const mix = (a: number, b: number, t: number) => {
   return (m(16) << 16) | (m(8) << 8) | m(0);
 };
 
+/** Motif n° k au pixel (x, y) de la texture lissée : uni, rayures, points, hachures, damier… */
+function patternAt(k: number, x: number, y: number): boolean {
+  const P = 9;
+  switch (k) {
+    case 1: return (x + y) % P < 2;
+    case 2: return ((x - y) % P + P) % P < 2;
+    case 3: return x % P < 3 && y % P < 3;
+    case 4: return (x + y) % (P + 3) < 2 || ((x - y) % (P + 3) + P + 3) % (P + 3) < 2;
+    case 5: return (Math.floor(x / (P + 6)) + Math.floor(y / (P + 6))) % 2 === 0 && (x + y) % 3 === 0; // damier pointillé, léger
+    case 6: return y % P < 2;
+    case 7: return x % P < 2;
+    default: return false;
+  }
+}
+
 export class PoliticalMap {
   readonly texture: Texture;
+  /** Version unie et non lissée (minimap : pas de moiré). */
+  readonly flatTexture: Texture;
   readonly n: number;
   areas: KingdomArea[] = [];
   private canvas = document.createElement('canvas');
@@ -27,12 +44,14 @@ export class PoliticalMap {
   /** Rendu lissé (agrandi + flou) : formes douces sans marches d'escalier. */
   private big = document.createElement('canvas');
   private bctx: CanvasRenderingContext2D;
-  static readonly UPSCALE = 4;
+  static readonly UPSCALE = 6;
   private img: ImageData;
   private best: Float32Array;
   /** Royaume (index dans `lords`) et propriétaire du bâtiment dominant, par case (−1 : personne). */
   private kingdom: Int16Array;
   private owner: Int16Array;
+  /** Case en bordure de royaume (le motif s'y arrête : pas de marches d'escalier). */
+  private edgeCell: Uint8Array;
   private lords: PlayerId[] = [];
   private owners: PlayerId[] = [];
 
@@ -47,8 +66,11 @@ export class PoliticalMap {
     this.best = new Float32Array(this.n * this.n);
     this.kingdom = new Int16Array(this.n * this.n);
     this.owner = new Int16Array(this.n * this.n);
+    this.edgeCell = new Uint8Array(this.n * this.n);
     this.texture = Texture.from(this.big);
     this.texture.source.scaleMode = 'linear';
+    this.flatTexture = Texture.from(this.canvas);
+    this.flatTexture.source.scaleMode = 'linear';
   }
 
   update(buildings: BuildingView[], players: PlayerView[], colorOf: (p: PlayerId) => number) {
@@ -89,10 +111,11 @@ export class PoliticalMap {
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const c = j * n + i, k = this.kingdom[c], q = c * 4;
-        if (k < 0) { data[q + 3] = 0; continue; }
+        if (k < 0) { data[q + 3] = 0; this.edgeCell[c] = 1; continue; }
         const ownerId = this.owners[this.owner[c]];
         const col = ownerId === this.lords[k] ? lordCol[k] : mix(lordCol[k], colorOf(ownerId), P.vassalTint);
         const edge = (i > 0 && this.kingdom[c - 1] !== k) || (i < n - 1 && this.kingdom[c + 1] !== k) || (j > 0 && this.kingdom[c - n] !== k) || (j < n - 1 && this.kingdom[c + n] !== k);
+        this.edgeCell[c] = edge ? 1 : 0;
         const fade = Math.min(1, this.best[c] * 4);
         data[q] = (col >> 16) & 255; data[q + 1] = (col >> 8) & 255; data[q + 2] = col & 255;
         data[q + 3] = Math.round(255 * (edge ? P.border : P.alpha * fade));
@@ -107,7 +130,25 @@ export class PoliticalMap {
     B.filter = `blur(${PoliticalMap.UPSCALE * 0.6}px)`;
     B.drawImage(this.canvas, 0, 0, size, size);
     B.filter = 'none';
+    // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches
+    const pats = this.lords.map((l) => byId.get(l)?.pattern ?? 0);
+    if (pats.some((p) => p > 0)) {
+      const U = PoliticalMap.UPSCALE, im = B.getImageData(0, 0, size, size), d = im.data;
+      for (let y = 0; y < size; y++) {
+        const row = Math.floor(y / U) * n;
+        for (let x = 0; x < size; x++) {
+          const c = row + Math.floor(x / U), k = this.kingdom[c];
+          if (k < 0 || this.edgeCell[c] || !pats[k] || !patternAt(pats[k], x, y)) continue;
+          const q = (y * size + x) * 4;
+          if (d[q + 3] < 8) continue;
+          d[q] *= 0.72; d[q + 1] *= 0.72; d[q + 2] *= 0.72;
+          d[q + 3] = Math.min(255, d[q + 3] + 30);
+        }
+      }
+      B.putImageData(im, 0, 0);
+    }
     this.texture.source.update();
+    this.flatTexture.source.update();
     this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].w || 1), y: sums[k].y / (sums[k].w || 1), cells: sums[k].cells }));
   }
 

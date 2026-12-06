@@ -9,6 +9,7 @@ import { placeCastle, rebel } from './lifecycle';
 import { acceptFealty, offerFealty } from './diplomacy';
 import { firebreak, ignite } from './fire';
 import { hireMercs } from './mercs';
+import { acceptPact, offerPact } from './coalition';
 import type { World } from './state';
 import { distToSegment } from '../world/terrain';
 
@@ -94,6 +95,10 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       return offerFealty(world, pid, cmd.to);
     case 'acceptFealty':
       return acceptFealty(world, pid, cmd.from);
+    case 'pact':
+      return offerPact(world, pid, cmd.to);
+    case 'acceptPact':
+      return acceptPact(world, pid, cmd.from);
     case 'mercs':
       return hireMercs(world, pid, cmd.target, cmd.gold);
     case 'ignite':

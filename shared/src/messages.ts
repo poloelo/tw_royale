@@ -25,6 +25,9 @@ export type Command =
   | { t: 'fealty'; to: PlayerId | null }
   /** Accepte l'allégeance proposée par un joueur. */
   | { t: 'acceptFealty'; from: PlayerId }
+  /** Pacte de coalition contre le royaume leader (null : retirer la proposition). */
+  | { t: 'pact'; to: PlayerId | null }
+  | { t: 'acceptPact'; from: PlayerId }
   /** Engage des mercenaires contre un bâtiment ennemi (effectif selon l'or payé). */
   | { t: 'mercs'; target: EntityId; gold: number }
   /** L'armée allume un feu sur sa position (forêt, champ ou bâtiment). */
@@ -50,6 +53,9 @@ export type GameEvent =
   /** Un royaume commence à tenir le centre seul (null : plus personne). */
   | { e: 'crown'; kingdom: PlayerId | null }
   | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
+  | { e: 'coalition'; leader: PlayerId; on: boolean }
+  | { e: 'pactOffer'; from: PlayerId; to: PlayerId }
+  | { e: 'pact'; a: PlayerId; b: PlayerId }
   /** Allégeance volontaire acceptée. */
   | { e: 'fealty'; vassal: PlayerId; lord: PlayerId }
   | { e: 'vassalAttacked'; vassal: PlayerId; lord: PlayerId; by: PlayerId; x: number; y: number }
@@ -117,6 +123,8 @@ export interface PlayerView {
   id: PlayerId;
   name: string;
   color: number;
+  /** Motif de la zone politique (0 = uni). */
+  pattern: number;
   alive: boolean;
   isBot: boolean;
   rank: number | null;
@@ -126,6 +134,8 @@ export interface PlayerView {
   personality: Personality | null;
   /** Cible marquée et point de ralliement (visible seulement des membres du même royaume). */
   mark: { id: EntityId; x: number; y: number; rx: number; ry: number; go: boolean } | null;
+  /** À qui ce joueur propose un pacte de coalition (visible du destinataire et de lui-même). */
+  pactTo: PlayerId | null;
   /** À qui ce joueur propose son allégeance (visible du destinataire et de lui-même). */
   fealtyTo: PlayerId | null;
   /** Étiquette « Incendiaire » (visible de tous). */
@@ -192,6 +202,8 @@ export interface WorldView {
   wind: { dir: number; next: number; inSec: number };
   /** Mercenaires : disponibles dans N s (0 = maintenant), ou null avant leur minute. */
   mercsIn: number | null;
+  /** Coalition : royaume leader (null : aucune) et sa part de la puissance totale. */
+  coalition: { leader: PlayerId | null; share: number };
   /** Prochain incendie possible dans N s (0 = maintenant). */
   fireIn: number;
 }
