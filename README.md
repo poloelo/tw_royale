@@ -60,7 +60,15 @@ npm test           # combat, pathfinding, collisions, murs, visibilité, déterm
                    # concurrence des champs, entretien, pillage), absorption, vassalité, rébellion, vitesse/taille, neutres
 npm run typecheck
 npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
+npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
 ```
+
+Le journal (`log=…`, dossier `logs/` ignoré par git) est au format JSON Lines, une ligne par entrée, champs
+communs `t` (tick), `min` (minute de jeu), `type` :
+`start` (graine, joueurs et personnalités, config complète) · `castle` (emplacement de chaque château) ·
+`snap` (toutes les `every` secondes, par joueur : or, revenu détaillé, entretien, garnisons, armées, bâtiments,
+niveau du château, seigneur, soldats produits/tués, châteaux pris) · `event` (combats, prises, pillages, neutres,
+rébellions, éliminations…) · `cmd` et `refused` (avec `cmds=1` : chaque ordre des bots et ceux refusés) · `end` (bilan).
 
 ## Modifier l'équilibrage
 
