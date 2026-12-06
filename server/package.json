@@ -1,0 +1,11 @@
+{
+  "name": "@tdr/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": { "@tdr/shared": "*", "ws": "^8.18.0" },
+  "devDependencies": { "@types/ws": "^8.5.12", "@types/node": "^22.0.0" }
+}
