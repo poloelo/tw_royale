@@ -1,9 +1,10 @@
 # Châteaux (.io)
 
 Stratégie médiévale temps réel, jusqu'à 50 joueurs (humains + bots) sur une grande carte libre (sans cases).
-Posez votre château où vous voulez, développez-vous, protégez-le : s'il tombe, vous devenez le **vassal**
-du vainqueur (une seconde chute vous élimine). Victoire par **domination** : un royaume (seigneur + vassaux) rassemble
-60 % des joueurs en vie (`domination.share` ; `lateShare` en fin de partie, voir `config.ts`), ou il ne reste qu'un royaume. Filet de sécurité : au score à 30 min (royaume le plus puissant).
+La boucle : **prends des villages, ta réserve grandit ; plus ta réserve est grande, plus tu peux attaquer de
+châteaux ; détruis tous les châteaux d'un royaume pour l'éliminer.** Victoire par **domination** : un royaume
+(seigneur + vassaux volontaires) rassemble 60 % des joueurs en vie (`domination.share` ; `lateShare` en fin de partie),
+ou il ne reste qu'un royaume. Filet de sécurité : au score à 30 min (royaume le plus puissant).
 
 ## Lancer le jeu
 
@@ -26,106 +27,76 @@ Ouvrir http://localhost:5173. Options d'URL :
 La simulation tourne pour l'instant dans le navigateur (`LocalHost`) ; le serveur autoritaire arrive avec
 le multijoueur réseau, sans changer le format des données du client.
 
-### Règles en bref
+### Les 10 règles
 
-- **Or** (seule ressource) : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres
-  conquis, pêcheries, tribut des vassaux, **commerce** (convois entre marchés).
-  **Entretien** par soldat ; caisse vide = plus de production de soldats, et les soldats impayés **désertent** peu à
-  peu (« ⚠ Désertion : caisse vide » en haut, à côté de l'or). Survolez l'or pour le détail.
-- **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables (compte à rebours en haut) ; camps et
-  sites neutres restent attaquables. Chaque château démarre avec sa garde fixe et 30 hommes en réserve.
-- **Levée locale** : châteaux et villages produisent des hommes qui remplissent d'abord leur **garde fixe** (château
-  20 / 30 / 40 selon le niveau, village 10 ; elle défend, ne sort jamais), puis la **réserve du royaume** (hors carte,
-  plafonnée par vos garnisons maximales, payée à l'entretien). Sélectionnez un château ou un village : **Lever une
-  armée** (curseur) puis **clic droit** sur la destination. Les hommes sortent peu à peu sur place (3 s + 0,05 s par
-  soldat), puis l'armée part. Capacité d'une levée : village 50, château 150 / 250 / 400. Plus aucun transfert
-  automatique : une armée qui rentre dans un lieu y reste stationnée (elle compte pour sa défense) et repart en premier
-  à la levée suivante. Défense d'un lieu = garde + armées stationnées.
-- **Armées en campagne** : 6 au plus par joueur (mercenaires à part). Deux de vos armées qui se touchent
-  **fusionnent** seules. Il faut **au moins 25 soldats** pour attaquer un bâtiment, piller un champ ou un convoi ; en
-  dessous, une armée ne fait que repérer.
-- **Territoire** (la zone de chaque royaume, calculée par la simulation) : on ne **construit** que dans sa zone et on
-  y **voit tout**. La carte la dessine d'un contour net de la couleur du royaume (vassaux en nuance du seigneur) ;
-  elle n'a pas d'autre effet sur les armées.
-- **Fertilité** : sols riches le long des rivières et dans certaines plaines, pauvres ailleurs (×0,3 à ×2). Calque
-  affiché avec l'outil Champ ou la touche `F` ; l'aperçu donne le rendement avant de poser.
-- **Convois** (une seule règle pour le grain et le commerce) : les champs stockent leur grain ; **un seul convoi par
-  groupe de champs** reliés au même dépôt (château ou village le plus proche) : quand le groupe a assez de grain, il
-  part, ramasse tout le groupe, est payé en or à l'arrivée, puis revient à vide. Il suit le **réseau routier**, détour
-  compris quand c'est plus rapide. Lents hors route, ×3 sur route. Visibles : une armée ennemie d'au moins 25 soldats
-  au contact **vole la cargaison** (plus d'escorte). Un champ hors de sa zone ne produit plus.
-- **Routes automatiques** : poser un champ, un village ou un marché trace seul une route vers votre dépôt ou votre
-  réseau le plus proche (tracé et prix affichés pendant le placement, prix inclus). **Routes manuelles** : sélectionnez
-  un de vos bâtiments → `T` → un autre de vos bâtiments (ou d'un allié). Visibles de tous ; convois et armées y vont
-  vite. Une route très fréquentée devient **pavée** (grise, plus large, ×1,4 plus rapide). De marché à marché, c'est
-  une route qui paie.
-- **Ressources spéciales** (une pour trois joueurs, visibles dès le placement) : posez un **champ** dessus, dans votre
-  zone. **Filon d'or** (près des montagnes) : gros revenu fixe, gros convois à protéger. **Pêcherie** (rive d'un
-  lac) : revenu continu, sans charrette, ne brûle pas. **Pâturage** (plaine fertile) : +30 % de production de
-  soldats pour votre château ou village le plus proche (affiché « 🐑 +30 % soldats » sous le bâtiment).
-- **Pillage** : une armée ennemie qui touche un champ emporte son grain stocké et 8 % du trésor du propriétaire
-  (20 à 250 or) ; le champ est détruit.
-- **Feu** : désactivé pour l'instant (`fire.enabled: false` dans `config.ts`). Activé, un champ pillé prend feu et
-  le feu gagne les champs voisins ; le code reste en place.
-- **Armées** : plus elles sont grosses, plus elles sont lentes et visibles de loin.
-- **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent et perdent des soldats en continu ; le
-  résultat reste celui de la soustraction (40 contre 25 → 15). Compteurs, barre d'équilibre et poussière pendant la
-  bataille, bilan au-dessus du lieu ensuite. Les **renforts** rejoignent leur camp et peuvent faire basculer la
-  bataille ; un ordre de marche à une armée engagée est une **retraite** (−15 %). Les sièges affrontent la garnison de
-  la même façon (pendant la bataille, la garnison ne lève plus de soldats).
-- **Prise de château** : le vainqueur absorbe une grosse part de l'or, les soldats, villages et bâtiments du
-  vaincu ; le château devient son village. Le vaincu repart d'un petit camp comme vassal : il paie un tribut et
-  ne peut pas attaquer son seigneur. Bouton **Se rebeller** pour se libérer (le seigneur est prévenu) : impossible
-  les 3 premières minutes, et seulement si votre armée dépasse 60 % de celle du seigneur ; un rebelle repris est
-  éliminé. Les vassaux d'un seigneur vaincu passent au nouveau seigneur.
-- **Défense** : château niveau 1 sans bonus, puis ×1,15 et ×1,3 ; montagne +30 %, derrière un mur allié +15 %, plafond ×1,6
-  (détail dans l'infobulle). **Siège** : après 15 s, les engins entrent en action et l'assiégeant ignore peu à peu le
-  bonus défensif — une **jauge** autour du bâtiment assiégé montre leur avancement.
-- **Fin de partie** : pas d'accélération ; c'est l'entretien et la désertion qui bornent les armées.
-  La barre du haut montre « Domination : n / N joueurs nécessaires » et votre rang de puissance. À 30 min, victoire au score.
-- **Allégeance** : un seigneur libre peut proposer son allégeance à un autre (bouton ⚑ au survol de la liste des
-  royaumes) ; s'il accepte (bandeau en haut à droite), le proposant et ses vassaux rejoignent son royaume.
-  Les bots faibles menacés par un voisin bien plus fort le font d'eux-mêmes. Un seigneur est prévenu quand un vassal est attaqué.
-- **Pactes** (bouton 🤝 dans le classement, bandeau pour accepter ; ✂ pour rompre) : entre seigneurs libres, 3 au plus
-  par alliance. Pas d'attaque entre alliés, murs franchissables, vision partagée, routes commerciales sans accord préalable.
-  Rompre ses pactes vaut l'étiquette « Traître », visible de tous, pendant 5 min. Les bots Diplomate et Marchand en
-  proposent à leurs voisins ; Seigneur, Tortue et Avide acceptent.
-- **Commerce** (façon voies ferrées) : sélectionnez un de vos **marchés** → « Tracer une route » (`T`) → cliquez sur un
-  autre marché : le vôtre, celui d'un allié (immédiat) ou d'un autre joueur (il doit accepter ; le proposant paie).
-  Même prix qu'une route simple (aperçu : longueur, coût, or par convoi). Un convoi part toutes les 12 s,
-  alternativement de chaque bout ; chaque arrivée paie l'or de la route **aux deux propriétaires**. Route proche : sûre,
-  peu rentable ; route lointaine : très rentable mais exposée. Routes et convois sont visibles de tous, et **toute
-  armée va plus vite sur une route**. Un convoi de commerce se pille comme un convoi de grain (même règle). Le Marchand trace beaucoup de routes lointaines,
-  le Pillard tend des embuscades sur les routes ennemies.
-- **Couleurs** : palette très contrastée attribuée à la fin du placement pour maximiser l'écart entre voisins, plus
-  un motif léger par royaume dans sa zone (rayures, points, hachures…).
-- **Chute en cascade** : quand le château d'un seigneur tombe, tout son royaume passe au vainqueur.
-- **Levée du ban** : les bots rassemblent leurs forces près de la cible et attaquent en bloc ; leurs vassaux se joignent
-  à l'assaut. Toute grosse armée qui part attaquer est **annoncée** à tous.
-- **Tours de guet** : grande vision, et une **alerte** quand une troupe ennemie passe en vue. Tir lent (1 soldat toutes
-  les 2,5 s), moins loin qu'elles ne voient, et jamais sur les groupes de moins de 15 soldats. Prix fixe ;
-  deux de vos tours sont à 225 u au moins l'une de l'autre (cercles affichés pendant la pose).
-- **Mercenaires** (dès 10 min, très chers, 7 min entre deux achats) : choisissez une taille dans la barre du haut
-  (« ⚔ Mercenaires 30 · 100 · 250 »), puis cliquez sur un château ou village ennemi. Elle apparaît au bord de carte le plus proche de la cible et marche
-  dessus ; la cible est prévenue avec le délai d'arrivée. Pas de garnison, départ au bout de 3 min.
-- **Murs** : bloquent les ennemis (qui doivent les abattre), laissent passer vos troupes et celles de vos alliés.
-- **Lisibilité** (le macro visible, le micro caché) : le terrain de toute la carte est lisible (voile léger hors vision),
-  les châteaux de tous les joueurs sont toujours visibles (couleur, niveau ; garnison inconnue hors vue), les autres
-  bâtiments restent affichés une fois découverts. Hors vision, une armée proche du champ de vision (rayon élargi) est
-  vue avec un effectif arrondi (~20, ~50, ~100…) ; les grandes armées en marche sont signalées à tous par une flèche.
-  **Carte politique** : territoire de chaque royaume (château, villages, tours ; vassaux en nuance du seigneur), nom
-  du royaume au centre, en grand pour les puissants ; minimap aux couleurs des royaumes. **Classement** des royaumes
-  (puissance estimée = soldats + revenu + vassaux) en haut à gauche, panneau **Mon royaume** en bas à droite, fiche
-  au survol d'un château ou d'une zone (seigneur, vassaux, alliés, puissance, niveau, Traître),
-  `Tab` maintenu : lignes de vassalité et d'alliance. Côté serveur, la vue envoyée ne contient que ce que le joueur a le
-  droit de voir (effectifs arrondis pour les armées lointaines, pas de garnison des châteaux hors de vue).
-- **Neutres**, deux sortes : **camps** (prime en or à la prise, puis détruits ; deux petits autour de chaque château
-  pour agir dès la première minute) et **sites** (revenu continu tant qu'on les tient ; deux sites riches au centre,
-  très défendus).
-- **Bots** : huit personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
-  Pillard (petits raids rapides, embuscades sur les convois), Rusher (attaque tôt le voisin), Avide (beaucoup de champs),
-  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines, routes les plus longues). Tous
-  cherchent les sols fertiles et les ressources spéciales, évitent d'entasser leurs champs et tracent des routes vers leurs champs éloignés. Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
+Principe : une règle n'existe que si on la comprend en la voyant à l'écran. Tous les chiffres sont dans
+`shared/src/config.ts` (sections `reserve`, `villages`, `castles`, `pacification`, `siege`, `castleDefense`,
+`roads`, `water`).
+
+1. **Réserve unique.** Chaque royaume a une seule réserve de soldats, hors carte, affichée en grand en haut
+   (« Réserve 42 / 251 · +1,6/s »). Chaque château en produit une petite base, même sans village (0,6 / 0,85 / 1,1
+   soldat/s selon son niveau, plafond 100 / 140 / 180). Pas de garnison : les lieux des joueurs ne gardent personne.
+2. **Villages.** Chaque village ajoute de la production (+0,4/s) et relève le plafond (+60), avec des rendements
+   décroissants (chaque village vaut 85 % du précédent : `villages.decay`). Les villages n'ont pas de garnison et se
+   défendent mal. Au-dessus du plafond, le surplus est gardé mais la production s'arrête (« plafond atteint »). Pas
+   d'entretien.
+3. **Envoyer une armée.** Clic sur un de vos châteaux, puis **clic droit** sur la cible : une armée de **X % de la
+   réserve** part. X est un seul réglage global : curseur « Envoi » en haut, touches `1`–`9` (10–90 %), `0` (100 %),
+   ou `Maj` + molette. Les armées partent seulement des châteaux, sans minimum. Les hommes sortent en file du château
+   (effet visuel seulement). 6 armées en campagne au plus (« Armées : n/6 », mercenaires affichés à part).
+4. **Châteaux supplémentaires.** On peut bâtir d'autres châteaux (`K` ou barre du bas), dans sa zone et à 500 u au
+   moins de ses autres châteaux. Prix 450 or, puis ×1,8 à chaque château (`castles.growth`) ; le prix du prochain
+   est affiché sur le bouton et dans « Mon royaume ».
+5. **Pacification.** Un village (ou un site) pris ne produit rien pendant 75 s : anneau bleu qui se remplit et
+   « ⏳ 52 s » au-dessus.
+6. **Siège et pillage.** Prendre un lieu demande de rester dessus : village 20 s, château 60 s, autres 15 s. Une
+   barre circulaire et un pourcentage sont visibles des deux camps. Le siège repart de zéro si l'armée est attaquée,
+   repart ou meurt. Un camp ou site neutre garde sa garnison, à battre d'abord. Les **champs** ne sont jamais détruits :
+   une armée ennemie posée dessus les **pille** (grain volé, plus de production, croix rouge) tant qu'elle y reste.
+   Alertes cliquables qui centrent la caméra : « Ton village est assiégé », « Tes champs sont pillés ».
+7. **Défense du château.** Un château tire seul sur les armées ennemies à portée (230 u) : 2 / 2,5 / 3 hommes par
+   seconde selon le niveau. Portée affichée au survol ou à la sélection, tirs visibles. Il faut donc envoyer assez
+   d'hommes pour tenir 60 s sous le feu, plus ce que le défenseur enverra.
+8. **Routes émergentes.** Personne ne construit de route : le passage des convois, armées et caravanes trace des
+   chemins (ocre) là où on passe souvent. Une route sert à tout le monde, ennemis compris (×1,4). Les caravanes entre
+   royaumes tracent des routes entre royaumes. Une route délaissée pâlit puis disparaît.
+9. **Eau.** Les armées ne traversent pas l'eau. La génération de la carte place des **gués** (pierres de passage) aux
+   passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
+   sur une île sans gué.
+10. **Élimination.** Un château pris est **détruit**. Un joueur qui perd tous ses châteaux est éliminé ; ses villages
+    et ses champs deviennent neutres (à reprendre), son vainqueur reçoit une part de son or.
+
+### Le reste, en bref
+
+- **Or** : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres, pêcheries,
+  tribut des vassaux, commerce. Survolez l'or pour le détail.
+- **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables ; camps et sites neutres non.
+- **Fusion** : deux de vos armées qui vont au même endroit fusionnent (petit éclat blanc). Une armée qui rentre
+  dans votre château retourne dans la réserve.
+- **Convois de grain** : les champs stockent leur grain ; un convoi (petite caisse de bois, blé doré) l'emporte au
+  château ou village le plus proche, payé en or à l'arrivée. Une armée ennemie, même petite, au contact le vole.
+- **Commerce** : automatique entre chaque marché et ses 2 marchés voisins les plus proches (1600 u au plus), quel
+  que soit leur maître. Une **caravane** (grand chariot bâché blanc, losange doré) part toutes les 12 s ; chaque
+  arrivée paie les deux bouts. Une armée ennemie au contact la pille.
+- **Territoire** : on ne construit que dans sa zone et on y voit tout. **Fertilité** : touche `F`.
+- **Ressources spéciales** : filon d'or, pêcherie, pâturage (+20 % de production de la réserve) — un champ posé dessus.
+- **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent ; résultat = soustraction. Un ordre de
+  marche à une armée engagée est une retraite (−15 %).
+- **Vassalité volontaire** : un seigneur libre peut proposer son allégeance à un autre (⚑ dans la liste des
+  royaumes) ; le vassal paie un tribut, ne peut pas attaquer son seigneur, et peut se rebeller (bouton en haut) après
+  3 min si sa réserve et ses armées dépassent 60 % de celles du seigneur. **Pactes** (🤝) : pas d'attaque entre
+  alliés, murs franchissables, vision partagée ; rompre vaut l'étiquette « Traître » 5 min.
+- **Tours de guet** : grande vision, alerte quand une troupe ennemie passe, tir lent sur les gros groupes.
+  **Murs** : bloquent les ennemis. **Mercenaires** (dès 10 min) : barre du haut, puis clic sur une cible ennemie.
+- **Neutres** : **camps** (prime en or, puis détruits ; deux petits autour de chaque château) et **sites** (revenu
+  continu ; deux sites riches au centre).
+- **Lisibilité** : châteaux toujours visibles ; hors vision, effectifs arrondis (~20, ~50…) ; grandes marches
+  signalées à tous ; classement des royaumes en haut à gauche, « Mon royaume » en bas à droite (réserve, armées n/6,
+  châteaux et prix du prochain) ; `Tab` : lignes de vassalité et d'alliance.
+- **Bots** : huit personnalités (Seigneur, Tortue, Pillard, Rusher, Avide, Opportuniste, Diplomate, Marchand). Ils
+  envoient des armées depuis leurs châteaux selon leur réserve, prennent des villages, bâtissent un deuxième château
+  quand ils en ont les moyens et défendent sur alerte de siège, avec la même vue filtrée et les mêmes commandes
+  qu'un humain.
 
 ### Commandes
 
@@ -133,13 +104,14 @@ le multijoueur réseau, sans changer le format des données du client.
 |---|---|
 | Placer son château (20 premières secondes, carte entière visible) | clic gauche (re-cliquer pour le déplacer) |
 | Déplacer la caméra / zoomer | glisser (clic gauche), `ZQSD`/`WASD`/flèches, molette, clic sur la minimap |
-| Construire | `1`–`5` ou barre du bas, puis clic. Mur : clic début puis clic fin. Maj : enchaîner |
-| Sélectionner | clic gauche sur une garnison (château, village), une armée ou un bâtiment |
-| Lever une armée | château ou village sélectionné → curseur / 25 / 50 / 100 % du levable → **clic droit** sur la destination |
-| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), rejoindre une de vos armées (fusion au contact), rentrer (votre château ou village) ; `X` diviser, `R` rappeler, `H` stop  |
+| Construire | barre du bas ou `C` champ, `M` marché, `T` tour, `B` mur, `V` village, `K` château ; puis clic. Mur : clic début puis clic fin. Maj : enchaîner |
+| Sélectionner | clic gauche sur un château, une armée ou un bâtiment |
+| Envoyer une armée | clic sur un de vos châteaux → **clic droit** sur la destination (X % de la réserve) |
+| Régler X % | curseur « Envoi » en haut, `1`–`9` = 10–90 %, `0` = 100 %, `Maj` + molette |
+| Ordres d'armée | clic droit : déplacer, assiéger (lieu ennemi), piller (champ ennemi), rentrer (votre château) ; `X` diviser, `R` rappeler, `H` stop |
+| Alerte (siège, pillage) | clic sur le message : la caméra va sur le lieu |
 | Mercenaires | barre du haut « ⚔ Mercenaires » → une taille, puis clic sur un château ou village ennemi |
 | Allégeance / pacte | survol d'un seigneur dans la liste des royaumes → ⚑ / 🤝 (✂ rompre) ; accepter : bandeau en haut à droite |
-| Route commerciale / simple | sélectionner un de vos bâtiments → `T` ou « Tracer une route » → clic sur un autre marché (commerciale) ou bâtiment (simple) |
 | Calque de fertilité | `F` (aussi affiché avec l'outil Champ) |
 | Recentrer sur le château | `Espace` |
 | Afficher toutes les étiquettes et les lignes diplomatiques (vassalité, alliances) | `Tab` maintenu |
@@ -149,13 +121,14 @@ le multijoueur réseau, sans changer le format des données du client.
 ## Tests
 
 ```bash
-npm test           # combat, pathfinding, collisions, murs, visibilité, déterminisme, économie (prix croissant,
-                   # entretien, pillage), absorption, vassalité, rébellion, vitesse/taille, neutres
+npm test           # combat, pathfinding, collisions, murs, visibilité, déterminisme, économie, vassalité,
+                   # et shared/test/rules.test.ts : un scénario par règle de l'étape 2 bis
 npm run typecheck
 npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
 npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
 npm run diag -- seed=1 out=logs/diag/v3/1.json   # diagnostic chiffré d'une partie (JSON)
 npm run diag:report -- logs/diag/apres logs/diag/v3            # rapport par tranche de 2 min, comparaison avant/après
+npx tsx server/src/bench.ts seed=1 bots=49 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations
 ```
 
 Le diagnostic (`server/src/diag.ts`) suit chaque attaque de château (issue : réussie, battue au siège,
@@ -167,14 +140,14 @@ pour chaque personnalité de bot, les raisons qui bloquent ses attaques. Pour 20
 Le journal (`log=…`, dossier `logs/` ignoré par git) est au format JSON Lines, une ligne par entrée, champs
 communs `t` (tick), `min` (minute de jeu), `type` :
 `start` (graine, joueurs et personnalités, config complète) · `castle` (emplacement de chaque château) ·
-`snap` (toutes les `every` secondes, par joueur : or, revenu détaillé, entretien, garnisons, armées, bâtiments,
+`snap` (toutes les `every` secondes, par joueur : or, revenu détaillé, réserve, armées, bâtiments,
 niveau du château, seigneur, soldats produits/tués, châteaux pris) · `event` (combats, prises, pillages, neutres,
 rébellions, éliminations…) · `cmd` et `refused` (avec `cmds=1` : chaque ordre des bots et ceux refusés) · `end` (bilan).
 
 ## Modifier l'équilibrage
 
 Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
-vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, routes, ressources, batailles, production, bonus défensifs,
+vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, pacification, siège, défense du château, routes, eau, ressources, batailles, bonus défensifs,
 combat, tours, murs, sites neutres, conquête/vassalité, vitesse selon l'effectif, bots (temps de réaction,
 qualité des décisions, profil de chaque personnalité). Les noms et descriptions sont dans `shared/src/defs.ts`.
 

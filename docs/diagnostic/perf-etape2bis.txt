@@ -1,0 +1,67 @@
+Étape 2 bis — partie témoin après simplification du gameplay
+=============================================================
+Commande : cd server && npx tsx src/bench.ts seed=1 bots=49 minutes=25
+« Avant » : docs/diagnostic/perf-etape2.txt (même graine, même nombre de bots) ;
+les métriques villages / routes / éliminations, absentes à l'époque, ont été
+mesurées en rejouant l'ancien commit (33fc0fe) avec le nouveau compteur.
+
+Attention : la partie « après » s'est terminée par domination à 19,2 min
+(au lieu de 25 min de temps écoulé avant). Les valeurs par minute restent comparables,
+les totaux non.
+
+                                          AVANT (étape 2)        APRÈS (étape 2 bis)
+-------------------------------------------------------------------------------------
+Durée de la partie                        25,0 min (temps)       19,2 min (domination)
+Armées par joueur vivant                  2,79                   2,55
+Nouvelles armées créées                   2206                   5772
+Part des mouvements internes              61 %                   36 %
+  (vers l'ennemi / vers un neutre)        32 % / 1 %             55 % / 8 %
+Villages pris par minute                  7,16                   42,31
+Villages repris dans les 60 s             41                     104
+Routes actives (moyenne / fin)            186 / 238              207 / 236
+Part de routes inter-royaumes (moy./fin)  7 % / 29 (abs.)        10 % / 20 (abs.)
+Joueurs éliminés                          40 / 49                0 / 49
+Durée de vie moyenne des éliminés         8,4 min                —
+Temps par tick moyenne / p99              4,91 / 12,2 ms         12,59 / 36,7 ms
+Vue réseau d'un client (JSON)             155,1 Ko/tick          185,9 Ko/tick
+
+Lecture
+-------
+- Les mouvements internes (levées, regroupements) passent de 61 % à 36 % : la réserve
+  unique a supprimé le va-et-vient entre bâtiments. Les armées partent vers une cible.
+- Les villages changent de main six fois plus souvent (siège de 20 s, bots qui visent
+  les villages proches) ; 104 reprises en moins d'une minute : le jeu « ping-pong »
+  sur les villages frontaliers. À surveiller pour l'équilibrage (étape 6).
+- Plus aucune élimination : un château demande 60 s de siège sous son propre tir.
+  Les bots n'arrivent pas à le tenir ; l'ancienne conquête en cascade n'existe plus.
+  Le cerveau des bots (étape 3) devra concentrer ses forces pour y parvenir.
+- Le temps par tick a été multiplié par 2,5 : 49 joueurs restent en vie (22,5 avant
+  en moyenne) et le commerce automatique fait circuler 83 caravanes (9 avant).
+  Les convois pèsent 40 % du tick (5,1 ms). La vue réseau grossit avec le nombre de
+  joueurs vivants et les routes. Les deux sont des cibles de l'étape 4.
+
+Mesure brute (après)
+--------------------
+graine 1, 49 bots, 19.2 min de jeu, fin : domination — 146 s réels
+temps par tick (phase de jeu) : moyenne 12.59 ms · médiane 12.02 · p99 36.7 · pire 76.2 ms
+répartition (temps exclusif, toute la partie) :
+  convois                                           40.3 %  5.08 ms/tick
+  vision/filtrage (vues des bots)                   17.5 %  2.21 ms/tick
+  sérialisation réseau (1 client)                   15.1 %  1.90 ms/tick
+  bots (réflexion)                                  14.7 %  1.85 ms/tick
+  combats                                            4.7 %  0.59 ms/tick
+  pathfinding                                        3.4 %  0.43 ms/tick
+  économie                                           2.7 %  0.34 ms/tick
+  commandes                                          0.7 %  0.09 ms/tick
+  déplacements                                       0.5 %  0.06 ms/tick
+  routes                                             0.2 %  0.02 ms/tick
+  divers (mercenaires, feu, diplomatie, victoire)    0.2 %  0.02 ms/tick
+  placement                                          0.0 %  0.00 ms/tick
+pathfinding : 27831 appels (24.1 par seconde de jeu)
+par joueur en vie (moyenne des relevés toutes les 10 s) : armées 2.55 · charrettes 1.72 · caravanes 1.69
+totaux moyens : 125 armées, 84 charrettes, 83 caravanes, 49.0 joueurs en vie
+nouvelles armées : 5772 — internes (vers un lieu, une armée ou un point de son camp) 36 % · vers l'ennemi 55 % · vers un neutre 8 % · autres 1 %
+villages pris : 814 (42.31 par minute) · repris dans les 60 s : 104
+routes actives : moyenne 206.9 (fin 236) · inter-royaumes 10 % (fin 20)
+éliminés : 0 / 49 · durée de vie moyenne des éliminés — min · de tous 19.2 min
+vue réseau d'un client : 185.9 Ko par tick en JSON
