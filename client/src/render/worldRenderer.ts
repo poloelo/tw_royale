@@ -161,8 +161,10 @@ export class WorldRenderer {
       g.circle(b.x, b.y, R).stroke({ width: 5 / z, color: INK, alpha: 0.35 });
       // préparation : arc gris qui se remplit pendant le délai, puis l'arc orange de l'effet des engins
       const prep = a.siegeIn ?? 0;
-      if (prep > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + (1 - prep / CONFIG.siege.assaultDelay) * Math.PI * 2).stroke({ width: 3 / z, color: 0xd8d0c0, alpha: 0.8, cap: 'round' });
-      if (a.assault > 0) g.arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
+      // moveTo au départ de l'arc : sinon Pixi le relie au dernier point (le coin de la carte), d'où de longues lignes
+      const top = { x: b.x, y: b.y - R };
+      if (prep > 0) g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + (1 - prep / CONFIG.siege.assaultDelay) * Math.PI * 2).stroke({ width: 3 / z, color: 0xd8d0c0, alpha: 0.8, cap: 'round' });
+      if (a.assault > 0) g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
     }
     this.drawRoutes(s, now);
     this.drawResources(s, ui);
