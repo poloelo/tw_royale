@@ -6,7 +6,7 @@
 import {
   BotRunner, CONFIG, Match, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
   checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepCastleFire,
-  stepDiplomacy, stepEconomy, stepFire, stepMercs, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
+  stepDiplomacy, stepEconomy, stepFire, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -45,7 +45,7 @@ function classify() {
   for (const a of w.armies.values()) {
     if (seen.has(a.id)) continue;
     seen.add(a.id);
-    if (w.phase !== 'play' || a.mercUntil !== null) continue;
+    if (w.phase !== 'play') continue;
     const t = a.target;
     if (!t) { moves.autre++; continue; }
     if (t.t === 'building') {
@@ -88,7 +88,6 @@ function gameplay() {
 function roadComponents() {
   const on = w.roadOn, nw = w.nav.w, nh = w.nav.h, cell = w.nav.cell, seenC = new Uint8Array(on.length);
   const g = territory(w);
-  const kingdom = (pid: string) => { const p = w.players.get(pid); return p?.overlord ?? pid; };
   let comps = 0, inter = 0;
   for (let s0 = 0; s0 < on.length; s0++) {
     if (!on[s0] || seenC[s0]) continue;
@@ -99,7 +98,7 @@ function roadComponents() {
       const k = q.pop()!, i = k % nw, j = (k - i) / nw;
       const x = (i + 0.5) * cell, y = (j + 0.5) * cell;
       const ti = Math.floor(x / g.cell), tj = Math.floor(y / g.cell), o = g.owner[tj * g.n + ti];
-      if (o >= 0) ks.add(kingdom(g.ids[o]));
+      if (o >= 0) ks.add(g.ids[o]);
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const ni = i + di, nj = j + dj;
         if (ni < 0 || nj < 0 || ni >= nw || nj >= nh) continue;
@@ -153,8 +152,8 @@ while (w.tick < endTick && w.phase !== 'over') {
       timed('convois', () => { stepTrade(w, dt); stepCarts(w, dt); });
       timed('routes', () => stepRoads(w));
       timed('économie', () => { stepEconomy(w, dt); stepReserve(w, dt); });
-      timed('divers (mercenaires, feu, diplomatie, victoire)', () => {
-        stepMercs(w); stepFire(w); stepDiplomacy(w);
+      timed('divers (feu, diplomatie, victoire)', () => {
+        stepFire(w); stepDiplomacy(w);
         for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
         checkVictory(w); checkDomination(w); checkScoreVictory(w);
       });
@@ -202,4 +201,9 @@ const playEnd = w.tick, start0 = w.placementEnds;
 const lives = [...w.players.values()].map((p) => ((elimTick.get(p.id) ?? playEnd) - start0) / CONFIG.tickRate / 60);
 const dead = [...elimTick.values()].map((t) => (t - start0) / CONFIG.tickRate / 60);
 console.log(`éliminés : ${elimTick.size} / ${w.players.size} · durée de vie moyenne des éliminés ${dead.length ? (dead.reduce((s, v) => s + v, 0) / dead.length).toFixed(1) : '—'} min · de tous ${(lives.reduce((s, v) => s + v, 0) / lives.length).toFixed(1)} min`);
+const st = w.stats;
+console.log(`sièges de château : ${st.castleSieges} commencés · ${st.castleSiegesWon} réussis · ${st.castleSiegesLost} interrompus (retombés à zéro ou repris par un autre) · ${st.castleSieges - st.castleSiegesWon - st.castleSiegesLost} en cours à la fin`);
+let open = 0, pairs = 0;
+for (const p of w.players.values()) for (const o of p.tradeOpen) { pairs++; if (w.players.get(o)?.tradeOpen.has(p.id)) open++; }
+console.log(`commerce : ${open / 2} paires de royaumes ouvertes des deux côtés (${pairs} ouvertures en tout) · ${w.routes.size} liens · ${w.caravans.size} caravanes à la fin`);
 console.log(`vue réseau d'un client : ${(bytes / viewCount / 1024).toFixed(1)} Ko par tick en JSON`);

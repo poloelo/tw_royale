@@ -4,7 +4,6 @@ import type { TargetRef } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { terrainSpeed, typeAt } from '../world/terrain';
 import { addGold } from './economy';
-import { armyExtraCost, blockingWall } from './buildings';
 import { noteMove } from './roads';
 import { engage, reinforce } from './battles';
 import { truceLeft, truceProtects } from './endgame';
@@ -12,7 +11,7 @@ import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -40,9 +39,12 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
     const tb = world.buildings.get(target.id)!;
     const hostile = !allied(world, tb.owner, a.owner);
     if (truceProtects(world, tb) && hostile) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
+    if (hostile && tb.owner !== NEUTRAL && tb.kind !== 'castle' && world.tick < tb.pacifiedUntil) {
+      return `Lieu protégé (pacification) encore ${Math.ceil((tb.pacifiedUntil - world.tick) / CONFIG.tickRate)} s`;
+    }
   }
   const dest = targetPos(world, target) ?? { x, y };
-  const path = world.nav.findPath(a, dest, armyExtraCost(world, a.owner));
+  const path = world.nav.findPath(a, dest);
   if (!path) return 'Destination inaccessible';
   a.path = path.slice(1);
   a.target = target;
@@ -86,7 +88,17 @@ export function armySpeed(world: World, x: number, y: number, count: number): nu
   return CONFIG.speed.base * s * road * sizeSpeed(count);
 }
 
+/** Tours ennemies dont le rayon de ralentissement couvre ce point : l'armée est ralentie une seule fois, même sous
+ *  plusieurs tours. */
+export function towerSlowed(world: World, towers: Building[], owner: PlayerId, x: number, y: number): boolean {
+  const R = CONFIG.tower.slowRange;
+  for (const t of towers) if (Math.abs(t.x - x) <= R && Math.abs(t.y - y) <= R && Math.hypot(t.x - x, t.y - y) <= R && !allied(world, t.owner, owner)) return true;
+  return false;
+}
+
 export function moveArmies(world: World, dt: number) {
+  const towers: Building[] = [];
+  for (const b of world.buildings.values()) if (b.kind === 'tower') towers.push(b);
   for (const a of world.armies.values()) {
     if (a.dead || a.sieging !== null || a.battle !== null) continue;
     if (a.target?.t === 'army' && world.tick >= a.repathAt) {
@@ -95,18 +107,13 @@ export function moveArmies(world: World, dt: number) {
       else orderArmy(world, a, t.x, t.y, { t: 'army', id: t.id });
     }
     let budget = armySpeed(world, a.x, a.y, a.count) * dt;
+    if (towers.length && a.path.length && towerSlowed(world, towers, a.owner, a.x, a.y)) budget *= CONFIG.tower.slow;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
       const d = Math.hypot(next.x - a.x, next.y - a.y);
       const step = Math.min(d, budget);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
-      const wall = blockingWall(world, a.owner, nx, ny, a.r);
-      if (wall) {
-        if (wall.owner !== a.owner && !allied(world, wall.owner, a.owner)) a.sieging = wall.id;
-        else holdArmy(a);
-        break;
-      }
       noteMove(world, nx, ny, step);
       a.x = nx;
       a.y = ny;
@@ -146,7 +153,6 @@ export function resolveContacts(world: World) {
           continue;
         }
         if (a.battle !== null) continue;
-        if (a.mercUntil !== null || b.mercUntil !== null) continue; // les mercenaires restent entre eux
         if (a.owner !== b.owner || !sameDestination(a, b)) continue;
         // fusion au contact, seulement si elles vont au même endroit : celle qui vise l'autre la rejoint ; sinon la
         // plus petite rejoint la plus grande (assiégeants compris : le siège continue)
@@ -170,7 +176,7 @@ export function resolveContacts(world: World) {
     if (allied(world, b.owner, a.owner)) {
       // rentrée dans un de ses châteaux : l'armée retourne à la réserve (au-delà du plafond, le surplus est gardé)
       const p = world.players.get(a.owner);
-      if (b.owner === a.owner && b.kind === 'castle' && a.mercUntil === null && p) {
+      if (b.owner === a.owner && b.kind === 'castle' && p) {
         p.reserve += a.count;
         a.dead = true;
       } else holdArmy(a);

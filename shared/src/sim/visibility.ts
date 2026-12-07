@@ -60,8 +60,7 @@ export function computeVision(world: World, pid: PlayerId): Vision {
   v.setTerritory(territory(world), (o) => allied(world, o, pid));
   for (const b of world.buildings.values()) {
     if (!allied(world, b.owner, pid)) continue;
-    if (b.kind === 'wall') v.add({ x: (b.x + b.x2) / 2, y: (b.y + b.y2) / 2, r: CONFIG.wall.vision + Math.hypot(b.x2 - b.x, b.y2 - b.y) / 2 });
-    else v.add({ x: b.x, y: b.y, r: visionOf(b) });
+    v.add({ x: b.x, y: b.y, r: visionOf(b) });
   }
   for (const a of world.armies.values()) {
     if (!a.dead && allied(world, a.owner, pid)) v.add({ x: a.x, y: a.y, r: CONFIG.army.vision });

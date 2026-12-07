@@ -35,20 +35,9 @@ export interface Player {
   killedBy: PlayerId | null;
   rank: number | null;
   allies: Set<PlayerId>;
-  /** Seigneur (si vassal). */
-  overlord: PlayerId | null;
-  vassalSince: number | null;
-  /** S'est rebellé contre son seigneur (étiquette « Traître »). */
-  rebelled: boolean;
-  /** Cible marquée pour son royaume (levée du ban) : point de ralliement, et `go` quand l'assaut part. */
-  mark: { id: EntityId; rx: number; ry: number; go: boolean } | null;
-  /** Proposition d'allégeance en attente (à qui, jusqu'à quel tick). */
-  fealtyTo: PlayerId | null;
-  fealtyUntil: number;
-  /** Dernière alerte « vassal attaqué » émise pour ce joueur. */
-  lastAttackAlert: number;
-  /** Mercenaires de nouveau disponibles à ce tick. */
-  mercsReady: number;
+  /** Royaumes avec qui ce joueur ouvre le commerce (fermé par défaut) ; les caravanes ne circulent qu'entre deux
+   *  royaumes qui l'ont ouvert tous les deux. */
+  tradeOpen: Set<PlayerId>;
   /** Réserve du royaume : soldats hors carte, envoyés depuis ses châteaux. */
   reserve: number;
   /** Dernière alerte « champs pillés » (tick). */
@@ -77,9 +66,6 @@ export interface Building {
   level: number;
   garrison: number;
   prodAcc: number;
-  /** Mur : extrémité B (x, y = extrémité A) et option porte. */
-  x2: number;
-  y2: number;
   /** Champ : fertilité du sol (multiplicateur du grain), ressource spéciale exploitée. */
   fertility: number;
   resource: ResourceKind | null;
@@ -94,7 +80,7 @@ export interface Building {
   cartReady: number;
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
-  /** Siège en cours : par qui, secondes accumulées (remis à zéro si l'assiégeant est attaqué ou s'en va). */
+  /** Siège en cours : par qui, secondes accumulées (redescend lentement sans assiégeant actif). */
   siege: { by: PlayerId; t: number } | null;
   /** Dernière alerte de siège envoyée au propriétaire (tick). */
   siegeAlertAt: number;
@@ -120,8 +106,6 @@ export interface Army {
   path: Vec[];
   target: Target | null;
   sieging: EntityId | null;
-  /** Compagnie de mercenaires : disparaît à ce tick, n'entre jamais en garnison. */
-  mercUntil: number | null;
   /** Pertes au feu et en bataille en cours d'accumulation. */
   fireAcc: number;
   lossAcc: number;
@@ -146,8 +130,6 @@ export interface World {
   players: Map<PlayerId, Player>;
   buildings: Map<EntityId, Building>;
   armies: Map<EntityId, Army>;
-  /** Cellule de navigation → murs qui la couvrent. */
-  wallCells: Map<number, EntityId[]>;
   nextId: number;
   events: GameEvent[];
   winners: PlayerId[];
@@ -164,12 +146,10 @@ export interface World {
   /** Charrettes de grain en chemin, batailles en cours. */
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
-  /** Mercenaires achetés, pas encore apparus. */
-  pendingMercs: PendingMercs[];
   /** Incendies et vent. */
   fire: FireState;
-  /** Statistiques globales (diagnostic). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number };
+  /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -239,8 +219,6 @@ export interface Caravan {
   owner: PlayerId;
 }
 
-export interface PendingMercs { owner: PlayerId; target: EntityId; count: number; spawnTick: number; x: number; y: number }
-
 /** Grille de feu (cases de CONFIG.fire.cell unités). */
 export interface FireState {
   n: number;
@@ -276,7 +254,6 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     players: new Map(),
     buildings: new Map(),
     armies: new Map(),
-    wallCells: new Map(),
     nextId: 1,
     events: [],
     winners: [],
@@ -288,25 +265,28 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    pendingMercs: [],
     fire: createFire(terrain, nav),
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0 },
   };
 }
 
-/** Royaume d'un joueur : son seigneur s'il est vassal, sinon lui-même. */
-export function kingdomOf(world: World, id: PlayerId): PlayerId {
-  return world.players.get(id)?.overlord ?? id;
-}
-
-/** Même camp : soi-même, allié de pacte, ou même royaume (seigneur et vassaux). Jamais les neutres. */
+/** Même camp : soi-même ou allié de pacte. Jamais les neutres. */
 export function allied(world: World, a: PlayerId, b: PlayerId): boolean {
   if (a === b) return true;
-  const pa = world.players.get(a), pb = world.players.get(b);
-  if (!pa || !pb) return false;
-  const ka = kingdomOf(world, a), kb = kingdomOf(world, b);
-  // les pactes lient les seigneurs : leurs vassaux en profitent
-  return ka === kb || pa.allies.has(b) || !!world.players.get(ka)?.allies.has(kb);
+  return !!world.players.get(a)?.allies.has(b);
+}
+
+/** Camp d'un joueur : le plus petit identifiant de son alliance (lui-même s'il n'a pas d'allié). */
+export function campOf(world: World, id: PlayerId): PlayerId {
+  let k = id;
+  for (const o of world.players.get(id)?.allies ?? []) if (o < k) k = o;
+  return k;
+}
+
+/** Commerce ouvert des deux côtés entre deux royaumes (toujours avec soi-même). */
+export function tradeOpen(world: World, a: PlayerId, b: PlayerId): boolean {
+  if (a === b) return true;
+  return !!world.players.get(a)?.tradeOpen.has(b) && !!world.players.get(b)?.tradeOpen.has(a);
 }
 
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);

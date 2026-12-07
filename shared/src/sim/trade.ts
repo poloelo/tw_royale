@@ -1,5 +1,5 @@
-// Commerce automatique : chaque marché commerce avec ses marchés les plus proches (les siens ou ceux d'autres
-// royaumes), à portée. Des caravanes font l'aller-retour et versent de l'or aux deux propriétaires à chaque arrivée
+// Commerce choisi : chaque marché commerce avec ses marchés les plus proches à portée, les siens ou ceux d'un royaume
+// avec qui le commerce est ouvert des deux côtés (fermé par défaut). Des caravanes font l'aller-retour et versent de l'or aux deux propriétaires à chaque arrivée
 // (davantage sur un long trajet). Visibles de tous ; une armée ennemie au contact les pille. Leurs passages font naître
 // des routes, y compris entre royaumes : commercer enrichit, mais ouvre un axe d'invasion.
 import { CONFIG } from '../config';
@@ -8,7 +8,7 @@ import { cartSpeed } from './carts';
 import { addGold } from './economy';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
-import { allied, type Army, type Building, type Route, type World } from './state';
+import { allied, tradeOpen, type Army, type Building, type Route, type World } from './state';
 
 /** Or apporté par chaque caravane à chaque propriétaire des deux marchés. */
 export function routeGold(length: number): number {
@@ -54,11 +54,12 @@ export function findThief(world: World, hash: SpatialHash<Army>, x: number, y: n
   return null;
 }
 
-/** Partenaires commerciaux : chaque marché avec ses `partners` marchés les plus proches à portée (paires a < b). */
-export function tradePairs(markets: Pick<Building, 'id' | 'x' | 'y'>[]): [EntityId, EntityId][] {
+/** Partenaires commerciaux : chaque marché avec ses `partners` marchés les plus proches à portée parmi ceux avec qui
+ *  il peut commercer (`can`), paires a < b. */
+export function tradePairs<M extends Pick<Building, 'id' | 'x' | 'y'>>(markets: M[], can: (a: M, b: M) => boolean = () => true): [EntityId, EntityId][] {
   const T = CONFIG.trade, pairs = new Set<string>(), out: [EntityId, EntityId][] = [];
   for (const m of markets) {
-    const near = markets.filter((o) => o.id !== m.id && Math.hypot(o.x - m.x, o.y - m.y) <= T.maxDistance)
+    const near = markets.filter((o) => o.id !== m.id && Math.hypot(o.x - m.x, o.y - m.y) <= T.maxDistance && can(m, o))
       .sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y) || p.id - q.id)
       .slice(0, T.partners);
     for (const o of near) {
@@ -71,13 +72,16 @@ export function tradePairs(markets: Pick<Building, 'id' | 'x' | 'y'>[]): [Entity
 
 const marketsKey = new WeakMap<World, string>();
 
-/** Met les liens commerciaux à jour quand l'ensemble des marchés change. */
+/** Met les liens commerciaux à jour quand les marchés ou les commerces ouverts changent. */
 function syncLinks(world: World) {
   const markets = [...world.buildings.values()].filter((b) => b.kind === 'market');
-  const key = markets.map((m) => m.id).join();
+  const owners = [...new Set(markets.map((m) => m.owner))].sort();
+  const open: string[] = [];
+  for (let i = 0; i < owners.length; i++) for (let j = i + 1; j < owners.length; j++) if (tradeOpen(world, owners[i], owners[j])) open.push(`${owners[i]}~${owners[j]}`);
+  const key = markets.map((m) => `${m.id}@${m.owner}`).join() + '|' + open.join();
   if (marketsKey.get(world) === key) return;
   marketsKey.set(world, key);
-  const wanted = new Set(tradePairs(markets).map(([a, b]) => `${a}:${b}`));
+  const wanted = new Set(tradePairs(markets, (a, b) => tradeOpen(world, a.owner, b.owner)).map(([a, b]) => `${a}:${b}`));
   for (const r of [...world.routes.values()]) if (!wanted.has(`${r.a}:${r.b}`)) removeRoute(world, r);
   const have = new Set([...world.routes.values()].map((r) => `${r.a}:${r.b}`));
   for (const k of wanted) {

@@ -1,11 +1,10 @@
 // Réserve unique du royaume (hors carte) : les châteaux produisent une petite base, chaque village en ajoute (rendements
-// décroissants) et relève le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête.
+// décroissants, et moins s'il est loin de ses châteaux) et relève le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête.
 // Les armées partent seulement des châteaux : X % de la réserve, d'un coup (la sortie en file n'est qu'un effet visuel).
 import { castleCost, CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import type { PlayerId } from '../types';
 import { orderArmy, spawnArmy } from './armies';
-import { fieldGrown, fieldSupplied } from './buildings';
 import type { Building, World } from './state';
 
 export const castlesOf = (world: World, pid: PlayerId): Building[] => [...world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'castle');
@@ -21,24 +20,56 @@ export function villageFactor(n: number): number {
   return s;
 }
 
-export interface ReserveInfo { castles: number; villages: number; productive: number; pastures: number; production: number; cap: number }
+/** Part de la production pleine d'un village à distance `d` du château le plus proche de son propriétaire. */
+export function distanceFactor(d: number): number {
+  const D = CONFIG.villages.distance;
+  if (d <= D.full) return 1;
+  if (d >= D.far) return D.min;
+  return 1 - ((1 - D.min) * (d - D.full)) / (D.far - D.full);
+}
 
-const emptyInfo = (): ReserveInfo => ({ castles: 0, villages: 0, productive: 0, pastures: 0, production: 0, cap: 0 });
+/** Part de la production pleine d'un village (distance à un château de son propriétaire ; aucun château : le minimum). */
+export function villageDistanceFactor(world: World, v: Building, castles: Building[] = castlesOf(world, v.owner)): number {
+  let d = Infinity;
+  for (const c of castles) d = Math.min(d, Math.hypot(c.x - v.x, c.y - v.y));
+  return distanceFactor(d);
+}
 
-/** Pour chaque joueur : châteaux, villages (et ceux qui produisent), pâturages, production (soldats/s), plafond. */
+export interface ReserveInfo { castles: number; villages: number; productive: number; production: number; cap: number }
+
+const emptyInfo = (): ReserveInfo => ({ castles: 0, villages: 0, productive: 0, production: 0, cap: 0 });
+
+/** Pour chaque joueur : châteaux, villages (et ceux qui produisent), production (soldats/s), plafond. Rendements
+ *  décroissants : les villages les plus productifs (les plus proches d'un château) comptent en premier. */
 export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
   const R = CONFIG.reserve, V = CONFIG.villages;
-  const out = new Map<PlayerId, ReserveInfo & { base: number }>();
+  const out = new Map<PlayerId, ReserveInfo & { base: number; factors: number[] }>();
+  const castles = new Map<PlayerId, Building[]>();
+  const villages: Building[] = [];
+  const info = (pid: PlayerId) => {
+    let r = out.get(pid);
+    if (!r) { r = { ...emptyInfo(), base: 0, factors: [] }; out.set(pid, r); }
+    return r;
+  };
   for (const b of world.buildings.values()) {
-    if (b.kind !== 'castle' && b.kind !== 'village' && !(b.kind === 'field' && b.resource === 'pasture')) continue;
-    let r = out.get(b.owner);
-    if (!r) { r = { ...emptyInfo(), base: 0 }; out.set(b.owner, r); }
-    if (b.kind === 'castle') { r.castles++; r.base += R.castleProduction[b.level] ?? R.castleProduction[0]; r.cap += R.castleCap[b.level] ?? R.castleCap[0]; }
-    else if (b.kind === 'village') { r.villages++; if (!pacified(world, b)) r.productive++; }
-    else if (b.raidedBy === null && fieldGrown(b, world.tick) && fieldSupplied(world, b)) r.pastures++;
+    if (b.kind === 'castle') {
+      const r = info(b.owner);
+      r.castles++; r.base += R.castleProduction[b.level] ?? R.castleProduction[0]; r.cap += R.castleCap[b.level] ?? R.castleCap[0];
+      let l = castles.get(b.owner);
+      if (!l) castles.set(b.owner, (l = []));
+      l.push(b);
+    } else if (b.kind === 'village') villages.push(b);
+  }
+  for (const v of villages) {
+    const r = info(v.owner);
+    r.villages++;
+    if (!pacified(world, v)) { r.productive++; r.factors.push(villageDistanceFactor(world, v, castles.get(v.owner) ?? [])); }
   }
   for (const r of out.values()) {
-    r.production = r.castles > 0 ? (r.base + V.production * villageFactor(r.productive)) * (1 + CONFIG.resources.pasture.production * r.pastures) : 0;
+    r.factors.sort((a, b) => b - a);
+    let vp = 0;
+    for (let k = 0; k < r.factors.length; k++) vp += r.factors[k] * Math.pow(V.decay, k);
+    r.production = r.castles > 0 ? r.base + V.production * vp : 0;
     r.cap = Math.round(r.cap + V.cap * villageFactor(r.villages));
   }
   return out;
@@ -48,15 +79,10 @@ export const reserveInfo = (world: World, pid: PlayerId): ReserveInfo => reserve
 
 export const reserveCap = (world: World, pid: PlayerId) => reserveInfo(world, pid).cap;
 
-/** Armées en campagne (hors mercenaires) et compagnies de mercenaires d'un joueur. */
+/** Armées en campagne d'un joueur. */
 export function campaignCount(world: World, pid: PlayerId): number {
   let n = 0;
-  for (const a of world.armies.values()) if (a.owner === pid && !a.dead && a.mercUntil === null) n++;
-  return n;
-}
-export function mercCount(world: World, pid: PlayerId): number {
-  let n = 0;
-  for (const a of world.armies.values()) if (a.owner === pid && !a.dead && a.mercUntil !== null) n++;
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead) n++;
   return n;
 }
 

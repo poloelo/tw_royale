@@ -1,14 +1,12 @@
 // Création, destruction et caractéristiques des bâtiments.
 import { CONFIG } from '../config';
 import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
-import type { ExtraCost } from '../world/nav';
-import { distToSegment, fertilityAt, forCellsNearSegment } from '../world/terrain';
+import { fertilityAt } from '../world/terrain';
 import { allied, type Building, type Resource, type World } from './state';
 import { markTerritoryDirty, territory, territoryAt } from './territory';
 
-export function maxHpOf(kind: BuildingKind, level: number, wallLen = 0): number {
+export function maxHpOf(kind: BuildingKind, level: number): number {
   if (kind === 'castle') return CONFIG.castle.hp[level];
-  if (kind === 'wall') return Math.round(wallLen * CONFIG.wall.hpPerUnit);
   return CONFIG.buildings[kind].hp;
 }
 
@@ -17,10 +15,10 @@ export function visionOf(b: { kind: BuildingKind; level: number }): number {
 }
 
 /** Grain potentiel d'un champ par seconde (fertilité, ou filon d'or), sans tenir compte de la pousse.
- *  Pêcherie : revenu continu (pas de grain) ; pâturage : aucun or. */
+ *  Pêcherie : revenu continu (pas de grain). */
 export function fieldYield(b: Pick<Building, 'fertility' | 'resource'>): number {
   if (b.resource === 'gold') return CONFIG.resources.gold.yield;
-  if (b.resource === 'fish' || b.resource === 'pasture') return 0;
+  if (b.resource === 'fish') return 0;
   return CONFIG.economy.fieldIncome * b.fertility;
 }
 
@@ -63,12 +61,11 @@ export function countOwned(world: World, owner: PlayerId, kind: BuildingKind): n
 export const fieldsOwned = (world: World, owner: PlayerId) => countOwned(world, owner, 'field');
 
 
-export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind, x: number, y: number, x2 = x, y2 = y): Building {
-  const len = Math.hypot(x2 - x, y2 - y);
-  const hp = maxHpOf(kind, 0, len);
+export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind, x: number, y: number): Building {
+  const hp = maxHpOf(kind, 0);
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
-    garrison: 0, prodAcc: 0, x2, y2, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
+    garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
     builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, pacifiedUntil: 0, raidedBy: null,
   };
   if (kind === 'field') {
@@ -77,66 +74,16 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
     if (res) b.resource = res.kind;
   }
   markTerritoryDirty(world);
-  if (kind === 'wall') rasterizeWall(world, b, true);
   world.buildings.set(b.id, b);
   const p = world.players.get(owner);
   if (p) p.stats.built[kind] = (p.stats.built[kind] ?? 0) + 1;
   return b;
 }
 
-function rasterizeWall(world: World, b: Building, add: boolean) {
-  const r = CONFIG.wall.thickness / 2 + world.terrain.cell * 0.7;
-  forCellsNearSegment(world.terrain, b.x, b.y, b.x2, b.y2, r, (idx) => {
-    const list = world.wallCells.get(idx) ?? [];
-    const next = add ? [...list, b.id] : list.filter((id) => id !== b.id);
-    if (next.length) world.wallCells.set(idx, next); else world.wallCells.delete(idx);
-  });
-}
-
 export function removeBuilding(world: World, b: Building, by: PlayerId | null) {
-  if (b.kind === 'wall') rasterizeWall(world, b, false);
   world.buildings.delete(b.id);
   markTerritoryDirty(world);
   world.events.push({ e: 'destroyed', x: b.x, y: b.y, kind: b.kind, owner: b.owner, by });
-}
-
-/** Un mur arrête-t-il cette armée ? 'pass' (mur allié : on le franchit), 'siege' (mur ennemi : il faut l'abattre). */
-export function wallRelation(world: World, wall: Building, owner: PlayerId): 'pass' | 'siege' {
-  return allied(world, wall.owner, owner) ? 'pass' : 'siege';
-}
-
-/** Coût supplémentaire de pathfinding pour une armée : murs ennemis à assiéger (les murs alliés se franchissent). */
-export function armyExtraCost(world: World, owner: PlayerId): ExtraCost {
-  return (idx) => {
-    const ids = world.wallCells.get(idx);
-    if (!ids) return 0;
-    let extra = 0;
-    for (const id of ids) {
-      const w = world.buildings.get(id);
-      if (!w) continue;
-      if (wallRelation(world, w, owner) === 'siege') extra = CONFIG.wall.siegePathCost;
-    }
-    return extra;
-  };
-}
-
-/** Premier mur qui bloque physiquement une armée de rayon r au point (x, y). */
-export function blockingWall(world: World, owner: PlayerId, x: number, y: number, r: number): Building | null {
-  const t = world.terrain;
-  const ci = Math.floor(x / t.cell), cj = Math.floor(y / t.cell);
-  for (let j = cj - 1; j <= cj + 1; j++) {
-    for (let i = ci - 1; i <= ci + 1; i++) {
-      if (i < 0 || j < 0 || i >= t.w || j >= t.h) continue;
-      const ids = world.wallCells.get(j * t.w + i);
-      if (!ids) continue;
-      for (const id of ids) {
-        const w = world.buildings.get(id);
-        if (!w || wallRelation(world, w, owner) === 'pass') continue;
-        if (distToSegment(x, y, w.x, w.y, w.x2, w.y2) < CONFIG.wall.thickness / 2 + r * 0.35) return w;
-      }
-    }
-  }
-  return null;
 }
 
 /** Seuls les sites neutres (camps, sites) ont une garnison : il faut la battre avant de les prendre. */

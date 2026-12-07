@@ -19,13 +19,13 @@ function report(dir: string) {
   const nb = Math.max(...runs.map((r) => r.buckets.length));
 
   console.log('— Par tranche de 2 minutes (moyennes sur les parties encore en cours) —');
-  console.log('min    joueurs royaumes | attaques réussies chutes vassal. rébell. élimin. | armée moy/max | soldats/joueur | défense eff. niv1  niv2  niv3 | revenu brut  entretenable');
+  console.log('min    joueurs royaumes | attaques réussies chutes élimin. | armée moy/max | soldats/joueur | défense eff. niv1  niv2  niv3 | revenu brut  entretenable');
   for (let i = 0; i < nb; i++) {
     const bs = runs.map((r) => r.buckets[i]).filter(Boolean);
     const g = (k: string) => avg(bs.map((b: Any) => b[k]));
     const d = (l: number) => avg(bs.map((b: Any) => b.defense[l]).filter((x: Any) => x.n > 0).map((x: Any) => x.effAvg));
     console.log(
-      `${pad(bs[0].from, 2)}-${pad(bs[0].from + 2, 2)} ${pad(f1(g('alive')), 7)} ${pad(f1(g('kingdoms')), 8)} | ${pad(f1(g('attacks')), 8)} ${pad(f1(g('success')), 8)} ${pad(f1(g('falls')), 6)} ${pad(f1(g('vassalised')), 7)} ${pad(f1(g('rebellions')), 7)} ${pad(f1(g('eliminations')), 7)} | ${pad(f0(g('armyAvg')), 5)} / ${pad(f0(g('armyMax')), 4)} | ${pad(f0(g('soldiersPerPlayerAvg')), 14)} | ${pad(f0(d(0)), 17)} ${pad(f0(d(1)), 5)} ${pad(f0(d(2)), 5)} | ${pad(f1(g('grossIncomeAvg')), 11)} ${pad(f0(g('sustainable')), 13)}`,
+      `${pad(bs[0].from, 2)}-${pad(bs[0].from + 2, 2)} ${pad(f1(g('alive')), 7)} ${pad(f1(g('kingdoms')), 8)} | ${pad(f1(g('attacks')), 8)} ${pad(f1(g('success')), 8)} ${pad(f1(g('falls')), 6)} ${pad(f1(g('eliminations')), 7)} | ${pad(f0(g('armyAvg')), 5)} / ${pad(f0(g('armyMax')), 4)} | ${pad(f0(g('soldiersPerPlayerAvg')), 14)} | ${pad(f0(d(0)), 17)} ${pad(f0(d(1)), 5)} ${pad(f0(d(2)), 5)} | ${pad(f1(g('grossIncomeAvg')), 11)} ${pad(f0(g('sustainable')), 13)}`,
     );
   }
 
@@ -71,18 +71,14 @@ function report(dir: string) {
     if (nr.length) console.log(`  ${''.padEnd(13)} quand la force manque : besoin / disponible médian ${f1(avg(nr.map((x: Any) => x.median)))}`);
   }
 
-  // conquête, diplomatie, mercenaires, feu
+  // conquête, diplomatie, feu
   if (runs[0].diplo) {
     const sum = (f: (r: Any) => number) => runs.reduce((s, r) => s + f(r), 0);
     const at = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m]).filter((x: Any) => x !== undefined && x !== null));
     console.log('\n— Conquête et diplomatie (moyennes par partie ; une partie finie compte pour la suite avec son dernier état) —');
     const atEnd = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m] ?? (r.over && r.endMin < m ? r.finalKingdoms.length : NaN)).filter((x: number) => Number.isFinite(x)));
     console.log(`  royaumes restants : min 10 → ${f1(at(10))} | min 15 → ${f1(atEnd(15))} | min 20 → ${f1(atEnd(20))}  (parties encore en cours : min 15 ${runs.filter((r) => r.kingdomsAt?.[15] !== undefined).length}, min 20 ${runs.filter((r) => r.kingdomsAt?.[20] !== undefined).length})`);
-    console.log(`  allégeances volontaires : ${f1(sum((r) => r.diplo.fealties) / runs.length)} (propositions ${f1(sum((r) => r.diplo.fealtyOffers) / runs.length)}) ; alertes « vassal attaqué » : ${f1(sum((r) => r.diplo.vassalAlerts) / runs.length)}`);
-    console.log(`  chutes en cascade : ${f1(sum((r) => r.diplo.cascades) / runs.length)} seigneurs tombés avec leurs vassaux, ${f1(sum((r) => r.diplo.cascadeVassals) / runs.length)} vassaux transférés`);
     console.log(`  grandes armées annoncées : ${f1(sum((r) => r.diplo.marches) / runs.length)}`);
-    const merc = attacks.filter((a) => a.merc);
-    console.log(`  mercenaires : ${f1(sum((r) => r.diplo.mercsBought) / runs.length)} achats (${f0(sum((r) => r.diplo.mercSoldiers) / Math.max(1, sum((r) => r.diplo.mercsBought)))} soldats en moyenne) ; assauts de château : ${merc.length}, réussis ${merc.filter((a) => a.outcome === 'succes').length} (${pct(merc.filter((a) => a.outcome === 'succes').length, merc.length)})`);
     console.log(`  incendies : ${f1(sum((r) => r.fireStats.fires) / runs.length)} allumés ; ${f0(sum((r) => r.fireStats.cellsBurnt) / runs.length)} cases brûlées, ${f1(sum((r) => r.fireStats.fireBuildingsDestroyed) / runs.length)} bâtiments détruits, ${f0(sum((r) => r.fireStats.fireHpDamage) / runs.length)} PV de dégâts, ${f0(sum((r) => r.fireStats.fireSoldiersKilled) / runs.length)} soldats tués`);
     const S = attacks.filter((a) => a.arrival && a.count > 0 && a.lastCount !== undefined);
     const loss = S.map((a) => 1 - a.arrival.count / a.count);

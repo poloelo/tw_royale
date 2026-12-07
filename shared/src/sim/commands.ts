@@ -5,15 +5,13 @@ import { BUILDABLE_KINDS, type PlayerId } from '../types';
 import { holdArmy, nearestCastle, orderArmy, setCount, spawnArmy } from './armies';
 import { buildCheck, buildCost } from './build';
 import { countOwned, createBuilding, removeBuilding } from './buildings';
-import { placeCastle, rebel } from './lifecycle';
+import { placeCastle } from './lifecycle';
 import { campaignCount, castlesOf, nextCastleCost, sendArmy } from './reserve';
-import { acceptFealty, offerFealty } from './diplomacy';
-import { hireMercs } from './mercs';
+import { setTrade } from './diplomacy';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
 import { territory } from './territory';
 import { retreat } from './battles';
-import { distToSegment } from '../world/terrain';
 
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
   const p = world.players.get(pid);
@@ -27,20 +25,13 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   switch (cmd.t) {
     case 'build': {
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
-      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources }, pid, cmd.kind, cmd.x, cmd.y);
       if (err) return err;
-      const cost = cmd.kind === 'castle' ? nextCastleCost(world, pid) : buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, countOwned(world, pid, cmd.kind));
+      const cost = cmd.kind === 'castle' ? nextCastleCost(world, pid) : buildCost(cmd.kind, countOwned(world, pid, cmd.kind));
       if (cmd.kind === 'castle' && castlesOf(world, pid).length === 0) return 'Château introuvable';
       if (p.gold < cost) return 'Pas assez d’or';
-      if (cmd.kind === 'wall' && world.armies.size > 0) {
-        // pas de mur posé sur une armée
-        for (const a of world.armies.values()) {
-          const d = distToSegment(a.x, a.y, cmd.x, cmd.y, cmd.x2!, cmd.y2!);
-          if (!a.dead && d < a.r + CONFIG.wall.thickness / 2) return 'Une armée est sur le passage';
-        }
-      }
       p.gold -= cost;
-      createBuilding(world, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      createBuilding(world, pid, cmd.kind, cmd.x, cmd.y);
       return null;
     }
     case 'upgrade': {
@@ -59,42 +50,26 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'demolish': {
       const b = world.buildings.get(cmd.id);
       if (!b || b.owner !== pid || b.kind === 'castle') return 'Impossible de démolir';
-      p.gold += Math.floor(buildCost(b.kind, b.x, b.y, b.x2, b.y2, countOwned(world, pid, b.kind) - 1) * CONFIG.economy.demolishRefund);
+      p.gold += Math.floor(buildCost(b.kind, countOwned(world, pid, b.kind) - 1) * CONFIG.economy.demolishRefund);
       removeBuilding(world, b, pid);
       return null;
     }
     case 'send':
       // une armée prise dans la réserve part de ce château
       return sendArmy(world, pid, world.buildings.get(cmd.from), cmd.count, cmd.x, cmd.y, cmd.target);
-    case 'rebel':
-      return rebel(world, pid);
-    case 'mark': {
-      const p = world.players.get(pid);
-      if (!p) return 'Joueur inconnu';
-      if (cmd.id === null) { p.mark = null; return null; }
-      const b = world.buildings.get(cmd.id);
-      if (!b) return 'Cible introuvable';
-      p.mark = { id: b.id, rx: cmd.rx ?? b.x, ry: cmd.ry ?? b.y, go: !!cmd.go };
-      return null;
-    }
-    case 'fealty':
-      return offerFealty(world, pid, cmd.to);
-    case 'acceptFealty':
-      return acceptFealty(world, pid, cmd.from);
     case 'pact':
       return offerPact(world, pid, cmd.to);
     case 'acceptPact':
       return acceptPact(world, pid, cmd.from);
     case 'breakPact':
       return breakPact(world, pid);
-    case 'mercs':
-      return hireMercs(world, pid, cmd.target, cmd.gold);
+    case 'trade':
+      return setTrade(world, pid, cmd.with, cmd.open);
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
       if (cmd.t === 'hold') { if (a.battle === null) holdArmy(a); return null; }
       if (cmd.t === 'split' && a.battle !== null) return 'Armée engagée dans une bataille';
-      if (cmd.t === 'split' && a.mercUntil !== null) return 'Les mercenaires ne se divisent pas';
       // ordre de marche pendant une bataille : retraite (avec pertes)
       if ((cmd.t === 'move' || cmd.t === 'recall') && a.battle !== null) {
         retreat(world, a);

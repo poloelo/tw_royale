@@ -4,7 +4,7 @@
 // réguliers de chaque joueur, et avec `cmds=1` chaque commande des bots (et ses refus).
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { BotRunner, CONFIG, Match, PERSONALITY_NAMES, botSpecs, generateTerrain, incomeBreakdowns, makeBots, type Personality } from '@tdr/shared';
+import { BotRunner, CONFIG, Match, PERSONALITY_NAMES, botSpecs, generateTerrain, incomeBreakdowns, makeBots, type Personality, campOf } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 60);
@@ -42,8 +42,8 @@ function snapshot() {
     for (const a of w.armies.values()) if (a.owner === p.id && !a.dead) { army += a.count; armies++; }
     const i = inc.get(p.id)!;
     log('snap', {
-      player: p.id, name: p.name, personality: p.personality, alive: p.alive, overlord: p.overlord, reserve: Math.round(p.reserve),
-      gold: Math.round(p.gold), net: r2(i.net), income: { castle: r2(i.castle), fields: r2(i.fields), holdings: r2(i.holdings), tributeIn: r2(i.tributeIn), tributeOut: r2(i.tributeOut) },
+      player: p.id, name: p.name, personality: p.personality, alive: p.alive, allies: [...p.allies], reserve: Math.round(p.reserve),
+      gold: Math.round(p.gold), net: r2(i.net), income: { castle: r2(i.castle), fields: r2(i.fields), holdings: r2(i.holdings) },
       castleLevel, garrison, army, armies, buildings: counts,
       produced: p.stats.soldiersProduced, killed: p.stats.soldiersKilled, castlesTaken: p.stats.castlesTaken, goldEarned: Math.round(p.stats.goldEarned),
     });
@@ -74,7 +74,7 @@ while (w.phase !== 'over' && w.tick < maxTicks) {
   if (w.tick - lastReport >= 5 * 60 * CONFIG.tickRate) {
     lastReport = w.tick;
     const alive = [...w.players.values()].filter((p) => p.alive);
-    const kingdoms = new Set(alive.map((p) => p.overlord ?? p.id)).size;
+    const kingdoms = new Set(alive.map((p) => campOf(w, p.id))).size;
     console.log(`min ${min(w.tick - w.placementEnds)} — ${alive.length} en vie, ${kingdoms} royaumes, ${w.armies.size} armées`);
   }
 }
@@ -86,14 +86,14 @@ console.log(`Premier château tombé : ${firstFall ?? 'aucun'}`);
 const alive = [...w.players.values()].filter((p) => p.alive);
 const kingdoms = new Map<string, string[]>();
 for (const p of alive) {
-  const k = p.overlord ?? p.id;
+  const k = campOf(w, p.id);
   kingdoms.set(k, [...(kingdoms.get(k) ?? []), p.id]);
 }
 const ranked = [...kingdoms.entries()].sort((a, b) => b[1].length - a[1].length);
-console.log(w.phase === 'over' ? 'Partie terminée : un seul royaume.' : `Partie non terminée (${kingdoms.size} royaumes restants).`);
+console.log(w.phase === 'over' ? `Partie terminée (${w.victory}).` : `Partie non terminée (${kingdoms.size} camps restants).`);
 for (const [lord, members] of ranked.slice(0, 6)) {
   const lp = w.players.get(lord)!;
-  console.log(`  Royaume de ${label(lord)} : ${members.length} membre(s), ${Math.round(lp.gold)} or, ${lp.stats.castlesTaken} châteaux pris`);
+  console.log(`  Camp de ${label(lord)} : ${members.length} membre(s), ${Math.round(lp.gold)} or, ${lp.stats.castlesTaken} châteaux pris`);
 }
 const byPers = new Map<string, { alive: number; lords: number; taken: number; total: number }>();
 for (const p of w.players.values()) {
@@ -101,11 +101,11 @@ for (const p of w.players.values()) {
   const r = byPers.get(k) ?? { alive: 0, lords: 0, taken: 0, total: 0 };
   r.total++;
   if (p.alive) r.alive++;
-  if (p.alive && !p.overlord) r.lords++;
+  if (p.alive && p.allies.size === 0) r.lords++;
   r.taken += p.stats.castlesTaken;
   byPers.set(k, r);
 }
-console.log('Par personnalité (en vie / seigneurs libres / châteaux pris / total) :');
+console.log('Par personnalité (en vie / sans alliance / châteaux pris / total) :');
 for (const [k, r] of byPers) console.log(`  ${k.padEnd(13)} ${r.alive} / ${r.lords} / ${r.taken} / ${r.total}`);
 
 if (out) {

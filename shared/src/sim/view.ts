@@ -1,18 +1,17 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, RouteView, WorldView } from '../messages';
-import type { PlayerId } from '../types';
+import { NEUTRAL, type PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
-import { campaignCount, castlesOf, mercCount, nextCastleCost, reserveInfo } from './reserve';
+import { campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
 import { siegeSeconds } from './siege';
 import { territory } from './territory';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
-import { allied, kingdomOf } from './state';
-import { playSeconds, truceLeft } from './endgame';
+import { allied, campOf } from './state';
+import { truceLeft } from './endgame';
 import { dominationNeeded, kingdomSizes } from './diplomacy';
-import { armyStrength } from './lifecycle';
 export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
@@ -22,13 +21,18 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 function buildingView(world: World, b: Building, mine: boolean, tick: number): BuildingView {
   const v: BuildingView = {
     id: b.id, owner: b.owner, kind: b.kind, x: r1(b.x), y: r1(b.y), r: b.r, hp: Math.ceil(b.hp), maxHp: b.maxHp,
-    level: b.level, garrison: Math.floor(b.garrison), x2: r1(b.x2), y2: r1(b.y2),
+    level: b.level, garrison: Math.floor(b.garrison),
     income: mine && b.kind === 'field' ? Math.round(fieldIncome(b, tick) * 100) / 100 : 0,
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
   };
   if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(b.kind)) * 100) / 100) };
   if (tick < b.pacifiedUntil) v.pacified = Math.round(((b.pacifiedUntil - tick) / (CONFIG.pacification.seconds * CONFIG.tickRate)) * 100) / 100;
   if (b.raidedBy !== null) v.raided = true;
+  if (b.kind === 'village' && b.owner !== NEUTRAL) {
+    const f = villageDistanceFactor(world, b);
+    v.distanceFactor = Math.round(f * 100) / 100;
+    v.production = Math.round(CONFIG.villages.production * f * 100) / 100;
+  }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
     if (b.resource) v.resource = b.resource;
@@ -54,7 +58,6 @@ function roundSig(v: number, digits: number): number {
 function armyView(world: World, a: Army, mine: boolean): ArmyView {
   const v: ArmyView = { id: a.id, owner: a.owner, count: a.count, x: r1(a.x), y: r1(a.y), r: r1(a.r), holding: a.path.length === 0, sieging: a.sieging };
   if (mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
-  if (a.mercUntil !== null) v.merc = true;
   if (a.battle !== null) v.battle = a.battle;
   return v;
 }
@@ -62,16 +65,12 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
 function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision | null): boolean {
   switch (e.e) {
     case 'error': return e.player === pid;
-    case 'eliminated': case 'victory': case 'rebellion':
-    case 'fealty': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'castleFell': return true;
+    case 'eliminated': case 'victory': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'castleFell': return true;
     case 'siegeAlert': return e.owner === pid;
     case 'levied': case 'merged': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'towerAlert': return e.owner === pid;
     case 'pactOffer': return e.from === pid || e.to === pid;
-    case 'fealtyOffer': return e.from === pid || e.to === pid;
-    case 'vassalAttacked': return e.vassal === pid || allied(world, e.lord, pid);
-    case 'mercs': return e.by === pid || allied(world, e.owner, pid);
-    case 'mercsLeft': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'trade': return e.from === pid || e.to === pid;
     case 'raided': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'neutralTaken': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'captured': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
@@ -92,7 +91,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   const buildings: BuildingView[] = [];
   for (const b of world.buildings.values()) {
     const mine = allied(world, b.owner, pid);
-    if (mine || !vision || (b.kind === 'wall' ? vision.sees((b.x + b.x2) / 2, (b.y + b.y2) / 2, Math.hypot(b.x2 - b.x, b.y2 - b.y) / 2) : vision.sees(b.x, b.y, b.r))) {
+    if (mine || !vision || vision.sees(b.x, b.y, b.r)) {
       const bv = buildingView(world, b, b.owner === pid, world.tick);
       buildings.push(bv);
     } else if (b.kind === 'castle') {
@@ -106,7 +105,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   let inArmies = 0;
   for (const a of world.armies.values()) {
     if (a.dead) continue;
-    if (a.owner === pid && a.mercUntil === null) inArmies += a.count;
+    if (a.owner === pid) inArmies += a.count;
     const friend = allied(world, a.owner, pid);
     let shown = true;
     if (friend || !vision || armyVisible(world, vision, a.x, a.y, a.r, a.count)) armies.push(armyView(world, a, a.owner === pid));
@@ -122,7 +121,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   const res = reserveInfo(world, pid);
   const incomes = cachedIncomes(world);
   const pow = cachedPowers(world);
-  const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, tributeIn: 0, tributeOut: 0, trade: 0, net: 0 };
+  const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, trade: 0, net: 0 };
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return {
     tick: world.tick,
@@ -131,24 +130,22 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     placementLeft: Math.max(0, world.placementEnds - world.tick),
     me: {
       id: pid, gold: Math.floor(p.gold), income: r2(inc.net),
-      breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), tributeIn: r2(inc.tributeIn), tributeOut: r2(inc.tributeOut), trade: r2(inc.trade) },
-      fieldCost: fieldCost(fieldsOwned(world, pid)), overlord: p.overlord, alive: p.alive,
+      breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), trade: r2(inc.trade) },
+      fieldCost: fieldCost(fieldsOwned(world, pid)), alive: p.alive,
       castleId: p.castleId, soldiers: Math.floor(p.reserve) + inArmies, inArmies,
       reserve: Math.floor(p.reserve), reserveCap: res.cap, production: p.reserve >= res.cap ? 0 : r2(res.production),
-      campaign: spectator ? 0 : campaignCount(world, pid), mercs: spectator ? 0 : mercCount(world, pid),
+      campaign: spectator ? 0 : campaignCount(world, pid),
       castles: spectator ? 0 : castlesOf(world, pid).length, nextCastle: spectator ? 0 : nextCastleCost(world, pid),
       rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
-      rebellion: rebellionView(world, p),
+      tradeOpen: [...p.tradeOpen],
     },
     players: [...world.players.values()].map((o) => {
-      const mb = o.mark !== null && kingdomOf(world, o.id) === kingdomOf(world, pid) ? world.buildings.get(o.mark.id) : undefined;
       return {
-        id: o.id, name: o.name, color: o.color, pattern: o.pattern, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], overlord: o.overlord, personality: o.personality,
-        mark: mb && o.mark ? { id: mb.id, x: mb.x, y: mb.y, rx: o.mark.rx, ry: o.mark.ry, go: o.mark.go } : null,
-        fealtyTo: o.id === pid || o.fealtyTo === pid ? o.fealtyTo : null,
+        id: o.id, name: o.name, color: o.color, pattern: o.pattern, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], personality: o.personality,
+        tradeWithMe: o.tradeOpen.has(pid),
         pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
-        traitor: o.alive && (o.rebelled || world.tick < o.traitorUntil),
+        traitor: o.alive && world.tick < o.traitorUntil,
         power: o.id === pid || spectator ? Math.round(pow.get(o.id) ?? 0) : roundSig(pow.get(o.id) ?? 0, CONFIG.power.digits),
       };
     }),
@@ -163,12 +160,11 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     territory: territory(world),
     events: events.filter((e) => eventVisible(world, e, pid, vision)),
     winners: world.winners,
-    kingdoms: new Set([...world.players.values()].filter((o) => o.alive).map((o) => kingdomOf(world, o.id))).size,
+    kingdoms: new Set([...world.players.values()].filter((o) => o.alive).map((o) => campOf(world, o.id))).size,
     victory: world.victory,
     domination: dominationView(world),
     fire: fireView(world),
     truce: truceLeft(world),
-    mercsIn: playSeconds(world) < CONFIG.mercs.fromMinute * 60 ? null : Math.max(0, Math.ceil((p.mercsReady - world.tick) / CONFIG.tickRate)),
   };
 }
 
@@ -176,8 +172,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
 function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-    rank: null, allies: new Set(), overlord: null, vassalSince: null, rebelled: false, mark: null,
-    fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
+    rank: null, allies: new Set(), tradeOpen: new Set(), reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
     stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
   };
 }
@@ -226,14 +221,6 @@ function battlesView(world: World, vision: Vision | null, pid: PlayerId): Battle
     });
   }
   return out;
-}
-
-/** Vassal : conditions de rébellion (délai restant, son armée face au seuil fixé par celle du seigneur). */
-function rebellionView(world: World, p: Player) {
-  if (p.overlord === null || !p.alive) return null;
-  const r = CONFIG.rebellion;
-  const lockLeft = p.vassalSince === null ? 0 : Math.max(0, Math.ceil(r.lockSeconds - (world.tick - p.vassalSince) / CONFIG.tickRate));
-  return { lockLeft, army: Math.round(armyStrength(world, p.id)), needed: Math.floor(armyStrength(world, p.overlord) * r.minArmyShare) + 1 };
 }
 
 function dominationView(world: World) {

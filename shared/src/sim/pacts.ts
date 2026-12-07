@@ -1,10 +1,9 @@
-// Pactes entre seigneurs (alliances de 3 au plus : pas d'attaque entre alliés, portes ouvertes, vision partagée,
-// commerce sans accord préalable). Rompre un pacte vaut l'étiquette « Traître » pendant quelques minutes.
+// Pactes entre royaumes (alliances de 3 au plus : pas d'attaque entre alliés, vision partagée). Rompre un pacte vaut l'étiquette « Traître » pendant quelques minutes.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { kingdomOf, type World } from './state';
+import type { World } from './state';
 
-/** Alliance d'un seigneur : lui et ses alliés de pacte. */
+/** Alliance d'un joueur : lui et ses alliés de pacte. */
 export function allianceOf(world: World, pid: PlayerId): PlayerId[] {
   const p = world.players.get(pid);
   return p ? [pid, ...p.allies] : [];
@@ -13,7 +12,6 @@ export function allianceOf(world: World, pid: PlayerId): PlayerId[] {
 function canPact(world: World, pid: PlayerId): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Joueur inconnu';
-  if (p.overlord !== null) return 'Un vassal ne conclut pas de pacte (son seigneur le fait pour lui)';
   return null;
 }
 
@@ -23,8 +21,8 @@ export function offerPact(world: World, pid: PlayerId, to: PlayerId | null): str
   if (to === null) { p.pactTo = null; return null; }
   const err = canPact(world, pid) ?? canPact(world, to);
   if (err) return err;
-  if (to === pid || p.allies.has(to) || kingdomOf(world, to) === pid) return 'Déjà dans votre camp';
-  if (allianceOf(world, pid).length + allianceOf(world, to).length > CONFIG.pacts.maxMembers) return `Une alliance compte ${CONFIG.pacts.maxMembers} seigneurs au plus`;
+  if (to === pid || p.allies.has(to)) return 'Déjà dans votre camp';
+  if (allianceOf(world, pid).length + allianceOf(world, to).length > CONFIG.pacts.maxMembers) return `Une alliance compte ${CONFIG.pacts.maxMembers} royaumes au plus`;
   p.pactTo = to;
   p.pactUntil = world.tick + CONFIG.pacts.offerSeconds * CONFIG.tickRate;
   world.events.push({ e: 'pactOffer', from: pid, to });
@@ -38,7 +36,7 @@ export function acceptPact(world: World, pid: PlayerId, from: PlayerId): string 
   const err = canPact(world, pid) ?? canPact(world, from);
   if (err) return err;
   const members = [...new Set([...allianceOf(world, from), ...allianceOf(world, pid)])];
-  if (members.length > CONFIG.pacts.maxMembers) return `Une alliance compte ${CONFIG.pacts.maxMembers} seigneurs au plus`;
+  if (members.length > CONFIG.pacts.maxMembers) return `Une alliance compte ${CONFIG.pacts.maxMembers} royaumes au plus`;
   a.pactTo = null;
   // les deux alliances fusionnent : chacun est allié de tous les autres
   for (const m of members) {
@@ -49,7 +47,7 @@ export function acceptPact(world: World, pid: PlayerId, from: PlayerId): string 
   return null;
 }
 
-/** Quitte son alliance sans rien dire (devenu vassal, éliminé). */
+/** Quitte son alliance sans rien dire (éliminé). */
 export function leavePacts(world: World, pid: PlayerId) {
   const p = world.players.get(pid);
   if (!p) return;

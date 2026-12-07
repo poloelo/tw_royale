@@ -1,9 +1,9 @@
 // Scénarios des 10 règles de l'étape 2 bis (réserve, villages, envoi, châteaux, pacification, siège, défense,
-// routes émergentes, eau, élimination).
+// routes émergentes, eau, élimination) et des corrections de l'étape 2 ter.
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, T, armySpeed, autoPlaceCastles, castleCost, createBuilding, generateTerrain, incomeOf, reachableAt,
-  reserveInfo, spawnArmy, villageFactor, type Army,
+  castleSiegeKills, distanceFactor, reserveInfo, spawnArmy, villageFactor, type Army,
 } from '../src';
 import { flatTerrain, playingMatch, run } from './helpers';
 
@@ -88,18 +88,15 @@ describe('3. envoi d’une armée', () => {
     m.queueCommand('p0', { t: 'send', from: v.id, count: 10, x: 1200, y: 900 });
     m.step();
     expect(errors(m, 'p0').some((e) => e.e === 'error' && /châteaux/.test(e.msg))).toBe(true);
-    // limite de 6 armées ; un mercenaire ne compte pas
-    const merc = spawnArmy(m.world, 'p0', 20, 400, 400);
-    merc.mercUntil = m.world.tick + 600;
+    // limite de 6 armées
     for (let k = 0; k < 6; k++) {
       m.queueCommand('p0', { t: 'send', from: c.id, count: 2, x: 300 + k * 150, y: 1400 });
       m.step();
     }
-    expect(mine().filter((a) => a.mercUntil === null)).toHaveLength(CONFIG.army.maxCampaign);
+    expect(mine()).toHaveLength(CONFIG.army.maxCampaign);
     expect(errors(m, 'p0').some((e) => e.e === 'error' && /armées en campagne/.test(e.msg))).toBe(true);
     const me = m.viewFor('p0').me;
     expect(me.campaign).toBe(CONFIG.army.maxCampaign);
-    expect(me.mercs).toBe(1);
   });
 
   it('fusion seulement entre deux armées du même joueur allant au même endroit', () => {
@@ -181,24 +178,43 @@ describe('5-6. pacification, siège et pillage', () => {
     }
   });
 
-  it('un siège attaqué est interrompu et repart de zéro', () => {
+  it('un siège attaqué s’arrête : sa progression redescend lentement, et il est perdu si l’assiégeant est battu', () => {
     const { m, village, a } = siegeVillage();
     run(m, CONFIG.siege.seconds.village * 0.6);
-    expect(village.siege!.t).toBeGreaterThan(5);
+    const t0 = village.siege!.t;
+    expect(t0).toBeGreaterThan(5);
     const relief = spawnArmy(m.world, 'p1', 200, a.x + a.r + 20, a.y);
     m.queueCommand('p1', { t: 'move', army: relief.id, x: a.x, y: a.y, target: { t: 'army', id: a.id } });
     run(m, 2);
-    expect(village.siege === null || village.siege.t < 1).toBe(true);
+    expect(village.siege!.t).toBeLessThan(t0);
+    expect(village.siege!.t).toBeGreaterThan(t0 - 3 * CONFIG.siege.decayPerSecond * CONFIG.siege.seconds.village);
     run(m, CONFIG.siege.seconds.village);
     expect(village.owner).toBe('p1');
   });
 
-  it('une armée qui repart abandonne le siège', () => {
+  it('une armée qui repart : la progression redescend (2 %/s), puis reprend où elle en était quand une armée revient', () => {
     const { m, village, a } = siegeVillage();
-    run(m, 8);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: 2500, y: 2400 });
-    run(m, 1);
-    expect(village.siege).toBeNull();
+    run(m, 10);
+    const t0 = village.siege!.t;
+    m.queueCommand('p0', { t: 'move', army: a.id, x: 3000, y: 2350 });
+    run(m, 5);
+    const total = CONFIG.siege.seconds.village;
+    expect(village.siege!.t).toBeCloseTo(t0 - 5 * CONFIG.siege.decayPerSecond * total, 0);
+    expect(village.siege!.by).toBe('p0');
+    const left = village.siege!.t;
+    m.queueCommand('p0', { t: 'move', army: a.id, x: village.x, y: village.y, target: { t: 'building', id: village.id } });
+    const start = m.world.tick;
+    until(m, () => village.owner === 'p0', 60);
+    const took = (m.world.tick - start) / CONFIG.tickRate;
+    expect(village.owner).toBe('p0');
+    // il ne restait que total − left secondes de siège (plus le retour et la petite baisse pendant ce temps)
+    expect(took).toBeLessThan(total - left + 6);
+    // sans retour, elle finit par retomber à zéro
+    const { m: m2, village: v2, a: a2 } = siegeVillage();
+    run(m2, 5);
+    m2.queueCommand('p0', { t: 'move', army: a2.id, x: 3000, y: 2350 });
+    run(m2, 5 / (CONFIG.siege.decayPerSecond * total) + 2);
+    expect(v2.siege).toBeNull();
   });
 
   it('pacification : un village pris ne produit rien pendant la durée réglée', () => {
@@ -245,7 +261,7 @@ describe('5-6. pacification, siège et pillage', () => {
 });
 
 describe('7. défense du château', () => {
-  it('le château tire sur les armées ennemies à portée, quelques hommes par seconde', () => {
+  it('le château tire sur les armées ennemies à portée : dégâts fixes et faibles', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const near = spawnArmy(m.world, 'p0', 50, c.x - CONFIG.castleDefense.range + 40, c.y);
@@ -255,7 +271,7 @@ describe('7. défense du château', () => {
       m.step();
       shots += m.world.events.filter((e) => e.e === 'shot').length;
     }
-    expect(50 - near.count).toBeCloseTo(CONFIG.castleDefense.perSecond[c.level] * 5, -0.5);
+    expect(50 - near.count).toBeCloseTo(CONFIG.castleDefense.perSecond * 5, -0.5);
     expect(far.count).toBe(50);
     expect(shots).toBeGreaterThan(0);
   });
@@ -359,5 +375,106 @@ describe('10. élimination', () => {
     expect(fell).toBe(true);
     expect(player(m, 'p1').alive).toBe(true);
     expect(player(m, 'p1').castleId).toBe(extra.id);
+  });
+});
+
+describe('étape 2 ter', () => {
+  it('un château est pris par une armée nettement plus grosse que ce que son tir tue pendant le siège', () => {
+    const m = playingMatch();
+    const c = castleOf(m, 'p1');
+    const kills = castleSiegeKills();
+    expect(kills).toBe(CONFIG.castleDefense.perSecond * CONFIG.siege.seconds.castle);
+    const n = Math.round(kills * 1.5);
+    const a = spawnArmy(m.world, 'p0', n, c.x - c.r - 60, c.y);
+    m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
+    until(m, () => !m.world.buildings.has(c.id), CONFIG.siege.seconds.castle + 20);
+    expect(m.world.buildings.has(c.id)).toBe(false);
+    expect(player(m, 'p1').alive).toBe(false);
+    expect(a.dead).toBe(false);
+    // il a perdu à peu près ce que le château tue en un siège (approche comprise)
+    expect(n - a.count).toBeGreaterThan(kills * 0.9);
+    expect(n - a.count).toBeLessThan(kills * 1.3);
+    expect(m.world.stats.castleSieges).toBe(1);
+    expect(m.world.stats.castleSiegesWon).toBe(1);
+  });
+
+  it('une armée trop petite meurt sous le tir avant la fin du siège', () => {
+    const m = playingMatch();
+    const c = castleOf(m, 'p1');
+    const a = spawnArmy(m.world, 'p0', Math.round(castleSiegeKills() * 0.6), c.x - c.r - 60, c.y);
+    m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
+    run(m, CONFIG.siege.seconds.castle + 5);
+    expect(m.world.buildings.has(c.id)).toBe(true);
+    expect(a.dead).toBe(true);
+  });
+
+  it('un village qui vient d’être pris est protégé pendant sa pacification', () => {
+    const m = playingMatch();
+    const v = createBuilding(m.world, 'p1', 'village', 3000, 2620);
+    const a = spawnArmy(m.world, 'p0', 30, 3000, 2450);
+    m.queueCommand('p0', { t: 'move', army: a.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
+    until(m, () => v.owner === 'p0', 40);
+    expect(v.owner).toBe('p0');
+    // la vue l'indique (sablier et bouclier côté client)
+    expect(m.viewFor('p1').buildings.find((b) => b.id === v.id)!.pacified).toBeGreaterThan(0.9);
+    // l'ordre d'attaque est refusé…
+    const b = spawnArmy(m.world, 'p1', 200, 3000, 2800);
+    m.queueCommand('p1', { t: 'move', army: b.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
+    m.step();
+    expect(errors(m, 'p1').some((e) => e.e === 'error' && /protégé/.test(e.msg))).toBe(true);
+    // …et une armée déjà au contact ne peut pas l'assiéger
+    b.x = v.x; b.y = v.y + v.r + b.r - 2;
+    b.sieging = v.id;
+    run(m, 10);
+    expect(v.siege).toBeNull();
+    expect(v.owner).toBe('p0');
+    // après la pacification, il redevient attaquable
+    run(m, CONFIG.pacification.seconds);
+    m.queueCommand('p1', { t: 'move', army: b.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
+    until(m, () => v.owner === 'p1', CONFIG.siege.seconds.village + 10);
+    expect(v.owner).toBe('p1');
+  });
+
+  it('la production d’un village baisse avec sa distance au château le plus proche', () => {
+    const D = CONFIG.villages.distance, V = CONFIG.villages;
+    expect(distanceFactor(D.full - 1)).toBe(1);
+    expect(distanceFactor((D.full + D.far) / 2)).toBeCloseTo((1 + D.min) / 2, 5);
+    expect(distanceFactor(D.far + 500)).toBe(D.min);
+    const m = playingMatch();
+    const base = reserveInfo(m.world, 'p0').production;
+    const near = createBuilding(m.world, 'p0', 'village', 900, 600); // 300 du château
+    const withNear = reserveInfo(m.world, 'p0').production;
+    expect(withNear - base).toBeCloseTo(V.production, 5);
+    m.world.buildings.delete(near.id);
+    const far = createBuilding(m.world, 'p0', 'village', 600 + D.far, 600);
+    const withFar = reserveInfo(m.world, 'p0').production;
+    expect(withFar - base).toBeCloseTo(V.production * D.min, 5);
+    // la vue donne la production réelle au survol
+    const seen = m.viewFor('p0').buildings.find((b) => b.id === far.id)!;
+    expect(seen.production).toBeCloseTo(V.production * D.min, 2);
+    expect(seen.distanceFactor).toBeCloseTo(D.min, 2);
+  });
+
+  it('les caravanes ne circulent qu’entre deux royaumes qui ont tous les deux ouvert le commerce', () => {
+    const m = playingMatch(flatTerrain(), [[600, 600], [2400, 600]]);
+    const a = createBuilding(m.world, 'p0', 'market', 750, 600);
+    const b = createBuilding(m.world, 'p1', 'market', 2250, 600);
+    const linked = () => [...m.world.routes.values()].some((r) => (r.a === a.id && r.b === b.id) || (r.a === b.id && r.b === a.id));
+    m.step();
+    expect(linked()).toBe(false); // fermé par défaut
+    m.queueCommand('p0', { t: 'trade', with: 'p1', open: true });
+    run(m, 1);
+    expect(linked()).toBe(false); // ouvert d'un seul côté
+    expect(m.viewFor('p1').players.find((p) => p.id === 'p0')!.tradeWithMe).toBe(true);
+    m.queueCommand('p1', { t: 'trade', with: 'p0', open: true });
+    run(m, 1);
+    expect(linked()).toBe(true);
+    expect(m.viewFor('p1').me.tradeOpen).toEqual(['p0']);
+    run(m, 3);
+    expect(m.world.caravans.size).toBeGreaterThan(0);
+    m.queueCommand('p1', { t: 'trade', with: 'p0', open: false });
+    m.step();
+    expect(linked()).toBe(false);
+    expect(m.world.caravans.size).toBe(0);
   });
 });

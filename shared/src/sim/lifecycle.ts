@@ -1,8 +1,8 @@
-// Placement initial, sites neutres, rébellion, élimination, victoire.
+// Placement initial, sites neutres, élimination, victoire.
 import { CONFIG } from '../config';
 import { NEUTRAL, RESOURCE_KINDS, type BuildingKind, type PlayerId, type ResourceKind } from '../types';
 import { Rng } from '../rng';
-import { fertilityAt, T, typeAt } from '../world/terrain';
+import { T, typeAt } from '../world/terrain';
 import { buildCheck, siteCheck } from './build';
 import { createBuilding, removeBuilding } from './buildings';
 import { leavePacts } from './pacts';
@@ -52,7 +52,7 @@ export function placeStartCamps(world: World) {
       if (x < 100 || y < 100 || x > size - 100 || y > size - 100) continue;
       // assez loin des autres châteaux pour rester « le sien », sans chevaucher ni coller un autre site
       if (castles.some((o) => o !== c && Math.hypot(o.x - x, o.y - y) < d)) continue;
-      if ([...world.buildings.values()].some((b) => b.kind !== 'field' && b.kind !== 'wall' && Math.hypot(b.x - x, b.y - y) < b.r + 90)) continue;
+      if ([...world.buildings.values()].some((b) => b.kind !== 'field' && Math.hypot(b.x - x, b.y - y) < b.r + 90)) continue;
       if (world.resources.some((r) => Math.hypot(r.x - x, r.y - y) < 150)) continue;
       if (siteCheck({ terrain: world.terrain, buildings: [...world.buildings.values()] }, 'camp', x, y)) continue;
       const b = createBuilding(world, NEUTRAL, 'camp', x, y);
@@ -104,8 +104,7 @@ export function generateNeutrals(world: World) {
 }
 
 /**
- * Ressources spéciales, visibles dès le départ : filon d'or près des montagnes, pêcherie au bord d'un lac,
- * pâturage sur une plaine fertile. Une pour `perPlayers` joueurs : elles sont disputées.
+ * Ressources spéciales, visibles dès le départ : filon d'or près des montagnes, pêcherie au bord d'un lac. Une pour `perPlayers` joueurs : elles sont disputées.
  */
 export function generateResources(world: World, players: number) {
   const R = CONFIG.resources, size = world.terrain.size, t = world.terrain;
@@ -121,7 +120,6 @@ export function generateResources(world: World, players: number) {
   const fits: Record<ResourceKind, (x: number, y: number) => boolean> = {
     gold: (x, y) => near(x, y, 75, (ty) => ty === T.mountain || ty === T.peak) || near(x, y, 110, (ty) => ty === T.peak),
     fish: (x, y) => near(x, y, 65, (ty) => ty === T.lake),
-    pasture: (x, y) => typeAt(t, x, y) === T.plain && fertilityAt(t, x, y) >= 1.3,
   };
   for (let n = 0; n < count; n++) {
     const first = n % RESOURCE_KINDS.length;
@@ -141,24 +139,6 @@ export function generateResources(world: World, players: number) {
   }
 }
 
-/** Le vassal se libère : plus de tribut, et le seigneur est prévenu. */
-export function rebel(world: World, pid: PlayerId): string | null {
-  const p = world.players.get(pid);
-  if (!p || p.overlord === null) return 'Vous n’êtes pas vassal';
-  const lord = p.overlord;
-  const r = CONFIG.rebellion;
-  if (p.vassalSince !== null && (world.tick - p.vassalSince) / CONFIG.tickRate < r.lockSeconds) {
-    return `Rébellion impossible pendant les ${Math.round(r.lockSeconds / 60)} premières minutes de vassalité`;
-  }
-  const mine = armyStrength(world, pid), theirs = armyStrength(world, lord);
-  if (mine <= theirs * r.minArmyShare) return `Armée trop faible : il faut plus de ${Math.round(r.minArmyShare * 100)} % de celle de votre seigneur`;
-  p.rebelled = true;
-  p.overlord = null;
-  p.vassalSince = null;
-  world.events.push({ e: 'rebellion', player: pid, lord });
-  return null;
-}
-
 /** Armée totale d'un joueur : réserve et armées en campagne. */
 export function armyStrength(world: World, pid: PlayerId): number {
   let n = Math.floor(world.players.get(pid)?.reserve ?? 0);
@@ -175,7 +155,6 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
   p.cause = cause;
   p.killedBy = by;
   p.castleId = null;
-  p.overlord = null;
   leavePacts(world, pid);
   // ses villages, sites et champs deviennent neutres (à prendre) ; le reste est détruit
   for (const b of [...world.buildings.values()]) {
@@ -186,12 +165,10 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
     } else removeBuilding(world, b, by);
   }
   for (const a of world.armies.values()) if (a.owner === pid) a.dead = true;
-  // ses vassaux éventuels (cas sans conquête) redeviennent libres
-  for (const v of world.players.values()) if (v.overlord === pid) { v.overlord = null; v.vassalSince = null; }
   world.events.push({ e: 'eliminated', player: pid, by, cause });
 }
 
-/** Victoire : il ne reste qu'un seul camp (un seigneur et ses vassaux, ou une alliance). */
+/** Victoire : il ne reste qu'un seul camp (un joueur, ou une alliance). */
 export function checkVictory(world: World) {
   if (world.phase !== 'play') return;
   const alive = [...world.players.values()].filter((p) => p.alive);

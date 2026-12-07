@@ -1,8 +1,9 @@
 // Sièges : détruire ou capturer un bâtiment prend du temps (durée selon le type), l'armée doit rester sur place.
-// Barre de progression visible de tous ; une bataille d'un assiégeant remet le siège à zéro, et le siège cesse quand
-// plus aucun assiégeant n'est là. Village, site, champ neutre : capturés (puis pacifiés). Château : détruit ; le
-// joueur qui perd son dernier château est éliminé. Camps et sites neutres : il faut d'abord battre leur garnison.
-// Défense : chaque château tire sur les armées ennemies à portée ; les tours de guet aussi, plus lentement.
+// Barre de progression visible de tous. Sans assiégeant actif (parti, ou engagé dans une bataille), la progression
+// redescend lentement ; elle reprend où elle en est si une armée revient. Village, site, champ neutre : capturés (puis
+// pacifiés : protégés pendant ce temps). Château : détruit ; le joueur qui perd son dernier château est éliminé. Camps
+// et sites neutres : il faut d'abord battre leur garnison.
+// Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
 import { NEUTRAL } from '../types';
 import { markTerritoryDirty, territoryRadius } from './territory';
@@ -10,10 +11,9 @@ import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
-import { alertVassalAttacked } from './diplomacy';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
-import { castlesOf } from './reserve';
+import { castlesOf, pacified } from './reserve';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type World } from './state';
 
@@ -23,14 +23,20 @@ export function siegeSeconds(kind: string): number {
   return S[kind] ?? S.other;
 }
 
+/** Lieu protégé par sa pacification (capturé il y a peu : on ne peut pas l'attaquer). */
+export const shielded = (world: World, b: Building) => b.owner !== NEUTRAL && b.kind !== 'castle' && pacified(world, b);
+
+/** Soldats qu'un château tue pendant un siège complet (tir continu sur l'assiégeant). */
+export const castleSiegeKills = () => CONFIG.castleDefense.perSecond * siegeSeconds('castle');
+
 export function stepSieges(world: World, dt: number) {
   const besiegers = new Map<number, Army[]>();
   for (const a of world.armies.values()) {
     if (a.dead || a.sieging === null) continue;
     const b = world.buildings.get(a.sieging);
-    if (!b || allied(world, b.owner, a.owner)) {
+    if (!b || allied(world, b.owner, a.owner) || shielded(world, b)) {
       if (a.target?.t === 'building' && a.target.id === a.sieging) holdArmy(a);
-      a.sieging = null; // bâtiment tombé ou passé dans notre camp : l'armée reprend sa route
+      a.sieging = null; // bâtiment tombé, passé dans notre camp ou protégé : l'armée s'arrête là
       continue;
     }
     if (truceProtects(world, b)) continue; // trêve du début : l'armée attend devant le château
@@ -40,17 +46,23 @@ export function stepSieges(world: World, dt: number) {
   }
   for (const b of world.buildings.values()) {
     const list = besiegers.get(b.id);
-    if (!list) { b.siege = null; continue; }
     // garnison neutre : il faut d'abord la battre (bataille), le siège ne commence qu'après
-    if (hasGarrison(b) && b.garrison >= 1) {
+    if (list && hasGarrison(b) && b.garrison >= 1) {
       for (const a of list) engageGarrison(world, a, b);
       b.siege = null;
       continue;
     }
-    // un assiégeant attaqué (bataille en cours) : le siège retombe à zéro
-    if (list.some((a) => a.battle !== null)) { b.siege = null; continue; }
-    const a = list.reduce((m, x) => (x.count > m.count ? x : m));
+    const active = list?.filter((a) => a.battle === null) ?? [];
+    if (active.length === 0) {
+      // plus d'assiégeant libre : la progression redescend lentement
+      if (!b.siege) continue;
+      b.siege.t -= CONFIG.siege.decayPerSecond * siegeSeconds(b.kind) * dt;
+      if (b.siege.t <= 0) { if (b.kind === 'castle') world.stats.castleSiegesLost++; b.siege = null; }
+      continue;
+    }
+    const a = active.reduce((m, x) => (x.count > m.count ? x : m));
     if (!b.siege || !allied(world, b.siege.by, a.owner)) {
+      if (b.kind === 'castle') { if (b.siege) world.stats.castleSiegesLost++; world.stats.castleSieges++; }
       b.siege = { by: a.owner, t: 0 };
       b.siegeAlertAt = -1e9;
     }
@@ -58,12 +70,12 @@ export function stepSieges(world: World, dt: number) {
     if (b.owner !== NEUTRAL && world.tick - b.siegeAlertAt >= CONFIG.siege.alertEvery * CONFIG.tickRate) {
       b.siegeAlertAt = world.tick;
       world.events.push({ e: 'siegeAlert', owner: b.owner, by: a.owner, id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y) });
-      if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
     }
     if (b.siege.t >= siegeSeconds(b.kind)) {
       b.siege = null;
+      if (b.kind === 'castle') world.stats.castleSiegesWon++;
       buildingFalls(world, b, a);
-      for (const o of list) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
+      for (const o of list!) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
     }
   }
 }
@@ -130,7 +142,7 @@ export function capture(world: World, v: Building, a: Army) {
   }
 }
 
-/** Défense des châteaux : chacun tire sur l'armée ennemie la plus proche à portée (quelques soldats par seconde). */
+/** Défense des châteaux : chacun tire sur l'armée ennemie la plus proche à portée (dégâts fixes, faibles). */
 export function stepCastleFire(world: World, dt: number) {
   const D = CONFIG.castleDefense;
   let hash: SpatialHash<Army> | null = null;
@@ -144,7 +156,7 @@ export function stepCastleFire(world: World, dt: number) {
       if (d <= D.range && d < bestD) { bestD = d; best = a; }
     }
     if (!best) { c.shotAcc = 0; continue; }
-    c.shotAcc += dt * (D.perSecond[c.level] ?? D.perSecond[0]);
+    c.shotAcc += dt * D.perSecond;
     const n = Math.min(best.count, Math.floor(c.shotAcc));
     if (n <= 0) continue;
     c.shotAcc -= n;
@@ -155,21 +167,23 @@ export function stepCastleFire(world: World, dt: number) {
 }
 
 /**
- * Tours de guet : surtout de la vision et un journal (alerte quand une troupe ennemie passe à portée de vue).
- * Elles tirent lentement, moins loin qu'elles ne voient, et seulement sur les groupes d'au moins `minTarget` soldats.
+ * Tours de guet : vision et journal (alerte quand une troupe ennemie passe en vue) ; le ralentissement est dans
+ * moveArmies. Un tir rare d'un soldat, seulement sur les armées de plus de `spare` soldats et jamais en dessous :
+ * une tour seule n'élimine jamais une armée.
  */
 export function stepTowers(world: World, dt: number) {
   const T = CONFIG.tower, vision = CONFIG.buildings.tower.vision;
-  const hash = new SpatialHash<Army>(250);
-  for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r);
+  let hash: SpatialHash<Army> | null = null;
   for (const t of world.buildings.values()) {
     if (t.kind !== 'tower') continue;
+    if (!hash) { hash = new SpatialHash<Army>(250); for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r); }
     let best: Army | null = null, bestD = Infinity, seen: Army | null = null;
     for (const a of hash.query(t.x, t.y, vision)) {
-      if (a.dead || a.count < T.minTarget || allied(world, a.owner, t.owner)) continue;
+      if (a.dead || allied(world, a.owner, t.owner)) continue;
       const d = Math.hypot(a.x - t.x, a.y - t.y) - a.r;
-      if (d <= vision && (!seen || a.count > seen.count)) seen = a;
-      if (d <= T.range && d < bestD) { bestD = d; best = a; }
+      if (d > vision) continue;
+      if (a.count >= T.minTarget && (!seen || a.count > seen.count)) seen = a;
+      if (d <= T.slowRange && a.count > T.spare && d < bestD) { bestD = d; best = a; }
     }
     if (seen && world.tick - t.alertAt >= T.alertSeconds * CONFIG.tickRate) {
       t.alertAt = world.tick;
@@ -179,7 +193,8 @@ export function stepTowers(world: World, dt: number) {
     t.shotAcc += dt;
     if (t.shotAcc < T.shotEvery) continue;
     t.shotAcc -= T.shotEvery;
-    const killed = Math.min(T.damage, best.count);
+    const killed = Math.min(T.damage, best.count - T.spare);
+    if (killed <= 0) continue;
     setCount(best, best.count - killed);
     creditKills(world, t.owner, killed);
     world.events.push({ e: 'shot', x: t.x, y: t.y, tx: best.x, ty: best.y, owner: t.owner });

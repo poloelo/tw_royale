@@ -17,20 +17,15 @@ export const cellOf = (world: World, x: number, y: number) => {
   return j * f.n + i;
 };
 
-/** Bâtiments par case (les murs bloquent le feu, les autres bâtiments brûlent). */
+/** Bâtiments par case (ils brûlent). */
 function buildingCells(world: World) {
-  const by = new Map<number, Building[]>(), walls = new Set<number>(), c = CONFIG.fire.cell;
+  const by = new Map<number, Building[]>();
   for (const b of world.buildings.values()) {
-    if (b.kind === 'wall') {
-      const len = Math.hypot(b.x2 - b.x, b.y2 - b.y), steps = Math.max(1, Math.ceil(len / (c / 2)));
-      for (let s = 0; s <= steps; s++) walls.add(cellOf(world, b.x + ((b.x2 - b.x) * s) / steps, b.y + ((b.y2 - b.y) * s) / steps));
-      continue;
-    }
     if (b.resource === 'fish') continue; // les pêcheries ne brûlent pas
     const k = cellOf(world, b.x, b.y);
     by.set(k, [...(by.get(k) ?? []), b]);
   }
-  return { by, walls };
+  return { by };
 }
 
 /** Champs voisins (à portée de propagation du feu) d'un champ, par position : les champs entassés brûlent ensemble. */
@@ -103,7 +98,7 @@ export function stepFire(world: World) {
         for (const o of world.buildings.values()) {
           if (o.kind !== 'field' || o === b || o.resource === 'fish' || Math.hypot(o.x - b.x, o.y - b.y) > c.fieldSpread) continue;
           const nk = cellOf(world, o.x, o.y);
-          if (f.burning[nk] < 0 && !cells.walls.has(nk) && world.tick >= f.bareUntil[nk]) lightCell(world, nk, f.fireOf[k]);
+          if (f.burning[nk] < 0 && world.tick >= f.bareUntil[nk]) lightCell(world, nk, f.fireOf[k]);
         }
       }
     }

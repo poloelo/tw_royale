@@ -4,7 +4,7 @@ import type { VictoryKind } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
 import { defenseMult } from './combat';
-import { kingdomOf, type Building, type World } from './state';
+import { campOf, type Building, type World } from './state';
 import { cachedPowers } from './economy';
 
 /** Secondes de jeu depuis la fin du placement. */
@@ -26,13 +26,13 @@ export function garrisonMult(world: World, b: Building): number {
 
 // ---------------------------------------------------------------- score
 
-/** Puissance d'un royaume : somme des puissances de ses membres (la même que le classement). */
+/** Puissance d'un camp (joueur seul ou alliance) : somme des puissances de ses membres (la même que le classement). */
 export function kingdomPowers(world: World): Map<PlayerId, number> {
   const out = new Map<PlayerId, number>();
   for (const [pid, v] of cachedPowers(world)) {
     const p = world.players.get(pid);
     if (!p?.alive) continue;
-    const k = kingdomOf(world, pid);
+    const k = campOf(world, pid);
     out.set(k, (out.get(k) ?? 0) + v);
   }
   return out;
@@ -44,25 +44,25 @@ export function checkScoreVictory(world: World) {
   if (best) endWith(world, best[0], 'score');
 }
 
-/** Fin de partie : le royaume `k` (seigneur et vassaux) l'emporte. */
+/** Fin de partie : le camp `k` (un joueur et ses alliés de pacte) l'emporte. */
 export function endWith(world: World, k: PlayerId, how: VictoryKind) {
   const alive = [...world.players.values()].filter((p) => p.alive);
   world.phase = 'over';
   world.victory = how;
-  world.winners = alive.filter((p) => kingdomOf(world, p.id) === k).map((p) => p.id);
+  world.winners = alive.filter((p) => campOf(world, p.id) === k).map((p) => p.id);
   for (const p of alive) if (world.winners.includes(p.id)) p.rank = 1;
   rankSurvivors(world);
   world.events.push({ e: 'victory', players: world.winners, how });
 }
 
-/** Rangs finaux des survivants qui n'ont pas gagné : par puissance de leur royaume (un royaume partage son rang). */
+/** Rangs finaux des survivants qui n'ont pas gagné : par puissance de leur camp (une alliance partage son rang). */
 export function rankSurvivors(world: World) {
   const kp = kingdomPowers(world);
   const losers = [...world.players.values()].filter((p) => p.alive && !world.winners.includes(p.id));
-  const kingdoms = [...new Set(losers.map((p) => kingdomOf(world, p.id)))].sort((a, b) => (kp.get(b) ?? 0) - (kp.get(a) ?? 0));
+  const kingdoms = [...new Set(losers.map((p) => campOf(world, p.id)))].sort((a, b) => (kp.get(b) ?? 0) - (kp.get(a) ?? 0));
   let next = world.winners.length + 1;
   for (const k of kingdoms) {
-    const members = losers.filter((p) => kingdomOf(world, p.id) === k);
+    const members = losers.filter((p) => campOf(world, p.id) === k);
     for (const p of members) p.rank = next;
     next += members.length;
   }

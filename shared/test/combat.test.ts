@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, defenseMult, fight, spawnArmy } from '../src';
-import { playingMatch, run } from './helpers';
+import { CONFIG, createBuilding, defenseMult, fight, orderArmy, spawnArmy } from '../src';
+import { flatTerrain, playingMatch, run } from './helpers';
 
 describe('combat par soustraction', () => {
   it('40 contre 25 → il reste 15', () => {
@@ -63,25 +63,34 @@ describe('combat par soustraction', () => {
     expect(field.owner).toBe('p0');
   });
 
-  it('une tour tire sur les armées ennemies proches', () => {
+  it('une tour n’élimine jamais seule une armée de 20 hommes, même longtemps', () => {
     const m = playingMatch();
     m.queueCommand('p1', { t: 'build', kind: 'tower', x: 2800, y: 2800 });
     m.step();
-    const a = spawnArmy(m.world, 'p0', 30, 2700, 2800);
-    run(m, 5);
-    expect(a.count).toBe(30 - Math.floor(5 / CONFIG.tower.shotEvery) * CONFIG.tower.damage);
+    const a = spawnArmy(m.world, 'p0', 20, 2760, 2800);
+    run(m, 600);
+    expect(a.dead).toBe(false);
+    expect(a.count).toBeGreaterThanOrEqual(CONFIG.tower.spare);
+    expect(a.count).toBeLessThanOrEqual(20);
   });
 
-  it('une tour ignore les petits groupes et ne tire pas aussi loin qu’elle voit', () => {
-    const m = playingMatch();
-    m.queueCommand('p1', { t: 'build', kind: 'tower', x: 2800, y: 2800 });
-    m.step();
-    expect(CONFIG.tower.range).toBeLessThan(CONFIG.buildings.tower.vision);
-    const small = spawnArmy(m.world, 'p0', CONFIG.tower.minTarget - 1, 2750, 2800);
-    const far = spawnArmy(m.world, 'p0', 40, 2800 - CONFIG.tower.range - 60, 2400);
-    far.x = 2800; far.y = 2800 - (CONFIG.tower.range + far.r + 60);
-    run(m, 6);
-    expect(small.count).toBe(CONFIG.tower.minTarget - 1);
-    expect(far.count).toBe(40);
+  it('une tour ralentit les ennemis dans son rayon, une seule fois même sous plusieurs tours', () => {
+    const m = playingMatch(flatTerrain());
+    createBuilding(m.world, 'p1', 'tower', 2800, 2800);
+    createBuilding(m.world, 'p1', 'tower', 2800, 2900);
+    const pace = (x: number, y: number, owner = 'p0') => {
+      const a = spawnArmy(m.world, owner, 30, x, y);
+      orderArmy(m.world, a, x + 400, y);
+      const x0 = a.x;
+      m.step();
+      const d = a.x - x0;
+      a.dead = true;
+      m.world.armies.delete(a.id);
+      return d;
+    };
+    const free = pace(1500, 1500);
+    const slowed = pace(2700, 2850); // sous les deux tours
+    expect(slowed).toBeCloseTo(free * CONFIG.tower.slow, 3);
+    expect(pace(2700, 2850, 'p1')).toBeCloseTo(free, 3); // ses propres troupes ne sont pas ralenties
   });
 });

@@ -8,7 +8,7 @@ export type TargetRef = { t: 'building' | 'army'; id: EntityId };
 
 export type Command =
   | { t: 'placeCastle'; x: number; y: number }
-  | { t: 'build'; kind: BuildableKind; x: number; y: number; x2?: number; y2?: number }
+  | { t: 'build'; kind: BuildableKind; x: number; y: number }
   | { t: 'upgrade'; id: EntityId }
   | { t: 'demolish'; id: EntityId }
   /** Envoie une armée de `count` soldats (pris dans la réserve) depuis l'un de ses châteaux. */
@@ -17,20 +17,12 @@ export type Command =
   | { t: 'split'; army: EntityId }
   | { t: 'recall'; army: EntityId }
   | { t: 'hold'; army: EntityId }
-  /** Le vassal se libère de son seigneur. */
-  | { t: 'rebel' }
-  /** Levée du ban : marque une cible pour son royaume avec un point de ralliement ; `go` lance l'assaut ; null efface. */
-  | { t: 'mark'; id: EntityId | null; rx?: number; ry?: number; go?: boolean }
-  /** Propose son allégeance à un joueur (null retire la proposition). */
-  | { t: 'fealty'; to: PlayerId | null }
-  /** Accepte l'allégeance proposée par un joueur. */
-  | { t: 'acceptFealty'; from: PlayerId }
   /** Pacte (null : retirer la proposition) ; rompre ses pactes vaut l'étiquette « Traître ». */
   | { t: 'pact'; to: PlayerId | null }
   | { t: 'acceptPact'; from: PlayerId }
   | { t: 'breakPact' }
-  /** Engage des mercenaires contre un bâtiment ennemi (effectif selon l'or payé). */
-  | { t: 'mercs'; target: EntityId; gold: number };
+  /** Ouvre ou ferme le commerce avec un royaume (les caravanes ne circulent que s'il est ouvert des deux côtés). */
+  | { t: 'trade'; with: PlayerId; open: boolean };
 
 // ---- Événements ------------------------------------------------------------
 
@@ -52,23 +44,17 @@ export type GameEvent =
   | { e: 'levied'; owner: PlayerId; x: number; y: number; army: EntityId; count: number }
   /** Deux armées d'un joueur fusionnent. */
   | { e: 'merged'; owner: PlayerId; x: number; y: number; count: number }
-  | { e: 'rebellion'; player: PlayerId; lord: PlayerId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
-  | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pactBroken'; player: PlayerId }
   /** Charrette de grain interceptée (cargaison volée). */
   | { e: 'convoyLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'pactOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pact'; a: PlayerId; b: PlayerId }
-  /** Allégeance volontaire acceptée. */
-  | { e: 'fealty'; vassal: PlayerId; lord: PlayerId }
-  | { e: 'vassalAttacked'; vassal: PlayerId; lord: PlayerId; by: PlayerId; x: number; y: number }
+  /** Un royaume ouvre ou ferme son commerce avec un autre. */
+  | { e: 'trade'; from: PlayerId; to: PlayerId; open: boolean }
   /** Une grande armée se met en marche (visible de tous). */
   | { e: 'march'; owner: PlayerId; count: number; x: number; y: number; tx: number; ty: number }
-  /** Mercenaires engagés : alerte avec compte à rebours (arrivée estimée, en s) pour la cible. */
-  | { e: 'mercs'; by: PlayerId; owner: PlayerId; target: EntityId; x: number; y: number; count: number; eta: number }
-  | { e: 'mercsLeft'; owner: PlayerId; x: number; y: number }
   | { e: 'fire'; by: PlayerId; x: number; y: number }
   /** Tour de guet : une troupe ennemie passe en vue (journal du propriétaire). */
   | { e: 'towerAlert'; owner: PlayerId; by: PlayerId; count: number; x: number; y: number; tower: EntityId }
@@ -87,8 +73,6 @@ export interface BuildingView {
   maxHp: number;
   level: number;
   garrison: number;
-  x2: number;
-  y2: number;
   /** Or/s produit (champs du joueur uniquement). */
   income: number;
   /** Champ : avancement de la pousse (0..1, 1 = productif). */
@@ -102,8 +86,12 @@ export interface BuildingView {
   stale?: boolean;
   /** Siège en cours : par qui, avancement (0..1). */
   siege?: { by: PlayerId; p: number };
-  /** Lieu capturé en pacification : part du délai restante (1 → 0), il ne produit rien. */
+  /** Lieu capturé en pacification : part du délai restante (1 → 0), il ne produit rien et ne peut pas être attaqué. */
   pacified?: number;
+  /** Village : soldats/s qu'il apporterait à la réserve de son propriétaire hors rendements décroissants (distance au
+   *  château le plus proche comprise), et part de la production pleine (1 = près d'un château). */
+  production?: number;
+  distanceFactor?: number;
   /** Champ occupé par une armée ennemie : pillé, ne produit plus. */
   raided?: boolean;
 }
@@ -119,8 +107,6 @@ export interface ArmyView {
   sieging: EntityId | null;
   /** Trajet restant (armées du joueur uniquement). */
   path?: Vec[];
-  /** Compagnie de mercenaires. */
-  merc?: boolean;
   /** Vue de loin : effectif arrondi par tranches, position seulement. */
   approx?: boolean;
   /** Engagée dans une bataille (immobilisée). */
@@ -156,7 +142,7 @@ export interface ResourceView {
   y: number;
 }
 
-/** Lien commercial entre deux marchés (automatique, visible de tous). */
+/** Lien commercial entre deux marchés (mêmes royaumes, ou commerce ouvert des deux côtés ; visible de tous). */
 export interface RouteView {
   id: EntityId;
   a: EntityId;
@@ -198,18 +184,15 @@ export interface PlayerView {
   isBot: boolean;
   rank: number | null;
   allies: PlayerId[];
-  overlord: PlayerId | null;
+  /** Ce joueur a ouvert le commerce avec moi. */
+  tradeWithMe: boolean;
   /** Personnalité (bots, pour l'étiquette de débogage). */
   personality: Personality | null;
-  /** Cible marquée et point de ralliement (visible seulement des membres du même royaume). */
-  mark: { id: EntityId; x: number; y: number; rx: number; ry: number; go: boolean } | null;
   /** À qui ce joueur propose un pacte (visible du destinataire et de lui-même). */
   pactTo: PlayerId | null;
-  /** À qui ce joueur propose son allégeance (visible du destinataire et de lui-même). */
-  fealtyTo: PlayerId | null;
-  /** S'est rebellé contre son seigneur, ou a rompu un pacte récemment (étiquette « Traître »). */
+  /** A rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
-  /** Puissance estimée (soldats + revenu + vassaux), arrondie sauf pour soi. */
+  /** Puissance estimée (soldats + revenu + châteaux), arrondie sauf pour soi. */
   power: number;
 }
 
@@ -217,8 +200,6 @@ export interface IncomeView {
   castle: number;
   fields: number;
   holdings: number;
-  tributeIn: number;
-  tributeOut: number;
   /** Revenu moyen du commerce (or apporté par les caravanes). */
   trade: number;
 }
@@ -231,7 +212,6 @@ export interface MeView {
   breakdown: IncomeView;
   /** Prix du prochain champ. */
   fieldCost: number;
-  overlord: PlayerId | null;
   alive: boolean;
   /** Premier château (le seul au début). */
   castleId: EntityId | null;
@@ -241,9 +221,8 @@ export interface MeView {
   reserve: number;
   reserveCap: number;
   production: number;
-  /** Armées en campagne (limite army.maxCampaign) et compagnies de mercenaires (à part). */
+  /** Armées en campagne (limite army.maxCampaign). */
   campaign: number;
-  mercs: number;
   inArmies: number;
   /** Châteaux possédés et prix du prochain. */
   castles: number;
@@ -251,8 +230,8 @@ export interface MeView {
   rank: number | null;
   cause: string | null;
   survivedTicks: number;
-  /** Vassal : délai avant de pouvoir se rebeller (s), son armée et l'armée nécessaire (plus de N % de celle du seigneur). */
-  rebellion: { lockLeft: number; army: number; needed: number } | null;
+  /** Royaumes avec qui j'ai ouvert le commerce. */
+  tradeOpen: PlayerId[];
 }
 
 export interface WorldView {
@@ -279,18 +258,16 @@ export interface WorldView {
   territory: TerritoryGrid;
   events: GameEvent[];
   winners: PlayerId[];
-  /** Royaumes indépendants restants. */
+  /** Camps restants (joueurs seuls ou alliances). */
   kingdoms: number;
   /** Couronne : royaume qui tient le centre et depuis combien de secondes (active à partir de sa minute). */
   victory: VictoryKind | null;
-  /** Membres du plus grand royaume et seuil de domination. */
+  /** Membres du plus grand camp (alliance) et seuil de domination ; `lord` : son représentant. */
   domination: { lord: PlayerId | null; members: number; needed: number };
   /** Feu, visible de tous (la fumée se voit à travers le brouillard) : indices des cases de CONFIG.fire.cell. */
   fire: { burning: number[]; bare: number[] };
   /** Trêve du début : secondes restantes pendant lesquelles les châteaux sont inattaquables (0 : finie). */
   truce: number;
-  /** Mercenaires : disponibles dans N s (0 = maintenant), ou null avant leur minute. */
-  mercsIn: number | null;
 }
 
 export type VictoryKind = 'kingdom' | 'domination' | 'score';

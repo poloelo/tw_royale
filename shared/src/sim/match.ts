@@ -14,7 +14,6 @@ import { stepBattles } from './battles';
 import { assignColors } from './colors';
 import { checkScoreVictory } from './endgame';
 import { stepFire } from './fire';
-import { stepMercs } from './mercs';
 import { autoPlaceCastles, checkVictory, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
 import { stepCastleFire, stepSieges, stepTowers } from './siege';
 import { stepReserve } from './reserve';
@@ -47,8 +46,7 @@ export class Match {
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), overlord: null, vassalSince: null, rebelled: false, mark: null,
-      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null,
+      rank: null, allies: new Set(), tradeOpen: new Set(), reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
     });
   }
@@ -87,7 +85,6 @@ export class Match {
     stepRoads(w);
     stepEconomy(w, dt);
     stepReserve(w, dt);
-    stepMercs(w);
     stepFire(w);
     stepDiplomacy(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);

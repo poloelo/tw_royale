@@ -23,7 +23,6 @@ export * from './sim/territory';
 export * from './sim/carts';
 export * from './sim/battles';
 export * from './sim/colors';
-export * from './sim/mercs';
 export * from './sim/reserve';
 export * from './sim/roads';
 export * from './sim/fire';

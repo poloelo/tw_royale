@@ -13,15 +13,6 @@ function takeCastle(m: Match, by: string, victim: string, count = 400) {
   return c;
 }
 
-/** Allégeance volontaire de `vassal` à `lord` (proposée puis acceptée). */
-function vassalize(m: Match, lord: string, vassal: string) {
-  m.queueCommand(vassal, { t: 'fealty', to: lord });
-  m.step();
-  m.queueCommand(lord, { t: 'acceptFealty', from: vassal });
-  m.step();
-  expect(m.world.players.get(vassal)!.overlord).toBe(lord);
-}
-
 describe('économie', () => {
   it('le prix des champs augmente de 25 % par champ possédé', () => {
     expect(fieldCost(0)).toBe(CONFIG.economy.fieldCost);
@@ -51,57 +42,6 @@ describe('économie', () => {
     expect(incomeOf(m.world, 'p0').fields).toBeCloseTo(alone, 5);
   });
 
-});
-
-describe('vassalité volontaire', () => {
-  const six: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]];
-
-  it('le vassal paie un tribut ; la rébellion est encadrée, l’arrête et prévient le seigneur', () => {
-    const m = playingMatch(undefined, six);
-    vassalize(m, 'p0', 'p1');
-    const inc = incomeOf(m.world, 'p1');
-    expect(inc.tributeOut).toBeCloseTo(inc.castle * CONFIG.conquest.tribute, 5);
-    expect(incomeOf(m.world, 'p0').tributeIn).toBeCloseTo(inc.tributeOut, 5);
-    const rebels = () => m.world.events.some((e) => e.e === 'rebellion' && e.player === 'p1' && e.lord === 'p0');
-    // trop tôt : refusé
-    m.queueCommand('p1', { t: 'rebel' });
-    m.step();
-    expect(rebels()).toBe(false);
-    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p1')).toBe(true);
-    // délai écoulé mais réserve trop faible face au seigneur : refusé
-    m.world.players.get('p1')!.vassalSince = m.world.tick - CONFIG.rebellion.lockSeconds * CONFIG.tickRate - 1;
-    m.world.players.get('p0')!.reserve = 200;
-    m.world.players.get('p1')!.reserve = 20;
-    m.queueCommand('p1', { t: 'rebel' });
-    m.step();
-    expect(rebels()).toBe(false);
-    // réserve suffisante : la rébellion passe
-    m.world.players.get('p1')!.reserve = 200 * CONFIG.rebellion.minArmyShare + 50;
-    m.queueCommand('p1', { t: 'rebel' });
-    m.step();
-    expect(rebels()).toBe(true);
-    expect(m.world.players.get('p1')!.overlord).toBeNull();
-    expect(m.world.players.get('p1')!.rebelled).toBe(true);
-    expect(incomeOf(m.world, 'p1').tributeOut).toBe(0);
-    expect(allied(m.world, 'p0', 'p1')).toBe(false);
-  });
-
-  it('un vassal ne peut pas assiéger son seigneur', () => {
-    const m = playingMatch(undefined, six);
-    vassalize(m, 'p0', 'p1');
-    const lordCastle = castleOf(m, 'p0');
-    const a = spawnArmy(m.world, 'p1', 50, lordCastle.x + 120, lordCastle.y);
-    m.queueCommand('p1', { t: 'move', army: a.id, x: lordCastle.x, y: lordCastle.y, target: { t: 'building', id: lordCastle.id } });
-    run(m, 6);
-    expect(lordCastle.siege).toBeNull();
-    expect(m.world.buildings.has(lordCastle.id)).toBe(true);
-  });
-
-  it('le feu du château s’intensifie avec son niveau', () => {
-    const d = CONFIG.castleDefense.perSecond;
-    expect(d[0]).toBeLessThan(d[1]);
-    expect(d[1]).toBeLessThan(d[2]);
-  });
 });
 
 describe('armées et sites neutres', () => {
@@ -176,7 +116,7 @@ describe('armées et sites neutres', () => {
     const kinds = [...m.world.buildings.values()].map((b) => b.kind);
     const rich = [...m.world.buildings.values()].filter((b) => b.kind === 'site' && b.level > 0);
     expect(rich.length).toBe(CONFIG.neutrals.richSites);
-    expect(new Set(kinds.filter((k) => k !== 'wall'))).toEqual(new Set(['camp', 'site']));
+    expect(new Set(kinds)).toEqual(new Set(['camp', 'site']));
     expect(kinds.filter((k) => k === 'camp').length).toBeGreaterThan(CONFIG.neutrals.camps / 2);
     for (const b of rich) {
       expect(Math.hypot(b.x - 2400, b.y - 2400)).toBeLessThan(CONFIG.neutrals.centerSpread * 1.6);
@@ -272,16 +212,8 @@ describe('couleurs', () => {
   });
 });
 
-describe('allégeance et pactes', () => {
+describe('pactes', () => {
   const six: [number, number][] = [[600, 600], [1800, 600], [3000, 600], [4200, 600], [600, 3000], [3000, 3600]];
-  it('un royaume très puissant peut toujours recevoir une allégeance', () => {
-    const m = playingMatch(flatTerrain(), six);
-    for (const v of ['p1', 'p2']) m.world.players.get(v)!.overlord = 'p0';
-    m.world.players.get('p0')!.reserve = 300;
-    m.queueCommand('p4', { t: 'fealty', to: 'p0' });
-    m.step();
-    expect(m.world.players.get('p4')!.fealtyTo).toBe('p0');
-  });
 
   it('pacte : pas d’attaque entre alliés, portes et vision partagées, 3 seigneurs au plus, rupture = Traître', () => {
     const m = playingMatch(flatTerrain(), six);
@@ -311,10 +243,11 @@ describe('commerce', () => {
   const setup = () => {
     const m = playingMatch(flatTerrain(), [[600, 600], [2400, 600], [600, 2600]]);
     const mk = (pid: string, x: number, y: number) => createBuilding(m.world, pid, 'market', x, y);
+    for (const a of ['p0', 'p1', 'p2']) for (const b of ['p0', 'p1', 'p2']) if (a !== b) m.world.players.get(a)!.tradeOpen.add(b);
     return { m, a1: mk('p0', 750, 600), b: mk('p1', 2250, 600), c: mk('p2', 600, 2450) };
   };
 
-  it('les marchés voisins commercent d’eux-mêmes : caravanes visibles de tous, l’arrivée paie les deux bouts', () => {
+  it('commerce ouvert : les marchés voisins commercent, caravanes visibles de tous, l’arrivée paie les deux bouts', () => {
     const { m, a1, b } = setup();
     m.step();
     const r = [...m.world.routes.values()].find((x) => (x.a === a1.id && x.b === b.id) || (x.a === b.id && x.b === a1.id))!;
@@ -355,47 +288,19 @@ describe('commerce', () => {
 describe('conquête et diplomatie', () => {
   const six: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]];
 
-  it('allégeance volontaire : proposition, acceptation, les vassaux suivent', () => {
+  it('domination : une alliance avec 60 % des joueurs en vie gagne', () => {
     const m = playingMatch(undefined, six);
-    vassalize(m, 'p2', 'p3'); // p3 vassal de p2
-    m.queueCommand('p2', { t: 'fealty', to: 'p0' });
+    expect(offerPact(m.world, 'p0', 'p1')).toBeNull();
+    expect(acceptPact(m.world, 'p1', 'p0')).toBeNull();
+    expect(offerPact(m.world, 'p0', 'p2')).toBeNull();
+    expect(acceptPact(m.world, 'p2', 'p0')).toBeNull();
     m.step();
-    expect(m.viewFor('p0').players.find((p) => p.id === 'p2')!.fealtyTo).toBe('p0');
-    expect(m.viewFor('p1').players.find((p) => p.id === 'p2')!.fealtyTo).toBeNull();
-    m.queueCommand('p0', { t: 'acceptFealty', from: 'p2' });
-    m.step();
-    expect(m.world.players.get('p2')!.overlord).toBe('p0');
-    expect(m.world.players.get('p3')!.overlord).toBe('p0');
-    expect(m.world.events.some((e) => e.e === 'fealty' && e.vassal === 'p2' && e.lord === 'p0')).toBe(true);
-    // sans proposition, pas d'acceptation possible
-    m.queueCommand('p0', { t: 'acceptFealty', from: 'p1' });
-    m.step();
-    expect(m.world.players.get('p1')!.overlord).toBeNull();
-  });
-
-  it('le seigneur est prévenu quand son vassal est attaqué', () => {
-    const m = playingMatch(undefined, six);
-    vassalize(m, 'p0', 'p1');
-    const c = castleOf(m, 'p1');
-    const a = spawnArmy(m.world, 'p2', 300, c.x - 80, c.y);
-    m.queueCommand('p2', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
-    let seen = false;
-    for (let i = 0; i < 100 && !seen; i++) { m.step(); seen = m.world.events.some((e) => e.e === 'vassalAttacked' && e.lord === 'p0' && e.vassal === 'p1'); }
-    expect(seen).toBe(true);
-  });
-
-  it('domination : un royaume avec 60 % des joueurs en vie gagne', () => {
-    const m = playingMatch(undefined, six);
-    vassalize(m, 'p0', 'p1');
-    vassalize(m, 'p0', 'p2');
     expect(m.world.phase).toBe('play'); // 3 / 6 = 50 %
-    m.queueCommand('p3', { t: 'fealty', to: 'p0' });
-    m.step();
-    m.queueCommand('p0', { t: 'acceptFealty', from: 'p3' });
-    m.step(); // 4 / 6
+    takeCastle(m, 'p3', 'p5'); // 3 / 5 = 60 %
+    expect(m.world.players.get('p5')!.alive).toBe(false);
     expect(m.world.phase).toBe('over');
     expect(m.world.victory).toBe('domination');
-    expect(m.world.winners.sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
+    expect(m.world.winners.sort()).toEqual(['p0', 'p1', 'p2']);
   });
 
   it('une grande armée en marche est annoncée à tous', () => {
@@ -406,51 +311,5 @@ describe('conquête et diplomatie', () => {
     m.step();
     expect(m.world.events.some((e) => e.e === 'march' && e.owner === 'p0')).toBe(true);
     expect(m.viewFor('p4').events.some((e) => e.e === 'march')).toBe(true);
-  });
-});
-
-describe('mercenaires', () => {
-  const at = (m: Match, minutes: number) => { m.world.tick = m.world.placementEnds + Math.round(minutes * 60 * CONFIG.tickRate); };
-  const four: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600]];
-
-  it('indisponibles avant leur minute, puis achat, alerte, apparition au bord, recharge', () => {
-    const m = playingMatch(undefined, four);
-    const c = castleOf(m, 'p1');
-    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
-    m.step();
-    expect(m.world.pendingMercs.length).toBe(0);
-    at(m, CONFIG.mercs.fromMinute);
-    const gold = m.world.players.get('p0')!.gold;
-    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
-    m.step();
-    const n = Math.floor(1000 / CONFIG.mercs.costPerSoldier);
-    expect(m.world.players.get('p0')!.gold).toBeCloseTo(gold - n * CONFIG.mercs.costPerSoldier, 0);
-    const alert = m.viewFor('p1').events.find((e) => e.e === 'mercs');
-    expect(alert && alert.e === 'mercs' && alert.eta > CONFIG.mercs.muster).toBe(true);
-    expect(m.viewFor('p2').events.some((e) => e.e === 'mercs')).toBe(false);
-    // recharge
-    m.queueCommand('p0', { t: 'mercs', target: c.id, gold: 1000 });
-    m.step();
-    expect(m.world.pendingMercs.length).toBe(1);
-    run(m, CONFIG.mercs.muster + 1);
-    const merc = [...m.world.armies.values()].find((a) => a.mercUntil !== null)!;
-    expect(merc.count).toBe(n);
-    const s = CONFIG.world.size, e = CONFIG.mercs.edgeMargin;
-    expect(Math.min(merc.x, merc.y, s - merc.x, s - merc.y)).toBeLessThan(e + 60);
-    expect(merc.target).toEqual({ t: 'building', id: c.id });
-  });
-
-  it('n’entrent jamais en garnison et disparaissent après leur durée de vie', () => {
-    const m = playingMatch(undefined, four);
-    const own = castleOf(m, 'p0');
-    const a = spawnArmy(m.world, 'p0', 50, own.x + 80, own.y);
-    a.mercUntil = m.world.tick + 30 * CONFIG.tickRate;
-    const g = own.garrison;
-    m.queueCommand('p0', { t: 'move', army: a.id, x: own.x, y: own.y, target: { t: 'building', id: own.id } });
-    run(m, 5);
-    expect(a.dead).toBe(false);
-    expect(own.garrison).toBeLessThan(g + 50);
-    run(m, 30);
-    expect(a.dead).toBe(true);
   });
 });

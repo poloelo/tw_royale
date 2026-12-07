@@ -99,13 +99,12 @@ describe('ressources spéciales et feu', () => {
     }
   });
 
-  it('pêcherie : revenu continu ; pâturage : production accrue ; filon : gros grain', () => {
+  it('pêcherie : revenu continu ; filon : gros grain', () => {
     const m = playingMatch();
-    m.world.resources = [{ id: 9001, kind: 'fish', x: 800, y: 800 }, { id: 9002, kind: 'pasture', x: 400, y: 800 }, { id: 9003, kind: 'gold', x: 850, y: 450 }];
+    m.world.resources = [{ id: 9001, kind: 'fish', x: 800, y: 800 }, { id: 9003, kind: 'gold', x: 850, y: 450 }];
     const fish = createBuilding(m.world, 'p0', 'field', 800, 800);
-    const past = createBuilding(m.world, 'p0', 'field', 400, 800);
     const gold = createBuilding(m.world, 'p0', 'field', 850, 450);
-    expect([fish.resource, past.resource, gold.resource]).toEqual(['fish', 'pasture', 'gold']);
+    expect([fish.resource, gold.resource]).toEqual(['fish', 'gold']);
     run(m, CONFIG.economy.fieldGrowTime + 1);
     const inc = incomeOf(m.world, 'p0');
     expect(inc.holdings).toBeCloseTo(CONFIG.resources.fish.income, 5);
