@@ -19,6 +19,7 @@ Ouvrir http://localhost:5173. Options d'URL :
 | `?seed=123` | rejoue la même carte et la même partie |
 | `?bots=N` | nombre de bots (défaut 15, max 49) |
 | `?spectate=1` | spectateur : aucun royaume, carte entière visible, clic sur un royaume de la liste pour centrer la carte, vitesses ×1 à ×8 (combinable avec `seed` et `bots`) |
+| `?fps=1` | compteur d'images par seconde (et pire image) en bas à droite |
 | `?debug=1` | affiche l'étiquette de personnalité des bots (masquée par défaut) |
 | `?auto=seigneur` | un bot (personnalité au choix) joue à votre place — démonstration, captures |
 

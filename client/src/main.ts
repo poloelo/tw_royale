@@ -19,6 +19,20 @@ async function main() {
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   const game = new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (s) => (host.speed = s) }, { debugLabels: params.get('debug') === '1', spectate });
   if (import.meta.env.DEV) (window as unknown as { __game: GameClient }).__game = game; // captures d'écran
+  // ?fps=1 : images par seconde et pire intervalle entre deux images, sur la dernière seconde
+  if (params.get('fps') === '1') {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:50;background:rgba(0,0,0,.7);color:#9f9;font:12px monospace;padding:4px 8px;border-radius:4px;pointer-events:none';
+    document.body.appendChild(box);
+    let frames = 0, worst = 0, last = performance.now(), prev = last;
+    app.ticker.add(() => {
+      const now = performance.now();
+      worst = Math.max(worst, now - prev); prev = now; frames++;
+      if (now - last < 1000) return;
+      box.textContent = `${(frames * 1000 / (now - last)).toFixed(0)} img/s · pire image ${worst.toFixed(0)} ms`;
+      frames = 0; worst = 0; last = now;
+    });
+  }
 }
 
 main();

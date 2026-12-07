@@ -1,0 +1,27 @@
+graine 1, 49 bots, 22.5 min de jeu, fin : domination — 66 s réels
+temps par tick (phase de jeu) : moyenne 4.89 ms · médiane 4.07 · p99 20.4 · pire 45.3 ms
+répartition (temps exclusif, toute la partie) :
+  sérialisation réseau (1 client)                   25.6 %  1.25 ms/tick
+  bots (réflexion)                                  18.2 %  0.89 ms/tick
+  pathfinding                                       17.9 %  0.87 ms/tick
+  vision/filtrage (vues des bots)                   16.8 %  0.82 ms/tick
+  convois                                            9.4 %  0.46 ms/tick
+  combats                                            5.4 %  0.26 ms/tick
+  économie                                           4.7 %  0.23 ms/tick
+  déplacements                                       1.1 %  0.05 ms/tick
+  commandes                                          0.6 %  0.03 ms/tick
+  divers (mercenaires, feu, diplomatie, victoire)    0.4 %  0.02 ms/tick
+  placement                                          0.0 %  0.00 ms/tick
+pathfinding : 25947 appels (19.2 par seconde de jeu)
+par joueur en vie (moyenne des relevés toutes les 10 s) : armées 6.18 · charrettes 6.48 · caravanes 0.72
+totaux moyens : 106 armées, 96 charrettes, 10 caravanes, 26.9 joueurs en vie
+nouvelles armées : 4735 — internes (vers un lieu, une armée ou un point de son camp) 66 % · vers l'ennemi 26 % · vers un neutre 7 % · autres 0 %
+vue réseau d'un client : 139.2 Ko par tick en JSON
+
+Navigateur (conteneur sans GPU, rendu logiciel SwiftShader : chiffres non représentatifs d'une vraie carte graphique),
+49 bots, minute 8, ×1, mode auto=seigneur :
+  1600x900 : 3,0 img/s · JS du jeu 13,2 ms par image, rendu PixiJS 50,4 ms · simulation locale 30 ms par seconde (dont vues 10 ms)
+   640x360 : 8,0 img/s · JS du jeu 12,3 ms par image, rendu PixiJS 41,8 ms
+Mesure à refaire sur une vraie machine avec ?fps=1.
+
+Outil : cd server && npx tsx src/bench.ts seed=1 bots=49 minutes=25
