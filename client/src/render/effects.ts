@@ -5,7 +5,8 @@ import type { Camera } from './camera';
 type Fx =
   | { k: 'line'; x1: number; y1: number; x2: number; y2: number; color: number }
   | { k: 'ring'; x: number; y: number; r0: number; r1: number; color: number }
-  | { k: 'text'; x: number; y: number; obj: Text };
+  | { k: 'text'; x: number; y: number; obj: Text }
+  | { k: 'file'; x1: number; y1: number; to: () => { x: number; y: number } | null; n: number; color: number };
 
 interface Active { fx: Fx; t0: number; dur: number }
 
@@ -16,6 +17,8 @@ export class Effects {
 
   line(x1: number, y1: number, x2: number, y2: number, color: number, dur = 200) { this.add({ k: 'line', x1, y1, x2, y2, color }, dur); }
   ring(x: number, y: number, r0: number, r1: number, color: number, dur = 600) { this.add({ k: 'ring', x, y, r0, r1, color }, dur); }
+  /** Hommes qui sortent en file du château (x1, y1) jusqu'à l'armée (position suivie) : effet visuel seulement. */
+  file(x1: number, y1: number, to: () => { x: number; y: number } | null, n: number, color: number, dur = 2200) { this.add({ k: 'file', x1, y1, to, n, color }, dur); }
 
   text(x: number, y: number, text: string, color: number, size = 15, dur = 2200) {
     const obj = new Text({ text, style: { fontFamily: 'system-ui, sans-serif', fontWeight: '800', fontSize: size, fill: color, stroke: { color: 0x000000, width: 4 } } });
@@ -40,7 +43,18 @@ export class Effects {
       const f = a.fx;
       if (f.k === 'line') g.moveTo(f.x1, f.y1).lineTo(f.x2, f.y2).stroke({ width: 3 / z, color: f.color, alpha });
       else if (f.k === 'ring') g.circle(f.x, f.y, f.r0 + (f.r1 - f.r0) * Math.sqrt(t)).stroke({ width: 4 / z, color: f.color, alpha });
-      else {
+      else if (f.k === 'file') {
+        const p = f.to();
+        if (p) {
+          // la file relie le château à l'armée et se vide depuis le château : les derniers hommes la rejoignent
+          const dots = Math.min(16, Math.max(4, Math.round(Math.sqrt(f.n) * 1.6)));
+          for (let q = 0; q < dots; q++) {
+            const s = (q + 0.5) / dots;
+            if (s < t) continue;
+            g.circle(f.x1 + (p.x - f.x1) * s, f.y1 + (p.y - f.y1) * s, Math.max(4, 3 / z)).fill({ color: f.color }).stroke({ width: Math.max(1, 1 / z), color: 0x1a140e, alpha: 0.8 });
+          }
+        }
+      } else {
         const p = cam.toScreen(f.x, f.y);
         f.obj.position.set(p.x, p.y - 30 * t);
         f.obj.alpha = Math.min(1, alpha * 2.5);

@@ -55,6 +55,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .toast { background: rgba(38,30,21,0.95); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; font-weight: 600; animation: fade 2.6s forwards; }
 .toast.error { border-color: #a33; color: #ffb3b3; }
 .toast.big { font-size: 18px; padding: 8px 20px; }
+.toast.link { pointer-events: auto; cursor: pointer; text-decoration: underline dotted; }
+.toast.link:hover { background: rgba(70,40,25,0.98); }
 
 #overlay { position: fixed; inset: 0; background: rgba(20,14,8,0.78); display: flex; align-items: center; justify-content: center; z-index: 10; }
 #overlay .card { background: #2c2318; border: 1px solid var(--line); border-radius: 10px; padding: 22px 28px; min-width: 400px; max-height: 80vh; overflow: auto; }
@@ -151,3 +153,16 @@ body.spectate #buildbar, body.spectate #topbar .gold-box, body.spectate #topbar 
 body.spectate #topbar .spectator-tag { display: inline-block !important; color: #ffe08a; }
 body.spectate #players { max-height: calc(100vh - 340px); }
 #players .krow[data-lord] { cursor: pointer; }
+
+/* Étape 2 bis : réserve en grand, armées n/6, curseur d'envoi */
+#topbar > * { white-space: nowrap; flex-shrink: 0; }
+#topbar .dom, #topbar .phase { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+#topbar .reserve-box b.reserve-n { font-size: 24px; color: #d6e6ff; }
+#topbar .reserve-sub { font-size: 12px; color: var(--muted); }
+#topbar .reserve-sub.full { color: #ffb070; }
+#topbar .armies { font-size: 13px; font-weight: 600; }
+#topbar .armies.urgent { color: #ff9a8a; }
+#topbar .pct-box { display: flex; align-items: center; gap: 6px; }
+#topbar .pct-slider { width: 90px; accent-color: #c9a25a; }
+#topbar b.pct-out { font-size: 13px; min-width: 64px; }
+#mine .r.big b { font-size: 18px; color: #d6e6ff; }

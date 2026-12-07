@@ -7,6 +7,8 @@ export interface InputHandlers {
   onRightClick(world: Vec): void;
   onHover(world: Vec | null, screen: Vec | null): void;
   onKey(code: string, e: KeyboardEvent): void;
+  /** Maj + molette : règle le pourcentage d'envoi. */
+  onShiftWheel?(deltaY: number): void;
   /** Le point écran appartient-il à un élément qui gère ses propres clics (minimap) ? */
   blocked(sx: number, sy: number): boolean;
 }
@@ -54,6 +56,7 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (e.shiftKey && h.onShiftWheel) { h.onShiftWheel(e.deltaY || e.deltaX); return; }
     const p = local(e);
     cam.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
   }, { passive: false });

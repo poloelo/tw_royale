@@ -24,28 +24,23 @@ export class Tooltip {
   }
 
   /** `broke` : le joueur n'a plus d'or (production arrêtée). */
-  building(b: BuildingView, ghost: boolean, me: string, broke = false, reserve = 0): string {
+  building(b: BuildingView, ghost: boolean, me: string, reserve = 0): string {
     const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
     let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
-    if (b.stale) s += `<br><span class="muted">Hors de vue : garnison et PV inconnus${b.garrison >= 0 ? ` (garnison vue : ${b.garrison})` : ''}</span>`;
-    else {
-      s += `<br>PV ${b.hp} / ${b.maxHp}`;
-      if (['castle', 'village', 'camp', 'site'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
-    }
-    if (b.owner === me && b.leviable !== undefined && !b.stale) {
-      s += b.levy ? `<br><b>Levée en cours</b> : ${b.levy.total - b.levy.left} / ${b.levy.total}`
-        : `<br>Levée possible : <b>${b.leviable}</b> hommes <span class="muted">(réserve du royaume : ${reserve})</span>`;
-    }
+    if (b.owner === NEUTRAL && (b.kind === 'camp' || b.kind === 'site')) s += b.stale || b.garrison < 0 ? '<br><span class="muted">Hors de vue : garnison inconnue</span>' : `<br>Garnison : ${b.garrison}`;
+    if (b.siege) s += `<br><span class="err">⚔ Assiégé par ${this.nameOf(b.siege.by)} : ${Math.round(b.siege.p * 100)} %</span>`;
+    if (b.pacified !== undefined) s += `<br><span class="warn">⏳ Pacification : ne produit rien encore ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s</span>`;
+    if (b.raided) s += '<br><span class="err">🔥 Pillé : bloqué tant qu’une armée ennemie est dessus</span>';
+    if (b.kind === 'castle' && b.owner === me) s += `<br>Réserve du royaume : <b>${reserve}</b> · clic puis clic droit pour envoyer une armée`;
+    if (b.kind === 'castle' && b.owner !== NEUTRAL) s += `<br><span class="muted">Tire sur les armées ennemies à ${CONFIG.castleDefense.range} u : ${CONFIG.castleDefense.perSecond[b.level]} hommes/s</span>`;
     s += this.defenseLine(b);
-    if (b.pasture) s += `<br><span class="ok">🐑 Pâturage : +${b.pasture} % de production de soldats</span>`;
-    if (broke && b.owner === me && (b.kind === 'castle' || b.kind === 'village')) s += '<br><span class="err">Caisse vide : production de soldats arrêtée</span>';
     if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
     if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
     if (b.kind === 'field') {
       const R = CONFIG.resources;
       if (b.resource === 'gold') s += `<br><b>Filon d’or</b> : +${R.gold.yield} or/s de minerai`;
       else if (b.resource === 'fish') s += `<br><b>Pêcherie</b> : +${R.fish.income} or/s en continu`;
-      else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche`;
+      else if (b.resource === 'pasture') s += `<br><b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de la réserve`;
       else if (b.fertility !== undefined) s += `<br>Fertilité du sol ×${b.fertility}`;
       if (b.income) s += ` · +${b.income} or/s de grain`;
       if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') s += `<br>Grain stocké : ${b.grain} or <span class="muted">(un convoi part à ${CONFIG.carts.capacity * (b.resource === 'gold' ? R.gold.cartLoad : 1)})</span>`;
@@ -55,16 +50,16 @@ export class Tooltip {
       const tw = CONFIG.tower;
       s += `<br>Vision ${CONFIG.buildings.tower.vision} · alerte quand une troupe ennemie passe<br>Tir : ${tw.damage} soldat toutes les ${tw.shotEvery} s, portée ${tw.range}, ignore les groupes de moins de ${tw.minTarget}`;
     }
-    if (b.kind === 'market') s += '<br><span class="muted">Sélectionnez-le pour tracer une route commerciale</span>';
+    if (b.kind === 'market') s += '<br><span class="muted">Commerce automatique avec les marchés voisins</span>';
+    if (b.kind === 'village') s += `<br><span class="muted">+ production et plafond de la réserve · siège de ${CONFIG.siege.seconds.village} s pour le prendre</span>`;
     return s;
   }
 
-  /** Bonus défensif de base d'une garnison (bâtiment), 0 s'il n'en a pas. */
+  /** Bonus défensif de base d'une garnison neutre (camp, site), 0 sinon. */
   private defenseBase(b: BuildingView): number {
     const N = CONFIG.neutrals;
-    if (b.owner === NEUTRAL && ['camp', 'site'].includes(b.kind)) return N.defense;
-    if (b.kind === 'castle') return CONFIG.castle.defense[b.level];
-    if (b.kind === 'village') return CONFIG.village.defense;
+    if (b.owner !== NEUTRAL) return 0;
+    if (b.kind === 'camp') return N.defense;
     if (b.kind === 'site') return b.level > 0 ? N.richSite.defense : N.site.defense;
     return 0;
   }
@@ -78,15 +73,24 @@ export class Tooltip {
     return Math.min(m, D.cap);
   }
 
-  /** Force d'une cible face à une armée sélectionnée : défense ≈ garnison × bonus, et verdict. */
+  /** Cible face à une armée sélectionnée (ou à un envoi) : durée du siège, feu du château, garnison neutre. */
   attackLine(b: BuildingView, force: number, mine: boolean): string {
+    const secs = CONFIG.siege.seconds[b.kind] ?? CONFIG.siege.seconds.other;
+    const who = mine ? 'Votre armée' : 'Envoi';
+    if (b.kind === 'field' && b.owner !== NEUTRAL) return `<hr>${who} : ${force} hommes → <b>pillage</b> : le champ ne produit plus tant qu’elle reste dessus.`;
+    let s = `<hr>Siège : <b>${secs} s</b> sur place, interrompu si l’armée est attaquée ou repart.`;
+    if (b.kind === 'castle') {
+      const fire = CONFIG.castleDefense.perSecond[b.level] * secs;
+      const v = force >= fire * 1.5 ? '<span class="ok">tient le siège</span>' : force > fire ? '<span class="warn">juste</span>' : '<span class="err">fondra sous le feu</span>';
+      s += `<br>Feu du château : ≈ <b>${Math.round(fire)}</b> hommes perdus pendant le siège → ${who.toLowerCase()} de ${force} : ${v}<br><span class="muted">Sans compter les armées que le défenseur enverra.</span>`;
+    }
     const m = this.defenseMult(b);
-    if (!m || b.garrison < 0) return b.stale ? '<br><span class="muted">Garnison inconnue hors de vue : impossible d’estimer la défense.</span>' : '';
-    const def = Math.round(b.garrison * m);
-    if (force < CONFIG.army.minAttack) return `<hr><span class="err">${force} soldats : il en faut au moins ${CONFIG.army.minAttack} pour attaquer.</span>`;
-    const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
-    return `<hr><b>Défense ≈ ${def}</b> (garnison ${b.garrison} × bonus ${m.toFixed(2).replace('.', ',')}) → ${v}`
-      + `<br><span class="muted">${mine ? 'Votre armée' : 'Envoi'} : ${force} soldats. La garnison grossit pendant la marche ; les engins de siège annulent peu à peu le bonus.</span>`;
+    if (m && b.garrison >= 0) {
+      const def = Math.round(b.garrison * m);
+      const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
+      s += `<br>Garnison neutre ≈ <b>${def}</b> (${b.garrison} × ${m.toFixed(2).replace('.', ',')}) à battre d’abord → ${v}`;
+    }
+    return s;
   }
 
   /** Bonus défensif d'une garnison : base du bâtiment, terrain, mur (affichés pour comprendre un siège). */
@@ -97,11 +101,11 @@ export class Tooltip {
     const parts = [`base ×${base}`];
     let m = base;
     if (typeAt(this.terrain, b.x, b.y) === T.mountain) { parts.push(`montagne ${pct(D.mountain)}`); m *= D.mountain; }
-    return `<br><span class="muted">Défense ×${Math.min(m, D.cap).toFixed(2)} (${parts.join(', ')} ; derrière un mur allié ${pct(D.behindWall)} ; plafond ×${D.cap}). Les engins de siège l’annulent peu à peu.</span>`;
+    return `<br><span class="muted">Défense ×${Math.min(m, D.cap).toFixed(2)} (${parts.join(', ')} ; plafond ×${D.cap}).</span>`;
   }
 
   army(a: ArmyView, me: string): string {
-    const state = a.sieging !== null ? ` — assiège${a.assault ? ` (engins de siège : ${Math.round(a.assault * 100)} %)` : ' (engins en préparation)'}` : a.holding ? ' — à l’arrêt' : '';
+    const state = a.sieging !== null ? ' — assiège' : a.holding ? ' — à l’arrêt' : '';
     if (a.approx) return `<b>Armée</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> soldats${APPROX_LEGEND}`;
     return `<b>Armée</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> soldats${state}`;
   }

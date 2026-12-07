@@ -1,7 +1,7 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, T, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import type { Camera } from './camera';
@@ -25,11 +25,6 @@ export interface Scene {
   /** Résultat de la vérification de l'aperçu de construction (null = ok). */
   previewError: string | null;
   previewPos: Vec | null;
-  /** Tracé d'une route commerciale en cours : trajet prévu, marché de départ. */
-  routePreview: Vec[] | null;
-  routeFrom: number | null;
-  /** L'aperçu de route relie deux marchés (route commerciale) ou non (route simple). */
-  routePreviewTrade: boolean;
   /** Calque de fertilité forcé (touche F). */
   showFertility: boolean;
 }
@@ -47,6 +42,7 @@ export class WorldRenderer {
   private ghostsG = new Graphics();
   /** Routes commerciales (sous les bâtiments) et caravanes (au niveau des armées). */
   private routesG = new Graphics();
+  private fordsG = new Graphics();
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
@@ -75,13 +71,27 @@ export class WorldRenderer {
   private ownZone = new Graphics();
   private ownZoneVersion = -1;
 
+  private navW: number;
+  private navCell: number;
+
   constructor(terrain: Terrain, private cam: Camera) {
+    this.navW = terrain.w;
+    this.navCell = terrain.cell;
     this.terrain = new TerrainMesh(terrain);
+    // gués : pierres de passage sur chaque cellule de gué (les armées ne traversent l'eau que là)
+    const fg = this.fordsG;
+    for (let k = 0; k < terrain.types.length; k++) {
+      if (terrain.types[k] !== T.ford) continue;
+      const i = k % terrain.w, j = (k - i) / terrain.w, c = terrain.cell;
+      const x = (i + 0.5) * c, y = (j + 0.5) * c;
+      for (const [dx, dy, r] of [[-0.22, -0.2, 0.2], [0.22, 0.05, 0.22], [-0.08, 0.28, 0.17]]) fg.circle(x + dx * c, y + dy * c, r * c);
+    }
+    fg.fill({ color: 0xe8dcc0 }).stroke({ width: 1.6, color: 0x2a2016, alpha: 0.8 });
     // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.ashG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.ashG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -152,19 +162,28 @@ export class WorldRenderer {
         g.circle(b.x, b.y, CONFIG.tower.range).fill({ color: 0xff5050, alpha: 0.06 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
       }
     }
-    // engins de siège : jauge autour du bâtiment assiégé (le bonus défensif de la garnison tombe à mesure qu'elle se remplit)
-    for (const a of view.armies) {
-      if (a.sieging === null || a.assault === undefined) continue;
-      const b = view.buildings.find((o) => o.id === a.sieging);
-      if (!b || b.kind === 'wall') continue;
-      const R = b.r + 16 / Math.max(z, 0.4);
-      g.circle(b.x, b.y, R).stroke({ width: 5 / z, color: INK, alpha: 0.35 });
-      // préparation : arc gris qui se remplit pendant le délai, puis l'arc orange de l'effet des engins
-      const prep = a.siegeIn ?? 0;
-      // moveTo au départ de l'arc : sinon Pixi le relie au dernier point (le coin de la carte), d'où de longues lignes
-      const top = { x: b.x, y: b.y - R };
-      if (prep > 0) g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + (1 - prep / CONFIG.siege.assaultDelay) * Math.PI * 2).stroke({ width: 3 / z, color: 0xd8d0c0, alpha: 0.8, cap: 'round' });
-      if (a.assault > 0) g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + a.assault * Math.PI * 2).stroke({ width: 5 / z, color: a.assault >= 1 ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
+    // sièges (barre circulaire), pacification (anneau-sablier), pillage, portée de tir des châteaux
+    for (const b of view.buildings) {
+      if (b.kind === 'wall') continue;
+      const R = b.r + 16 / Math.max(z, 0.4), top = { x: b.x, y: b.y - R };
+      if (b.siege) {
+        // moveTo au départ de l'arc : sinon Pixi le relie au dernier point
+        g.circle(b.x, b.y, R).stroke({ width: 6 / z, color: INK, alpha: 0.45 });
+        g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, b.siege.p) * Math.PI * 2)
+          .stroke({ width: 5 / z, color: b.owner === s.me ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
+      }
+      if (b.pacified !== undefined) {
+        const r2 = b.r + 7 / Math.max(z, 0.4);
+        g.circle(b.x, b.y, r2).stroke({ width: 3 / z, color: 0x203040, alpha: 0.35 });
+        g.moveTo(b.x, b.y - r2).arc(b.x, b.y, r2, -Math.PI / 2, -Math.PI / 2 + (1 - b.pacified) * Math.PI * 2).stroke({ width: 3 / z, color: 0x9fc4ff, alpha: 0.9, cap: 'round' });
+      }
+      if (b.raided) {
+        const k = b.r * 0.7;
+        g.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
+      }
+      if (b.kind === 'castle' && b.owner !== NEUTRAL && ((sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b))) {
+        g.circle(b.x, b.y, CONFIG.castleDefense.range).fill({ color: 0xff5050, alpha: 0.05 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
+      }
     }
     this.drawRoutes(s, now);
     this.drawResources(s, ui);
@@ -190,79 +209,49 @@ export class WorldRenderer {
     this.drawNames(s);
   }
 
-  /**
-   * Routes commerciales façon voie ferrée : ballast sombre, traverses, rail aux couleurs des deux bouts.
-   * Convois de marchandises aux couleurs de leur propriétaire.
-   */
-  private drawRoutes(s: Scene, now: number) {
+  /** Routes émergentes (cellules reliées à leurs voisines, plus pâles en s'effaçant), caravanes et convois de grain. */
+  private roadsKey: number[] | null = null;
+  private drawRoutes(s: Scene, _now: number) {
     const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
-    g.clear(); cg.clear();
-    const w = Math.max(5, 3 / z);
-    const rail = (path: Vec[], colA: number, colB: number, alpha = 1) => {
-      if (path.length < 2) return;
-      g.moveTo(path[0].x, path[0].y);
-      for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y);
-      g.stroke({ width: w * 2.2, color: 0x3a2a1a, alpha: 0.55 * alpha, join: 'round', cap: 'round' });
-      // traverses (vue rapprochée seulement)
-      if (z > 0.22) {
-        for (let i = 1; i < path.length; i++) {
-          const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
-          if (d < 1) continue;
-          const nx = -(v.y - u.y) / d, ny = (v.x - u.x) / d;
-          for (let t = 9; t < d; t += 18) {
-            const x = u.x + ((v.x - u.x) * t) / d, y = u.y + ((v.y - u.y) * t) / d;
-            g.moveTo(x - nx * w * 1.3, y - ny * w * 1.3).lineTo(x + nx * w * 1.3, y + ny * w * 1.3);
+    const roads = s.view.roads;
+    if (roads !== this.roadsKey) {
+      // reconstruit seulement quand la liste change (une fois par seconde au plus)
+      this.roadsKey = roads;
+      g.clear();
+      const W = this.navW, c = this.navCell, lvl = new Map<number, number>();
+      for (const r of roads) lvl.set(r >> 2, r & 3);
+      for (const level of [1, 2, 3]) {
+        const width = c * (level === 3 ? 0.62 : level === 2 ? 0.5 : 0.38), alpha = level === 3 ? 0.95 : level === 2 ? 0.8 : 0.5;
+        let any = false;
+        for (const [k, l] of lvl) {
+          if (l !== level) continue;
+          const i = k % W, j = (k - i) / W, x = (i + 0.5) * c, y = (j + 0.5) * c;
+          let linked = false;
+          for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+            const n = k + dj * W + di;
+            if (i + di < 0 || i + di >= W || !lvl.has(n)) continue;
+            g.moveTo(x, y).lineTo(x + di * c, y + dj * c);
+            linked = true; any = true;
           }
+          if (!linked) { g.circle(x, y, width / 2); any = true; }
         }
-        g.stroke({ width: Math.max(1.5, 1.2 / z), color: 0x5a3e22, alpha: 0.7 * alpha });
+        if (any) g.stroke({ width, color: 0xd9c08a, alpha, cap: 'round', join: 'round' });
       }
-      // rail : couleur du marché a sur la première moitié, du marché b sur la seconde
-      let total = 0;
-      for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-      let acc = 0, half = false;
-      g.moveTo(path[0].x, path[0].y);
-      for (let i = 1; i < path.length; i++) {
-        const u = path[i - 1], v = path[i], d = Math.hypot(v.x - u.x, v.y - u.y);
-        if (!half && acc + d >= total / 2) {
-          const t = (total / 2 - acc) / Math.max(1e-6, d), mx = u.x + (v.x - u.x) * t, my = u.y + (v.y - u.y) * t;
-          g.lineTo(mx, my).stroke({ width: w * 0.8, color: colA, alpha });
-          g.moveTo(mx, my);
-          half = true;
-        }
-        g.lineTo(v.x, v.y);
-        acc += d;
-      }
-      g.stroke({ width: w * 0.8, color: half ? colB : colA, alpha });
-    };
-    // routes simples : chemin de terre clair bordé d'encre (charrettes et armées y vont vite)
-    // pavées : plus larges, gris pierre
-    const road = (path: Vec[], col: number, alpha = 1, paved = false) => {
-      if (path.length < 2) return;
-      const line = () => { g.moveTo(path[0].x, path[0].y); for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y); };
-      line(); g.stroke({ width: w * (paved ? 2.3 : 1.9), color: 0x3a2a1a, alpha: 0.5 * alpha, join: 'round', cap: 'round' });
-      line(); g.stroke({ width: w * (paved ? 1.7 : 1.3), color: paved ? 0xb4ada0 : 0xd8c08a, alpha: 0.95 * alpha, join: 'round', cap: 'round' });
-      line(); g.stroke({ width: Math.max(1.2, w * 0.25), color: col, alpha: 0.7 * alpha, join: 'round' });
-    };
-    for (const r of s.view.routes) {
-      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA), 1, r.paved);
-      else rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB));
     }
-    if (s.routePreview) {
-      const c = s.colorOf(s.me);
-      if (s.routePreviewTrade) rail(s.routePreview, c, c, 0.5); else road(s.routePreview, c, 0.55);
-    }
-    // caravanes : chariot + bœuf (deux petits rectangles), contour d'encre
-    const sz = Math.max(6, 5 / z);
+    cg.clear();
+    // caravanes (or des marchés) : grand chariot bâché blanc, bande aux couleurs du marchand, losange doré
+    const sz = Math.max(7, 6 / z, z < 0.35 ? 8 / z : 0);
     for (const k of s.view.caravans) {
       const col = s.colorOf(k.owner);
-      cg.roundRect(k.x - sz, k.y - sz * 0.6, sz * 1.4, sz * 1.2, sz * 0.25).fill({ color: 0xf2e2b8 }).stroke({ width: Math.max(1.2, 1 / z), color: INK, alpha: 0.85 });
-      cg.circle(k.x + sz * 0.9, k.y, sz * 0.45).fill({ color: col }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.8 });
-      cg.rect(k.x - sz * 0.8, k.y - sz * 0.35, sz, sz * 0.7).fill({ color: col, alpha: 0.9 });
+      cg.roundRect(k.x - sz * 1.2, k.y - sz * 0.15, sz * 2.4, sz * 0.8, sz * 0.15).fill({ color: 0x5a3a20 }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.85 });
+      cg.ellipse(k.x, k.y - sz * 0.2, sz * 1.1, sz * 0.75).fill({ color: 0xf6f0e2 }).stroke({ width: Math.max(1.2, 1 / z), color: INK, alpha: 0.85 });
+      cg.rect(k.x - sz * 1.05, k.y - sz * 0.35, sz * 2.1, sz * 0.28).fill({ color: col });
+      cg.poly([k.x, k.y - sz * 1.35, k.x + sz * 0.38, k.y - sz * 0.95, k.x, k.y - sz * 0.55, k.x - sz * 0.38, k.y - sz * 0.95]).fill({ color: 0xf2c230 }).stroke({ width: Math.max(0.8, 0.6 / z), color: INK, alpha: 0.8 });
     }
-    // charrettes de grain : caisse de bois, tas de blé doré si chargée
-    const cs = Math.max(4, 3.6 / z, z < 0.35 ? 6.5 / z : 0); // de loin : icône de 13 px au moins
+    // convois de grain : petite caisse de bois ouverte, tas de blé si chargée, roues aux couleurs du propriétaire
+    const cs = Math.max(4, 3.6 / z, z < 0.35 ? 5.5 / z : 0);
     for (const c of s.view.carts) {
-      cg.roundRect(c.x - cs, c.y - cs * 0.6, cs * 2, cs * 1.2, cs * 0.2).fill({ color: 0x8a5a2b }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.85 });
+      cg.rect(c.x - cs, c.y - cs * 0.6, cs * 2, cs * 1.2).fill({ color: 0x8a5a2b }).stroke({ width: Math.max(1, 0.8 / z), color: INK, alpha: 0.85 });
       if (c.loaded) cg.ellipse(c.x, c.y - cs * 0.6, cs * 0.85, cs * 0.55).fill({ color: 0xf0c64a }).stroke({ width: Math.max(0.8, 0.6 / z), color: INK, alpha: 0.6 });
       cg.circle(c.x - cs * 0.6, c.y + cs * 0.7, cs * 0.35).fill({ color: s.colorOf(c.owner) }).circle(c.x + cs * 0.6, c.y + cs * 0.7, cs * 0.35).fill({ color: s.colorOf(c.owner) });
     }
@@ -590,10 +579,15 @@ export class WorldRenderer {
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
       const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
-      if (b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      // seules les garnisons neutres existent encore (camps, sites)
+      if (neutral && b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      // siège : visible des deux camps (barre + pourcentage)
+      if (b.siege) {
+        const involved = b.owner === s.me || b.siege.by === s.me;
+        if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
+      }
       if (far && !focus) continue;
-      // pâturage : bonus de production affiché sur le bâtiment qui en profite
-      if (b.pasture) L.add(`🐑 +${b.pasture} % soldats`, p.x, p.y + b.r * z + (small ? 25 : 29), 0xa8e07a, 11, prio - 5);
+      if (b.pacified !== undefined) L.add(`⏳ ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s`, p.x, p.y - b.r * z - 14, 0xcfe0ff, 11, prio - 5);
       if (castle) {
         const o = players.get(b.owner);
         const lord = o?.overlord ? players.get(o.overlord) : null;
@@ -603,18 +597,6 @@ export class WorldRenderer {
       } else if (neutral && (!mid || focus)) {
         L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);
       }
-    }
-    // sièges : où en sont les engins (le bonus défensif de la garnison tombe à mesure que la jauge se remplit)
-    for (const a of s.view.armies) {
-      if (a.sieging === null || a.assault === undefined) continue;
-      const b = s.view.buildings.find((o) => o.id === a.sieging);
-      if (!b || b.kind === 'wall' || !inView(b.x, b.y)) continue;
-      const involved = a.owner === s.me || b.owner === s.me;
-      if (far && !involved) continue;
-      const p = cam.toScreen(b.x, b.y);
-      const prep = a.siegeIn ?? 0;
-      const txt = prep > 0 ? `⚙ Engins de siège dans ${prep} s` : a.assault >= 1 ? '⚙ Bonus défensif annulé' : `⚙ Bonus défensif −${Math.round(a.assault * 100)} %`;
-      L.add(txt, p.x, p.y + b.r * z + 44, a.assault >= 1 ? 0xff7a5a : 0xf0c060, 11, involved ? 96 : 50);
     }
     for (const a of s.armies) {
       if (!inView(a.x, a.y)) continue;

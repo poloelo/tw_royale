@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, NEUTRAL, autoRoadCost, autoRoadTarget, buildCheck, canSendFrom, fertilityAt, fieldGroup, roadCost, routeCost, routeGold, routeIncome, type ArmyView, type BuildingView, type Command, type PlayerId,
+  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, fertilityAt, fieldGroup, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -21,7 +21,7 @@ import { displayColors } from './ui/colors';
 import { Onboarding } from './ui/onboarding';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
-import { levyCount, SelectionPanel } from './ui/panel';
+import { sendCount, SelectionPanel } from './ui/panel';
 import { PlayersPanel, kingdomRanking } from './ui/players';
 import { KingdomPanel } from './ui/kingdom';
 import { createUiState } from './ui/state';
@@ -60,9 +60,8 @@ export class GameClient {
   private endShown = false;
   private journal = new MatchJournal();
   private onboarding = new Onboarding();
-  private castleHp = Infinity;
-  private lastAlert = 0;
   private lastTowerToast = 0;
+  private wasPlacement = true;
 
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean } = {}) {
     this.me = me;
@@ -85,13 +84,14 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), ...extra }, seed, this.spectate);
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), ...extra }, seed, this.spectate);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
       onRightClick: (w) => this.rightClick(w),
       onHover: (w, s) => { this.ui.hover = w; this.ui.hoverScreen = s; },
       onKey: (code, e) => this.key(code, e),
+      onShiftWheel: (dy) => this.setPercent(this.ui.sendPercent + (dy < 0 ? 10 : -10)),
       blocked: (x, y) => this.minimap.contains(x, y),
     });
     host.onSnapshot = (v) => this.onSnapshot(v);
@@ -130,7 +130,9 @@ export class GameClient {
     this.buffer.push(view);
     const circles = visionCircles(view.buildings, view.armies, this.isFriend);
     this.memory.update(view, circles);
-    if (view.phase === 'play' && this.ui.tool.type === 'build' && this.ui.tool.kind === 'castle') this.ui.tool = { type: 'none' };
+    // fin du placement : l'outil « château » posé d'office se range (on peut ensuite bâtir d'autres châteaux)
+    if (this.wasPlacement && view.phase !== 'placement' && this.ui.tool.type === 'build' && this.ui.tool.kind === 'castle') this.ui.tool = { type: 'none' };
+    this.wasPlacement = view.phase === 'placement';
     if (view.phase !== 'placement' && !this.centered) {
       this.centered = true;
       const c = view.buildings.find((b) => b.id === view.me.castleId);
@@ -183,31 +185,40 @@ export class GameClient {
           break;
         case 'captured':
           fx.ring(ev.x, ev.y, 10, 90, this.colorOf(ev.by), 800);
-          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.by)} a capturé votre village !`, 'error');
+          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.by)} a capturé votre village !`, 'error', 3000, () => this.goTo(ev.x, ev.y));
           if (ev.by === this.me) this.toasts.show('Village capturé !');
           break;
         case 'raided':
           fx.ring(ev.x, ev.y, 8, 70, 0xd9493a, 700);
-          fx.text(ev.x, ev.y, `Pillé ! −${ev.gold} or`, 0xd9493a, 15);
-          if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} a pillé un de vos champs (−${ev.gold} or)`, 'error');
-          if (ev.by === this.me) this.toasts.show(`Champ pillé : +${ev.gold} or`);
+          if (ev.gold) fx.text(ev.x, ev.y, `Pillé ! −${ev.gold} or`, 0xd9493a, 15);
+          if (ev.owner === this.me) this.toasts.show(`⚠ Tes champs sont pillés par ${this.nameOf(ev.by)} — cliquer pour y aller`, 'error', 5000, () => this.goTo(ev.x, ev.y));
+          if (ev.by === this.me && ev.gold) this.toasts.show(`Champ pillé : +${ev.gold} or`);
           break;
         case 'neutralTaken':
           fx.ring(ev.x, ev.y, 10, 90, this.colorOf(ev.by), 800);
           if (ev.gold) fx.text(ev.x, ev.y, `+${ev.gold} or`, 0xe8c04a, 16);
           if (ev.by === this.me) this.toasts.show(`${BUILDING_DEFS[ev.kind].name} pris${ev.gold ? ` : +${ev.gold} or` : ''} !`);
           break;
-        case 'conquered': {
-          const msg = ev.loser === this.me
-            ? `Votre château est tombé ! Vous devenez vassal de ${this.nameOf(ev.by)} et repartez d’un petit camp.`
-            : ev.by === this.me
-              ? `Château de ${this.nameOf(ev.loser)} pris : +${ev.gold} or, ${ev.soldiers} soldats, ${ev.buildings} bâtiments. Il devient votre vassal.`
-              : `${this.nameOf(ev.by)} a pris le château de ${this.nameOf(ev.loser)}`;
-          this.toasts.show(msg, ev.loser === this.me ? 'error big' : ev.by === this.me ? 'big' : '');
-          if (ev.loser === this.me) this.centered = false;
+        case 'castleFell': {
+          const msg = ev.owner === this.me
+            ? (ev.left > 0 ? `Votre château a été détruit par ${this.nameOf(ev.by)} ! Il vous en reste ${ev.left}.` : 'Votre dernier château est tombé.')
+            : ev.by === this.me ? `Château de ${this.nameOf(ev.owner)} détruit !${ev.left === 0 ? ' Royaume éliminé.' : ''}` : `${this.nameOf(ev.by)} a détruit un château de ${this.nameOf(ev.owner)}`;
+          this.toasts.show(msg, ev.owner === this.me ? 'error big' : ev.by === this.me ? 'big' : '');
+          if (ev.owner === this.me) this.centered = false;
           fx.ring(ev.x, ev.y, 20, 160, this.colorOf(ev.by), 1200);
           break;
         }
+        case 'siegeAlert':
+          if (ev.owner === this.me) this.toasts.show(`⚠ ${ev.kind === 'castle' ? 'Ton château est assiégé' : ev.kind === 'village' ? 'Ton village est assiégé' : `Ton ${BUILDING_DEFS[ev.kind].name.toLowerCase()} est assiégé`} par ${this.nameOf(ev.by)} — cliquer pour y aller`, 'error big', 6000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'levied': {
+          if (ev.owner === this.me || view.armies.some((o) => o.id === ev.army)) fx.file(ev.x, ev.y, () => this.displayed.find((o) => o.id === ev.army) ?? null, ev.count, this.colorOf(ev.owner));
+          break;
+        }
+        case 'merged':
+          fx.ring(ev.x, ev.y, 8, 50, 0xffffff, 600);
+          if (ev.owner === this.me) fx.text(ev.x, ev.y, `Fusion : ${ev.count}`, 0xfff2c8, 14, 1500);
+          break;
         case 'rebellion':
           if (ev.lord === this.me) this.toasts.show(`⚠ ${this.nameOf(ev.player)} se rebelle contre vous !`, 'error big');
           else if (ev.player === this.me) this.toasts.show('Vous êtes libre ! Votre ancien seigneur est prévenu.', 'big');
@@ -224,13 +235,6 @@ export class GameClient {
           break;
         case 'pactBroken':
           this.toasts.show(ev.player === this.me ? 'Vous avez rompu vos pactes : vous êtes « Traître » aux yeux de tous' : `✂ ${this.nameOf(ev.player)} rompt ses pactes : Traître !`, ev.player === this.me ? '' : 'error');
-          break;
-        case 'route':
-          if (ev.road) { if (ev.a === this.me) this.toasts.show(`Route tracée (${ev.length} u) : convois et armées plus rapides`); break; }
-          if (ev.a === this.me || ev.b === this.me) this.toasts.show(`⛺ Route commerciale ouverte${ev.a !== ev.b ? ` avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)}` : ''} (${ev.length} u)`, 'big');
-          break;
-        case 'routeOffer':
-          if (ev.to === this.me) this.toasts.show(`⛺ ${this.nameOf(ev.from)} vous propose une route commerciale (+${ev.gold} or par convoi pour chacun) — bandeau à droite`, 'big');
           break;
         case 'towerAlert':
           if (performance.now() - this.lastTowerToast > 8000) {
@@ -268,15 +272,16 @@ export class GameClient {
           break;
       }
     }
-    const castle = view.buildings.find((b) => b.id === view.me.castleId);
-    if (castle) {
-      const now = performance.now();
-      if (castle.hp < this.castleHp && now - this.lastAlert > 6000) {
-        this.lastAlert = now;
-        this.toasts.show('⚠ Votre château est attaqué !', 'error big');
-      }
-      this.castleHp = castle.hp;
-    }
+  }
+
+  /** Centre la caméra sur un lieu (alerte cliquée) et le sélectionne. */
+  private goTo(x: number, y: number, id?: number) {
+    this.cam.centerOn(x, y, Math.max(this.cam.zoom, 0.6));
+    if (id !== undefined) this.ui.selected = { t: 'building', id };
+  }
+
+  private setPercent(p: number) {
+    this.ui.sendPercent = Math.max(10, Math.min(100, Math.round(p / 10) * 10));
   }
 
   // ---- image -------------------------------------------------------------
@@ -293,13 +298,11 @@ export class GameClient {
       this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.phase === 'play' ? view.territory : null, this.isFriend);
     }
     this.updatePlannedPath(view, now);
-    this.updateRoutePreview(view);
     const preview = this.preview(view);
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
-      previewError: preview.error, previewPos: preview.pos, routePreview: this.routePreview?.path ?? (this.ui.tool.type === 'build' && preview.pos && !preview.error ? this.autoRoad(view, this.ui.tool.kind, preview.pos)?.path ?? null : null), routeFrom: this.ui.tool.type === 'route' ? this.ui.tool.from : null,
-      routePreviewTrade: !!this.routePreview?.trade, showFertility: this.ui.showFertility,
+      previewError: preview.error, previewPos: preview.pos, showFertility: this.ui.showFertility,
     };
     this.renderer.render(scene, this.ui, now);
     this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.phase !== 'placement' && view.me.alive);
@@ -321,7 +324,7 @@ export class GameClient {
     const h = this.ui.hover;
     if (tool.type !== 'build' || !h) return { error: null, pos: null };
     const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view), territory: view.territory, resources: view.resources };
-    if (tool.kind === 'castle') {
+    if (tool.kind === 'castle' && view.phase === 'placement') {
       return { pos: h, error: buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
     }
     if (tool.kind === 'wall') {
@@ -334,20 +337,8 @@ export class GameClient {
     }
     const pos = tool.kind === 'field' ? this.snapResource(view, h) : h;
     const err = buildCheck(ctx, this.me, tool.kind, pos.x, pos.y);
-    const price = (tool.kind === 'field' ? view.me.fieldCost : CONFIG.buildings[tool.kind].cost) + (this.autoRoad(view, tool.kind, pos)?.cost ?? 0);
+    const price = tool.kind === 'castle' ? view.me.nextCastle : tool.kind === 'field' ? view.me.fieldCost : CONFIG.buildings[tool.kind].cost;
     return { pos, error: err ?? (view.me.gold < price ? 'Pas assez d’or' : null) };
-  }
-
-  /** Route automatique prévue pour un champ, un village ou un marché posé en `pos` : tracé et prix (inclus dans celui du bâtiment). */
-  private autoRoadCache: { key: string; road: { path: Vec[]; cost: number; to: BuildingView } | null } | null = null;
-  private autoRoad(view: WorldView, kind: string, pos: Vec): { path: Vec[]; cost: number; to: BuildingView } | null {
-    const key = `${kind}|${Math.round(pos.x / 8)}|${Math.round(pos.y / 8)}|${view.routes.length}|${view.buildings.length}`;
-    if (this.autoRoadCache?.key === key) return this.autoRoadCache.road;
-    const to = autoRoadTarget(view.buildings, view.routes, this.me, kind, pos.x, pos.y);
-    const raw = to ? this.nav.rawPath(pos, to) : null;
-    const road = to && raw ? { path: [{ x: pos.x, y: pos.y }, ...raw], cost: autoRoadCost(to, pos.x, pos.y), to } : null;
-    this.autoRoadCache = { key, road };
-    return road;
   }
 
   /** Un champ posé près d'une ressource spéciale libre s'y accroche. */
@@ -368,30 +359,6 @@ export class GameClient {
     return b && canSendFrom(b.kind) ? b : null;
   }
 
-  /** Aperçu du trajet d'une route commerciale (marché de départ → marché survolé). */
-  private routePreview: { to: number; path: Vec[]; length: number; trade: boolean } | null = null;
-
-  /** Cible possible d'une route depuis le bâtiment `from` : un autre bâtiment (pas un mur). */
-  private routeTarget(view: WorldView, from: number, w: Vec): BuildingView | null {
-    const p = this.pick(view, this.displayed, w);
-    return p?.t === 'building' && p.b.kind !== 'wall' && p.b.id !== from && !p.ghost ? p.b : null;
-  }
-
-  private updateRoutePreview(view: WorldView) {
-    const tool = this.ui.tool, h = this.ui.hover;
-    if (tool.type !== 'route' || !h) { this.routePreview = null; return; }
-    const from = view.buildings.find((b) => b.id === tool.from);
-    const to = this.routeTarget(view, tool.from, h);
-    if (!from || !to) { this.routePreview = null; return; }
-    if (this.routePreview?.to === to.id) return;
-    const raw = this.nav.rawPath(from, to);
-    if (!raw) { this.routePreview = null; return; }
-    const path = [{ x: from.x, y: from.y }, ...raw];
-    let length = 0;
-    for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-    this.routePreview = { to: to.id, path, length, trade: from.kind === 'market' && to.kind === 'market' };
-  }
-
   private updatePlannedPath(view: WorldView, now: number) {
     const src = this.selectedSource(view);
     if (!src || src.owner !== this.me || !this.ui.hover || this.ui.tool.type !== 'none') { this.ui.plannedPath = null; return; }
@@ -406,37 +373,15 @@ export class GameClient {
     if (!s || !w) return this.tooltip.hide();
     const tool = this.ui.tool;
     if (tool.type === 'mercs') return this.tooltip.show(s.x, s.y, `<b>${tool.gold / CONFIG.mercs.costPerSoldier} mercenaires</b> (${tool.gold} or) : cliquez sur un château ou un village ennemi — clic droit : annuler`);
-    if (tool.type === 'route') {
-      const target = this.routeTarget(view, tool.from, w);
-      const fromB = view.buildings.find((b) => b.id === tool.from);
-      let html = fromB?.kind === 'market'
-        ? '<b>Route</b> : cliquez sur un autre marché (la route rapporte) ou un autre de vos bâtiments — clic droit : annuler'
-        : '<b>Route</b> : cliquez sur un autre de vos bâtiments (ou d’un allié) — clic droit : annuler';
-      if (target && this.routePreview && !this.routePreview.trade) {
-        const len = this.routePreview.length, R = CONFIG.roads;
-        const ok = target.owner === this.me || this.isFriend(target.owner);
-        html = `<b>Route</b> vers ${BUILDING_DEFS[target.kind].name.toLowerCase()} · ${Math.round(len)} u`;
-        html += !ok ? '<br><span class="err">Seulement vers vos bâtiments ou ceux d’un allié</span>' : len > R.maxLength ? `<br><span class="err">Trop longue (max ${R.maxLength})</span>` : `<br>Coût ${roadCost(len)} or · convois ×${(CONFIG.carts.roadSpeed / CONFIG.carts.speed).toFixed(1)} plus rapides, armées ×${CONFIG.speed.road}`;
-        html += '<br><span class="muted">Visible de tous : une armée ennemie peut y attendre vos convois</span>';
-      } else if (target && this.routePreview) {
-        const len = this.routePreview.length, R = CONFIG.roads;
-        const friend = target.owner === this.me || this.isFriend(target.owner);
-        html = `<b>Route entre marchés</b> vers ${target.owner === this.me ? 'votre marché' : `le marché de ${this.nameOf(target.owner)}`} · ${Math.round(len)} u`;
-        html += len > R.maxLength ? `<br><span class="err">Trop longue (max ${R.maxLength})</span>` : `<br>Coût ${routeCost(len)} or · +${routeGold(len)} or par convoi${target.owner !== this.me ? ' pour chacun' : ''} (≈ +${routeIncome(len).toFixed(1)} or/s ; plus la route est longue, plus elle rapporte)`;
-        if (!friend) html += '<br><span class="muted">Ce joueur doit accepter (vous payez à l’acceptation)</span>';
-      }
-      return this.tooltip.show(s.x, s.y, html);
-    }
     if (tool.type === 'build') {
       let html = previewError ? `<span class="err">${previewError}</span>` : `<b>${BUILDING_DEFS[tool.kind].name}</b> : clic pour poser${tool.kind === 'wall' ? (this.ui.wallStart ? ' la fin' : ' le début') : ''}`;
       if (tool.kind === 'wall' && this.ui.wallStart) {
         const end = this.wallEnd(this.ui.wallStart, w);
         html += ` · coût ${Math.ceil(Math.hypot(end.x - this.ui.wallStart.x, end.y - this.ui.wallStart.y) * CONFIG.wall.costPerUnit)}`;
       }
-      const road = previewError ? null : this.autoRoad(view, tool.kind, tool.kind === 'field' ? this.snapResource(view, w) : w);
-      const roadNote = road ? `<br>🛤 Route automatique vers ${BUILDING_DEFS[road.to.kind].name.toLowerCase()} : +${road.cost} or (inclus)` : '';
-      if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost + (road?.cost ?? 0)}${roadNote}<br>${this.fieldPreview(view, this.snapResource(view, w))}`;
-      else if (tool.kind === 'village' || tool.kind === 'market') html += ` · coût ${CONFIG.buildings[tool.kind].cost + (road?.cost ?? 0)}${roadNote}`;
+      if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}<br>${this.fieldPreview(view, this.snapResource(view, w))}`;
+      else if (tool.kind === 'village' || tool.kind === 'market') html += ` · coût ${CONFIG.buildings[tool.kind].cost}`;
+      if (tool.kind === 'castle' && view.phase !== 'placement') html += ` · coût ${view.me.nextCastle} (le suivant ×${CONFIG.castles.growth}) · dans votre zone, à ${CONFIG.castles.minDistance} u de vos autres châteaux`;
       if (tool.kind === 'tower') html += ` · coût ${CONFIG.buildings.tower.cost} · au moins ${CONFIG.tower.minSpacing} u entre deux de vos tours`;
       html += `<br>${this.tooltip.terrainAt(w.x, w.y, tool.kind === 'castle')}`;
       return this.tooltip.show(s.x, s.y, html);
@@ -454,10 +399,10 @@ export class GameClient {
         const mineF = view.buildings.filter((o) => o.kind === 'field' && o.owner === b.owner && o.resource !== 'fish');
         const group = b.resource === 'fish' ? 1 : fieldGroup(mineF, b.x, b.y).length;
         const risk = CONFIG.fire.enabled ? this.tooltip.fireRisk(group, b.resource === 'fish') : '';
-        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0, view.me.reserve) + risk);
+        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + risk + this.attackEstimate(view, b));
       }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
-      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.gold <= 0, view.me.reserve) + this.attackEstimate(view, b) + card);
+      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.attackEstimate(view, b) + card);
     }
     const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
     this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
@@ -473,9 +418,9 @@ export class GameClient {
       const a = view.armies.find((o) => o.id === sel.id && o.owner === this.me);
       return a ? this.tooltip.attackLine(b, a.count, true) : '';
     }
-    const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me && (o.leviable ?? 0) > 0);
-    if (!from || !canSendFrom(from.kind)) return '';
-    return this.tooltip.attackLine(b, levyCount(from, this.ui.sendPercent), false);
+    const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me);
+    if (!from || !canSendFrom(from.kind) || view.me.reserve < 1) return '';
+    return this.tooltip.attackLine(b, sendCount(view.me.reserve, this.ui.sendPercent), false);
   }
 
   private battleLine(view: WorldView, a: ArmyView): string {
@@ -491,7 +436,7 @@ export class GameClient {
     let html: string;
     if (res?.kind === 'gold') html = `<b>Filon d’or</b> : <b>+${R.gold.yield} or/s</b> de minerai (convois ×${R.gold.cartLoad})`;
     else if (res?.kind === 'fish') html = `<b>Pêcherie</b> : <b>+${R.fish.income} or/s</b> en continu, sans convoi`;
-    else if (res?.kind === 'pasture') html = `<b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de soldats pour votre château ou village le plus proche (affiché dessus)`;
+    else if (res?.kind === 'pasture') html = `<b>Pâturage</b> : +${Math.round(R.pasture.production * 100)} % de production de la réserve`;
     else {
       const f = fertilityAt(this.terrain, p.x, p.y);
       const word = f >= 1.4 ? 'riche' : f >= 0.9 ? 'correct' : f >= 0.6 ? 'pauvre' : 'très pauvre';
@@ -499,7 +444,7 @@ export class GameClient {
     }
     const depots = view.buildings.filter((b) => b.owner === this.me && (b.kind === 'castle' || b.kind === 'village'));
     const d = depots.reduce((m, b) => Math.min(m, Math.hypot(b.x - p.x, b.y - p.y)), Infinity);
-    if (res?.kind !== 'fish' && res?.kind !== 'pasture' && Number.isFinite(d)) html += `<br><span class="muted">Convoi jusqu’à la garnison la plus proche : ${Math.round(d)} u (≈ ${Math.round(d / CONFIG.carts.speed)} s hors route, ${Math.round(d / CONFIG.carts.roadSpeed)} s sur route)</span>`;
+    if (res?.kind !== 'fish' && res?.kind !== 'pasture' && Number.isFinite(d)) html += `<br><span class="muted">Convoi jusqu’à la garnison la plus proche : ${Math.round(d)} u (≈ ${Math.round(d / CONFIG.carts.speed)} s ; ×${CONFIG.roads.speed} plus vite quand le passage a tracé une route)</span>`;
     if (res?.kind !== 'fish' && CONFIG.fire.enabled) {
       const mine = view.buildings.filter((b) => b.kind === 'field' && b.owner === this.me && b.resource !== 'fish');
       const group = fieldGroup([...mine, p], p.x, p.y).length;
@@ -571,7 +516,7 @@ export class GameClient {
         return;
       }
       const at = tool.kind === 'field' ? this.snapResource(view, w) : w;
-      if (tool.kind !== 'castle') this.host.send({ t: 'build', kind: tool.kind, x: Math.round(at.x), y: Math.round(at.y) });
+      this.host.send({ t: 'build', kind: tool.kind, x: Math.round(at.x), y: Math.round(at.y) });
       if (!shift) this.ui.tool = { type: 'none' };
       return;
     }
@@ -580,13 +525,6 @@ export class GameClient {
       const b = p?.t === 'building' && !p.ghost ? p.b : undefined;
       if (b && (b.kind === 'castle' || b.kind === 'village') && b.owner !== this.me && b.owner !== NEUTRAL && !this.isFriend(b.owner)) this.host.send({ t: 'mercs', target: b.id, gold: tool.gold });
       else this.toasts.show('Cliquez sur un château ou un village ennemi', 'error');
-      this.ui.tool = { type: 'none' };
-      return;
-    }
-    if (tool.type === 'route') {
-      const to = this.routeTarget(view, tool.from, w);
-      if (to) this.host.send({ t: 'route', from: tool.from, to: to.id });
-      else this.toasts.show('Cliquez sur un bâtiment pour tracer la route', 'error');
       this.ui.tool = { type: 'none' };
       return;
     }
@@ -620,7 +558,8 @@ export class GameClient {
     }
     const b = view.buildings.find((o) => o.id === sel.id);
     if (b && b.owner === this.me && canSendFrom(b.kind)) {
-      const count = levyCount(b, this.ui.sendPercent);
+      if (view.me.reserve < 1) { this.toasts.show('Réserve vide', 'error'); return; }
+      const count = sendCount(view.me.reserve, this.ui.sendPercent);
       this.host.send({ t: 'send', from: b.id, count, x, y, target });
     }
   }
@@ -629,9 +568,14 @@ export class GameClient {
     const view = this.buffer.latest;
     const sel = this.ui.selected;
     const army = (t: Command['t']) => sel?.t === 'army' && this.host.send({ t, army: sel.id } as Command);
+    const BUILD_KEYS: Record<string, BuildableKind> = { KeyC: 'field', KeyM: 'market', KeyT: 'tower', KeyB: 'wall', KeyV: 'village', KeyK: 'castle' };
     if (code.startsWith('Digit')) {
-      const kind = BUILDABLE_KINDS[Number(code.slice(5)) - 1];
-      if (kind && view?.phase === 'play') { this.ui.tool = { type: 'build', kind }; this.ui.wallStart = null; }
+      // 1–9 : 10 à 90 % de la réserve ; 0 : 100 %
+      const d = Number(code.slice(5));
+      this.setPercent(d === 0 ? 100 : d * 10);
+    } else if (BUILD_KEYS[code] && view?.phase === 'play' && !e.ctrlKey && !e.metaKey) {
+      this.ui.tool = { type: 'build', kind: BUILD_KEYS[code] };
+      this.ui.wallStart = null;
     } else if (code === 'Escape') {
       if (view?.phase !== 'placement') this.ui.tool = { type: 'none' };
       this.ui.wallStart = null;
@@ -646,10 +590,7 @@ export class GameClient {
     } else if (code === 'KeyX') army('split');
     else if (code === 'KeyR') army('recall');
     else if (code === 'KeyH') army('hold');
-    else if (code === 'KeyT' && sel?.t === 'building') {
-      const b = view?.buildings.find((o) => o.id === sel.id);
-      if (b && b.kind !== 'wall' && b.owner === this.me) this.ui.tool = { type: 'route', from: b.id };
-    } else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
+    else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
   }
 }
 

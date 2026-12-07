@@ -16,7 +16,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
     out.push(view.me.overlord ? `Votre seigneur ${nameOf(view.me.overlord)} l’emporte : en vassal, vous gagnez avec lui.` : `Votre royaume l’emporte${j.castlesTaken ? ` après ${j.castlesTaken} château${j.castlesTaken > 1 ? 'x' : ''} pris` : ''}.`);
   } else if (fall) {
     const att = fall.attacker ? ` (armée annoncée ~${fall.attacker})` : '';
-    out.push(`Votre château est tombé à ${playTime(fall.tick)} face à ${nameOf(fall.by)}${att} ; il gardait ${fall.garrison} soldats.${j.falls.length > 1 ? ` C’était votre ${j.falls.length}e chute.` : ''}`);
+    out.push(`Votre château a été détruit à ${playTime(fall.tick)} par ${nameOf(fall.by)}${att} ; votre réserve comptait ${fall.garrison} soldats.${j.falls.length > 1 ? ` Vous avez perdu ${j.falls.length} châteaux.` : ''}`);
   } else if (view.victory) {
     const ranking = kingdomRanking(view);
     const mine = ranking.find((r) => r.members.some((m) => m.id === view.me.id));
@@ -26,13 +26,11 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   }
   // ce qui a pesé : une ou deux causes, les plus marquantes d'abord
   const causes: [number, string][] = [];
-  if (j.desertSec >= 20) causes.push([j.desertSec, `Votre caisse est restée vide ${Math.round(j.desertSec)} s : vos soldats impayés ont déserté. Gardez des revenus au-dessus de l’entretien.`]);
-  else if (j.brokeSec >= 30) causes.push([j.brokeSec * 0.8, `Votre caisse a été vide ${Math.round(j.brokeSec)} s : sans or, aucun soldat n’est produit.`]);
-  if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} de vos champs ont été pillés et détruits (${j.raidGold} or volés) : une tour ou une garnison proche les protège.`]);
-  if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une route proche d’une garnison les protège, et un pillard doit compter au moins ${CONFIG.army.minAttack} soldats.`]);
+  if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} pillages de vos champs (${j.raidGold} or volés) : chassez les armées posées dessus, elles bloquent la production.`]);
+  if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une armée ennemie, même petite, prend tout ce qu’elle croise.`]);
   if (!won && j.neutrals === 0) causes.push([60, 'Vous n’avez pris aucun camp ni site : c’est l’or et le revenu les plus faciles du début.']);
   else if (!won && j.firstNeutralTick !== null && j.firstNeutralTick - CONFIG.placement.duration * CONFIG.tickRate > 4 * 60 * CONFIG.tickRate) causes.push([30, 'Votre premier camp ou site n’a été pris qu’après 4 min : les voisins ont grandi plus vite.']);
-  if (!won && fall && fall.attacker > fall.garrison * 2) causes.push([50, `L’assaut était plus de deux fois plus nombreux que votre garnison : une tour aurait donné l’alerte, un rappel de vos armées l’aurait peut-être tenu.`]);
+  if (!won && fall && fall.attacker > fall.garrison * 2) causes.push([50, `L’assaut était plus de deux fois plus nombreux que votre réserve : prenez des villages pour la faire grandir, et répondez aux alertes de siège en envoyant une armée.`]);
   causes.sort((a, b) => b[0] - a[0]);
   for (const [, c] of causes.slice(0, out.length ? 2 : 3)) out.push(c);
   if (out.length < 2 && !won) out.push(`Votre plus grande armée : ${j.peakSoldiers} soldats.`);

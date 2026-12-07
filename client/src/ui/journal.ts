@@ -27,7 +27,6 @@ export class MatchJournal {
     if (me.alive && view.phase === 'play') {
       this.peakSoldiers = Math.max(this.peakSoldiers, me.soldiers);
       if (me.gold <= 0) this.brokeSec += dt;
-      if (me.deserting) this.desertSec += dt;
       if (me.overlord) this.vassalOf = me.overlord;
     }
     const castle = view.buildings.find((b) => b.id === me.castleId);
@@ -36,16 +35,16 @@ export class MatchJournal {
         case 'raided': if (ev.owner === me.id) { this.raided++; this.raidGold += ev.gold; } break;
         case 'convoyLooted': if (ev.owner === me.id) this.convoysLost++; break;
         case 'neutralTaken': if (ev.by === me.id) { this.neutrals++; this.firstNeutralTick ??= view.tick; } break;
-        case 'conquered':
+        case 'castleFell':
           if (ev.by === me.id) this.castlesTaken++;
-          if (ev.loser === me.id) this.falls.push({ tick: view.tick, by: ev.by, garrison: this.castleGarrison, attacker: this.incoming.get(ev.by) ?? 0 });
+          if (ev.owner === me.id) this.falls.push({ tick: view.tick, by: ev.by, garrison: this.castleGarrison, attacker: this.incoming.get(ev.by) ?? 0 });
           break;
         case 'march':
           if (castle && Math.hypot(ev.tx - castle.x, ev.ty - castle.y) < 300) this.incoming.set(ev.owner, Math.max(this.incoming.get(ev.owner) ?? 0, ev.count));
           break;
       }
     }
-    // garnison du château notée après les événements : à la chute, on garde celle d'avant la prise
-    if (castle && castle.garrison >= 0) this.castleGarrison = castle.garrison;
+    // réserve notée après les événements : à la chute, on garde celle d'avant
+    if (me.alive) this.castleGarrison = me.reserve;
   }
 }
