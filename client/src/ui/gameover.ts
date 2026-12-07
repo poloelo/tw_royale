@@ -45,15 +45,16 @@ export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p:
   const over = view.phase === 'over';
   const ranking = [...view.players].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   const winnerLord = view.winners.find((w) => !view.players.find((p) => p.id === w)?.overlord) ?? view.winners[0];
-  const title = won ? 'Victoire !' : over ? 'Défaite' : 'Éliminé';
-  const why = explain(view, journal, nameOf);
+  const spect = view.spectator;
+  const title = spect ? 'Partie terminée' : won ? 'Victoire !' : over ? 'Défaite' : 'Éliminé';
+  const why = spect ? [] : explain(view, journal, nameOf);
   root.innerHTML = `
     <div class="card">
       <h2>${title}</h2>
       ${over && winnerLord ? `<div class="winner">👑 Vainqueur : <b style="color:${hex(view.players.find((p) => p.id === winnerLord)?.color ?? 0xffffff)}">${nameOf(winnerLord)}</b>${view.winners.length > 1 ? ` et ${view.winners.length - 1} vassa${view.winners.length > 2 ? 'ux' : 'l'} ou allié${view.winners.length > 2 ? 's' : ''}` : ''}</div>` : ''}
       ${view.victory ? `<div class="muted">${HOW[view.victory]}</div>` : ''}
-      <div>Votre rang : <b>${view.me.rank ?? '—'}</b> / ${view.players.length} · survie ${playTime(view.me.survivedTicks)}${!won && view.me.cause ? ` · ${view.me.cause}` : ''}</div>
-      <div class="why"><b>${won ? 'Pourquoi vous avez gagné' : 'Pourquoi vous avez perdu'}</b>${why.map((w) => `<p>${w}</p>`).join('')}</div>
+      ${spect ? '' : `<div>Votre rang : <b>${view.me.rank ?? '—'}</b> / ${view.players.length} · survie ${playTime(view.me.survivedTicks)}${!won && view.me.cause ? ` · ${view.me.cause}` : ''}</div>
+      <div class="why"><b>${won ? 'Pourquoi vous avez gagné' : 'Pourquoi vous avez perdu'}</b>${why.map((w) => `<p>${w}</p>`).join('')}</div>`}
       <table><tr class="muted"><td>Rang</td><td>Joueur</td><td>${over ? 'Fin' : 'État'}</td></tr>${ranking.map((p) => `<tr class="${p.id === view.me.id ? 'me' : ''}"><td>${p.rank ?? '…'}</td><td><span class="sw" style="background:${hex(p.color)}"></span>${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}</td><td>${view.winners.includes(p.id) ? 'vainqueur' : p.alive ? (p.overlord ? `vassal de ${nameOf(p.overlord)}` : 'en vie') : 'éliminé'}</td></tr>`).join('')}</table>
       <button id="restart">Rejouer</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}
     </div>`;

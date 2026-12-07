@@ -34,7 +34,7 @@ export class Hud {
   private offersKey = '';
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
 
-  constructor(private cb: HudCallbacks, seed: number) {
+  constructor(private cb: HudCallbacks, seed: number, spectate = false) {
     const top = document.getElementById('topbar')!;
     const goldBox = el('span', 'stat gold-box', '<span class="label">Or</span> ');
     goldBox.append(this.gold, ' ', this.income, this.incomeTip);
@@ -53,10 +53,11 @@ export class Hud {
     });
     document.body.appendChild(this.offers);
     document.body.appendChild(this.legend);
+    if (spectate) top.append(el('span', 'stat spectator-tag', '👁 Spectateur · cliquez un royaume dans la liste'));
     top.append(goldBox, this.desert, solBox, this.vassal, this.rebel, this.phase, el('span', 'spacer'), this.endgame, this.mercs, this.dom, this.alive, this.time, el('span', 'muted', `graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
-      for (const s of [1, 2, 4]) {
+      for (const s of spectate ? [1, 2, 4, 8] : [1, 2, 4]) {
         const b = el('button', s === 1 ? 'on' : '', `×${s}`);
         b.onclick = () => { cb.setSpeed!(s); btns.forEach((o) => o.classList.toggle('on', o === b)); };
         btns.push(b);

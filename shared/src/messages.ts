@@ -259,6 +259,8 @@ export interface WorldView {
   phase: GamePhase;
   /** Ticks restants pour placer son château. */
   placementLeft: number;
+  /** Spectateur : aucun royaume, toute la carte visible. */
+  spectator: boolean;
   me: MeView;
   players: PlayerView[];
   buildings: BuildingView[];

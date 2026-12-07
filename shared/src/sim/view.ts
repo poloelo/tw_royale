@@ -82,7 +82,9 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
 
 /** `events` : événements à filtrer (par défaut ceux du tick courant). */
 export function buildView(world: World, pid: PlayerId, events: GameEvent[] = world.events): WorldView {
-  const p = world.players.get(pid)!;
+  // spectateur : identifiant hors partie, sans royaume, qui voit toute la carte
+  const spectator = !world.players.has(pid);
+  const p: Player = world.players.get(pid) ?? spectatorPlayer(pid);
   // Pendant le placement, toute la carte est visible. Un joueur éliminé devient spectateur.
   const vision = world.phase === 'placement' || !p.alive ? null : computeVision(world, pid);
   const buildings: BuildingView[] = [];
@@ -126,6 +128,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   return {
     tick: world.tick,
     phase: world.phase,
+    spectator,
     placementLeft: Math.max(0, world.placementEnds - world.tick),
     me: {
       id: pid, gold: Math.floor(p.gold), income: r2(inc.net),
@@ -145,7 +148,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
         pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
         routeOffer: o.routeOffer && (o.id === pid || o.routeOffer.to === pid) ? offerView(o.routeOffer) : null,
         traitor: o.alive && (o.rebelled || world.tick < o.traitorUntil),
-        power: o.id === pid ? Math.round(pow.get(o.id) ?? 0) : roundSig(pow.get(o.id) ?? 0, CONFIG.power.digits),
+        power: o.id === pid || spectator ? Math.round(pow.get(o.id) ?? 0) : roundSig(pow.get(o.id) ?? 0, CONFIG.power.digits),
       };
     }),
     buildings,
@@ -164,6 +167,16 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     fire: fireView(world),
     truce: truceLeft(world),
     mercsIn: playSeconds(world) < CONFIG.mercs.fromMinute * 60 ? null : Math.max(0, Math.ceil((p.mercsReady - world.tick) / CONFIG.tickRate)),
+  };
+}
+
+/** Joueur fictif d'un spectateur : jamais ajouté au monde, seulement pour remplir sa vue. */
+function spectatorPlayer(pid: PlayerId): Player {
+  return {
+    id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
+    rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, desertAcc: 0, rebelled: false, mark: null,
+    fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: null,
+    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
   };
 }
 

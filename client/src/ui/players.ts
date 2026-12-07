@@ -30,10 +30,15 @@ export class PlayersPanel {
   private key = '';
   private last = 0;
 
+  /** Clic sur un royaume (hors boutons) : la carte se centre sur son château. */
+  onPick: (lord: string) => void = () => {};
+  /** Spectateur : tous les royaumes sont listés. */
+  showAll = false;
+
   constructor(private debug: boolean, private send: (cmd: Command) => void = () => {}) {
     this.root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
-      if (!b) return;
+      if (!b) { const row = (e.target as HTMLElement).closest<HTMLElement>('[data-lord]'); if (row?.dataset.lord) this.onPick(row.dataset.lord); return; }
       if (b.dataset.pact) this.send({ t: 'pact', to: b.dataset.pact === '-' ? null : b.dataset.pact });
       if (b.dataset.breakpact && confirm('Rompre vos pactes ? Vous porterez l’étiquette « Traître », visible de tous, pendant quelques minutes.')) this.send({ t: 'breakPact' });
       if (b.dataset.fealty) {
@@ -72,16 +77,17 @@ export class PlayersPanel {
         ? (me!.pactTo === l.id ? ' <button data-pact="-" class="fealty on" title="Retirer l’offre de pacte">pacte ✕</button>' : ` <button data-pact="${l.id}" class="fealty" title="Proposer un pacte : pas d’attaque entre vous, portes ouvertes, vision partagée, commerce sans accord (${CONFIG.pacts.maxMembers} seigneurs au plus)">🤝</button>`)
         : free && allyOfMine ? ' <button data-breakpact="1" class="fealty" title="Rompre vos pactes (étiquette « Traître »)">✂</button>' : '';
       const badge = l.id === leader ? ` <span class="leader" title="1er en puissance : il gagne au score à ${CONFIG.score.at} min si aucun royaume ne domine">👑</span>` : allyOfMine ? ' <span class="ally" title="Pacte avec vous">🤝</span>' : '';
-      let html = `<div class="krow ${mine ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
+      let html = `<div class="krow ${mine ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : centrer la carte sur son château"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
         `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${tags(l)}${pers}</span><span class="km" title="membres (seigneur + vassaux)">${r.members.length}</span><span>${fealty}${pact}</span>` +
         `<div class="bar" title="Puissance ≈ ${r.power} = soldats + revenu × ${CONFIG.power.perIncome} + vassaux × ${CONFIG.power.perVassal} + niveau du château × ${CONFIG.power.perCastleLevel}. C’est elle qui classe les royaumes et décide de la victoire au score à ${CONFIG.score.at} min."><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
       if (mine) for (const v of r.members.filter((m) => m.id !== l.id)) html += `<div class="kvassal"><span class="sw" style="background:${hex(shades.get(v.id) ?? v.color)}"></span>${v.name}${v.id === view.me.id ? ' <i>(vous)</i>' : ''}${tags(v)}</div>`;
       return html;
     };
     let html = `<div class="title" title="Classement par puissance (soldats, revenu, vassaux, niveau du château). À ${CONFIG.score.at} min, le 1er gagne si aucun royaume ne domine.">Royaumes · ${ranking.length} <span class="muted">· par puissance</span></div>`;
-    ranking.forEach((r, i) => { if (i < SHOWN) html += row(r, i); });
-    if (myIdx >= SHOWN) html += `<div class="muted gap">…</div>` + row(ranking[myIdx], myIdx);
-    else if (ranking.length > SHOWN) html += `<div class="muted gap">+ ${ranking.length - SHOWN} autres royaumes</div>`;
+    const shown = this.showAll ? Infinity : SHOWN;
+    ranking.forEach((r, i) => { if (i < shown) html += row(r, i); });
+    if (myIdx >= shown) html += `<div class="muted gap">…</div>` + row(ranking[myIdx], myIdx);
+    else if (ranking.length > shown) html += `<div class="muted gap">+ ${ranking.length - SHOWN} autres royaumes</div>`;
     const dead = view.players.filter((p) => !p.alive).length;
     if (dead) html += `<div class="muted gap">Éliminés : ${dead}</div>`;
     this.root.innerHTML = html;

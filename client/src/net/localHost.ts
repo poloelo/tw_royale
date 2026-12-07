@@ -2,6 +2,8 @@ import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, make
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
+/** Identifiant du spectateur : hors partie, il voit toute la carte. */
+const SPECTATOR = 'spectator';
 
 /** Partie locale : la simulation tourne dans le navigateur, contre des bots à personnalités. */
 export class LocalHost implements GameHost {
@@ -14,23 +16,26 @@ export class LocalHost implements GameHost {
   private last = 0;
   private acc = 0;
 
-  /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). */
-  constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null) {
+  private me: string;
+
+  /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
+  constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false) {
     this.terrain = generateTerrain(seed);
     const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
     const specs = botSpecs(n, seed);
-    this.match = new Match(seed, [{ id: ME, name: 'Vous', isBot: false }, ...specs], this.terrain);
+    this.me = spectate ? SPECTATOR : ME;
+    this.match = new Match(seed, spectate ? specs : [{ id: ME, name: 'Vous', isBot: false }, ...specs], this.terrain);
     const bots = makeBots(specs, this.terrain, seed);
-    if (auto) bots.push(new StrategicBot(ME, this.terrain, seed * 7 + 1, auto));
+    if (auto && !spectate) bots.push(new StrategicBot(ME, this.terrain, seed * 7 + 1, auto));
     this.runner = new BotRunner(this.match, bots);
   }
 
   async init(): Promise<HostInfo> {
-    return { seed: this.seed, playerId: ME, terrain: this.terrain };
+    return { seed: this.seed, playerId: this.me, terrain: this.terrain };
   }
 
   send(cmd: Command) {
-    this.match.queueCommand(ME, cmd);
+    if (this.me === ME) this.match.queueCommand(ME, cmd);
   }
 
   start() {
@@ -51,7 +56,7 @@ export class LocalHost implements GameHost {
       }
       if (steps >= 40) this.acc = 0;
       if (steps > 0) {
-        const view = this.match.viewFor(ME, events);
+        const view = this.match.viewFor(this.me, events);
         this.onSnapshot(view);
       }
     }, tickMs / 2);

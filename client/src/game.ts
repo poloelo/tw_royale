@@ -45,6 +45,7 @@ export class GameClient {
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
   private debugLabels: boolean;
+  private spectate = false;
   private tooltip: Tooltip;
   private toasts = new Toasts();
   private nav: ClientNav;
@@ -63,10 +64,17 @@ export class GameClient {
   private lastAlert = 0;
   private lastTowerToast = 0;
 
-  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean } = {}) {
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean } = {}) {
     this.me = me;
+    this.spectate = !!opts.spectate;
+    document.body.classList.toggle('spectate', this.spectate);
     this.debugLabels = opts.debugLabels ?? CONFIG.bots.debugLabels;
     this.players = new PlayersPanel(this.debugLabels, (cmd) => host.send(cmd));
+    this.players.showAll = this.spectate;
+    this.players.onPick = (lord) => {
+      const c = this.buffer.latest?.buildings.find((b) => b.kind === 'castle' && b.owner === lord);
+      if (c) { this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35)); this.ui.selected = { t: 'building', id: c.id }; }
+    };
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
     this.renderer = new WorldRenderer(terrain, this.cam);
@@ -77,7 +85,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), ...extra }, seed);
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; this.ui.wallStart = null; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), ...extra }, seed, this.spectate);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
@@ -142,7 +150,7 @@ export class GameClient {
       this.renderer.politics.update(view.phase === 'placement' ? null : view.territory, view.players, (p) => this.colorOf(p), true);
     }
     // éliminé : bilan tout de suite ; fin de partie : bilan complet (vainqueur, rangs finaux), même si on regardait la suite
-    if ((!this.overShown && !view.me.alive) || (!this.endShown && view.phase === 'over')) {
+    if ((!this.overShown && !view.me.alive && !view.spectator) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;
       this.toasts.clear();

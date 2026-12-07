@@ -29,6 +29,17 @@ describe('garnisons, économie, visibilité', () => {
     expect(Math.hypot(army.x - 1200, army.y - 600)).toBeLessThan(1);
   });
 
+  it('un spectateur (hors partie) voit toute la carte sans être un joueur', () => {
+    const m = playingMatch();
+    const far = spawnArmy(m.world, 'p1', 10, 2000, 2000);
+    const v = m.viewFor('spectator');
+    expect(v.spectator).toBe(true);
+    expect(v.armies.find((a) => a.id === far.id)?.approx).toBeFalsy();
+    expect(v.players.map((p) => p.id)).not.toContain('spectator');
+    expect(m.world.players.has('spectator')).toBe(false);
+    expect(m.viewFor('p0').spectator).toBe(false);
+  });
+
   it('le brouillard cache les armées ennemies hors de vue, la forêt les cache de loin', () => {
     const m = playingMatch(flatTerrain((i, j) => (i >= 60 && i < 70 && j >= 25 && j < 35 ? T.forest : undefined)));
     const far = spawnArmy(m.world, 'p1', 10, 2000, 2000);
