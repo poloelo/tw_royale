@@ -1,18 +1,18 @@
-// Armées : création, ordres, déplacement, contacts (combat, siège, garnison, fusion).
+// Armées : création, ordres, déplacement, contacts (combat, siège, retour au château, fusion, pillage des champs).
 import { armyRadius, CONFIG, sizeSpeed } from '../config';
 import type { TargetRef } from '../messages';
-import type { PlayerId } from '../types';
+import { NEUTRAL, type PlayerId } from '../types';
 import { terrainSpeed, typeAt } from '../world/terrain';
 import { addGold } from './economy';
-import { armyExtraCost, blockingWall, canSendFrom, removeBuilding } from './buildings';
+import { armyExtraCost, blockingWall } from './buildings';
+import { noteMove } from './roads';
 import { engage, reinforce } from './battles';
 import { truceLeft, truceProtects } from './endgame';
-import { burningAt, igniteAt } from './fire';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, musterAt: null, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -40,8 +40,6 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
     const tb = world.buildings.get(target.id)!;
     const hostile = !allied(world, tb.owner, a.owner);
     if (truceProtects(world, tb) && hostile) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
-    // les petits groupes ne font que repérer : pas d'attaque de bâtiment sous l'effectif minimal
-    if (hostile && tb.kind !== 'wall' && a.count < CONFIG.army.minAttack && a.mercUntil === null && a.musterAt === null) return `Il faut au moins ${CONFIG.army.minAttack} soldats pour attaquer`;
   }
   const dest = targetPos(world, target) ?? { x, y };
   const path = world.nav.findPath(a, dest, armyExtraCost(world, a.owner));
@@ -70,11 +68,11 @@ export function holdArmy(a: Army) {
   a.sieging = null;
 }
 
-/** Garnison alliée la plus proche (pour le rappel). */
-export function nearestGarrison(world: World, a: Army): Building | null {
+/** Château le plus proche de l'armée (rappel : l'armée y rentre dans la réserve). */
+export function nearestCastle(world: World, a: Army): Building | null {
   let best: Building | null = null, bestD = Infinity;
   for (const b of world.buildings.values()) {
-    if (b.owner !== a.owner || !canSendFrom(b.kind)) continue;
+    if (b.owner !== a.owner || b.kind !== 'castle') continue;
     const d = Math.hypot(b.x - a.x, b.y - a.y);
     if (d < bestD) { bestD = d; best = b; }
   }
@@ -109,6 +107,7 @@ export function moveArmies(world: World, dt: number) {
         else holdArmy(a);
         break;
       }
+      noteMove(world, nx, ny, step);
       a.x = nx;
       a.y = ny;
       budget -= step;
@@ -118,7 +117,19 @@ export function moveArmies(world: World, dt: number) {
   }
 }
 
-/** Résout les contacts : combats entre armées, entrée en garnison, fusion, début de siège. */
+/** Même destination : même bâtiment visé, l'une vise l'autre, ou deux points proches. Une armée à l'arrêt n'a pas de
+ *  destination : elle ne fusionne que si l'autre la vise. */
+export function sameDestination(a: Army, b: Army): boolean {
+  const ta = a.target, tb = b.target;
+  if (ta?.t === 'army' && ta.id === b.id) return true;
+  if (tb?.t === 'army' && tb.id === a.id) return true;
+  if (ta?.t === 'building' && tb?.t === 'building') return ta.id === tb.id;
+  const end = (x: Army) => x.path.length ? x.path[x.path.length - 1] : null;
+  const ea = end(a), eb = end(b);
+  return !!ea && !!eb && ta?.t !== 'building' && tb?.t !== 'building' && Math.hypot(ea.x - eb.x, ea.y - eb.y) <= CONFIG.army.mergeDistance;
+}
+
+/** Résout les contacts : combats entre armées, retour au château, fusion, début de siège, pillage des champs. */
 export function resolveContacts(world: World) {
   const hash = new SpatialHash<Army>(200);
   for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r);
@@ -136,12 +147,13 @@ export function resolveContacts(world: World) {
         }
         if (a.battle !== null) continue;
         if (a.mercUntil !== null || b.mercUntil !== null) continue; // les mercenaires restent entre eux
-        if (a.owner !== b.owner || a.musterAt !== null || b.musterAt !== null || a.sieging !== null || b.sieging !== null) continue;
-        // fusion automatique au contact : celle qui vise l'autre la rejoint ; sinon la plus petite rejoint la plus grande
-        if (a.target?.t === 'army' && a.target.id === b.id) merge(b, a);
-        else if (b.target?.t === 'army' && b.target.id === a.id) merge(a, b);
-        else if (a.count >= b.count) merge(a, b);
-        else merge(b, a);
+        if (a.owner !== b.owner || !sameDestination(a, b)) continue;
+        // fusion au contact, seulement si elles vont au même endroit : celle qui vise l'autre la rejoint ; sinon la
+        // plus petite rejoint la plus grande (assiégeants compris : le siège continue)
+        if (a.target?.t === 'army' && a.target.id === b.id) merge(world, b, a);
+        else if (b.target?.t === 'army' && b.target.id === a.id) merge(world, a, b);
+        else if (a.count >= b.count) merge(world, a, b);
+        else merge(world, b, a);
         continue;
       }
       engage(world, a, b);
@@ -156,44 +168,44 @@ export function resolveContacts(world: World) {
     if (!b) { holdArmy(a); continue; }
     if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 2) continue;
     if (allied(world, b.owner, a.owner)) {
-      if (b.owner === a.owner && canSendFrom(b.kind) && a.mercUntil === null) {
-        b.garrison += a.count;
+      // rentrée dans un de ses châteaux : l'armée retourne à la réserve (au-delà du plafond, le surplus est gardé)
+      const p = world.players.get(a.owner);
+      if (b.owner === a.owner && b.kind === 'castle' && a.mercUntil === null && p) {
+        p.reserve += a.count;
         a.dead = true;
       } else holdArmy(a);
-    } else if (a.count < CONFIG.army.minAttack && a.mercUntil === null && b.kind !== 'wall') {
-      holdArmy(a); // trop peu nombreuse pour attaquer
+    } else if (b.kind === 'field' && b.owner !== NEUTRAL) {
+      holdArmy(a); // un champ ennemi ne s'assiège pas : l'armée reste dessus et le pille
     } else {
       a.sieging = b.id;
-      a.siegeSince = world.tick;
     }
   }
 }
 
-/** Une armée ennemie au contact d'un champ le pille : elle emporte le grain stocké et une part du trésor
- *  du propriétaire. Le champ est détruit (ou, si le feu est activé, il prend feu et le feu gagne ses voisins). */
+/** Une armée ennemie sur un champ le pille : elle emporte le grain stocké, et le champ ne produit plus tant qu'elle y
+ *  reste (il repart dès qu'elle s'en va). Le propriétaire reçoit une alerte (au plus une toutes les N s). */
 function raidFields(world: World, hash: SpatialHash<Army>) {
-  const e = CONFIG.economy;
-  for (const f of [...world.buildings.values()]) {
-    if (f.kind !== 'field' || burningAt(world, f.x, f.y)) continue;
-    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && a.count >= CONFIG.army.minAttack && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
-    if (!raider) continue;
-    const victim = world.players.get(f.owner);
-    const purse = Math.max(0, victim?.gold ?? 0);
-    const taken = Math.min(purse, Math.min(e.raidMaxGold, Math.max(e.raidMinGold, purse * e.raidGoldShare)));
-    if (victim) victim.gold -= taken;
-    const steal = taken + f.grain;
+  for (const f of world.buildings.values()) {
+    if (f.kind !== 'field' || f.owner === NEUTRAL) continue;
+    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
+    if (!raider) { f.raidedBy = null; continue; }
+    if (f.raidedBy !== null) continue;
+    f.raidedBy = raider.owner;
+    const loot = Math.floor(f.grain);
     f.grain = 0;
-    addGold(world, raider.owner, steal);
-    if (CONFIG.fire.enabled && f.resource !== 'fish') igniteAt(world, raider.owner, f.x, f.y);
-    else removeBuilding(world, f, raider.owner);
-    world.events.push({ e: 'raided', x: f.x, y: f.y, owner: f.owner, by: raider.owner, gold: Math.round(steal) });
-    if (raider.target?.t === 'building' && raider.target.id === f.id) holdArmy(raider);
+    if (loot > 0) { addGold(world, raider.owner, loot); const pr = world.players.get(raider.owner); if (pr) pr.stats.lootGold += loot; }
+    const victim = world.players.get(f.owner);
+    if (victim && world.tick - victim.raidAlertAt >= CONFIG.siege.alertEvery * CONFIG.tickRate) {
+      victim.raidAlertAt = world.tick;
+      world.events.push({ e: 'raided', x: f.x, y: f.y, owner: f.owner, by: raider.owner, gold: loot });
+    }
   }
 }
 
-function merge(into: Army, from: Army) {
+function merge(world: World, into: Army, from: Army) {
   setCount(into, into.count + from.count);
   from.dead = true;
+  world.events.push({ e: 'merged', owner: into.owner, x: Math.round(into.x), y: Math.round(into.y), count: into.count });
 }
 
 export function creditKills(world: World, owner: PlayerId, n: number) {

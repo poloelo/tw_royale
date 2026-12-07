@@ -73,6 +73,5 @@ export function stepDiplomacy(world: World) {
   for (const p of world.players.values()) {
     if (p.fealtyTo !== null && world.tick > p.fealtyUntil) p.fealtyTo = null;
     if (p.pactTo !== null && world.tick > p.pactUntil) p.pactTo = null;
-    if (p.routeOffer && world.tick > p.routeOffer.until) p.routeOffer = null;
   }
 }

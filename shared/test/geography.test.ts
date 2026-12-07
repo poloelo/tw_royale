@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { NEUTRAL,
   igniteAt, CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
@@ -70,33 +70,18 @@ describe('charrettes et routes', () => {
     expect(p.stats.grainGold).toBeGreaterThanOrEqual(cartLoad(f));
   });
 
-  it('une armée ennemie d’au moins 25 soldats intercepte un convoi ; un petit groupe ne fait que le voir passer', () => {
+  it('une armée ennemie, même petite, intercepte un convoi de grain', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p0', 'field', 1000, 600);
     f.builtTick = -1e6;
     f.grain = cartLoad(f);
     m.step();
     const cart = [...m.world.carts.values()][0];
-    const scout = spawnArmy(m.world, 'p1', 10, cart.x - 60, cart.y);
-    run(m, 2);
-    expect(m.world.carts.size).toBe(1); // trop peu nombreux pour piller
-    m.world.armies.delete(scout.id);
-    spawnArmy(m.world, 'p1', CONFIG.army.minAttack, cart.x - 90, cart.y);
+    spawnArmy(m.world, 'p1', 3, cart.x - 40, cart.y);
     const p1 = m.world.players.get('p1')!, before = p1.gold;
     run(m, 3);
     expect(m.world.carts.size).toBe(0);
     expect(p1.gold).toBeGreaterThan(before);
-  });
-
-  it('une route simple relie deux bâtiments et accélère les charrettes', () => {
-    const m = playingMatch();
-    const f = createBuilding(m.world, 'p0', 'field', 1000, 700);
-    const castle = m.world.buildings.get(m.world.players.get('p0')!.castleId!)!;
-    m.queueCommand('p0', { t: 'route', from: f.id, to: castle.id });
-    m.step();
-    const r = [...m.world.routes.values()][0];
-    expect(r.kind).toBe('road');
-    expect(m.world.caravans.size).toBe(0);
   });
 });
 
@@ -171,17 +156,18 @@ describe('batailles progressives', () => {
     expect(a.count).toBeLessThanOrEqual(Math.round(before * (1 - CONFIG.battle.retreatLoss)) + 1);
   });
 
-  it('un siège affronte la garnison progressivement', () => {
+  it('une garnison neutre se combat progressivement avant le siège', () => {
     const m = playingMatch();
-    const c = m.world.buildings.get(m.world.players.get('p1')!.castleId!)!;
+    const c = createBuilding(m.world, NEUTRAL, 'site', 1500, 1500);
     c.garrison = 30;
     const a = spawnArmy(m.world, 'p0', 80, c.x - 70, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     run(m, 2);
     expect(a.battle).not.toBeNull();
     expect(c.garrison).toBeGreaterThan(0);
-    run(m, 8);
-    expect(c.owner === 'p0' || c.garrison < 1).toBe(true);
+    expect(c.siege).toBeNull();
+    run(m, 8 + CONFIG.siege.seconds.other + 2);
+    expect(c.owner).toBe('p0');
   });
 });
 

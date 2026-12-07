@@ -1,10 +1,10 @@
-// Mécaniques qui garantissent une fin de partie : engins de siège, victoire au score.
+// Trêve du début, défense des garnisons neutres, victoire au score.
 import { CONFIG } from '../config';
 import type { VictoryKind } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { garrisonDefense } from './buildings';
 import { defenseMult } from './combat';
-import { kingdomOf, type Army, type Building, type World } from './state';
+import { kingdomOf, type Building, type World } from './state';
 import { cachedPowers } from './economy';
 
 /** Secondes de jeu depuis la fin du placement. */
@@ -19,22 +19,9 @@ export function truceLeft(world: World): number {
 /** Ce bâtiment est-il protégé par la trêve ? */
 export const truceProtects = (world: World, b: Building) => b.kind === 'castle' && b.owner !== NEUTRAL && truceLeft(world) > 0;
 
-/** Effet des engins de siège d'une armée, de 0 à 1 selon la durée du siège. */
-export function assaultK(world: World, a: Army): number {
-  if (a.sieging === null || a.siegeSince === null) return 0;
-  const s = CONFIG.siege, t = (world.tick - a.siegeSince) / CONFIG.tickRate;
-  return Math.min(1, Math.max(0, (t - s.assaultDelay) / s.assaultRamp));
-}
-
-/** Multiplicateur défensif d'une garnison, diminué par les engins du siégeant (jauge visible). */
-export function garrisonMult(world: World, b: Building, attacker?: Army): number {
-  const m = defenseMult(world, b.owner, b.x, b.y, garrisonDefense(b));
-  return 1 + (m - 1) * (1 - (attacker ? assaultK(world, attacker) : 0));
-}
-
-/** Multiplicateur des dégâts infligés aux PV d'un bâtiment assiégé. */
-export function siegeDamageMult(world: World, a: Army): number {
-  return 1 + CONFIG.siege.assaultHpBonus * assaultK(world, a);
+/** Multiplicateur défensif d'une garnison neutre. */
+export function garrisonMult(world: World, b: Building): number {
+  return defenseMult(world, b.owner, b.x, b.y, garrisonDefense(b));
 }
 
 // ---------------------------------------------------------------- score

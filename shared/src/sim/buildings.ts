@@ -69,7 +69,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
     garrison: 0, prodAcc: 0, x2, y2, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, grain: 0, cartReady: 0, levy: null,
+    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, pacifiedUntil: 0, raidedBy: null,
   };
   if (kind === 'field') {
     b.fertility = fertilityAt(world.terrain, x, y);
@@ -139,43 +139,21 @@ export function blockingWall(world: World, owner: PlayerId, x: number, y: number
   return null;
 }
 
-const GARRISON_KINDS = new Set<BuildingKind>(['castle', 'village', 'camp', 'site']);
-export const hasGarrison = (kind: BuildingKind) => GARRISON_KINDS.has(kind);
-/** Garnisons d'où un joueur peut envoyer des armées. */
-export const canSendFrom = (kind: BuildingKind) => kind !== 'camp' && GARRISON_KINDS.has(kind);
+/** Seuls les sites neutres (camps, sites) ont une garnison : il faut la battre avant de les prendre. */
+export const hasGarrison = (b: Pick<Building, 'kind' | 'owner'>) => b.owner === NEUTRAL && (b.kind === 'camp' || b.kind === 'site');
+/** Les armées partent seulement des châteaux. */
+export const canSendFrom = (kind: BuildingKind) => kind === 'castle';
 
-export function garrisonCap(b: Building): number {
-  const n = CONFIG.neutrals;
-  switch (b.kind) {
-    case 'castle': return CONFIG.castle.garrisonCap[b.level];
-    case 'village': return CONFIG.village.garrisonCap;
-    case 'site': return b.level > 0 ? n.richSite.garrisonCap : n.site.garrisonCap;
-    default: return 0;
-  }
-}
-
-export function production(b: Building): number {
-  if (b.owner === NEUTRAL) return 0;
-  if (b.kind === 'castle') return CONFIG.castle.production[b.level];
-  if (b.kind === 'village') return CONFIG.village.production;
-  return 0;
-}
-
-/** Bonus défensif propre à une garnison. */
+/** Bonus défensif d'une garnison neutre. */
 export function garrisonDefense(b: Building): number {
   const n = CONFIG.neutrals;
-  if (b.owner === NEUTRAL) return n.defense;
-  switch (b.kind) {
-    case 'castle': return CONFIG.castle.defense[b.level];
-    case 'village': return CONFIG.village.defense;
-    case 'site': return b.level > 0 ? n.richSite.defense : n.site.defense;
-    default: return 1;
-  }
+  if (b.kind === 'site') return b.level > 0 ? n.richSite.defense : n.site.defense;
+  return n.defense;
 }
 
-/** Revenu continu d'un site neutre conquis. */
-export function holdingIncome(b: Building): number {
-  if (b.owner === NEUTRAL) return 0;
+/** Revenu continu d'un site neutre conquis (rien pendant la pacification). */
+export function holdingIncome(b: Building, tick = 0): number {
+  if (b.owner === NEUTRAL || tick < b.pacifiedUntil) return 0;
   const n = CONFIG.neutrals;
   return b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0;
 }

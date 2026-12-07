@@ -5,6 +5,7 @@ export function flatTerrain(paint?: (i: number, j: number) => number | undefined
   const t = generateTerrain(1);
   t.rivers = [];
   t.fords = [];
+  t.reach.fill(1);
   for (let j = 0; j < t.h; j++) {
     for (let i = 0; i < t.w; i++) t.types[j * t.w + i] = paint?.(i, j) ?? T.plain;
   }

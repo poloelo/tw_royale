@@ -1,8 +1,8 @@
 // Batailles progressives : les armées ennemies au contact s'accrochent (immobilisées) et perdent des soldats en continu.
 // Chaque camp perd la même force effective par seconde (`rate` = plus petite force / durée), si bien que deux armées
 // comparables se battent environ CONFIG.battle.seconds et que le résultat reste celui de la soustraction.
-// Les renforts rejoignent leur camp (le rythme est recalculé), une retraite coûte des soldats ; les sièges
-// contre une garnison suivent la même logique.
+// Les renforts rejoignent leur camp (le rythme est recalculé), une retraite coûte des soldats ; l'attaque d'un site
+// neutre gardé suit la même logique contre sa garnison.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { creditKills, setCount } from './armies';
@@ -29,8 +29,7 @@ function sideEff(world: World, b: Battle, k: 0 | 1): { eff: number; count: numbe
   for (const a of armiesOf(world, s)) { eff += a.count * (s.mult[a.id] ?? 1); count += a.count; }
   const g = garrisonOf(world, s);
   if (g && g.garrison >= 1) {
-    const attacker = armiesOf(world, b.sides[k === 0 ? 1 : 0])[0];
-    eff += g.garrison * garrisonMult(world, g, attacker);
+    eff += g.garrison * garrisonMult(world, g);
     count += g.garrison;
   }
   return { eff, count };

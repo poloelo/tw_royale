@@ -22,8 +22,11 @@ describe('construction et collisions', () => {
 
   it('les châteaux doivent être éloignés', () => {
     const m = playingMatch();
-    const ctx = { terrain: m.world.terrain, buildings: m.world.buildings.values() };
-    expect(buildCheck(ctx, 'p1', 'castle', 800, 800)).toBe('Trop près d’un autre château');
+    const ctx = () => ({ terrain: m.world.terrain, buildings: m.world.buildings.values() });
+    expect(buildCheck(ctx(), 'p2', 'castle', 800, 800)).toBe('Trop près d’un autre château');
+    // château supplémentaire : dans sa zone et loin de ses propres châteaux
+    expect(buildCheck(ctx(), 'p0', 'castle', 800, 600)).toBe('Trop près de votre château');
+    expect(buildCheck(ctx(), 'p0', 'castle', 1700, 1700)).toBe('Hors de votre zone constructible');
   });
 
   it('un mur qui ferme un goulet est contourné si possible, sinon assiégé puis franchi', () => {

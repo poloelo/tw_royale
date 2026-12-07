@@ -1,15 +1,15 @@
-// Convois de grain : chaque champ stocke son grain ; les champs qui livrent au même dépôt (château ou village le plus
-// proche) forment un groupe, servi par un seul convoi régulier : il ramasse le grain du groupe, l'apporte au dépôt qui
-// le paie en or, puis revient à vide. Il suit le réseau routier (bien plus rapide), quitte à faire un détour.
-// Visible et interceptable : une armée ennemie assez nombreuse au contact vole la cargaison.
+// Convois de grain : chaque champ stocke son grain ; un convoi l'apporte au château ou village le plus proche, qui le
+// paie en or, puis revient à vide. En interne, les champs qui livrent au même dépôt partagent un seul convoi (il
+// ramasse tout le grain du groupe). Il suit les routes quand c'est plus rapide. Visible et interceptable : une armée
+// ennemie au contact vole la cargaison. Un champ occupé par une armée ennemie ne produit plus.
 import { CONFIG } from '../config';
 import { cellIndex, terrainSpeed, typeAt } from '../world/terrain';
 import { fieldGrown, fieldSupplied, fieldYield } from './buildings';
 import { addGold, earn } from './economy';
 import { SpatialHash } from './spatial';
 import type { Army, Building, Cart, World } from './state';
-import { onRoad, pavedAt } from './territory';
-import { findThief, noteTraffic, pathOf, pointAt } from './trade';
+import { noteMove } from './roads';
+import { findThief, pathOf, pointAt } from './trade';
 
 /** Charge d'une charrette de ce champ (les filons d'or remplissent de grosses charrettes). */
 export function cartLoad(f: Pick<Building, 'resource'>): number {
@@ -21,9 +21,8 @@ export const grainCap = (f: Pick<Building, 'resource'>) => cartLoad(f) * CONFIG.
 
 /** Vitesse d'une charrette en (x, y). */
 export function cartSpeed(world: World, x: number, y: number): number {
-  const C = CONFIG.carts;
-  if (onRoad(world, x, y)) return C.roadSpeed * (pavedAt(world, x, y) ? CONFIG.roads.pavedSpeed : 1);
-  return C.speed * (terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford);
+  const road = world.nav.road[cellIndex(world.terrain, x, y)] ?? 1;
+  return CONFIG.carts.speed * (terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford) * road;
 }
 
 /** Garnison du joueur la plus proche du champ (château ou village), où livrer le grain. */
@@ -40,15 +39,12 @@ export function depotFor(world: World, f: Building): Building | null {
 type PathInfo = { dest: number; path: Cart['path']; cum: number[]; length: number; at: number };
 const paths = new WeakMap<World, Map<number, PathInfo>>();
 
-/** Vitesse relative d'un convoi sur route : le trajet suit le réseau routier même avec un détour. */
-export const convoyRoadBoost = () => CONFIG.carts.roadSpeed / CONFIG.carts.speed;
-
 function pathFor(world: World, f: Building, dest: Building): PathInfo | null {
   let m = paths.get(world);
   if (!m) { m = new Map(); paths.set(world, m); }
   const old = m.get(f.id);
   if (old && old.dest === dest.id && world.tick - old.at < CONFIG.carts.repath * CONFIG.tickRate) return old;
-  const p = pathOf(world, f, dest, convoyRoadBoost());
+  const p = pathOf(world, f, dest);
   if (!p) { m.delete(f.id); return null; }
   const info = { dest: dest.id, ...p, at: world.tick };
   m.set(f.id, info);
@@ -77,7 +73,7 @@ export function stepCarts(world: World, dt: number) {
   for (const f of world.buildings.values()) {
     if (f.kind !== 'field') continue;
     const y = fieldYield(f);
-    if (y <= 0 || !fieldGrown(f, tick) || !fieldSupplied(world, f)) continue;
+    if (y <= 0 || f.raidedBy !== null || !fieldGrown(f, tick) || !fieldSupplied(world, f)) continue;
     f.grain = Math.min(grainCap(f), f.grain + y * dt);
     const dest = depotFor(world, f);
     if (!dest || busy.has(dest.id)) continue;
@@ -103,12 +99,11 @@ export function stepCarts(world: World, dt: number) {
     const f = world.buildings.get(c.field), dest = world.buildings.get(c.dest);
     // dépôt perdu (ou passé à l'ennemi) : la cargaison est perdue ; champ disparu : la charrette rentrée disparaît
     if (!dest || dest.owner !== c.owner || (!f && c.back)) { world.carts.delete(c.id); continue; }
-    c.dist += cartSpeed(world, c.x, c.y) * dt;
+    const step = cartSpeed(world, c.x, c.y) * dt;
+    c.dist += step;
     const pt = pointAt(c, c.back ? c.length - c.dist : c.dist);
-    const before = cellIndex(world.terrain, c.x, c.y);
     c.x = pt.x; c.y = pt.y;
-    const idx = cellIndex(world.terrain, c.x, c.y);
-    if (idx !== before) noteTraffic(world, idx);
+    noteMove(world, c.x, c.y, step);
     const thief = findThief(world, hash, c.x, c.y, [c.owner]);
     if (thief) {
       world.carts.delete(c.id);

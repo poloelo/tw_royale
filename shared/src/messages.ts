@@ -11,7 +11,7 @@ export type Command =
   | { t: 'build'; kind: BuildableKind; x: number; y: number; x2?: number; y2?: number }
   | { t: 'upgrade'; id: EntityId }
   | { t: 'demolish'; id: EntityId }
-  /** Crée une armée depuis une garnison (château ou village). */
+  /** Envoie une armée de `count` soldats (pris dans la réserve) depuis l'un de ses châteaux. */
   | { t: 'send'; from: EntityId; count: number; x: number; y: number; target?: TargetRef }
   | { t: 'move'; army: EntityId; x: number; y: number; target?: TargetRef }
   | { t: 'split'; army: EntityId }
@@ -29,10 +29,6 @@ export type Command =
   | { t: 'pact'; to: PlayerId | null }
   | { t: 'acceptPact'; from: PlayerId }
   | { t: 'breakPact' }
-  /** Commerce : route de l'un de ses marchés vers un autre (proposition si le propriétaire n'est pas allié). */
-  | { t: 'route'; from: EntityId; to: EntityId }
-  | { t: 'acceptRoute'; from: PlayerId }
-  | { t: 'deleteRoute'; id: EntityId }
   /** Engage des mercenaires contre un bâtiment ennemi (effectif selon l'or payé). */
   | { t: 'mercs'; target: EntityId; gold: number };
 
@@ -48,17 +44,21 @@ export type GameEvent =
   | { e: 'shot'; x: number; y: number; tx: number; ty: number; owner: PlayerId }
   | { e: 'raided'; x: number; y: number; owner: PlayerId; by: PlayerId; gold: number }
   | { e: 'neutralTaken'; x: number; y: number; kind: BuildingKind; by: PlayerId; gold: number }
-  | { e: 'conquered'; x: number; y: number; loser: PlayerId; by: PlayerId; gold: number; soldiers: number; buildings: number; vassals: PlayerId[] }
+  /** Château détruit ; `left` : châteaux qui restent à son propriétaire (0 : éliminé). */
+  | { e: 'castleFell'; x: number; y: number; owner: PlayerId; by: PlayerId; left: number }
+  /** Siège d'un de ses bâtiments (au début, puis régulièrement) : alerte cliquable du propriétaire. */
+  | { e: 'siegeAlert'; owner: PlayerId; by: PlayerId; id: EntityId; kind: BuildingKind; x: number; y: number }
+  /** Une armée sort d'un château (effet visuel de sortie en file). */
+  | { e: 'levied'; owner: PlayerId; x: number; y: number; army: EntityId; count: number }
+  /** Deux armées d'un joueur fusionnent. */
+  | { e: 'merged'; owner: PlayerId; x: number; y: number; count: number }
   | { e: 'rebellion'; player: PlayerId; lord: PlayerId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
   | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pactBroken'; player: PlayerId }
-  | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number; road?: boolean }
-  | { e: 'paved'; id: EntityId; owner: PlayerId }
   /** Charrette de grain interceptée (cargaison volée). */
   | { e: 'convoyLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
-  | { e: 'routeOffer'; from: PlayerId; to: PlayerId; length: number; gold: number }
   | { e: 'pactOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pact'; a: PlayerId; b: PlayerId }
   /** Allégeance volontaire acceptée. */
@@ -98,15 +98,14 @@ export interface BuildingView {
   resource?: ResourceKind;
   grain?: number;
   supplied?: boolean;
-  /** Château ou village : bonus de production de soldats des pâturages (en %), visible de tous. */
-  pasture?: number;
-  /** Château hors de vue (toujours visible) : garnison et PV inconnus (garrison = -1). */
+  /** Château hors de vue (toujours visible) : état inconnu. */
   stale?: boolean;
-  /** Ses lieux : garde fixe, effectif d'une levée maximal (capacité), levable maintenant, levée en cours. */
-  guard?: number;
-  levyCap?: number;
-  leviable?: number;
-  levy?: { left: number; total: number };
+  /** Siège en cours : par qui, avancement (0..1). */
+  siege?: { by: PlayerId; p: number };
+  /** Lieu capturé en pacification : part du délai restante (1 → 0), il ne produit rien. */
+  pacified?: number;
+  /** Champ occupé par une armée ennemie : pillé, ne produit plus. */
+  raided?: boolean;
 }
 
 export interface ArmyView {
@@ -118,10 +117,6 @@ export interface ArmyView {
   r: number;
   holding: boolean;
   sieging: EntityId | null;
-  /** Engins de siège : effet de 0 à 1 (le bonus défensif de la garnison assiégée est ignoré d'autant). */
-  assault?: number;
-  /** Engins de siège en préparation : secondes avant qu'ils n'entrent en action (0 = en action). */
-  siegeIn?: number;
   /** Trajet restant (armées du joueur uniquement). */
   path?: Vec[];
   /** Compagnie de mercenaires. */
@@ -161,22 +156,16 @@ export interface ResourceView {
   y: number;
 }
 
-/** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
-/** Route (visible de tous). */
+/** Lien commercial entre deux marchés (automatique, visible de tous). */
 export interface RouteView {
   id: EntityId;
-  /** Entre deux marchés (convois de marchandises, rapporte de l'or) ou simple. */
-  kind: 'trade' | 'road';
   a: EntityId;
   b: EntityId;
   ownerA: PlayerId;
   ownerB: PlayerId;
-  path: { x: number; y: number }[];
   length: number;
-  /** Or apporté par chaque convoi de marchandises, à chaque bout (0 : route simple). */
+  /** Or apporté par chaque caravane, à chaque bout. */
   gold: number;
-  /** Route pavée par le trafic (plus rapide). */
-  paved?: boolean;
 }
 
 /** Convoi de marchandises en chemin (visible de tous). */
@@ -188,6 +177,7 @@ export interface CaravanView {
   y: number;
 }
 
+/** Grande armée en marche, signalée à tous même dans le brouillard (effectif arrondi). */
 export interface MarchView {
   id: EntityId;
   owner: PlayerId;
@@ -215,8 +205,6 @@ export interface PlayerView {
   mark: { id: EntityId; x: number; y: number; rx: number; ry: number; go: boolean } | null;
   /** À qui ce joueur propose un pacte (visible du destinataire et de lui-même). */
   pactTo: PlayerId | null;
-  /** Route proposée par ce joueur (visible du destinataire et de lui-même) : son marché a vers le marché b. */
-  routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; cost: number; gold: number } | null;
   /** À qui ce joueur propose son allégeance (visible du destinataire et de lui-même). */
   fealtyTo: PlayerId | null;
   /** S'est rebellé contre son seigneur, ou a rompu un pacte récemment (étiquette « Traître »). */
@@ -233,7 +221,6 @@ export interface IncomeView {
   tributeOut: number;
   /** Revenu moyen du commerce (or apporté par les caravanes). */
   trade: number;
-  upkeep: number;
 }
 
 export interface MeView {
@@ -244,24 +231,26 @@ export interface MeView {
   breakdown: IncomeView;
   /** Prix du prochain champ. */
   fieldCost: number;
-  /** Prix de la prochaine tour (croît avec le nombre de tours possédées). */
   overlord: PlayerId | null;
-  falls: number;
   alive: boolean;
+  /** Premier château (le seul au début). */
   castleId: EntityId | null;
+  /** Soldats en tout : réserve et armées. */
   soldiers: number;
-  /** Réserve du royaume (hommes mobilisables, hors carte) et son plafond ; armées en campagne et leur maximum. */
+  /** Réserve (hors carte), plafond et production (soldats/s, 0 au-dessus du plafond). */
   reserve: number;
   reserveCap: number;
+  production: number;
+  /** Armées en campagne (limite army.maxCampaign) et compagnies de mercenaires (à part). */
   campaign: number;
-  /** Répartition : soldats en garnison / en armées. */
-  garrisoned: number;
+  mercs: number;
   inArmies: number;
+  /** Châteaux possédés et prix du prochain. */
+  castles: number;
+  nextCastle: number;
   rank: number | null;
   cause: string | null;
   survivedTicks: number;
-  /** Caisse vide et revenu négatif : des soldats désertent. */
-  deserting: boolean;
   /** Vassal : délai avant de pouvoir se rebeller (s), son armée et l'armée nécessaire (plus de N % de celle du seigneur). */
   rebellion: { lockLeft: number; army: number; needed: number } | null;
 }
@@ -280,6 +269,8 @@ export interface WorldView {
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];
   routes: RouteView[];
+  /** Routes émergentes (visibles de tous) : cellule de navigation × 4 + intensité (1 à 3). */
+  roads: number[];
   caravans: CaravanView[];
   carts: CartView[];
   battles: BattleView[];

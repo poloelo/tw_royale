@@ -1,4 +1,8 @@
-// Sièges de bâtiments, prises de châteaux (absorption, vassalité), captures et tirs des tours.
+// Sièges : détruire ou capturer un bâtiment prend du temps (durée selon le type), l'armée doit rester sur place.
+// Barre de progression visible de tous ; une bataille d'un assiégeant remet le siège à zéro, et le siège cesse quand
+// plus aucun assiégeant n'est là. Village, site, champ neutre : capturés (puis pacifiés). Château : détruit ; le
+// joueur qui perd son dernier château est éliminé. Camps et sites neutres : il faut d'abord battre leur garnison.
+// Défense : chaque château tire sur les armées ennemies à portée ; les tours de guet aussi, plus lentement.
 import { CONFIG } from '../config';
 import { NEUTRAL } from '../types';
 import { markTerritoryDirty, territoryRadius } from './territory';
@@ -7,129 +11,104 @@ import { engageGarrison } from './battles';
 import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
 import { alertVassalAttacked } from './diplomacy';
-import { leavePacts } from './pacts';
-import { siegeDamageMult, truceProtects } from './endgame';
-import { eliminate, respawnVassal } from './lifecycle';
+import { truceProtects } from './endgame';
+import { eliminate } from './lifecycle';
+import { castlesOf } from './reserve';
 import { SpatialHash } from './spatial';
-import { allied, kingdomOf, type Army, type Building, type World } from './state';
+import { allied, type Army, type Building, type World } from './state';
+
+/** Durée du siège d'un bâtiment (s). */
+export function siegeSeconds(kind: string): number {
+  const S = CONFIG.siege.seconds;
+  return S[kind] ?? S.other;
+}
 
 export function stepSieges(world: World, dt: number) {
+  const besiegers = new Map<number, Army[]>();
   for (const a of world.armies.values()) {
     if (a.dead || a.sieging === null) continue;
     const b = world.buildings.get(a.sieging);
     if (!b || allied(world, b.owner, a.owner)) {
       if (a.target?.t === 'building' && a.target.id === a.sieging) holdArmy(a);
-      a.sieging = null; // mur tombé ou bâtiment passé dans notre camp : l'armée reprend sa route
+      a.sieging = null; // bâtiment tombé ou passé dans notre camp : l'armée reprend sa route
       continue;
     }
     if (truceProtects(world, b)) continue; // trêve du début : l'armée attend devant le château
-    if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
-    if (a.battle !== null) continue; // engagée : pas de dégâts aux murs avant la fin de la bataille
-    if (hasGarrison(b.kind) && b.garrison >= 1) {
-      engageGarrison(world, a, b);
+    let list = besiegers.get(b.id);
+    if (!list) besiegers.set(b.id, (list = []));
+    list.push(a);
+  }
+  for (const b of world.buildings.values()) {
+    const list = besiegers.get(b.id);
+    if (!list) { b.siege = null; continue; }
+    // garnison neutre : il faut d'abord la battre (bataille), le siège ne commence qu'après
+    if (hasGarrison(b) && b.garrison >= 1) {
+      for (const a of list) engageGarrison(world, a, b);
+      b.siege = null;
       continue;
     }
-    b.hp -= a.count * CONFIG.army.siegeDamagePerSoldier * siegeDamageMult(world, a) * dt;
-    b.lastHitBy = a.owner;
-    b.lastHitCount = a.count;
-    if (b.hp <= 0) buildingFalls(world, b, a);
+    // un assiégeant attaqué (bataille en cours) : le siège retombe à zéro
+    if (list.some((a) => a.battle !== null)) { b.siege = null; continue; }
+    const a = list.reduce((m, x) => (x.count > m.count ? x : m));
+    if (!b.siege || !allied(world, b.siege.by, a.owner)) {
+      b.siege = { by: a.owner, t: 0 };
+      b.siegeAlertAt = -1e9;
+    }
+    b.siege.t += dt;
+    if (b.owner !== NEUTRAL && world.tick - b.siegeAlertAt >= CONFIG.siege.alertEvery * CONFIG.tickRate) {
+      b.siegeAlertAt = world.tick;
+      world.events.push({ e: 'siegeAlert', owner: b.owner, by: a.owner, id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y) });
+      if (b.kind === 'castle' || b.kind === 'village') alertVassalAttacked(world, b.owner, a.owner, b.x, b.y);
+    }
+    if (b.siege.t >= siegeSeconds(b.kind)) {
+      b.siege = null;
+      buildingFalls(world, b, a);
+      for (const o of list) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
+    }
   }
 }
 
 function buildingFalls(world: World, b: Building, a: Army) {
-  if (b.kind === 'castle') return conquer(world, b, a);
+  if (b.kind === 'castle') return castleFalls(world, b, a);
   if (b.kind === 'camp') {
     const reward = b.reward || CONFIG.neutrals.camp.reward;
     addGold(world, a.owner, reward);
     world.events.push({ e: 'neutralTaken', x: b.x, y: b.y, kind: b.kind, by: a.owner, gold: reward });
     removeBuilding(world, b, a.owner);
-    if (a.target?.t === 'building' && a.target.id === b.id) holdArmy(a);
-    a.sieging = null;
     return;
   }
-  if (b.kind === 'village' || b.kind === 'site') return capture(world, b, a);
+  if (b.kind === 'village' || b.kind === 'site' || b.kind === 'field') return capture(world, b, a);
   removeBuilding(world, b, a.owner);
-  if (a.target?.t === 'building' && a.target.id === b.id) holdArmy(a);
-  a.sieging = null;
 }
 
-/**
- * Prise d'un château : le vainqueur absorbe une grosse part de l'or du vaincu, ses soldats
- * survivants, ses villages et bâtiments ; le château devient un village du vainqueur.
- * Le vaincu devient vassal (petit camp ailleurs) ; s'il était déjà tombé, il est éliminé.
- */
-export function conquer(world: World, castle: Building, a: Army) {
+/** Château détruit. Le joueur qui perd son dernier château est éliminé (ses villages et champs deviennent neutres). */
+export function castleFalls(world: World, castle: Building, a: Army) {
   const loserId = castle.owner;
   const loser = world.players.get(loserId);
-  const winnerId = a.owner;
-  const winner = world.players.get(winnerId);
-  if (!loser || !winner) return;
-  const lord = kingdomOf(world, winnerId);
-  markTerritoryDirty(world);
-
+  const winner = world.players.get(a.owner);
+  removeBuilding(world, castle, a.owner);
+  if (!loser) return;
+  const left = castlesOf(world, loserId);
+  if (loser.castleId === castle.id) loser.castleId = left[0]?.id ?? null;
+  if (winner) winner.stats.castlesTaken++;
+  if (loser.stats.firstFallTick === null) loser.stats.firstFallTick = world.tick;
+  world.events.push({ e: 'castleFell', x: Math.round(castle.x), y: Math.round(castle.y), owner: loserId, by: a.owner, left: left.length });
+  if (left.length > 0) return;
   const gold = loser.gold * CONFIG.conquest.goldShare;
   loser.gold -= gold;
-  addGold(world, winnerId, gold);
-
-  // le château devient un village du vainqueur, défendu par l'armée victorieuse
-  castle.kind = 'village';
-  castle.level = 0;
-  castle.r = CONFIG.buildings.village.radius;
-  castle.maxHp = CONFIG.buildings.village.hp;
-  castle.hp = castle.maxHp * CONFIG.village.captureHp;
-  castle.owner = winnerId;
-  castle.garrison = a.mercUntil !== null ? 0 : a.count; // les mercenaires n'entrent pas en garnison
-  castle.prodAcc = 0;
-  a.dead = true;
-
-  // absorption : bâtiments et armées survivantes
-  let soldiers = 0, buildings = 0;
-  for (const o of world.buildings.values()) {
-    if (o.owner !== loserId) continue;
-    o.owner = winnerId;
-    soldiers += Math.floor(o.garrison);
-    buildings++;
-  }
-  for (const o of world.armies.values()) {
-    if (o.owner !== loserId || o.dead) continue;
-    o.owner = winnerId;
-    soldiers += o.count;
-    if (o.target?.t === 'building') {
-      const tb = world.buildings.get(o.target.id);
-      if (tb && allied(world, tb.owner, winnerId)) holdArmy(o);
-    }
-  }
-  loser.castleId = null;
-  winner.stats.castlesTaken++;
-  if (loser.stats.firstFallTick === null) loser.stats.firstFallTick = world.tick;
-  loser.falls++;
-
-  // les vassaux du vaincu passent au nouveau seigneur
-  const vassals = [...world.players.values()].filter((p) => p.alive && p.overlord === loserId);
-  for (const v of vassals) v.overlord = lord;
-
-  world.events.push({ e: 'conquered', x: castle.x, y: castle.y, loser: loserId, by: winnerId, gold: Math.round(gold), soldiers, buildings, vassals: vassals.map((v) => v.id) });
-
-  if (loser.falls >= 2 || loser.rebelled) {
-    // déjà tombé une fois (ou rebelle repris) : élimination définitive
-    eliminate(world, loserId, winnerId, loser.rebelled ? `Rebelle repris par ${winner.name}` : `Château pris une seconde fois par ${winner.name}`);
-    return;
-  }
-  loser.overlord = lord;
-  loser.vassalSince = world.tick;
-  leavePacts(world, loser.id);
-  if (!respawnVassal(world, loserId)) eliminate(world, loserId, winnerId, `Plus aucune terre après la prise par ${winner.name}`);
+  addGold(world, a.owner, gold);
+  eliminate(world, loserId, a.owner, `Dernier château détruit par ${winner?.name ?? 'un ennemi'}`);
 }
 
-/** Le site change de camp ; les bâtiments qu'il était seul à couvrir passent au capteur. */
+/** Le lieu change de camp et se pacifie ; les bâtiments qu'il était seul à couvrir passent au capteur. */
 export function capture(world: World, v: Building, a: Army) {
   const from = v.owner;
   v.owner = a.owner;
   markTerritoryDirty(world);
-  v.hp = v.maxHp * CONFIG.village.captureHp;
-  v.garrison = a.mercUntil !== null ? 0 : a.count;
+  v.garrison = 0;
   v.prodAcc = 0;
-  a.dead = true;
+  v.raidedBy = null;
+  if (v.kind !== 'field') v.pacifiedUntil = world.tick + Math.round(CONFIG.pacification.seconds * CONFIG.tickRate);
   if (from === NEUTRAL) {
     world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: 0 });
     return;
@@ -147,9 +126,31 @@ export function capture(world: World, v: Building, a: Army) {
   };
   for (const o of world.buildings.values()) {
     if (o.owner !== from || o.kind === 'castle' || Math.hypot(o.x - v.x, o.y - v.y) > radius) continue;
-    if (!covered(o)) {
-      o.owner = a.owner;
+    if (!covered(o)) o.owner = a.owner;
+  }
+}
+
+/** Défense des châteaux : chacun tire sur l'armée ennemie la plus proche à portée (quelques soldats par seconde). */
+export function stepCastleFire(world: World, dt: number) {
+  const D = CONFIG.castleDefense;
+  let hash: SpatialHash<Army> | null = null;
+  for (const c of world.buildings.values()) {
+    if (c.kind !== 'castle' || c.owner === NEUTRAL) continue;
+    if (!hash) { hash = new SpatialHash<Army>(250); for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r); }
+    let best: Army | null = null, bestD = Infinity;
+    for (const a of hash.query(c.x, c.y, D.range + 40)) {
+      if (a.dead || allied(world, a.owner, c.owner)) continue;
+      const d = Math.hypot(a.x - c.x, a.y - c.y) - a.r;
+      if (d <= D.range && d < bestD) { bestD = d; best = a; }
     }
+    if (!best) { c.shotAcc = 0; continue; }
+    c.shotAcc += dt * (D.perSecond[c.level] ?? D.perSecond[0]);
+    const n = Math.min(best.count, Math.floor(c.shotAcc));
+    if (n <= 0) continue;
+    c.shotAcc -= n;
+    setCount(best, best.count - n);
+    creditKills(world, c.owner, n);
+    world.events.push({ e: 'shot', x: c.x, y: c.y, tx: best.x, ty: best.y, owner: c.owner });
   }
 }
 

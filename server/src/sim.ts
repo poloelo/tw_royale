@@ -42,8 +42,8 @@ function snapshot() {
     for (const a of w.armies.values()) if (a.owner === p.id && !a.dead) { army += a.count; armies++; }
     const i = inc.get(p.id)!;
     log('snap', {
-      player: p.id, name: p.name, personality: p.personality, alive: p.alive, overlord: p.overlord, falls: p.falls,
-      gold: Math.round(p.gold), net: r2(i.net), income: { castle: r2(i.castle), fields: r2(i.fields), holdings: r2(i.holdings), tributeIn: r2(i.tributeIn), tributeOut: r2(i.tributeOut), upkeep: r2(i.upkeep) },
+      player: p.id, name: p.name, personality: p.personality, alive: p.alive, overlord: p.overlord, reserve: Math.round(p.reserve),
+      gold: Math.round(p.gold), net: r2(i.net), income: { castle: r2(i.castle), fields: r2(i.fields), holdings: r2(i.holdings), tributeIn: r2(i.tributeIn), tributeOut: r2(i.tributeOut) },
       castleLevel, garrison, army, armies, buildings: counts,
       produced: p.stats.soldiersProduced, killed: p.stats.soldiersKilled, castlesTaken: p.stats.castlesTaken, goldEarned: Math.round(p.stats.goldEarned),
     });
@@ -69,7 +69,7 @@ while (w.phase !== 'over' && w.tick < maxTicks) {
     if (e.e === 'shot') continue;
     if (e.e === 'error') { if (logCmds) log('refused', { bot: e.player, msg: e.msg }); continue; }
     if (out) log('event', e);
-    if (e.e === 'conquered' && !firstFall) firstFall = `min ${min(w.tick - w.placementEnds)} : ${label(e.loser)} pris par ${label(e.by)}`;
+    if (e.e === 'castleFell' && !firstFall) firstFall = `min ${min(w.tick - w.placementEnds)} : château de ${label(e.owner)} détruit par ${label(e.by)}`;
   }
   if (w.tick - lastReport >= 5 * 60 * CONFIG.tickRate) {
     lastReport = w.tick;

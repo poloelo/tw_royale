@@ -71,19 +71,3 @@ export function territory(world: World): TerritoryGrid {
   cache.set(world, { tick: world.tick, grid, dirty: false });
   return grid;
 }
-
-/** Une route (ou une route commerciale) passe-t-elle ici ? */
-/** Route pavée en (x, y) ? */
-export function pavedAt(world: World, x: number, y: number): boolean {
-  const t = world.terrain;
-  const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
-  if (i < 0 || j < 0 || i >= t.w || j >= t.h) return false;
-  return world.pavedCount[j * t.w + i] > 0;
-}
-
-export function onRoad(world: World, x: number, y: number): boolean {
-  const t = world.terrain;
-  const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
-  if (i < 0 || j < 0 || i >= t.w || j >= t.h) return false;
-  return world.roadCount[j * t.w + i] > 0;
-}

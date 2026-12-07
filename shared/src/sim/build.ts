@@ -2,7 +2,7 @@
 // Utilisable côté client (aperçu) avec les bâtiments connus.
 import { CONFIG, fieldCost } from '../config';
 import { NEUTRAL_KINDS, type BuildingKind, type PlayerId } from '../types';
-import { distToSegment, inWorld, isBuildableTerrain, typeAt, type Terrain } from '../world/terrain';
+import { distToSegment, inWorld, isBuildableTerrain, reachableAt, typeAt, type Terrain } from '../world/terrain';
 import { computeTerritory, territoryAt, type TerritoryGrid } from './territory';
 
 export interface BuildingShape {
@@ -65,7 +65,7 @@ export function buildCost(kind: BuildingKind, x: number, y: number, x2?: number,
 
 function terrainOkCircle(t: Terrain, x: number, y: number, r: number): boolean {
   if (!inWorld(t, x - r, y - r) || !inWorld(t, x + r, y + r)) return false;
-  if (!isBuildableTerrain(typeAt(t, x, y))) return false;
+  if (!isBuildableTerrain(typeAt(t, x, y)) || !reachableAt(t, x, y)) return false;
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
     if (!isBuildableTerrain(typeAt(t, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8))) return false;
@@ -114,6 +114,12 @@ export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKin
   if (siteErr) return siteErr;
   if (kind === 'castle') {
     if (x < 120 || y < 120 || x > t.size - 120 || y > t.size - 120) return 'Trop près du bord';
+    // château supplémentaire : dans sa zone, à distance de ses autres châteaux
+    const own = ctx.buildings.filter((b) => b.kind === 'castle' && b.owner === owner);
+    if (own.length > 0) {
+      if (!inBuildZone(ctx, owner, x, y)) return 'Hors de votre zone constructible';
+      if (own.some((b) => Math.hypot(b.x - x, b.y - y) < CONFIG.castles.minDistance)) return 'Trop près de votre château';
+    }
     for (const b of ctx.buildings) {
       if (b.kind === 'castle' && b.owner !== owner && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.minCastleDistance) return 'Trop près d’un autre château';
       if ((NEUTRAL_KINDS as readonly string[]).includes(b.kind) && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.neutralClearance) return 'Trop près d’un site neutre';

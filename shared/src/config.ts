@@ -85,8 +85,6 @@ export const CONFIG = {
     forest: 0.6,
     mountain: 0.4,
     ford: 0.55,
-    /** Routes commerciales : toute armée y circule plus vite. */
-    road: 1.6,
   },
 
   /** Trêve du début : les châteaux des joueurs sont inattaquables pendant N s de jeu (camps et sites neutres, oui). */
@@ -111,50 +109,58 @@ export const CONFIG = {
     fieldIncome: 1.0,
     /** Un champ neuf ne produit qu'après ce délai. */
     fieldGrowTime: 45,
-    /** Or par seconde et par soldat (garnisons + armées). À 0 or, plus de production de soldats. */
-    upkeepPerSoldier: 0.01,
-    /** Caisse vide : part des soldats impayés (déficit / entretien par soldat) qui désertent chaque seconde. */
-    desertion: 0.05,
-    /** Pillage d'un champ : le pillard emporte le grain stocké, plus cette part du trésor du propriétaire
-     *  (au moins raidMinGold, au plus raidMaxGold, jamais plus que la caisse). */
-    raidGoldShare: 0.08,
-    raidMinGold: 20,
-    raidMaxGold: 250,
     demolishRefund: 0.25,
   },
 
   castle: {
-    /** Garnison à la pose du château. */
-    startGarrison: 30,
     upgradeCost: [200, 450],
-    /** PV après la garnison : faibles, c'est la garnison qui défend (une garnison battue = château vite pris). */
     hp: [60, 100, 150],
     vision: [460, 540, 620],
-    /** Soldats produits par seconde. */
-    production: [0.85, 1.25, 1.8],
-    garrisonCap: [120, 220, 320],
-    /** Bonus défensif de la garnison : nul au niveau 1, modéré après améliorations. */
-    defense: [1.0, 1.15, 1.3],
   },
 
-  /** Levée locale : les soldats produits vont dans la réserve du royaume (hors carte), une fois la garde fixe de chaque
-   *  lieu remplie. Lever une armée dans un château ou un village prend 'baseSeconds' + 'perSoldier' × effectif : les
-   *  soldats y apparaissent peu à peu. Effectif d'une levée borné par la capacité du lieu et la réserve. La garde fixe
-   *  ne sort jamais ; une armée qui rentre dans un lieu y reste stationnée (elle compte pour sa défense) et repart en priorité. */
-  levy: {
-    baseSeconds: 3,
-    perSoldier: 0.05,
-    cap: { castle: [150, 250, 400], village: 50 },
-    guard: { castle: [20, 30, 40], village: 10 },
-    /** Réserve du royaume à la pose du château. */
-    startReserve: 30,
+  /** Réserve unique du royaume (hors carte) : chaque château produit une petite base de soldats par seconde et relève
+   *  le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête. Pas d'entretien. */
+  reserve: {
+    /** Réserve à la pose du premier château. */
+    start: 40,
+    /** Soldats par seconde et plafond apportés par un château, selon son niveau. */
+    castleProduction: [0.6, 0.85, 1.1],
+    castleCap: [100, 140, 180],
   },
 
-  village: {
-    production: 0.25,
-    garrisonCap: 60,
-    captureHp: 0.5,
-    defense: 1.2,
+  /** Villages : chacun augmente la production et le plafond de la réserve, avec des rendements décroissants : le
+   *  k-ième village (k = 0, 1, 2…) apporte production × decay^k et cap × decay^k. Pas de garnison propre. */
+  villages: {
+    production: 0.4,
+    cap: 60,
+    decay: 0.85,
+  },
+
+  /** Châteaux supplémentaires (dans sa zone) : prix du 2e château, multiplié par `growth` à chaque château de plus. */
+  castles: {
+    extraCost: 450,
+    growth: 1.8,
+    /** Distance minimale entre deux de ses châteaux. */
+    minDistance: 500,
+  },
+
+  /** Un lieu capturé (village, site) ne produit rien pendant N s : reprendre en boucle le même village ne rapporte pas. */
+  pacification: {
+    seconds: 75,
+  },
+
+  /** Siège : détruire ou capturer un bâtiment prend du temps, l'armée doit rester sur place (barre de progression
+   *  visible de tous). Une bataille d'un assiégeant remet le siège à zéro. Champs : pas de siège, ils sont pillés. */
+  siege: {
+    seconds: { castle: 60, village: 20, other: 15 } as Record<string, number>,
+    /** Alerte au propriétaire au début du siège, puis au plus toutes les N s. */
+    alertEvery: 20,
+  },
+
+  /** Chaque château tire sur les armées ennemies à portée : N soldats perdus par seconde (selon son niveau). */
+  castleDefense: {
+    range: 230,
+    perSecond: [2, 2.5, 3],
   },
 
   /** Tours de guet : vision et alertes avant tout ; tir lent, moins loin que la vue, ignore les petits groupes. */
@@ -203,26 +209,21 @@ export const CONFIG = {
     camp: { garrison: [10, 24], reward: 110 },
     /** Camps de départ : quelques petits camps autour de chaque château, posés à la fin du placement (action dès la 1re minute). */
     startCamps: { perPlayer: 2, minDistance: 280, maxDistance: 520, garrison: [5, 10], reward: 60 },
-    site: { garrison: [8, 16], income: 0.8, garrisonCap: 40, defense: 1.1 },
+    site: { garrison: [8, 16], income: 0.8, defense: 1.1 },
     /** Sites riches (même règle, plus gros) : N, placés autour du centre. */
     centerSpread: 450,
     richSites: 2,
-    richSite: { garrison: 110, income: 4.5, garrisonCap: 180, defense: 1.4, radius: 38, hp: 170 },
+    richSite: { garrison: 110, income: 4.5, defense: 1.4, radius: 38, hp: 170 },
   },
 
-  /** Prise de château : absorption et vassalité. */
+  /** Élimination (dernier château détruit) : part de l'or du vaincu prise par le vainqueur. Vassalité volontaire : part
+   *  du revenu brut du vassal versée à son seigneur. */
   conquest: {
-    /** Part de l'or du vaincu prise par le vainqueur. */
     goldShare: 0.6,
-    /** Part du revenu brut du vassal versée à son seigneur. */
     tribute: 0.3,
-    /** Le vassal repart avec un petit camp : château, garnison et or de départ. */
-    respawnGarrison: 12,
-    respawnGold: 60,
-    respawnMinDistance: 600,
   },
 
-  /** Rébellion encadrée. Un rebelle dont le château retombe est éliminé définitivement. */
+  /** Rébellion encadrée d'un vassal. */
   rebellion: {
     /** Délai (s) après la vassalisation pendant lequel la rébellion est impossible. */
     lockSeconds: 180,
@@ -230,17 +231,6 @@ export const CONFIG = {
     minArmyShare: 0.6,
   },
 
-  /** Engins de siège : un siège prolongé ignore progressivement le bonus défensif de la garnison. */
-  siege: {
-    /** Secondes de siège avant que les engins n'entrent en action. */
-    assaultDelay: 15,
-    /** Secondes pour passer de 0 à 100 % d'effet. */
-    assaultRamp: 30,
-    /** À plein effet, dégâts aux PV multipliés par (1 + N). */
-    assaultHpBonus: 1.0,
-  },
-
-  /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie. */
   /** Victoire par domination : un royaume (seigneur + vassaux) qui rassemble cette part des joueurs en vie gagne. */
   domination: {
     share: 0.6,
@@ -308,10 +298,11 @@ export const CONFIG = {
     radiusPerSqrt: 2.0,
     /** Vitesse selon l'effectif : [effectif, multiplicateur], interpolé linéairement. */
     speedBySize: [[1, 1.7], [10, 1.5], [25, 1.2], [50, 1.0], [100, 0.72], [200, 0.55], [400, 0.45]] as [number, number][],
-    /** Armées en campagne au plus par joueur (hors mercenaires) ; deux armées du même joueur qui se touchent fusionnent. */
+    /** Armées en campagne au plus par joueur (hors mercenaires, affichés à part) ; deux armées du même joueur qui vont
+     *  au même endroit fusionnent au contact. */
     maxCampaign: 6,
-    /** Effectif minimal pour attaquer un bâtiment (ou un champ) et pour piller un convoi : en deçà, on ne fait que repérer. */
-    minAttack: 25,
+    /** Deux destinations (points) plus proches que N comptent comme la même (fusion). */
+    mergeDistance: 100,
     vision: 220,
     forestRevealRange: 110,
     /** Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. */
@@ -335,19 +326,20 @@ export const CONFIG = {
     traitorSeconds: 300,
   },
 
-  /** Commerce : une route entre deux marchés est parcourue par des convois de marchandises qui rapportent de l'or. */
+  /** Commerce automatique : chaque marché commerce avec ses `partners` marchés les plus proches (à soi ou à d'autres
+   *  royaumes), à moins de `maxDistance`. Des caravanes font l'aller-retour et rapportent de l'or aux deux bouts. */
   trade: {
-    /** Or apporté par un convoi à chaque arrivée : N × (longueur / 1000)^exposant, versé à chaque propriétaire
-     *  des deux marchés (une route avec un autre joueur rapporte aux deux). Un départ toutes les N s, alternativement
-     *  de chaque marché. */
+    /** Or apporté par une caravane à chaque arrivée : N × (longueur / 1000)^exposant, à chaque propriétaire. */
     goldPer1000: 17,
     exponent: 1.1,
+    /** Un départ toutes les N s, alternativement de chaque marché. */
     caravanEvery: 12,
-    /** Proposition de route à un joueur qui n'est pas allié : validité (s). */
-    offerSeconds: 60,
-    /** Largeur (unités) de la bande où les armées vont plus vite. */
-    roadWidth: 30,
+    partners: 2,
+    maxDistance: 1600,
+    /** Trajets recalculés toutes les N s (ils suivent les routes nées entre-temps). */
+    repath: 60,
   },
+
 
   /** Lisibilité : le macro visible, le micro caché. */
   fog: {
@@ -410,35 +402,37 @@ export const CONFIG = {
     capacity: 20,
     /** Stock maximal d'un champ (× la charge) : au-delà, le grain est perdu (un seul convoi par groupe de champs). */
     storage: 4,
-    /** Vitesse hors route (× terrain) et sur route. */
-    speed: 24,
-    roadSpeed: 75,
+    /** Vitesse (× terrain, × routes). */
+    speed: 34,
     /** Convoi de grain pillé : nouveau départ du champ après N s. */
     respawn: 20,
     /** Trajet recalculé toutes les N s (routes neuves). */
     repath: 60,
   },
 
-  /** Routes : tracées entre deux de ses bâtiments (ou d'un allié ; ou deux marchés), visibles de tous ; convois et
-   *  armées y vont vite. Prix : base + N par unité de longueur. */
+  /** Routes émergentes : chaque passage (armée, convoi, caravane) laisse une trace sur la case de navigation traversée.
+   *  Au-dessus de `on`, la case devient une route (visible de tous, tout le monde y va `speed` fois plus vite) ; la
+   *  trace s'efface de moitié en `halfLife` s, et la route disparaît sous `off`. Personne ne les construit. */
   roads: {
-    base: 20,
-    perUnit: 0.05,
-    maxLength: 2000,
-    /** Routes au plus par bâtiment. */
-    maxPerBuilding: 3,
-    /** Route automatique : un champ, un village ou un marché posé est relié au dépôt ou au bâtiment routier le plus
-     *  proche (à moins de N), prix inclus dans celui du bâtiment. */
-    autoMaxLength: 1200,
-    /** Après N passages de convois, une route est pavée : × N de vitesse en plus (armées et convois). */
-    paveAfter: 25,
-    pavedSpeed: 1.4,
+    on: 6,
+    off: 2.5,
+    halfLife: 300,
+    speed: 1.4,
+    /** Mise à jour des routes toutes les N s. */
+    refresh: 1,
   },
 
-  /** Convois (grain des champs, marchandises des marchés) : mêmes règles. Une armée ennemie d'au moins army.minAttack
-   *  soldats à moins de N du convoi le pille. Pas d'escorte : on protège ses convois en tenant ses terres. */
+  /** Convois (grain des champs, caravanes des marchés) : une armée ennemie à moins de N du convoi le pille. */
   convoys: {
     lootRadius: 30,
+  },
+
+  /** Eau : infranchissable sauf aux gués. La génération relie par un gué chaque rive ou île d'au moins `minRegion`
+   *  cases au reste de la carte, au passage le plus étroit ; les terres plus petites ne sont pas constructibles. */
+  water: {
+    minRegion: 60,
+    /** Demi-largeur d'un gué ajouté (en cases). */
+    fordHalfWidth: 1,
   },
 
   /** Ressources spéciales : points uniques, visibles dès le départ, exploités en y posant un champ dans sa zone. */
@@ -453,9 +447,8 @@ export const CONFIG = {
     gold: { yield: 3.5, cartLoad: 3 },
     /** Pêcherie (rive d'un lac) : revenu continu, sans charrette, ne brûle pas. */
     fish: { income: 2.0 },
-    /** Pâturage (plaine fertile) : pas d'or, mais la production de soldats du château ou village le plus proche × (1 + N). */
-    /** Pâturage : +N de production de soldats pour le château ou village le plus proche (affiché sur le bâtiment). */
-    pasture: { production: 0.3 },
+    /** Pâturage (plaine fertile) : pas d'or, mais +N (part) de production de la réserve, cumulable. */
+    pasture: { production: 0.2 },
   },
 
   /** Batailles : les armées au contact s'accrochent et perdent des soldats en continu ; deux armées égales se battent ~N s.
@@ -565,12 +558,6 @@ export const CONFIG = {
     /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
     tradeEvery: 15,
     caravanHuntRange: 900,
-    /** Une route commerciale plus longue que N mérite une escorte (Marchand) ; en deçà, les autres la préfèrent. */
-    /** Une route commerciale plus longue que N est jugée exposée (moins attractive). */
-    longRouteFrom: 900,
-    /** Routes simples : un champ à plus de N d'une garnison mérite une route ; N routes au plus par bot. */
-    roadFrom: 300,
-    roadsMax: 4,
     /** Placement : poids d'une ressource spéciale à moins de N du château. */
     resourceRange: 450,
     /** Champs : éviter d'en avoir plus de N à portée de propagation du feu. */
@@ -611,7 +598,11 @@ export function sizeSpeed(count: number): number {
   return c[c.length - 1][1];
 }
 
-/** Prix de la prochaine tour quand on en possède déjà `owned`. */
+/** Prix du prochain château quand on en possède déjà `owned` (le premier se pose gratuitement au placement). */
+export function castleCost(owned: number): number {
+  const C = CONFIG.castles;
+  return owned <= 0 ? 0 : Math.round(C.extraCost * Math.pow(C.growth, owned - 1));
+}
 
 /** Prix du prochain champ quand on en possède déjà `owned`. */
 export function fieldCost(owned: number): number {

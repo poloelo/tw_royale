@@ -1,13 +1,13 @@
-// Placement initial, sites neutres, renaissance des vassaux, rébellion, élimination, victoire.
+// Placement initial, sites neutres, rébellion, élimination, victoire.
 import { CONFIG } from '../config';
 import { NEUTRAL, RESOURCE_KINDS, type BuildingKind, type PlayerId, type ResourceKind } from '../types';
 import { Rng } from '../rng';
 import { fertilityAt, T, typeAt } from '../world/terrain';
 import { buildCheck, siteCheck } from './build';
 import { createBuilding, removeBuilding } from './buildings';
-import { guardOf } from './levy';
 import { leavePacts } from './pacts';
 import { allied, type World } from './state';
+import { markTerritoryDirty } from './territory';
 
 export function placeCastle(world: World, pid: PlayerId, x: number, y: number): string | null {
   const p = world.players.get(pid)!;
@@ -20,8 +20,7 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
     existing.y = y;
   } else {
     const c = createBuilding(world, pid, 'castle', x, y);
-    c.garrison = guardOf(c);
-    p.reserve = CONFIG.levy.startReserve;
+    p.reserve = CONFIG.reserve.start;
     p.castleId = c.id;
   }
   p.stats.castleSpot = { x, y };
@@ -142,26 +141,6 @@ export function generateResources(world: World, players: number) {
   }
 }
 
-/** Le vaincu repart avec un petit camp, loin de ses ennemis. Renvoie false s'il n'y a plus de place. */
-export function respawnVassal(world: World, pid: PlayerId): boolean {
-  const p = world.players.get(pid)!;
-  const size = world.terrain.size;
-  const all = [...world.buildings.values()];
-  for (const minD of [CONFIG.conquest.respawnMinDistance, CONFIG.conquest.respawnMinDistance * 0.6, 0]) {
-    for (let i = 0; i < 1500; i++) {
-      const x = world.rng.next() * size, y = world.rng.next() * size;
-      if (minD > 0 && all.some((b) => b.owner !== NEUTRAL && b.owner !== pid && Math.hypot(b.x - x, b.y - y) < minD)) continue;
-      if (buildCheck({ terrain: world.terrain, buildings: all, resources: world.resources }, pid, 'castle', x, y)) continue;
-      const c = createBuilding(world, pid, 'castle', x, y);
-      c.garrison = CONFIG.conquest.respawnGarrison;
-      p.castleId = c.id;
-      p.gold += CONFIG.conquest.respawnGold;
-      return true;
-    }
-  }
-  return false;
-}
-
 /** Le vassal se libère : plus de tribut, et le seigneur est prévenu. */
 export function rebel(world: World, pid: PlayerId): string | null {
   const p = world.players.get(pid);
@@ -180,10 +159,9 @@ export function rebel(world: World, pid: PlayerId): string | null {
   return null;
 }
 
-/** Armée totale d'un joueur : garnisons et armées en campagne. */
+/** Armée totale d'un joueur : réserve et armées en campagne. */
 export function armyStrength(world: World, pid: PlayerId): number {
-  let n = 0;
-  for (const b of world.buildings.values()) if (b.owner === pid) n += Math.floor(b.garrison);
+  let n = Math.floor(world.players.get(pid)?.reserve ?? 0);
   for (const a of world.armies.values()) if (a.owner === pid && !a.dead) n += a.count;
   return n;
 }
@@ -199,7 +177,14 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
   p.castleId = null;
   p.overlord = null;
   leavePacts(world, pid);
-  for (const b of [...world.buildings.values()]) if (b.owner === pid) removeBuilding(world, b, by);
+  // ses villages, sites et champs deviennent neutres (à prendre) ; le reste est détruit
+  for (const b of [...world.buildings.values()]) {
+    if (b.owner !== pid) continue;
+    if (b.kind === 'village' || b.kind === 'site' || b.kind === 'field') {
+      b.owner = NEUTRAL; b.garrison = 0; b.siege = null; b.raidedBy = null; b.grain = 0;
+      markTerritoryDirty(world);
+    } else removeBuilding(world, b, by);
+  }
   for (const a of world.armies.values()) if (a.owner === pid) a.dead = true;
   // ses vassaux éventuels (cas sans conquête) redeviennent libres
   for (const v of world.players.values()) if (v.overlord === pid) { v.overlord = null; v.vassalSince = null; }

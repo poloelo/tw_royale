@@ -39,13 +39,13 @@ describe('combat par soustraction', () => {
 
   it('une armée assiège un bâtiment et le détruit', () => {
     const m = playingMatch();
-    m.queueCommand('p1', { t: 'build', kind: 'field', x: 2800, y: 3000 });
+    m.queueCommand('p1', { t: 'build', kind: 'market', x: 2750, y: 3000 });
     m.step();
-    const field = [...m.world.buildings.values()].find((b) => b.kind === 'field')!;
-    const a = spawnArmy(m.world, 'p0', 50, 2700, 3000);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: field.x, y: field.y, target: { t: 'building', id: field.id } });
-    run(m, 12);
-    expect(m.world.buildings.has(field.id)).toBe(false);
+    const market = [...m.world.buildings.values()].find((b) => b.kind === 'market')!;
+    const a = spawnArmy(m.world, 'p0', 50, 2600, 3000);
+    m.queueCommand('p0', { t: 'move', army: a.id, x: market.x, y: market.y, target: { t: 'building', id: market.id } });
+    run(m, CONFIG.siege.seconds.other + 5);
+    expect(m.world.buildings.has(market.id)).toBe(false);
   });
 
   it('capturer un village transfère ce qu’il couvrait seul', () => {
@@ -56,11 +56,9 @@ describe('combat par soustraction', () => {
     m.queueCommand('p1', { t: 'build', kind: 'field', x: 3000, y: 2420 }); // hors de portée du château, couvert par le village
     m.step();
     const field = [...m.world.buildings.values()].find((b) => b.kind === 'field')!;
-    village.garrison = 0;
-    village.hp = 10;
     const a = spawnArmy(m.world, 'p0', 30, 3000, 2500);
     m.queueCommand('p0', { t: 'move', army: a.id, x: village.x, y: village.y, target: { t: 'building', id: village.id } });
-    run(m, 5);
+    run(m, CONFIG.siege.seconds.village + 4);
     expect(village.owner).toBe('p0');
     expect(field.owner).toBe('p0');
   });

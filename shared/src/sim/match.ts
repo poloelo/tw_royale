@@ -6,7 +6,7 @@ import type { Personality, PlayerId } from '../types';
 import type { Terrain } from '../world/terrain';
 import { moveArmies, resolveContacts } from './armies';
 import { applyCommand } from './commands';
-import { stepDesertion, stepEconomy } from './economy';
+import { stepEconomy } from './economy';
 import { checkDomination, stepDiplomacy } from './diplomacy';
 import { stepTrade } from './trade';
 import { stepCarts } from './carts';
@@ -16,8 +16,9 @@ import { checkScoreVictory } from './endgame';
 import { stepFire } from './fire';
 import { stepMercs } from './mercs';
 import { autoPlaceCastles, checkVictory, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
-import { stepSieges, stepTowers } from './siege';
-import { stepLevies } from './levy';
+import { stepCastleFire, stepSieges, stepTowers } from './siege';
+import { stepReserve } from './reserve';
+import { stepRoads } from './roads';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
 
@@ -46,8 +47,8 @@ export class Match {
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, desertAcc: 0, rebelled: false, mark: null,
-      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: spec.personality ?? null,
+      rank: null, allies: new Set(), overlord: null, vassalSince: null, rebelled: false, mark: null,
+      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
     });
   }
@@ -75,16 +76,17 @@ export class Match {
       w.phase = 'play';
     }
     const dt = 1 / CONFIG.tickRate;
-    stepLevies(w, dt);
     moveArmies(w, dt);
     resolveContacts(w);
     stepSieges(w, dt);
     stepBattles(w, dt);
+    stepCastleFire(w, dt);
     stepTowers(w, dt);
     stepTrade(w, dt);
     stepCarts(w, dt);
+    stepRoads(w);
     stepEconomy(w, dt);
-    stepDesertion(w, dt);
+    stepReserve(w, dt);
     stepMercs(w);
     stepFire(w);
     stepDiplomacy(w);

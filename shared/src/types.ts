@@ -1,8 +1,8 @@
 export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village', 'camp', 'site'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
-/** Bâtiments que le joueur peut poser depuis la barre (le château se pose une seule fois). */
-export const BUILDABLE_KINDS = ['field', 'market', 'tower', 'wall', 'village'] as const;
+/** Bâtiments que le joueur peut poser depuis la barre (le premier château se pose au placement, les suivants s'achètent). */
+export const BUILDABLE_KINDS = ['castle', 'field', 'market', 'tower', 'wall', 'village'] as const;
 export type BuildableKind = (typeof BUILDABLE_KINDS)[number];
 
 /** Sites neutres répartis sur la carte. */

@@ -1,5 +1,5 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
-import type { GameEvent, TargetRef, VictoryKind } from '../messages';
+import type { GameEvent, VictoryKind } from '../messages';
 import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
@@ -38,11 +38,7 @@ export interface Player {
   /** Seigneur (si vassal). */
   overlord: PlayerId | null;
   vassalSince: number | null;
-  /** Nombre de chutes du château (2e chute = élimination). */
-  falls: number;
-  /** Désertion (caisse vide) en cours d'accumulation. */
-  desertAcc: number;
-  /** S'est rebellé : une nouvelle chute de son château l'élimine. */
+  /** S'est rebellé contre son seigneur (étiquette « Traître »). */
   rebelled: boolean;
   /** Cible marquée pour son royaume (levée du ban) : point de ralliement, et `go` quand l'assaut part. */
   mark: { id: EntityId; rx: number; ry: number; go: boolean } | null;
@@ -53,14 +49,14 @@ export interface Player {
   lastAttackAlert: number;
   /** Mercenaires de nouveau disponibles à ce tick. */
   mercsReady: number;
-  /** Réserve du royaume : hommes mobilisables, hors carte (levés dans un château ou un village). */
+  /** Réserve du royaume : soldats hors carte, envoyés depuis ses châteaux. */
   reserve: number;
+  /** Dernière alerte « champs pillés » (tick). */
+  raidAlertAt: number;
   /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
   pattern: number;
   /** Proposition de pacte (à qui, jusqu'à quand) ; fin de l'étiquette « Traître » après une rupture (tick). */
   traitorUntil: number;
-  /** Proposition de route commerciale à un joueur non allié (son marché b, le mien a). */
-  routeOffer: { to: PlayerId; a: EntityId; b: EntityId; length: number; until: number } | null;
   pactTo: PlayerId | null;
   pactUntil: number;
   /** Dernière annonce de grande armée en marche. */
@@ -98,20 +94,14 @@ export interface Building {
   cartReady: number;
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
-  /** Levée en cours : soldats restant à sortir, cadence, armée en formation, destination. */
-  levy: Levy | null;
-}
-
-export interface Levy {
-  owner: PlayerId;
-  left: number;
-  total: number;
-  acc: number;
-  rate: number;
-  army: EntityId | null;
-  x: number;
-  y: number;
-  target: TargetRef | null;
+  /** Siège en cours : par qui, secondes accumulées (remis à zéro si l'assiégeant est attaqué ou s'en va). */
+  siege: { by: PlayerId; t: number } | null;
+  /** Dernière alerte de siège envoyée au propriétaire (tick). */
+  siegeAlertAt: number;
+  /** Lieu capturé : ne produit rien jusqu'à ce tick. */
+  pacifiedUntil: number;
+  /** Champ occupé par une armée ennemie (pillé : ne produit plus tant qu'elle y reste). */
+  raidedBy: PlayerId | null;
 }
 
 export type Target =
@@ -130,8 +120,6 @@ export interface Army {
   path: Vec[];
   target: Target | null;
   sieging: EntityId | null;
-  /** Tick du début du siège en cours (engins de siège). */
-  siegeSince: number | null;
   /** Compagnie de mercenaires : disparaît à ce tick, n'entre jamais en garnison. */
   mercUntil: number | null;
   /** Pertes au feu et en bataille en cours d'accumulation. */
@@ -142,8 +130,6 @@ export interface Army {
   /** Fin de la retraite (tick) : pas de nouvel accrochage avant. */
   retreatUntil: number;
   repathAt: number;
-  /** Armée en cours de levée dans ce lieu (immobile tant que la levée n'est pas finie). */
-  musterAt: EntityId | null;
   dead: boolean;
 }
 
@@ -170,11 +156,9 @@ export interface World {
   /** Routes commerciales et caravanes en chemin. */
   routes: Map<EntityId, Route>;
   caravans: Map<EntityId, Caravan>;
-  /** Nombre de routes qui passent sur chaque cellule de navigation (les armées y vont plus vite). */
-  roadCount: Uint16Array;
-  /** Routes pavées passant sur chaque cellule (encore plus rapides), et routes de chaque cellule (trafic). */
-  pavedCount: Uint16Array;
-  cellRoutes: Map<number, EntityId[]>;
+  /** Routes émergentes : trace laissée par les passages sur chaque cellule de navigation, cellules devenues routes. */
+  traffic: Float32Array;
+  roadOn: Uint8Array;
   /** Ressources spéciales (visibles de tous dès le départ). */
   resources: Resource[];
   /** Charrettes de grain en chemin, batailles en cours. */
@@ -185,7 +169,7 @@ export interface World {
   /** Incendies et vent. */
   fire: FireState;
   /** Statistiques globales (diagnostic). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; deserted: number; battles: number; battleTicks: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -227,10 +211,9 @@ export interface Battle {
   start: number;
 }
 
-/** Route entre deux bâtiments : entre deux marchés (convois de marchandises) ou simple. */
+/** Lien commercial entre deux marchés (automatique), parcouru par des caravanes. */
 export interface Route {
   id: EntityId;
-  kind: 'trade' | 'road';
   a: EntityId;
   b: EntityId;
   path: Vec[];
@@ -240,14 +223,9 @@ export interface Route {
   nextDeparture: number;
   /** Prochain départ depuis a (0) ou b (1). */
   side: 0 | 1;
-  /** Cellules de navigation accélérées par la route. */
-  cells: number[];
-  /** Or apporté par chaque caravane, qui l'a payée. */
+  /** Or apporté par chaque caravane à chaque bout ; tick du calcul du trajet. */
   gold: number;
-  by: PlayerId;
-  /** Passages de convois (1 = un parcours complet) ; au-delà d'un seuil, la route est pavée. */
-  traffic: number;
-  paved: boolean;
+  at: number;
 }
 
 export interface Caravan {
@@ -305,15 +283,14 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     victory: null,
     routes: new Map(),
     caravans: new Map(),
-    roadCount: new Uint16Array(nav.road.length),
-    pavedCount: new Uint16Array(nav.road.length),
-    cellRoutes: new Map(),
+    traffic: new Float32Array(nav.road.length),
+    roadOn: new Uint8Array(nav.road.length),
     resources: [],
     carts: new Map(),
     battles: new Map(),
     pendingMercs: [],
     fire: createFire(terrain, nav),
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, deserted: 0, battles: 0, battleTicks: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0 },
   };
 }
 

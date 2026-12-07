@@ -5,8 +5,8 @@
 // Réseau : vue d'un joueur puis JSON.stringify à chaque tick, comme le ferait un serveur pour un client.
 import {
   BotRunner, CONFIG, Match, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
-  checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepDesertion,
-  stepDiplomacy, stepEconomy, stepFire, stepLevies, stepMercs, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
+  checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepCastleFire,
+  stepDiplomacy, stepEconomy, stepFire, stepMercs, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -43,7 +43,7 @@ const seen = new Set<number>();
 const moves = { attaque: 0, interne: 0, neutre: 0, autre: 0 };
 function classify() {
   for (const a of w.armies.values()) {
-    if (seen.has(a.id) || a.musterAt !== null) continue; // classée quand la levée est finie (elle a alors son ordre)
+    if (seen.has(a.id)) continue;
     seen.add(a.id);
     if (w.phase !== 'play' || a.mercUntil !== null) continue;
     const t = a.target;
@@ -64,6 +64,52 @@ function classify() {
       if (o >= 0 && allied(w, g.ids[o], a.owner)) moves.interne++; else moves.attaque++;
     }
   }
+}
+
+// --- villages, éliminations, routes ---
+let villageTakes = 0, retakes = 0;
+const lastTake = new Map<number, number>();
+const elimTick = new Map<string, number>();
+const roadSamples: { comps: number; inter: number }[] = [];
+function gameplay() {
+  for (const e of w.events) {
+    if (e.e === 'neutralTaken' && e.kind === 'village') villageTakes++;
+    if (e.e === 'captured' && w.buildings.get(e.id)?.kind === 'village') {
+      villageTakes++;
+      const prev = lastTake.get(e.id);
+      if (prev !== undefined && w.tick - prev <= 60 * CONFIG.tickRate) retakes++;
+      lastTake.set(e.id, w.tick);
+    }
+    if (e.e === 'eliminated') elimTick.set(e.player, w.tick);
+  }
+  if (w.tick % (60 * CONFIG.tickRate) === 0) roadSamples.push(roadComponents());
+}
+/** Routes actives = composantes connexes de cellules de route ; inter-royaumes = touchent les terres de ≥ 2 royaumes. */
+function roadComponents() {
+  const on = w.roadOn, nw = w.nav.w, nh = w.nav.h, cell = w.nav.cell, seenC = new Uint8Array(on.length);
+  const g = territory(w);
+  const kingdom = (pid: string) => { const p = w.players.get(pid); return p?.overlord ?? pid; };
+  let comps = 0, inter = 0;
+  for (let s0 = 0; s0 < on.length; s0++) {
+    if (!on[s0] || seenC[s0]) continue;
+    comps++;
+    const ks = new Set<string>();
+    const q = [s0]; seenC[s0] = 1;
+    while (q.length) {
+      const k = q.pop()!, i = k % nw, j = (k - i) / nw;
+      const x = (i + 0.5) * cell, y = (j + 0.5) * cell;
+      const ti = Math.floor(x / g.cell), tj = Math.floor(y / g.cell), o = g.owner[tj * g.n + ti];
+      if (o >= 0) ks.add(kingdom(g.ids[o]));
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= nw || nj >= nh) continue;
+        const nk = nj * nw + ni;
+        if (on[nk] && !seenC[nk]) { seenC[nk] = 1; q.push(nk); }
+      }
+    }
+    if (ks.size >= 2) inter++;
+  }
+  return { comps, inter };
 }
 
 const tickMs: number[] = [];
@@ -102,11 +148,11 @@ while (w.tick < endTick && w.phase !== 'over') {
     }
     if (!skip) {
       const dt = 1 / CONFIG.tickRate;
-      timed('levées', () => stepLevies(w, dt));
       timed('déplacements', () => moveArmies(w, dt));
-      timed('combats', () => { resolveContacts(w); stepSieges(w, dt); stepBattles(w, dt); stepTowers(w, dt); });
+      timed('combats', () => { resolveContacts(w); stepSieges(w, dt); stepBattles(w, dt); stepCastleFire(w, dt); stepTowers(w, dt); });
       timed('convois', () => { stepTrade(w, dt); stepCarts(w, dt); });
-      timed('économie', () => { stepEconomy(w, dt); stepDesertion(w, dt); });
+      timed('routes', () => stepRoads(w));
+      timed('économie', () => { stepEconomy(w, dt); stepReserve(w, dt); });
       timed('divers (mercenaires, feu, diplomatie, victoire)', () => {
         stepMercs(w); stepFire(w); stepDiplomacy(w);
         for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
@@ -124,6 +170,7 @@ while (w.tick < endTick && w.phase !== 'over') {
   if (w.phase === 'play') {
     tickMs.push(dt);
     classify();
+    gameplay();
     if (w.tick % (10 * CONFIG.tickRate) === 0) {
       const alive = [...w.players.values()].filter((p) => p.alive).length;
       samples.push({ armies: [...w.armies.values()].filter((a) => !a.dead).length, carts: w.carts.size, caravans: w.caravans.size, alive });
@@ -146,4 +193,13 @@ console.log(`par joueur en vie (moyenne des relevés toutes les 10 s) : armées 
 console.log(`totaux moyens : ${avg((s) => s.armies).toFixed(0)} armées, ${avg((s) => s.carts).toFixed(0)} charrettes, ${avg((s) => s.caravans).toFixed(0)} caravanes, ${avg((s) => s.alive).toFixed(1)} joueurs en vie`);
 const mv = moves.attaque + moves.interne + moves.neutre + moves.autre;
 console.log(`nouvelles armées : ${mv} — internes (vers un lieu, une armée ou un point de son camp) ${(100 * moves.interne / mv).toFixed(0)} % · vers l'ennemi ${(100 * moves.attaque / mv).toFixed(0)} % · vers un neutre ${(100 * moves.neutre / mv).toFixed(0)} % · autres ${(100 * moves.autre / mv).toFixed(0)} %`);
+const minutes = tickMs.length / CONFIG.tickRate / 60;
+console.log(`villages pris : ${villageTakes} (${(villageTakes / minutes).toFixed(2)} par minute) · repris dans les 60 s : ${retakes}`);
+const rAvg = (f: (r: typeof roadSamples[0]) => number) => roadSamples.reduce((s, r) => s + f(r), 0) / Math.max(1, roadSamples.length);
+const last = roadSamples[roadSamples.length - 1] ?? { comps: 0, inter: 0 };
+console.log(`routes actives : moyenne ${rAvg((r) => r.comps).toFixed(1)} (fin ${last.comps}) · inter-royaumes ${(100 * rAvg((r) => r.inter) / Math.max(1, rAvg((r) => r.comps))).toFixed(0)} % (fin ${last.inter})`);
+const playEnd = w.tick, start0 = w.placementEnds;
+const lives = [...w.players.values()].map((p) => ((elimTick.get(p.id) ?? playEnd) - start0) / CONFIG.tickRate / 60);
+const dead = [...elimTick.values()].map((t) => (t - start0) / CONFIG.tickRate / 60);
+console.log(`éliminés : ${elimTick.size} / ${w.players.size} · durée de vie moyenne des éliminés ${dead.length ? (dead.reduce((s, v) => s + v, 0) / dead.length).toFixed(1) : '—'} min · de tous ${(lives.reduce((s, v) => s + v, 0) / lives.length).toFixed(1)} min`);
 console.log(`vue réseau d'un client : ${(bytes / viewCount / 1024).toFixed(1)} Ko par tick en JSON`);

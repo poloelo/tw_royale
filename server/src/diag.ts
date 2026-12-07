@@ -140,7 +140,6 @@ function snapshotBucket(from: number) {
     const i = inc.get(p.id)!;
     gross += i.castle + i.fields + i.holdings + i.tributeIn - i.tributeOut;
     net += i.net;
-    upkeep += i.upkeep;
   }
   const na = Math.max(1, alive.length);
   const outs = done.filter((a) => a.end !== null && a.end >= from && a.end < from + BUCKET);
@@ -162,7 +161,7 @@ function snapshotBucket(from: number) {
     armyMax: Math.max(0, ...armies.map((a) => a.count)),
     soldiersPerPlayerAvg: [...soldiers.entries()].filter(([id]) => w.players.get(id)?.alive).reduce((s, [, c]) => s + c, 0) / na,
     defense: lv, grossIncomeAvg: gross / na, netIncomeAvg: net / na, upkeepAvg: upkeep / na,
-    sustainable: gross / na / CONFIG.economy.upkeepPerSoldier, idle,
+    sustainable: 0, idle,
   });
   cur = { falls: 0, vassalised: 0, rebellions: 0, eliminations: 0 };
 }
@@ -176,11 +175,9 @@ while (w.tick < maxTicks) {
   match.step();
   if (w.tick < w.placementEnds) continue;
   for (const e of w.events) {
-    if (e.e === 'conquered') {
+    if (e.e === 'castleFell') {
       cur.falls++;
       firstFall ??= playMin();
-      if (w.players.get(e.loser)?.alive) cur.vassalised++;
-      if (e.vassals.length > 0) { diplo.cascades++; diplo.cascadeVassals += e.vassals.length; }
       // l'attaque qui a fait tomber le château (même position, même camp)
       for (const at of [...attacks.values()]) {
         const b = w.buildings.get(at.target);
@@ -190,9 +187,7 @@ while (w.tick < maxTicks) {
     else if (e.e === 'eliminated') cur.eliminations++;
     else if (e.e === 'fealty') diplo.fealties++;
     else if (e.e === 'pactBroken') diplo.pactsBroken++;
-    else if (e.e === 'route') { if (e.road) diplo.roads++; else diplo.routes++; }
     else if (e.e === 'convoyLooted') { diplo.cartsLooted++; diplo.cartLootGold += e.gold; }
-    else if (e.e === 'routeOffer') diplo.routeOffers++;
     else if (e.e === 'towerAlert') diplo.towerAlerts++;
     else if (e.e === 'pact') diplo.pacts++;
     else if (e.e === 'pactOffer') diplo.pactOffers++;
@@ -211,7 +206,7 @@ while (w.tick < maxTicks) {
         if (e.e === 'combat') r.combats++;
         else if (e.e === 'neutralTaken') { r.neutrals++; if (!firstNeutral.has(e.by)) firstNeutral.set(e.by, playMin()); }
         else if (e.e === 'captured') r.captures++;
-        else if (e.e === 'conquered') r.castles++;
+        else if (e.e === 'castleFell') r.castles++;
       }
     }
     for (const at of attacks.values()) if (!firstCastleAttack.has(at.owner)) firstCastleAttack.set(at.owner, at.start);

@@ -1,0 +1,95 @@
+// Réserve unique du royaume (hors carte) : les châteaux produisent une petite base, chaque village en ajoute (rendements
+// décroissants) et relève le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête.
+// Les armées partent seulement des châteaux : X % de la réserve, d'un coup (la sortie en file n'est qu'un effet visuel).
+import { castleCost, CONFIG } from '../config';
+import type { TargetRef } from '../messages';
+import type { PlayerId } from '../types';
+import { orderArmy, spawnArmy } from './armies';
+import { fieldGrown, fieldSupplied } from './buildings';
+import type { Building, World } from './state';
+
+export const castlesOf = (world: World, pid: PlayerId): Building[] => [...world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'castle');
+
+/** Le lieu est-il en pacification (capturé il y a peu : il ne produit rien) ? */
+export const pacified = (world: World, b: Building) => world.tick < b.pacifiedUntil;
+
+/** Somme des rendements décroissants des `n` premiers villages : 1 + d + d² + … */
+export function villageFactor(n: number): number {
+  const d = CONFIG.villages.decay;
+  let s = 0;
+  for (let k = 0; k < n; k++) s += Math.pow(d, k);
+  return s;
+}
+
+export interface ReserveInfo { castles: number; villages: number; productive: number; pastures: number; production: number; cap: number }
+
+const emptyInfo = (): ReserveInfo => ({ castles: 0, villages: 0, productive: 0, pastures: 0, production: 0, cap: 0 });
+
+/** Pour chaque joueur : châteaux, villages (et ceux qui produisent), pâturages, production (soldats/s), plafond. */
+export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
+  const R = CONFIG.reserve, V = CONFIG.villages;
+  const out = new Map<PlayerId, ReserveInfo & { base: number }>();
+  for (const b of world.buildings.values()) {
+    if (b.kind !== 'castle' && b.kind !== 'village' && !(b.kind === 'field' && b.resource === 'pasture')) continue;
+    let r = out.get(b.owner);
+    if (!r) { r = { ...emptyInfo(), base: 0 }; out.set(b.owner, r); }
+    if (b.kind === 'castle') { r.castles++; r.base += R.castleProduction[b.level] ?? R.castleProduction[0]; r.cap += R.castleCap[b.level] ?? R.castleCap[0]; }
+    else if (b.kind === 'village') { r.villages++; if (!pacified(world, b)) r.productive++; }
+    else if (b.raidedBy === null && fieldGrown(b, world.tick) && fieldSupplied(world, b)) r.pastures++;
+  }
+  for (const r of out.values()) {
+    r.production = r.castles > 0 ? (r.base + V.production * villageFactor(r.productive)) * (1 + CONFIG.resources.pasture.production * r.pastures) : 0;
+    r.cap = Math.round(r.cap + V.cap * villageFactor(r.villages));
+  }
+  return out;
+}
+
+export const reserveInfo = (world: World, pid: PlayerId): ReserveInfo => reserveInfos(world).get(pid) ?? emptyInfo();
+
+export const reserveCap = (world: World, pid: PlayerId) => reserveInfo(world, pid).cap;
+
+/** Armées en campagne (hors mercenaires) et compagnies de mercenaires d'un joueur. */
+export function campaignCount(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead && a.mercUntil === null) n++;
+  return n;
+}
+export function mercCount(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead && a.mercUntil !== null) n++;
+  return n;
+}
+
+/** Prix du prochain château de ce joueur. */
+export const nextCastleCost = (world: World, pid: PlayerId) => castleCost(castlesOf(world, pid).length);
+
+/** Envoie une armée de `count` soldats (pris dans la réserve) depuis l'un de ses châteaux vers (x, y). */
+export function sendArmy(world: World, pid: PlayerId, b: Building | undefined, count: number, x: number, y: number, target?: TargetRef): string | null {
+  const p = world.players.get(pid);
+  if (!p || !b || b.owner !== pid) return 'Lieu introuvable';
+  if (b.kind !== 'castle') return 'Les armées partent de vos châteaux';
+  if (campaignCount(world, pid) >= CONFIG.army.maxCampaign) return `${CONFIG.army.maxCampaign} armées en campagne au plus`;
+  const n = Math.min(Math.floor(count), Math.floor(p.reserve));
+  if (!(n >= 1)) return 'Réserve vide';
+  const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy) || 1;
+  const off = Math.min(b.r + 6, d);
+  const a = spawnArmy(world, pid, n, b.x + (dx / d) * off, b.y + (dy / d) * off);
+  const err = orderArmy(world, a, x, y, target);
+  if (err) { a.dead = true; world.armies.delete(a.id); return err; }
+  p.reserve -= n;
+  world.events.push({ e: 'levied', owner: pid, x: Math.round(b.x), y: Math.round(b.y), army: a.id, count: n });
+  return null;
+}
+
+/** Production de la réserve (jusqu'au plafond ; un surplus au-dessus est gardé, sans production). */
+export function stepReserve(world: World, dt: number) {
+  const infos = reserveInfos(world);
+  for (const p of world.players.values()) {
+    const r = infos.get(p.id);
+    if (!p.alive || !r) continue;
+    if (p.reserve >= r.cap || r.production <= 0) continue;
+    const before = Math.floor(p.reserve);
+    p.reserve = Math.min(r.cap, p.reserve + r.production * dt);
+    p.stats.soldiersProduced += Math.floor(p.reserve) - before;
+  }
+}

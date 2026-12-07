@@ -32,6 +32,8 @@ export interface Terrain {
   /** Fertilité du sol (multiplicateur du grain), grille de CONFIG.fertility.cell unités, `fn` cases de côté. */
   fertility: Float32Array;
   fn: number;
+  /** 1 : cellule praticable reliée au reste de la carte (les petites îles isolées ne sont pas constructibles). */
+  reach: Uint8Array;
 }
 
 export function createFields(seed: number): TerrainFields {
@@ -71,10 +73,105 @@ export function generateTerrain(seed: number): Terrain {
       types[j * w + i] = classifyNatural(elev[j * w + i], fields.moist((i + 0.5) * cell, (j + 0.5) * cell), thresholds);
     }
   }
-  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields, fertility: new Float32Array(0), fn: 0 };
+  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields, fertility: new Float32Array(0), fn: 0, reach: new Uint8Array(w * h) };
   carveRivers(terrain, new Rng(seed ^ 0x51ed27));
+  connectRegions(terrain);
   computeFertility(terrain);
   return terrain;
+}
+
+/** Régions praticables (4-connexité) : étiquette de chaque cellule (-1 : infranchissable) et taille de chaque région. */
+function labelRegions(t: Terrain): { label: Int32Array; sizes: number[] } {
+  const { w, h, types } = t, n = w * h, label = new Int32Array(n).fill(-1), sizes: number[] = [];
+  const stack: number[] = [];
+  for (let k = 0; k < n; k++) {
+    if (label[k] >= 0 || !(terrainSpeed(types[k]) > 0)) continue;
+    const id = sizes.length;
+    let size = 0;
+    label[k] = id; stack.push(k);
+    while (stack.length) {
+      const c = stack.pop()!;
+      size++;
+      const i = c % w, j = (c - i) / w;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
+        const nk = nj * w + ni;
+        if (label[nk] < 0 && terrainSpeed(types[nk]) > 0) { label[nk] = id; stack.push(nk); }
+      }
+    }
+    sizes.push(size);
+  }
+  return { label, sizes };
+}
+
+/**
+ * Eau infranchissable sauf aux gués : chaque rive ou île d'au moins `water.minRegion` cellules est reliée au reste par
+ * un gué, au passage le plus étroit (un col est ouvert de même à travers les sommets). Les terres plus petites restent
+ * isolées et ne sont pas constructibles (`reach` = 0).
+ */
+function connectRegions(t: Terrain) {
+  const W = CONFIG.water, { w, h, types } = t, n = w * h;
+  for (let iter = 0; iter < 80; iter++) {
+    const { label, sizes } = labelRegions(t);
+    let main = 0;
+    for (let r = 1; r < sizes.length; r++) if (sizes[r] > sizes[main]) main = r;
+    // la plus grande région isolée d'abord
+    let pick = -1;
+    for (let r = 0; r < sizes.length; r++) if (r !== main && sizes[r] >= W.minRegion && (pick < 0 || sizes[r] > sizes[pick])) pick = r;
+    if (pick < 0) {
+      for (let k = 0; k < n; k++) t.reach[k] = label[k] === main ? 1 : 0;
+      return;
+    }
+    // parcours en largeur depuis la région, à travers l'eau et les sommets, jusqu'à une autre région
+    const parent = new Int32Array(n).fill(-2);
+    let queue: number[] = [];
+    for (let k = 0; k < n; k++) if (label[k] === pick) { parent[k] = -1; queue.push(k); }
+    let hit = -1;
+    while (queue.length && hit < 0) {
+      const next: number[] = [];
+      for (const c of queue) {
+        const i = c % w, j = (c - i) / w;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = i + di, nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
+          const nk = nj * w + ni;
+          if (parent[nk] !== -2) continue;
+          parent[nk] = c;
+          if (label[nk] >= 0 && label[nk] !== pick) { hit = nk; break; }
+          if (label[nk] < 0) next.push(nk);
+        }
+        if (hit >= 0) break;
+      }
+      queue = next;
+    }
+    if (hit < 0) { // rien à relier (ne devrait pas arriver) : la région reste isolée
+      for (let k = 0; k < n; k++) t.reach[k] = label[k] === main ? 1 : 0;
+      return;
+    }
+    const path: number[] = [];
+    for (let c = parent[hit]; c >= 0 && label[c] !== pick; c = parent[c]) path.push(c);
+    for (const c of path) {
+      const i = c % w, j = (c - i) / w;
+      for (let dj = -W.fordHalfWidth; dj <= W.fordHalfWidth; dj++) {
+        for (let di = -W.fordHalfWidth; di <= W.fordHalfWidth; di++) {
+          const ni = i + di, nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
+          const k = nj * w + ni;
+          if (types[k] === T.river || types[k] === T.lake) types[k] = T.ford;
+          else if (types[k] === T.peak) types[k] = T.mountain;
+        }
+      }
+    }
+    if (path.length) {
+      const m = path[Math.floor(path.length / 2)], i = m % w;
+      t.fords.push({ x: (i + 0.5) * t.cell, y: ((m - i) / w + 0.5) * t.cell });
+    }
+  }
+  const { label, sizes } = labelRegions(t);
+  let main = 0;
+  for (let r = 1; r < sizes.length; r++) if (sizes[r] > sizes[main]) main = r;
+  for (let k = 0; k < n; k++) t.reach[k] = label[k] === main ? 1 : 0;
 }
 
 /** Distance à l'eau de chaque cellule de terrain (transformée de distance en deux passes, approchée). */
@@ -258,6 +355,12 @@ export function terrainSpeed(type: number): number {
 export const isWater = (type: number) => type === T.river || type === T.ford || type === T.lake;
 /** Peut-on construire sur ce terrain ? */
 export const isBuildableTerrain = (type: number) => type === T.plain || type === T.forest || type === T.mountain;
+
+/** Cellule reliée au reste de la carte (constructible) ? */
+export function reachableAt(t: Terrain, x: number, y: number): boolean {
+  const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
+  return i >= 0 && j >= 0 && i < t.w && j < t.h && (t.reach.length === 0 || t.reach[j * t.w + i] === 1);
+}
 
 /** Distance (approchée à la cellule) à l'eau la plus proche, plafonnée à `max`. */
 export function waterDistance(t: Terrain, x: number, y: number, max: number): number {
