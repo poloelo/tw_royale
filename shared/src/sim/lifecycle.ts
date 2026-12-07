@@ -5,6 +5,7 @@ import { Rng } from '../rng';
 import { fertilityAt, T, typeAt } from '../world/terrain';
 import { buildCheck, siteCheck } from './build';
 import { createBuilding, removeBuilding } from './buildings';
+import { guardOf } from './levy';
 import { leavePacts } from './pacts';
 import { allied, type World } from './state';
 
@@ -19,7 +20,8 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
     existing.y = y;
   } else {
     const c = createBuilding(world, pid, 'castle', x, y);
-    c.garrison = CONFIG.castle.startGarrison;
+    c.garrison = guardOf(c);
+    p.reserve = CONFIG.levy.startReserve;
     p.castleId = c.id;
   }
   p.stats.castleSpot = { x, y };

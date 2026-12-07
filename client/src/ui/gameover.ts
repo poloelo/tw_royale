@@ -29,7 +29,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   if (j.desertSec >= 20) causes.push([j.desertSec, `Votre caisse est restée vide ${Math.round(j.desertSec)} s : vos soldats impayés ont déserté. Gardez des revenus au-dessus de l’entretien.`]);
   else if (j.brokeSec >= 30) causes.push([j.brokeSec * 0.8, `Votre caisse a été vide ${Math.round(j.brokeSec)} s : sans or, aucun soldat n’est produit.`]);
   if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} de vos champs ont été pillés et détruits (${j.raidGold} or volés) : une tour ou une garnison proche les protège.`]);
-  if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une route proche d’une garnison ou une escorte les protège.`]);
+  if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une route proche d’une garnison les protège, et un pillard doit compter au moins ${CONFIG.army.minAttack} soldats.`]);
   if (!won && j.neutrals === 0) causes.push([60, 'Vous n’avez pris aucun camp ni site : c’est l’or et le revenu les plus faciles du début.']);
   else if (!won && j.firstNeutralTick !== null && j.firstNeutralTick - CONFIG.placement.duration * CONFIG.tickRate > 4 * 60 * CONFIG.tickRate) causes.push([30, 'Votre premier camp ou site n’a été pris qu’après 4 min : les voisins ont grandi plus vite.']);
   if (!won && fall && fall.attacker > fall.garrison * 2) causes.push([50, `L’assaut était plus de deux fois plus nombreux que votre garnison : une tour aurait donné l’alerte, un rappel de vos armées l’aurait peut-être tenu.`]);

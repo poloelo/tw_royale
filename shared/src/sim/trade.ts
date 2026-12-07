@@ -2,14 +2,16 @@
 // plus vite. Une route entre deux marchés rapporte en plus : des convois de marchandises la parcourent et versent de
 // l'or aux deux bouts (davantage sur une longue route). Vers le marché d'un joueur non allié, c'est une proposition
 // qu'il doit accepter. Un seul prix pour toutes les routes, selon la longueur. Convois (de grain ou de marchandises) :
-// mêmes règles partout, une armée ennemie au contact les pille, sauf escorte. Routes et convois sont visibles de tous.
+// mêmes règles partout, une armée ennemie assez nombreuse au contact les pille (pas d'escorte : on tient ses terres).
+// Routes et convois sont visibles de tous. Une route très fréquentée est pavée (encore plus rapide).
+// Route automatique : un champ, un village ou un marché posé est relié au dépôt ou au bâtiment routier le plus proche.
 import { CONFIG } from '../config';
 import type { EntityId, PlayerId, Vec } from '../types';
-import { forCellsNearSegment } from '../world/terrain';
+import { cellIndex, forCellsNearSegment } from '../world/terrain';
 import { cartSpeed } from './carts';
 import { addGold } from './economy';
 import { SpatialHash } from './spatial';
-import { allied, type Army, type Route, type World } from './state';
+import { allied, type Army, type Building, type Route, type World } from './state';
 
 
 /** Or apporté par chaque convoi de marchandises à chaque propriétaire des deux marchés. */
@@ -31,9 +33,10 @@ export function roadCost(length: number): number {
 /** Alias : une route entre marchés coûte comme les autres. */
 export const routeCost = roadCost;
 
-/** Trajet praticable de a à b, avec longueurs cumulées (routes, charrettes). */
-export function pathOf(world: World, a: Vec, b: Vec): { path: Vec[]; cum: number[]; length: number } | null {
-  const raw = world.nav.findPath(a, b);
+/** Trajet praticable de a à b, avec longueurs cumulées. `roadBoost` : vitesse relative sur route (convois), pour
+ *  suivre le réseau routier même au prix d'un détour. */
+export function pathOf(world: World, a: Vec, b: Vec, roadBoost = 0): { path: Vec[]; cum: number[]; length: number } | null {
+  const raw = world.nav.findPath(a, b, undefined, roadBoost);
   if (!raw) return null;
   const path = [{ x: a.x, y: a.y }, ...raw.map((p) => ({ x: p.x, y: p.y }))];
   const last = path[path.length - 1];
@@ -65,10 +68,36 @@ function checkRoute(world: World, pid: PlayerId, a: EntityId, b: EntityId): Chec
   return { ...p, cost: roadCost(p.length), trade };
 }
 
-function setRoad(world: World, cells: number[], add: boolean) {
-  for (const idx of cells) {
+function roadMul(world: World, idx: number): number {
+  if (world.roadCount[idx] <= 0) return 1;
+  return CONFIG.speed.road * (world.pavedCount[idx] > 0 ? CONFIG.roads.pavedSpeed : 1);
+}
+
+function setRoad(world: World, r: Route, add: boolean) {
+  for (const idx of r.cells) {
     world.roadCount[idx] = Math.max(0, world.roadCount[idx] + (add ? 1 : -1));
-    world.nav.road[idx] = world.roadCount[idx] > 0 ? CONFIG.speed.road : 1;
+    if (r.paved) world.pavedCount[idx] = Math.max(0, world.pavedCount[idx] + (add ? 1 : -1));
+    world.nav.road[idx] = roadMul(world, idx);
+    const list = world.cellRoutes.get(idx);
+    if (add) { if (list) list.push(r.id); else world.cellRoutes.set(idx, [r.id]); }
+    else if (list) { const k = list.indexOf(r.id); if (k >= 0) list.splice(k, 1); if (!list.length) world.cellRoutes.delete(idx); }
+  }
+}
+
+/** Trafic : un convoi entre dans la cellule `idx` ; les routes qui y passent comptent une fraction de passage. */
+export function noteTraffic(world: World, idx: number) {
+  const list = world.cellRoutes.get(idx);
+  if (!list) return;
+  for (const id of list) {
+    const r = world.routes.get(id);
+    if (!r || r.paved) continue;
+    r.traffic += 1 / Math.max(1, r.cells.length);
+    if (r.traffic >= CONFIG.roads.paveAfter) {
+      r.paved = true;
+      for (const c of r.cells) { world.pavedCount[c]++; world.nav.road[c] = roadMul(world, c); }
+      const ma = world.buildings.get(r.a);
+      world.events.push({ e: 'paved', id: r.id, owner: ma?.owner ?? r.by });
+    }
   }
 }
 
@@ -80,9 +109,9 @@ function createRoute(world: World, by: PlayerId, a: EntityId, b: EntityId, p: { 
   }
   const r: Route = {
     id: world.nextId++, kind, a, b, path: p.path, cum: p.cum, length: p.length,
-    nextDeparture: world.tick, side: 0, cells: [...cellSet], gold: kind === 'trade' ? routeGold(p.length) : 0, by,
+    nextDeparture: world.tick, side: 0, cells: [...cellSet], gold: kind === 'trade' ? routeGold(p.length) : 0, by, traffic: 0, paved: false,
   };
-  setRoad(world, r.cells, true);
+  setRoad(world, r, true);
   world.routes.set(r.id, r);
   const ma = world.buildings.get(a)!, mb = world.buildings.get(b)!;
   world.events.push({ e: 'route', id: r.id, a: ma.owner, b: mb.owner, length: Math.round(p.length), road: kind === 'road' });
@@ -90,7 +119,7 @@ function createRoute(world: World, by: PlayerId, a: EntityId, b: EntityId, p: { 
 }
 
 export function removeRoute(world: World, r: Route) {
-  setRoad(world, r.cells, false);
+  setRoad(world, r, false);
   world.routes.delete(r.id);
   for (const c of [...world.caravans.values()]) if (c.route === r.id) world.caravans.delete(c.id);
 }
@@ -147,26 +176,48 @@ export function pointAt(r: Pick<Route, 'path' | 'cum' | 'length'>, d: number): V
   return { x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t };
 }
 
-/** Escorte : une armée alliée au moins aussi nombreuse que le pillard, à portée d'escorte, protège le convoi. */
-export function escorted(world: World, hash: SpatialHash<Army>, x: number, y: number, owner: PlayerId, thief: Army): boolean {
-  const R = CONFIG.convoys.escortRadius;
-  for (const a of hash.query(x, y, R)) {
-    if (a.dead || a === thief || a.count < thief.count || !allied(world, a.owner, owner)) continue;
-    if (Math.hypot(a.x - x, a.y - y) <= R + a.r) return true;
-  }
-  return false;
-}
-
-/** Pillard au contact d'un convoi (hostile à tous les `owners`, assez nombreux, pas repoussé par une escorte). */
+/** Pillard au contact d'un convoi (hostile à tous les `owners`, au moins army.minAttack soldats). */
 export function findThief(world: World, hash: SpatialHash<Army>, x: number, y: number, owners: PlayerId[]): Army | null {
-  const radius = CONFIG.convoys.lootRadius, min = CONFIG.convoys.lootMin;
+  const radius = CONFIG.convoys.lootRadius, min = CONFIG.army.minAttack;
   for (const a of hash.query(x, y, radius + 40)) {
     if (a.dead || a.count < min || owners.some((o) => allied(world, a.owner, o))) continue;
     if (Math.hypot(a.x - x, a.y - y) > radius + a.r) continue;
-    if (owners.some((o) => escorted(world, hash, x, y, o, a))) continue;
     return a;
   }
   return null;
+}
+
+type RoadNode = { id: EntityId; owner: PlayerId; kind: string; x: number; y: number };
+
+/** Route automatique d'un bâtiment posé en (x, y) : vers le dépôt (château, village) ou le bâtiment déjà relié au
+ *  réseau le plus proche, à soi, à moins de roads.autoMaxLength (à vol d'oiseau) et avec une place de route libre. */
+export function autoRoadTarget<B extends RoadNode>(buildings: Iterable<B>, routes: Iterable<{ a: EntityId; b: EntityId }>, pid: PlayerId, kind: string, x: number, y: number): B | null {
+  if (kind !== 'field' && kind !== 'village' && kind !== 'market') return null;
+  const deg = new Map<EntityId, number>();
+  for (const r of routes) { deg.set(r.a, (deg.get(r.a) ?? 0) + 1); deg.set(r.b, (deg.get(r.b) ?? 0) + 1); }
+  let best: B | null = null, bestD = CONFIG.roads.autoMaxLength;
+  for (const b of buildings) {
+    if (b.owner !== pid || (b.x === x && b.y === y)) continue;
+    const node = b.kind === 'castle' || b.kind === 'village' || (deg.get(b.id) ?? 0) > 0;
+    if (!node || (deg.get(b.id) ?? 0) >= CONFIG.roads.maxPerBuilding) continue;
+    const d = Math.hypot(b.x - x, b.y - y);
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  return best;
+}
+
+/** Prix de la route automatique (estimé à vol d'oiseau, affiché à l'avance). */
+export function autoRoadCost(target: { x: number; y: number } | null, x: number, y: number): number {
+  return target ? roadCost(Math.hypot(target.x - x, target.y - y)) : 0;
+}
+
+/** Trace la route automatique d'un bâtiment qui vient d'être posé (déjà payée avec lui). */
+export function buildAutoRoad(world: World, b: Building) {
+  const t = autoRoadTarget(world.buildings.values(), world.routes.values(), b.owner, b.kind, b.x, b.y);
+  if (!t) return;
+  const p = pathOf(world, b, t);
+  if (!p || p.length > CONFIG.roads.maxLength) return;
+  createRoute(world, b.owner, b.id, t.id, p, 'road');
 }
 
 export function stepTrade(world: World, dt: number) {
@@ -192,7 +243,10 @@ export function stepTrade(world: World, dt: number) {
     if (!r) { world.caravans.delete(c.id); continue; }
     c.dist += cartSpeed(world, c.x, c.y) * dt;
     const p = pointAt(r, c.from === 0 ? c.dist : r.length - c.dist);
+    const before = cellIndex(world.terrain, c.x, c.y);
     c.x = p.x; c.y = p.y;
+    const idx = cellIndex(world.terrain, c.x, c.y);
+    if (idx !== before) noteTraffic(world, idx);
     const oa = world.buildings.get(r.a)!.owner, ob = world.buildings.get(r.b)!.owner;
     const thief = findThief(world, hash, c.x, c.y, [oa, ob]);
     if (thief) {

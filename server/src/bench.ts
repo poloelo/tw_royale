@@ -6,7 +6,7 @@
 import {
   BotRunner, CONFIG, Match, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
   checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepDesertion,
-  stepDiplomacy, stepEconomy, stepFire, stepMercs, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
+  stepDiplomacy, stepEconomy, stepFire, stepLevies, stepMercs, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -43,7 +43,7 @@ const seen = new Set<number>();
 const moves = { attaque: 0, interne: 0, neutre: 0, autre: 0 };
 function classify() {
   for (const a of w.armies.values()) {
-    if (seen.has(a.id)) continue;
+    if (seen.has(a.id) || a.musterAt !== null) continue; // classée quand la levée est finie (elle a alors son ordre)
     seen.add(a.id);
     if (w.phase !== 'play' || a.mercUntil !== null) continue;
     const t = a.target;
@@ -102,6 +102,7 @@ while (w.tick < endTick && w.phase !== 'over') {
     }
     if (!skip) {
       const dt = 1 / CONFIG.tickRate;
+      timed('levées', () => stepLevies(w, dt));
       timed('déplacements', () => moveArmies(w, dt));
       timed('combats', () => { resolveContacts(w); stepSieges(w, dt); stepBattles(w, dt); stepTowers(w, dt); });
       timed('convois', () => { stepTrade(w, dt); stepCarts(w, dt); });

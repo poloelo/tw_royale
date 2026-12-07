@@ -17,6 +17,7 @@ import { stepFire } from './fire';
 import { stepMercs } from './mercs';
 import { autoPlaceCastles, checkVictory, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
 import { stepSieges, stepTowers } from './siege';
+import { stepLevies } from './levy';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
 
@@ -46,7 +47,7 @@ export class Match {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
       rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, desertAcc: 0, rebelled: false, mark: null,
-      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: spec.personality ?? null,
+      fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: spec.personality ?? null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
     });
   }
@@ -74,6 +75,7 @@ export class Match {
       w.phase = 'play';
     }
     const dt = 1 / CONFIG.tickRate;
+    stepLevies(w, dt);
     moveArmies(w, dt);
     resolveContacts(w);
     stepSieges(w, dt);

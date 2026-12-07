@@ -1,34 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, PassiveBot, computeVision, generateTerrain, spawnArmy, T } from '../src';
-import { flatTerrain, playingMatch, run } from './helpers';
+import { flatTerrain, playingMatch } from './helpers';
 
 describe('garnisons, économie, visibilité', () => {
-  it('le château produit des soldats et de l’or', () => {
-    const m = playingMatch();
-    const p = m.world.players.get('p0')!;
-    p.gold = 0;
-    const castle = m.world.buildings.get(p.castleId!)!;
-    const g0 = castle.garrison;
-    run(m, 10);
-    expect(castle.garrison).toBeGreaterThanOrEqual(g0 + Math.floor(CONFIG.castle.production[0] * 10) - 1);
-    // revenu du château moins l'entretien des soldats
-    expect(p.gold).toBeGreaterThan(CONFIG.economy.castleIncome[0] * 10 - 25 * CONFIG.economy.upkeepPerSoldier * 10 - 1);
-    expect(p.gold).toBeLessThan(CONFIG.economy.castleIncome[0] * 10);
-  });
-
-  it('envoyer une armée retire les soldats de la garnison', () => {
-    const m = playingMatch();
-    const castle = m.world.buildings.get(m.world.players.get('p0')!.castleId!)!;
-    castle.garrison = 40;
-    m.queueCommand('p0', { t: 'send', from: castle.id, count: 30, x: 1200, y: 600 });
-    m.step();
-    expect(castle.garrison).toBeCloseTo(10, 0);
-    const army = [...m.world.armies.values()][0];
-    expect(army.count).toBe(30);
-    run(m, 20);
-    expect(Math.hypot(army.x - 1200, army.y - 600)).toBeLessThan(1);
-  });
-
   it('un spectateur (hors partie) voit toute la carte sans être un joueur', () => {
     const m = playingMatch();
     const far = spawnArmy(m.world, 'p1', 10, 2000, 2000);

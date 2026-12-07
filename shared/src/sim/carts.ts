@@ -1,14 +1,15 @@
-// Charrettes : chaque champ stocke son grain ; une charrette l'apporte au château ou village le plus proche
-// du même joueur, qui le paie en or à l'arrivée, puis revient à vide. Lentes hors route, rapides sur route.
-// Visibles et interceptables : une armée ennemie au contact vole la cargaison (sauf escorte).
+// Convois de grain : chaque champ stocke son grain ; les champs qui livrent au même dépôt (château ou village le plus
+// proche) forment un groupe, servi par un seul convoi régulier : il ramasse le grain du groupe, l'apporte au dépôt qui
+// le paie en or, puis revient à vide. Il suit le réseau routier (bien plus rapide), quitte à faire un détour.
+// Visible et interceptable : une armée ennemie assez nombreuse au contact vole la cargaison.
 import { CONFIG } from '../config';
-import { terrainSpeed, typeAt } from '../world/terrain';
+import { cellIndex, terrainSpeed, typeAt } from '../world/terrain';
 import { fieldGrown, fieldSupplied, fieldYield } from './buildings';
 import { addGold, earn } from './economy';
 import { SpatialHash } from './spatial';
 import type { Army, Building, Cart, World } from './state';
-import { onRoad } from './territory';
-import { findThief, pathOf, pointAt } from './trade';
+import { onRoad, pavedAt } from './territory';
+import { findThief, noteTraffic, pathOf, pointAt } from './trade';
 
 /** Charge d'une charrette de ce champ (les filons d'or remplissent de grosses charrettes). */
 export function cartLoad(f: Pick<Building, 'resource'>): number {
@@ -21,7 +22,7 @@ export const grainCap = (f: Pick<Building, 'resource'>) => cartLoad(f) * CONFIG.
 /** Vitesse d'une charrette en (x, y). */
 export function cartSpeed(world: World, x: number, y: number): number {
   const C = CONFIG.carts;
-  if (onRoad(world, x, y)) return C.roadSpeed;
+  if (onRoad(world, x, y)) return C.roadSpeed * (pavedAt(world, x, y) ? CONFIG.roads.pavedSpeed : 1);
   return C.speed * (terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford);
 }
 
@@ -39,12 +40,15 @@ export function depotFor(world: World, f: Building): Building | null {
 type PathInfo = { dest: number; path: Cart['path']; cum: number[]; length: number; at: number };
 const paths = new WeakMap<World, Map<number, PathInfo>>();
 
+/** Vitesse relative d'un convoi sur route : le trajet suit le réseau routier même avec un détour. */
+export const convoyRoadBoost = () => CONFIG.carts.roadSpeed / CONFIG.carts.speed;
+
 function pathFor(world: World, f: Building, dest: Building): PathInfo | null {
   let m = paths.get(world);
   if (!m) { m = new Map(); paths.set(world, m); }
   const old = m.get(f.id);
   if (old && old.dest === dest.id && world.tick - old.at < CONFIG.carts.repath * CONFIG.tickRate) return old;
-  const p = pathOf(world, f, dest);
+  const p = pathOf(world, f, dest, convoyRoadBoost());
   if (!p) { m.delete(f.id); return null; }
   const info = { dest: dest.id, ...p, at: world.tick };
   m.set(f.id, info);
@@ -66,22 +70,31 @@ export function cartTripEstimate(world: World, f: Building): number {
 
 export function stepCarts(world: World, dt: number) {
   const C = CONFIG.carts, tick = world.tick;
-  const active = new Set<number>();
-  for (const c of world.carts.values()) active.add(c.field);
-  // grain stocké et départs
+  // un convoi par dépôt : groupes de champs (même dépôt) déjà servis
+  const busy = new Set<number>();
+  for (const c of world.carts.values()) busy.add(c.dest);
+  const groups = new Map<number, { dest: Building; fields: Building[] }>();
   for (const f of world.buildings.values()) {
     if (f.kind !== 'field') continue;
     const y = fieldYield(f);
     if (y <= 0 || !fieldGrown(f, tick) || !fieldSupplied(world, f)) continue;
     f.grain = Math.min(grainCap(f), f.grain + y * dt);
-    const load = cartLoad(f);
-    if (active.has(f.id) || f.grain < load || tick < f.cartReady) continue;
     const dest = depotFor(world, f);
-    const p = dest && pathFor(world, f, dest);
-    if (!dest || !p) continue;
-    f.grain -= load;
+    if (!dest || busy.has(dest.id)) continue;
+    let g = groups.get(dest.id);
+    if (!g) { g = { dest, fields: [] }; groups.set(dest.id, g); }
+    g.fields.push(f);
+  }
+  // départs : le convoi part du champ le plus chargé quand le groupe a de quoi remplir une charge
+  for (const { dest, fields } of groups.values()) {
+    let total = 0, pick: Building | null = null;
+    for (const f of fields) { total += f.grain; if (!pick || f.grain > pick.grain) pick = f; }
+    if (!pick || total < C.capacity || fields.some((f) => tick < f.cartReady)) continue;
+    const p = pathFor(world, pick, dest);
+    if (!p) continue;
+    for (const f of fields) f.grain = 0;
     const id = world.nextId++;
-    world.carts.set(id, { id, field: f.id, owner: f.owner, dest: dest.id, path: p.path, cum: p.cum, length: p.length, dist: 0, load, back: false, x: f.x, y: f.y });
+    world.carts.set(id, { id, field: pick.id, owner: pick.owner, dest: dest.id, path: p.path, cum: p.cum, length: p.length, dist: 0, load: total, back: false, x: pick.x, y: pick.y });
   }
   if (world.carts.size === 0) return;
   const hash = new SpatialHash<Army>(200);
@@ -92,11 +105,15 @@ export function stepCarts(world: World, dt: number) {
     if (!dest || dest.owner !== c.owner || (!f && c.back)) { world.carts.delete(c.id); continue; }
     c.dist += cartSpeed(world, c.x, c.y) * dt;
     const pt = pointAt(c, c.back ? c.length - c.dist : c.dist);
+    const before = cellIndex(world.terrain, c.x, c.y);
     c.x = pt.x; c.y = pt.y;
+    const idx = cellIndex(world.terrain, c.x, c.y);
+    if (idx !== before) noteTraffic(world, idx);
     const thief = findThief(world, hash, c.x, c.y, [c.owner]);
     if (thief) {
       world.carts.delete(c.id);
-      if (f) f.cartReady = tick + Math.round(C.respawn * CONFIG.tickRate);
+      // tout le groupe attend avant le convoi suivant
+      for (const o of world.buildings.values()) if (o.kind === 'field' && o.owner === c.owner && depotFor(world, o)?.id === c.dest) o.cartReady = tick + Math.round(C.respawn * CONFIG.tickRate);
       if (c.load > 0) {
         addGold(world, thief.owner, c.load);
         const pt2 = world.players.get(thief.owner);

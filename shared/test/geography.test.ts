@@ -70,27 +70,22 @@ describe('charrettes et routes', () => {
     expect(p.stats.grainGold).toBeGreaterThanOrEqual(cartLoad(f));
   });
 
-  it('une armée ennemie intercepte une charrette (sauf escorte)', () => {
+  it('une armée ennemie d’au moins 25 soldats intercepte un convoi ; un petit groupe ne fait que le voir passer', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p0', 'field', 1000, 600);
     f.builtTick = -1e6;
     f.grain = cartLoad(f);
     m.step();
     const cart = [...m.world.carts.values()][0];
-    const thief = spawnArmy(m.world, "p1", 10, cart.x - 90, cart.y);
+    const scout = spawnArmy(m.world, 'p1', 10, cart.x - 60, cart.y);
+    run(m, 2);
+    expect(m.world.carts.size).toBe(1); // trop peu nombreux pour piller
+    m.world.armies.delete(scout.id);
+    spawnArmy(m.world, 'p1', CONFIG.army.minAttack, cart.x - 90, cart.y);
     const p1 = m.world.players.get('p1')!, before = p1.gold;
     run(m, 3);
     expect(m.world.carts.size).toBe(0);
     expect(p1.gold).toBeGreaterThan(before);
-    m.world.armies.delete(thief.id);
-    // avec une escorte plus nombreuse, la charrette passe
-    f.grain = cartLoad(f); f.cartReady = 0;
-    m.step();
-    const c2 = [...m.world.carts.values()][0];
-    spawnArmy(m.world, 'p0', 40, c2.x + 60, c2.y + 60);
-    spawnArmy(m.world, 'p1', 10, c2.x + 40, c2.y - 10);
-    run(m, 2);
-    expect(m.world.carts.size).toBe(1);
   });
 
   it('une route simple relie deux bâtiments et accélère les charrettes', () => {
@@ -158,8 +153,10 @@ describe('batailles progressives', () => {
     expect(r.battle).toBe(a.battle);
     run(m, 8);
     expect(m.world.armies.has(b.id)).toBe(false);
-    expect(a.count + r.count).toBeGreaterThan(15);
-    expect(a.count + r.count).toBeLessThan(25);
+    // après la bataille, les deux armées alliées au contact fusionnent : on compte les survivants vivants
+    const left = [...m.world.armies.values()].filter((x) => x.owner === 'p0' && !x.dead).reduce((s, x) => s + x.count, 0);
+    expect(left).toBeGreaterThan(15);
+    expect(left).toBeLessThan(25);
   });
 
   it('une retraite coûte des soldats et libère l’armée', () => {

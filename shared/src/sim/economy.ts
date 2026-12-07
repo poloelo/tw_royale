@@ -1,7 +1,8 @@
 // Or (production, entretien, tribut des vassaux) et production de soldats.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { fieldGrown, fieldIncome, fieldSupplied, fisheryIncome, garrisonCap, holdingIncome, production } from './buildings';
+import { fieldGrown, fieldIncome, fieldSupplied, fisheryIncome, holdingIncome, production } from './buildings';
+import { guardOf, reserveCap } from './levy';
 import { setCount } from './armies';
 import type { Army, Building, World } from './state';
 
@@ -42,6 +43,7 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     } else r.holdings += holdingIncome(b);
     r.soldiers += Math.floor(b.garrison);
   }
+  for (const [id, r] of out) r.soldiers += Math.floor(world.players.get(id)?.reserve ?? 0); // la réserve est payée aussi
   for (const a of world.armies.values()) {
     const r = out.get(a.owner);
     if (r && !a.dead && a.mercUntil === null) r.soldiers += a.count; // mercenaires : payés d'avance
@@ -125,19 +127,23 @@ export function stepEconomy(world: World, dt: number) {
     p.gold = Math.max(0, p.gold - r.upkeep * dt);
   }
   const pasture = pastureBonus(world);
+  const caps = new Map<string, number>();
   // une garnison engagée dans une bataille ne lève plus de soldats
   const fighting = new Set<number>();
   for (const bt of world.battles.values()) for (const sd of bt.sides) if (sd.garrison !== null) fighting.add(sd.garrison);
   for (const b of world.buildings.values()) {
     const p = world.players.get(b.owner);
     const rate = production(b) * (1 + (pasture.get(b.id) ?? 0));
-    // à court d'or (entretien impayé), la production de soldats s'arrête
-    if (!p || !p.alive || rate <= 0 || p.gold <= 0 || b.garrison >= garrisonCap(b) || fighting.has(b.id)) continue;
+    // à court d'or (entretien impayé), la production de soldats s'arrête ; elle remplit la garde fixe du lieu,
+    // puis la réserve du royaume (plafonnée)
+    if (!p || !p.alive || rate <= 0 || p.gold <= 0 || fighting.has(b.id)) continue;
+    const toGuard = b.garrison < guardOf(b);
+    if (!toGuard && p.reserve >= (caps.get(p.id) ?? (caps.set(p.id, reserveCap(world, p.id)), caps.get(p.id)!))) continue;
     b.prodAcc += rate * dt;
     const n = Math.floor(b.prodAcc);
     if (n > 0) {
       b.prodAcc -= n;
-      b.garrison += n;
+      if (toGuard) b.garrison += n; else p.reserve += n;
       p.stats.soldiersProduced += n;
     }
   }
@@ -162,6 +168,9 @@ export function stepDesertion(world: World, dt: number) {
     let n = Math.floor(p.desertAcc);
     if (n <= 0) continue;
     p.desertAcc -= n;
+    // la réserve (hors carte) déserte d'abord
+    const fromReserve = Math.min(n, Math.floor(p.reserve));
+    p.reserve -= fromReserve; n -= fromReserve; world.stats.deserted += fromReserve;
     while (n > 0) {
       let bestA: Army | null = null, bestB: Building | null = null, best = 0;
       for (const a of world.armies.values()) if (a.owner === id && !a.dead && a.mercUntil === null && a.count > best) { best = a.count; bestA = a; bestB = null; }
@@ -182,6 +191,7 @@ export function powers(world: World, incomes = incomeBreakdowns(world)): Map<Pla
   const soldiers = new Map<PlayerId, number>();
   for (const b of world.buildings.values()) soldiers.set(b.owner, (soldiers.get(b.owner) ?? 0) + b.garrison);
   for (const a of world.armies.values()) if (!a.dead && a.mercUntil === null) soldiers.set(a.owner, (soldiers.get(a.owner) ?? 0) + a.count);
+  for (const p of world.players.values()) soldiers.set(p.id, (soldiers.get(p.id) ?? 0) + p.reserve);
   for (const p of world.players.values()) {
     if (!p.alive) { out.set(p.id, 0); continue; }
     const vassals = [...world.players.values()].filter((o) => o.alive && o.overlord === p.id).length;

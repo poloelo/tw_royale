@@ -24,13 +24,17 @@ export class Tooltip {
   }
 
   /** `broke` : le joueur n'a plus d'or (production arrêtée). */
-  building(b: BuildingView, ghost: boolean, me: string, broke = false): string {
+  building(b: BuildingView, ghost: boolean, me: string, broke = false, reserve = 0): string {
     const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
     let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
     if (b.stale) s += `<br><span class="muted">Hors de vue : garnison et PV inconnus${b.garrison >= 0 ? ` (garnison vue : ${b.garrison})` : ''}</span>`;
     else {
       s += `<br>PV ${b.hp} / ${b.maxHp}`;
       if (['castle', 'village', 'camp', 'site'].includes(b.kind)) s += `<br>Garnison : ${b.garrison}`;
+    }
+    if (b.owner === me && b.leviable !== undefined && !b.stale) {
+      s += b.levy ? `<br><b>Levée en cours</b> : ${b.levy.total - b.levy.left} / ${b.levy.total}`
+        : `<br>Levée possible : <b>${b.leviable}</b> hommes <span class="muted">(réserve du royaume : ${reserve})</span>`;
     }
     s += this.defenseLine(b);
     if (b.pasture) s += `<br><span class="ok">🐑 Pâturage : +${b.pasture} % de production de soldats</span>`;
@@ -79,6 +83,7 @@ export class Tooltip {
     const m = this.defenseMult(b);
     if (!m || b.garrison < 0) return b.stale ? '<br><span class="muted">Garnison inconnue hors de vue : impossible d’estimer la défense.</span>' : '';
     const def = Math.round(b.garrison * m);
+    if (force < CONFIG.army.minAttack) return `<hr><span class="err">${force} soldats : il en faut au moins ${CONFIG.army.minAttack} pour attaquer.</span>`;
     const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
     return `<hr><b>Défense ≈ ${def}</b> (garnison ${b.garrison} × bonus ${m.toFixed(2).replace('.', ',')}) → ${v}`
       + `<br><span class="muted">${mine ? 'Votre armée' : 'Envoi'} : ${force} soldats. La garnison grossit pendant la marche ; les engins de siège annulent peu à peu le bonus.</span>`;

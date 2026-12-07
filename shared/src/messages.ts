@@ -55,6 +55,7 @@ export type GameEvent =
   | { e: 'fealtyOffer'; from: PlayerId; to: PlayerId }
   | { e: 'pactBroken'; player: PlayerId }
   | { e: 'route'; id: EntityId; a: PlayerId; b: PlayerId; length: number; road?: boolean }
+  | { e: 'paved'; id: EntityId; owner: PlayerId }
   /** Charrette de grain interceptée (cargaison volée). */
   | { e: 'convoyLooted'; x: number; y: number; by: PlayerId; owner: PlayerId; gold: number }
   | { e: 'routeOffer'; from: PlayerId; to: PlayerId; length: number; gold: number }
@@ -101,6 +102,11 @@ export interface BuildingView {
   pasture?: number;
   /** Château hors de vue (toujours visible) : garnison et PV inconnus (garrison = -1). */
   stale?: boolean;
+  /** Ses lieux : garde fixe, effectif d'une levée maximal (capacité), levable maintenant, levée en cours. */
+  guard?: number;
+  levyCap?: number;
+  leviable?: number;
+  levy?: { left: number; total: number };
 }
 
 export interface ArmyView {
@@ -169,6 +175,8 @@ export interface RouteView {
   length: number;
   /** Or apporté par chaque convoi de marchandises, à chaque bout (0 : route simple). */
   gold: number;
+  /** Route pavée par le trafic (plus rapide). */
+  paved?: boolean;
 }
 
 /** Convoi de marchandises en chemin (visible de tous). */
@@ -242,6 +250,10 @@ export interface MeView {
   alive: boolean;
   castleId: EntityId | null;
   soldiers: number;
+  /** Réserve du royaume (hommes mobilisables, hors carte) et son plafond ; armées en campagne et leur maximum. */
+  reserve: number;
+  reserveCap: number;
+  campaign: number;
   /** Répartition : soldats en garnison / en armées. */
   garrisoned: number;
   inArmies: number;

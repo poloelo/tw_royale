@@ -4,12 +4,14 @@ import type { Command } from '../messages';
 import { BUILDABLE_KINDS, type PlayerId } from '../types';
 import { holdArmy, nearestGarrison, orderArmy, setCount, spawnArmy } from './armies';
 import { buildCheck, buildCost } from './build';
-import { canSendFrom, countOwned, createBuilding, removeBuilding } from './buildings';
+import { countOwned, createBuilding, removeBuilding } from './buildings';
 import { placeCastle, rebel } from './lifecycle';
+import { campaignCount, cancelLevy, leviable, startLevy } from './levy';
+import { allied } from './state';
 import { acceptFealty, offerFealty } from './diplomacy';
 import { hireMercs } from './mercs';
 import { acceptPact, breakPact, offerPact } from './pacts';
-import { acceptRoute, deleteRoute, drawRoute } from './trade';
+import { acceptRoute, autoRoadCost, autoRoadTarget, buildAutoRoad, deleteRoute, drawRoute } from './trade';
 import type { World } from './state';
 import { territory } from './territory';
 import { retreat } from './battles';
@@ -29,7 +31,9 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
       const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources }, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
       if (err) return err;
-      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, countOwned(world, pid, cmd.kind));
+      // route automatique vers le dépôt ou le réseau le plus proche : son prix est inclus
+      const roadTo = autoRoadTarget(world.buildings.values(), world.routes.values(), pid, cmd.kind, cmd.x, cmd.y);
+      const cost = buildCost(cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2, countOwned(world, pid, cmd.kind)) + autoRoadCost(roadTo, cmd.x, cmd.y);
       if (p.gold < cost) return 'Pas assez d’or';
       if (cmd.kind === 'wall' && world.armies.size > 0) {
         // pas de mur posé sur une armée
@@ -39,7 +43,8 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
         }
       }
       p.gold -= cost;
-      createBuilding(world, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      const nb = createBuilding(world, pid, cmd.kind, cmd.x, cmd.y, cmd.x2, cmd.y2);
+      buildAutoRoad(world, nb);
       return null;
     }
     case 'upgrade': {
@@ -63,18 +68,13 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       return null;
     }
     case 'send': {
+      // levée : l'armée se forme peu à peu sur place (réserve du royaume, soldats stationnés), puis part
       const b = world.buildings.get(cmd.from);
-      if (!b || b.owner !== pid || !canSendFrom(b.kind)) return 'Garnison introuvable';
-      const n = Math.min(Math.floor(cmd.count), Math.floor(b.garrison));
-      if (!(n >= 1)) return 'Garnison vide';
-      const dx = cmd.x - b.x, dy = cmd.y - b.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const off = b.r + armyRadius(n) * 0.5;
-      const a = spawnArmy(world, pid, n, b.x + (dx / d) * Math.min(off, d), b.y + (dy / d) * Math.min(off, d));
-      const err = orderArmy(world, a, cmd.x, cmd.y, cmd.target);
-      if (err) { world.armies.delete(a.id); return err; }
-      b.garrison -= n;
-      return null;
+      if (cmd.target?.t === 'building') {
+        const tb = world.buildings.get(cmd.target.id);
+        if (tb && !allied(world, tb.owner, pid) && tb.kind !== 'wall' && Math.min(Math.floor(cmd.count), b ? leviable(world, b) : 0) < CONFIG.army.minAttack) return `Il faut au moins ${CONFIG.army.minAttack} soldats pour attaquer`;
+      }
+      return startLevy(world, pid, b, cmd.count, cmd.x, cmd.y, cmd.target);
     }
     case 'rebel':
       return rebel(world, pid);
@@ -108,6 +108,8 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';
+      // ordre donné pendant la levée : elle s'arrête là, l'armée part avec ceux déjà sortis
+      if (a.musterAt !== null) { const mb = world.buildings.get(a.musterAt); if (mb) cancelLevy(world, mb); a.musterAt = null; }
       if (cmd.t === 'hold') { if (a.battle === null) holdArmy(a); return null; }
       if (cmd.t === 'split' && a.battle !== null) return 'Armée engagée dans une bataille';
       // ordre de marche pendant une bataille : retraite (avec pertes)
@@ -122,6 +124,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
         return g ? orderArmy(world, a, g.x, g.y, { t: 'building', id: g.id }) : 'Aucune garnison';
       }
       if (a.count < 2) return 'Armée trop petite';
+      if (campaignCount(world, pid) >= CONFIG.army.maxCampaign) return `${CONFIG.army.maxCampaign} armées en campagne au plus`;
       const half = Math.floor(a.count / 2);
       setCount(a, a.count - half);
       const ang = a.path.length ? Math.atan2(a.path[0].y - a.y, a.path[0].x - a.x) + Math.PI / 2 : 0;

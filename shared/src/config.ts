@@ -137,6 +137,19 @@ export const CONFIG = {
     defense: [1.0, 1.15, 1.3],
   },
 
+  /** Levée locale : les soldats produits vont dans la réserve du royaume (hors carte), une fois la garde fixe de chaque
+   *  lieu remplie. Lever une armée dans un château ou un village prend 'baseSeconds' + 'perSoldier' × effectif : les
+   *  soldats y apparaissent peu à peu. Effectif d'une levée borné par la capacité du lieu et la réserve. La garde fixe
+   *  ne sort jamais ; une armée qui rentre dans un lieu y reste stationnée (elle compte pour sa défense) et repart en priorité. */
+  levy: {
+    baseSeconds: 3,
+    perSoldier: 0.05,
+    cap: { castle: [150, 250, 400], village: 50 },
+    guard: { castle: [20, 30, 40], village: 10 },
+    /** Réserve du royaume à la pose du château. */
+    startReserve: 30,
+  },
+
   village: {
     production: 0.25,
     garrisonCap: 60,
@@ -295,6 +308,10 @@ export const CONFIG = {
     radiusPerSqrt: 2.0,
     /** Vitesse selon l'effectif : [effectif, multiplicateur], interpolé linéairement. */
     speedBySize: [[1, 1.7], [10, 1.5], [25, 1.2], [50, 1.0], [100, 0.72], [200, 0.55], [400, 0.45]] as [number, number][],
+    /** Armées en campagne au plus par joueur (hors mercenaires) ; deux armées du même joueur qui se touchent fusionnent. */
+    maxCampaign: 6,
+    /** Effectif minimal pour attaquer un bâtiment (ou un champ) et pour piller un convoi : en deçà, on ne fait que repérer. */
+    minAttack: 25,
     vision: 220,
     forestRevealRange: 110,
     /** Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. */
@@ -391,8 +408,8 @@ export const CONFIG = {
   carts: {
     /** Charge d'une charrette (or) ; elle part dès que le champ en a stocké autant. */
     capacity: 20,
-    /** Stock maximal d'un champ (× la charge) : au-delà, le grain est perdu. */
-    storage: 2,
+    /** Stock maximal d'un champ (× la charge) : au-delà, le grain est perdu (un seul convoi par groupe de champs). */
+    storage: 4,
     /** Vitesse hors route (× terrain) et sur route. */
     speed: 24,
     roadSpeed: 75,
@@ -410,14 +427,18 @@ export const CONFIG = {
     maxLength: 2000,
     /** Routes au plus par bâtiment. */
     maxPerBuilding: 3,
+    /** Route automatique : un champ, un village ou un marché posé est relié au dépôt ou au bâtiment routier le plus
+     *  proche (à moins de N), prix inclus dans celui du bâtiment. */
+    autoMaxLength: 1200,
+    /** Après N passages de convois, une route est pavée : × N de vitesse en plus (armées et convois). */
+    paveAfter: 25,
+    pavedSpeed: 1.4,
   },
 
-  /** Convois (grain des champs, marchandises des marchés) : mêmes règles. Une armée ennemie d'au moins N soldats à moins
-   *  de N du convoi le pille, sauf si une armée alliée au moins aussi nombreuse l'escorte (à moins de N). */
+  /** Convois (grain des champs, marchandises des marchés) : mêmes règles. Une armée ennemie d'au moins army.minAttack
+   *  soldats à moins de N du convoi le pille. Pas d'escorte : on protège ses convois en tenant ses terres. */
   convoys: {
     lootRadius: 30,
-    lootMin: 4,
-    escortRadius: 120,
   },
 
   /** Ressources spéciales : points uniques, visibles dès le départ, exploités en y posant un champ dans sa zone. */
@@ -545,7 +566,8 @@ export const CONFIG = {
     tradeEvery: 15,
     caravanHuntRange: 900,
     /** Une route commerciale plus longue que N mérite une escorte (Marchand) ; en deçà, les autres la préfèrent. */
-    escortFrom: 900,
+    /** Une route commerciale plus longue que N est jugée exposée (moins attractive). */
+    longRouteFrom: 900,
     /** Routes simples : un champ à plus de N d'une garnison mérite une route ; N routes au plus par bot. */
     roadFrom: 300,
     roadsMax: 4,

@@ -33,18 +33,32 @@ le multijoueur réseau, sans changer le format des données du client.
   **Entretien** par soldat ; caisse vide = plus de production de soldats, et les soldats impayés **désertent** peu à
   peu (« ⚠ Désertion : caisse vide » en haut, à côté de l'or). Survolez l'or pour le détail.
 - **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables (compte à rebours en haut) ; camps et
-  sites neutres restent attaquables. Chaque château démarre avec 30 soldats.
+  sites neutres restent attaquables. Chaque château démarre avec sa garde fixe et 30 hommes en réserve.
+- **Levée locale** : châteaux et villages produisent des hommes qui remplissent d'abord leur **garde fixe** (château
+  20 / 30 / 40 selon le niveau, village 10 ; elle défend, ne sort jamais), puis la **réserve du royaume** (hors carte,
+  plafonnée par vos garnisons maximales, payée à l'entretien). Sélectionnez un château ou un village : **Lever une
+  armée** (curseur) puis **clic droit** sur la destination. Les hommes sortent peu à peu sur place (3 s + 0,05 s par
+  soldat), puis l'armée part. Capacité d'une levée : village 50, château 150 / 250 / 400. Plus aucun transfert
+  automatique : une armée qui rentre dans un lieu y reste stationnée (elle compte pour sa défense) et repart en premier
+  à la levée suivante. Défense d'un lieu = garde + armées stationnées.
+- **Armées en campagne** : 6 au plus par joueur (mercenaires à part). Deux de vos armées qui se touchent
+  **fusionnent** seules. Il faut **au moins 25 soldats** pour attaquer un bâtiment, piller un champ ou un convoi ; en
+  dessous, une armée ne fait que repérer.
 - **Territoire** (la zone de chaque royaume, calculée par la simulation) : on ne **construit** que dans sa zone et on
   y **voit tout**. La carte la dessine d'un contour net de la couleur du royaume (vassaux en nuance du seigneur) ;
   elle n'a pas d'autre effet sur les armées.
 - **Fertilité** : sols riches le long des rivières et dans certaines plaines, pauvres ailleurs (×0,3 à ×2). Calque
   affiché avec l'outil Champ ou la touche `F` ; l'aperçu donne le rendement avant de poser.
-- **Convois** (une seule règle pour le grain et le commerce) : un champ stocke son grain ; un convoi l'apporte au château ou village le plus proche, qui le paie
-  en or à l'arrivée, puis revient à vide. Lents hors route, ×3 sur route. Visibles : une armée ennemie (≥ 4) au contact
-  **vole la cargaison** (sauf escorte : une armée alliée au moins aussi nombreuse à proximité). Un champ hors de sa zone
-  ne produit plus.
-- **Routes simples** : sélectionnez un de vos bâtiments → `T` → cliquez sur un autre de vos bâtiments (ou d'un allié).
-  Peu chères, visibles de tous ; convois et armées y vont vite. De marché à marché, c'est une route qui paie.
+- **Convois** (une seule règle pour le grain et le commerce) : les champs stockent leur grain ; **un seul convoi par
+  groupe de champs** reliés au même dépôt (château ou village le plus proche) : quand le groupe a assez de grain, il
+  part, ramasse tout le groupe, est payé en or à l'arrivée, puis revient à vide. Il suit le **réseau routier**, détour
+  compris quand c'est plus rapide. Lents hors route, ×3 sur route. Visibles : une armée ennemie d'au moins 25 soldats
+  au contact **vole la cargaison** (plus d'escorte). Un champ hors de sa zone ne produit plus.
+- **Routes automatiques** : poser un champ, un village ou un marché trace seul une route vers votre dépôt ou votre
+  réseau le plus proche (tracé et prix affichés pendant le placement, prix inclus). **Routes manuelles** : sélectionnez
+  un de vos bâtiments → `T` → un autre de vos bâtiments (ou d'un allié). Visibles de tous ; convois et armées y vont
+  vite. Une route très fréquentée devient **pavée** (grise, plus large, ×1,4 plus rapide). De marché à marché, c'est
+  une route qui paie.
 - **Ressources spéciales** (une pour trois joueurs, visibles dès le placement) : posez un **champ** dessus, dans votre
   zone. **Filon d'or** (près des montagnes) : gros revenu fixe, gros convois à protéger. **Pêcherie** (rive d'un
   lac) : revenu continu, sans charrette, ne brûle pas. **Pâturage** (plaine fertile) : +30 % de production de
@@ -81,8 +95,7 @@ le multijoueur réseau, sans changer le format des données du client.
   Même prix qu'une route simple (aperçu : longueur, coût, or par convoi). Un convoi part toutes les 12 s,
   alternativement de chaque bout ; chaque arrivée paie l'or de la route **aux deux propriétaires**. Route proche : sûre,
   peu rentable ; route lointaine : très rentable mais exposée. Routes et convois sont visibles de tous, et **toute
-  armée va plus vite sur une route**. Un convoi de commerce se pille comme un convoi de grain (même règle, même
-  escorte). Le Marchand trace beaucoup de routes lointaines,
+  armée va plus vite sur une route**. Un convoi de commerce se pille comme un convoi de grain (même règle). Le Marchand trace beaucoup de routes lointaines,
   le Pillard tend des embuscades sur les routes ennemies.
 - **Couleurs** : palette très contrastée attribuée à la fin du placement pour maximiser l'écart entre voisins, plus
   un motif léger par royaume dans sa zone (rayures, points, hachures…).
@@ -111,7 +124,7 @@ le multijoueur réseau, sans changer le format des données du client.
   très défendus).
 - **Bots** : huit personnalités — Seigneur (villages, grandes campagnes), Tortue (murs, tours, sort tard mais fort),
   Pillard (petits raids rapides, embuscades sur les convois), Rusher (attaque tôt le voisin), Avide (beaucoup de champs),
-  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines, escorte la plus longue). Tous
+  Opportuniste (frappe les affaiblis), Diplomate (pactes), Marchand (pactes, nombreuses routes lointaines, routes les plus longues). Tous
   cherchent les sols fertiles et les ressources spéciales, évitent d'entasser leurs champs et tracent des routes vers leurs champs éloignés. Ils jouent avec la même vue filtrée et les mêmes commandes qu'un humain.
 
 ### Commandes
@@ -122,8 +135,8 @@ le multijoueur réseau, sans changer le format des données du client.
 | Déplacer la caméra / zoomer | glisser (clic gauche), `ZQSD`/`WASD`/flèches, molette, clic sur la minimap |
 | Construire | `1`–`5` ou barre du bas, puis clic. Mur : clic début puis clic fin. Maj : enchaîner |
 | Sélectionner | clic gauche sur une garnison (château, village), une armée ou un bâtiment |
-| Envoyer des soldats | garnison sélectionnée → curseur / 25 / 50 / 100 % → **clic droit** sur la destination |
-| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), fusionner (votre armée), rentrer (votre garnison) ; `X` diviser, `R` rappeler, `H` stop  |
+| Lever une armée | château ou village sélectionné → curseur / 25 / 50 / 100 % du levable → **clic droit** sur la destination |
+| Ordres d'armée | clic droit : déplacer, attaquer (bâtiment ennemi), rejoindre une de vos armées (fusion au contact), rentrer (votre château ou village) ; `X` diviser, `R` rappeler, `H` stop  |
 | Mercenaires | barre du haut « ⚔ Mercenaires » → une taille, puis clic sur un château ou village ennemi |
 | Allégeance / pacte | survol d'un seigneur dans la liste des royaumes → ⚑ / 🤝 (✂ rompre) ; accepter : bandeau en haut à droite |
 | Route commerciale / simple | sélectionner un de vos bâtiments → `T` ou « Tracer une route » → clic sur un autre marché (commerciale) ou bâtiment (simple) |

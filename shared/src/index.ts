@@ -24,6 +24,7 @@ export * from './sim/carts';
 export * from './sim/battles';
 export * from './sim/colors';
 export * from './sim/mercs';
+export * from './sim/levy';
 export * from './sim/fire';
 export * from './sim/commands';
 export * from './sim/visibility';

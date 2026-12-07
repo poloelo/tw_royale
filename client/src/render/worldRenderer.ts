@@ -235,15 +235,16 @@ export class WorldRenderer {
       g.stroke({ width: w * 0.8, color: half ? colB : colA, alpha });
     };
     // routes simples : chemin de terre clair bordé d'encre (charrettes et armées y vont vite)
-    const road = (path: Vec[], col: number, alpha = 1) => {
+    // pavées : plus larges, gris pierre
+    const road = (path: Vec[], col: number, alpha = 1, paved = false) => {
       if (path.length < 2) return;
       const line = () => { g.moveTo(path[0].x, path[0].y); for (let i = 1; i < path.length; i++) g.lineTo(path[i].x, path[i].y); };
-      line(); g.stroke({ width: w * 1.9, color: 0x3a2a1a, alpha: 0.5 * alpha, join: 'round', cap: 'round' });
-      line(); g.stroke({ width: w * 1.3, color: 0xd8c08a, alpha: 0.95 * alpha, join: 'round', cap: 'round' });
+      line(); g.stroke({ width: w * (paved ? 2.3 : 1.9), color: 0x3a2a1a, alpha: 0.5 * alpha, join: 'round', cap: 'round' });
+      line(); g.stroke({ width: w * (paved ? 1.7 : 1.3), color: paved ? 0xb4ada0 : 0xd8c08a, alpha: 0.95 * alpha, join: 'round', cap: 'round' });
       line(); g.stroke({ width: Math.max(1.2, w * 0.25), color: col, alpha: 0.7 * alpha, join: 'round' });
     };
     for (const r of s.view.routes) {
-      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA));
+      if (r.kind === 'road') road(r.path, s.colorOf(r.ownerA), 1, r.paved);
       else rail(r.path, s.colorOf(r.ownerA), s.colorOf(r.ownerB));
     }
     if (s.routePreview) {

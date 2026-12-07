@@ -12,7 +12,7 @@ import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, siegeSince: null, mercUntil: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, musterAt: null, dead: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -38,7 +38,10 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
   }
   if (target.t === 'building') {
     const tb = world.buildings.get(target.id)!;
-    if (truceProtects(world, tb) && !allied(world, tb.owner, a.owner)) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
+    const hostile = !allied(world, tb.owner, a.owner);
+    if (truceProtects(world, tb) && hostile) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
+    // les petits groupes ne font que repérer : pas d'attaque de bâtiment sous l'effectif minimal
+    if (hostile && tb.kind !== 'wall' && a.count < CONFIG.army.minAttack && a.mercUntil === null && a.musterAt === null) return `Il faut au moins ${CONFIG.army.minAttack} soldats pour attaquer`;
   }
   const dest = targetPos(world, target) ?? { x, y };
   const path = world.nav.findPath(a, dest, armyExtraCost(world, a.owner));
@@ -132,10 +135,13 @@ export function resolveContacts(world: World) {
           continue;
         }
         if (a.battle !== null) continue;
-        // fusion volontaire : l'une vise l'autre
         if (a.mercUntil !== null || b.mercUntil !== null) continue; // les mercenaires restent entre eux
-        if (a.owner === b.owner && a.target?.t === 'army' && a.target.id === b.id) merge(b, a);
-        else if (a.owner === b.owner && b.target?.t === 'army' && b.target.id === a.id) merge(a, b);
+        if (a.owner !== b.owner || a.musterAt !== null || b.musterAt !== null || a.sieging !== null || b.sieging !== null) continue;
+        // fusion automatique au contact : celle qui vise l'autre la rejoint ; sinon la plus petite rejoint la plus grande
+        if (a.target?.t === 'army' && a.target.id === b.id) merge(b, a);
+        else if (b.target?.t === 'army' && b.target.id === a.id) merge(a, b);
+        else if (a.count >= b.count) merge(a, b);
+        else merge(b, a);
         continue;
       }
       engage(world, a, b);
@@ -154,6 +160,8 @@ export function resolveContacts(world: World) {
         b.garrison += a.count;
         a.dead = true;
       } else holdArmy(a);
+    } else if (a.count < CONFIG.army.minAttack && a.mercUntil === null && b.kind !== 'wall') {
+      holdArmy(a); // trop peu nombreuse pour attaquer
     } else {
       a.sieging = b.id;
       a.siegeSince = world.tick;
@@ -167,7 +175,7 @@ function raidFields(world: World, hash: SpatialHash<Army>) {
   const e = CONFIG.economy;
   for (const f of [...world.buildings.values()]) {
     if (f.kind !== 'field' || burningAt(world, f.x, f.y)) continue;
-    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
+    const raider = hash.query(f.x, f.y, f.r).find((a) => !a.dead && a.battle === null && a.count >= CONFIG.army.minAttack && !allied(world, a.owner, f.owner) && Math.hypot(a.x - f.x, a.y - f.y) <= a.r + f.r + 2);
     if (!raider) continue;
     const victim = world.players.get(f.owner);
     const purse = Math.max(0, victim?.gold ?? 0);

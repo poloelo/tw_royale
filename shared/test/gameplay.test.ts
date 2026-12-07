@@ -24,11 +24,12 @@ describe('économie', () => {
     p.gold = 1000;
     m.queueCommand('p0', { t: 'build', kind: 'field', x: 800, y: 600 });
     m.step();
-    expect(p.gold).toBeCloseTo(1000 - fieldCost(0), 0);
+    // route automatique vers le château incluse dans le prix
+    expect(p.gold).toBeCloseTo(1000 - fieldCost(0) - routeCost(200), 0);
     const before = p.gold;
     m.queueCommand('p0', { t: 'build', kind: 'field', x: 600, y: 850 });
     m.step();
-    expect(before - p.gold).toBeCloseTo(fieldCost(1), 0);
+    expect(before - p.gold).toBeCloseTo(fieldCost(1) + routeCost(250), 0);
     expect(m.viewFor('p0').me.fieldCost).toBe(fieldCost(2));
   });
 
@@ -49,16 +50,18 @@ describe('économie', () => {
     const p = m.world.players.get('p0')!;
     const c = castleOf(m, 'p0');
     c.garrison = 100;
+    p.reserve = 50; // la réserve (hors carte) est payée aussi
     spawnArmy(m.world, 'p0', 100, 1000, 1000);
-    expect(incomeOf(m.world, 'p0').upkeep).toBeCloseTo(200 * CONFIG.economy.upkeepPerSoldier, 5);
+    expect(incomeOf(m.world, 'p0').upkeep).toBeCloseTo(250 * CONFIG.economy.upkeepPerSoldier, 5);
     // entretien > revenu : l'or tombe à 0 et la production s'arrête
     spawnArmy(m.world, 'p0', 400, 1100, 1000);
     p.gold = 1;
     run(m, 5);
     expect(p.gold).toBe(0);
-    const g = c.garrison;
+    const g = c.garrison, r = p.reserve;
     run(m, 10);
     expect(c.garrison).toBe(g);
+    expect(p.reserve).toBeLessThanOrEqual(r); // plus de production (et la réserve déserte la première)
   });
 
   it('une armée ennemie pille un champ : son grain et une part du trésor sont volés, il est détruit', () => {
@@ -66,7 +69,7 @@ describe('économie', () => {
     const f = createBuilding(m.world, 'p1', 'field', 2700, 3000);
     f.grain = 30;
     const p0 = m.world.players.get('p0')!, p1 = m.world.players.get('p1')!;
-    const a = spawnArmy(m.world, 'p0', 5, 2600, 3000);
+    const a = spawnArmy(m.world, 'p0', CONFIG.army.minAttack, 2600, 3000);
     m.queueCommand('p0', { t: 'move', army: a.id, x: f.x, y: f.y, target: { t: 'building', id: f.id } });
     run(m, 4);
     expect(m.world.buildings.has(f.id)).toBe(false); // feu désactivé : détruit sur le coup
@@ -211,7 +214,7 @@ describe('armées et sites neutres', () => {
     // puissance : exacte pour soi, arrondie pour les autres
     const p1 = v2.players.find((p) => p.id === 'p1')!;
     expect(p1.power < 100 || p1.power % 10 === 0).toBe(true);
-    expect(v2.me.soldiers).toBe(v2.me.garrisoned + v2.me.inArmies);
+    expect(v2.me.soldiers).toBe(v2.me.garrisoned + v2.me.inArmies + v2.me.reserve);
   });
 
   it('prendre un camp de bandits rapporte de l’or ; un site rapporte un revenu', () => {
@@ -590,7 +593,7 @@ describe('pillage et feu (feu activé)', () => {
     const fs = [[800, 750], [880, 750], [960, 750]].map(([x, y]) => createBuilding(m.world, 'p0', 'field', x, y));
     const p0 = m.world.players.get('p0')!, p1 = m.world.players.get('p1')!;
     p0.gold = 1000; p1.gold = 0;
-    const a = spawnArmy(m.world, 'p1', 10, 800, 750);
+    const a = spawnArmy(m.world, 'p1', 30, 800, 750);
     m.step();
     const e = CONFIG.economy, taken = Math.min(e.raidMaxGold, Math.max(e.raidMinGold, 1000 * e.raidGoldShare));
     expect(p1.gold).toBeGreaterThanOrEqual(taken - 1);
@@ -605,11 +608,11 @@ describe('pillage et feu (feu activé)', () => {
   it('le pillard ne souffre pas du feu ; une armée du propriétaire l’éteint en y laissant des soldats', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p0', 'field', 800, 750);
-    const a = spawnArmy(m.world, 'p1', 10, 800, 750);
+    const a = spawnArmy(m.world, 'p1', 30, 800, 750);
     m.step();
     expect(burning(m, f)).toBe(true);
     run(m, CONFIG.fire.extinguishSeconds + 1);
-    expect(a.count).toBe(10);
+    expect(a.count).toBe(30);
     expect(burning(m, f)).toBe(true); // le pillard laisse brûler
     m.world.armies.delete(a.id);
     spawnArmy(m.world, 'p0', 10, 800, 750);

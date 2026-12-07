@@ -1,0 +1,20 @@
+graine 1, 49 bots, 25.0 min de jeu, fin : temps écoulé — 74 s réels
+temps par tick (phase de jeu) : moyenne 4.91 ms · médiane 4.43 · p99 12.2 · pire 28.9 ms
+répartition (temps exclusif, toute la partie) :
+  sérialisation réseau (1 client)                   29.8 %  1.46 ms/tick
+  bots (réflexion)                                  18.4 %  0.90 ms/tick
+  convois                                           16.4 %  0.80 ms/tick
+  vision/filtrage (vues des bots)                   15.4 %  0.75 ms/tick
+  économie                                           8.8 %  0.43 ms/tick
+  pathfinding                                        5.8 %  0.28 ms/tick
+  combats                                            3.7 %  0.18 ms/tick
+  déplacements                                       0.6 %  0.03 ms/tick
+  commandes                                          0.6 %  0.03 ms/tick
+  divers (mercenaires, feu, diplomatie, victoire)    0.3 %  0.02 ms/tick
+  levées                                             0.2 %  0.01 ms/tick
+  placement                                          0.0 %  0.00 ms/tick
+pathfinding : 7897 appels (5.3 par seconde de jeu)
+par joueur en vie (moyenne des relevés toutes les 10 s) : armées 2.79 · charrettes 2.01 · caravanes 0.65
+totaux moyens : 49 armées, 31 charrettes, 9 caravanes, 22.5 joueurs en vie
+nouvelles armées : 2206 — internes (vers un lieu, une armée ou un point de son camp) 61 % · vers l'ennemi 32 % · vers un neutre 1 % · autres 6 %
+vue réseau d'un client : 155.1 Ko par tick en JSON

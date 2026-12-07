@@ -4,7 +4,7 @@ import { CONFIG, type BotProfile } from '../config';
 import type { BuildingView, Command, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { buildCheck, buildCost } from '../sim/build';
-import { routeCost, routeIncome } from '../sim/trade';
+import { autoRoadCost, autoRoadTarget, routeCost, routeIncome } from '../sim/trade';
 import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Personality, type PlayerId } from '../types';
 import { T, fertilityAt, typeAt, type Terrain } from '../world/terrain';
 import { territoryAt, territoryRadius } from '../sim/territory';
@@ -56,6 +56,9 @@ export class StrategicBot implements Bot {
   }
 
   think(view: WorldView): Command[] {
+    // levée locale (étape 2, cerveau basique) : le château vaut sa garde plus ce qu'on peut y lever maintenant ;
+    // les villages ne valent que leurs soldats présents (pas de transferts entre lieux)
+    view = { ...view, buildings: view.buildings.map((b) => (b.owner === view.me.id && b.kind === 'castle' && b.leviable !== undefined ? { ...b, garrison: (b.guard ?? 0) + b.leviable } : b)) };
     this.view = view;
     this.refreshCamps();
     if (!view.me.alive || view.phase === 'over') return [];
@@ -79,7 +82,6 @@ export class StrategicBot implements Bot {
     this.military(cmds, castle);
     this.trackArmies(castle);
     this.roads(cmds);
-    this.escort(cmds, castle);
     return this.battleOrders(cmds);
   }
 
@@ -129,24 +131,6 @@ export class StrategicBot implements Bot {
     if (v.me.gold < cost + 60) return;
     cmds.push({ t: 'route', from: best.f.id, to: best.d.id });
     this.note('route_simple');
-  }
-
-  /** Marchands : une petite troupe tient le milieu de leur plus longue route commerciale (escorte des caravanes). */
-  private escortPoint: { x: number; y: number } | null = null;
-  private lastEscort = -1e9;
-  private escort(cmds: Command[], castle: BuildingView) {
-    const v = this.view;
-    if (!this.profile.farTrade || this.tickSec - this.lastEscort < 30) return;
-    this.lastEscort = this.tickSec;
-    const r = v.routes.filter((x) => x.kind === 'trade' && (x.ownerA === this.id || x.ownerB === this.id)).sort((a, b) => b.length - a.length)[0];
-    if (!r || r.length < CONFIG.bots.escortFrom) { this.escortPoint = null; return; }
-    const mid = r.path[Math.floor(r.path.length / 2)];
-    this.escortPoint = { x: mid.x, y: mid.y };
-    const there = v.armies.some((a) => a.owner === this.id && Math.hypot(a.x - mid.x, a.y - mid.y) < CONFIG.convoys.escortRadius);
-    const n = Math.min(30, Math.floor(castle.garrison - this.profile.reserveBase - 10));
-    if (there || n < 15 || this.threat(castle) > 0) return;
-    cmds.push({ t: 'send', from: castle.id, count: n, x: mid.x, y: mid.y });
-    this.note('escorte');
   }
 
   private get minute() { return this.tickSec / 60; }
@@ -309,7 +293,8 @@ export class StrategicBot implements Bot {
     const tryBuild = (kind: BuildableKind, near?: { x: number; y: number }) => {
       const spot = this.findSpot(kind, castle, near);
       if (!spot) return false;
-      const cost = kind === 'field' ? v.me.fieldCost : buildCost(kind, spot.x, spot.y, spot.x2, spot.y2);
+      const cost = (kind === 'field' ? v.me.fieldCost : buildCost(kind, spot.x, spot.y, spot.x2, spot.y2))
+        + autoRoadCost(autoRoadTarget(v.buildings, v.routes, this.id, kind, spot.x, spot.y), spot.x, spot.y); // route auto incluse
       if (gold < cost + reserve) return false;
       gold -= cost;
       cmds.push({ t: 'build', kind, ...spot });
@@ -880,9 +865,9 @@ export class StrategicBot implements Bot {
   /** Embuscade sur une route : point tenu et fin de l'embuscade (s). */
   private hunt: { x: number; y: number; until: number } | null = null;
   private get hunters(): { has: (id: EntityId) => boolean } {
-    const h = this.hunt, e = this.escortPoint, armies = this.view.armies;
+    const h = this.hunt, armies = this.view.armies;
     return {
-      has: (id) => armies.some((a) => a.id === id && ((!!h && Math.hypot(a.x - h.x, a.y - h.y) < 80) || (!!e && Math.hypot(a.x - e.x, a.y - e.y) < CONFIG.convoys.escortRadius))),
+      has: (id) => armies.some((a) => a.id === id && !!h && Math.hypot(a.x - h.x, a.y - h.y) < 80),
     };
   }
 
@@ -895,7 +880,7 @@ export class StrategicBot implements Bot {
     }
     if (p.routes <= 0 || this.tickSec - this.lastTrade < B.tradeEvery) return;
     this.lastTrade = this.tickSec;
-    const mineRoutes = v.routes.filter((r) => r.ownerA === this.id || r.ownerB === this.id).length;
+    const mineRoutes = v.routes.filter((r) => r.kind === 'trade' && (r.ownerA === this.id || r.ownerB === this.id)).length; // les routes simples (auto) ne comptent pas
     if (mineRoutes >= p.routes || v.players.find((o) => o.id === this.id)?.routeOffer) return;
     const used = (id: EntityId) => v.routes.filter((r) => r.a === id || r.b === id).length;
     const from = v.buildings.find((b) => b.owner === this.id && b.kind === 'market' && used(b.id) < R.maxPerBuilding);
@@ -911,7 +896,7 @@ export class StrategicBot implements Bot {
       // revenu pour nous rapporté au prix ; le marchand vise loin, les autres restent près de chez eux
       let s = routeIncome(est) / cost;
       if (p.farTrade) s *= 1 + est / 1000;
-      else s /= 1 + Math.max(0, est - B.escortFrom) / 400;
+      else s /= 1 + Math.max(0, est - B.longRouteFrom) / 400;
       if (m.owner !== this.id) s *= 1.3; // une route avec un autre joueur rapporte aux deux bouts
       if (s > bs) { bs = s; best = m; }
     }
@@ -950,8 +935,8 @@ export class StrategicBot implements Bot {
       if (d < bd) { bd = d; best = { x, y }; }
     }
     if (!best) return;
-    const n = Math.min(25, Math.floor(castle.garrison - this.profile.reserveBase - 5));
-    if (n < CONFIG.convoys.lootMin + 6) return;
+    const n = Math.min(CONFIG.army.minAttack + 10, Math.floor(castle.garrison - this.profile.reserveBase - 5));
+    if (n < CONFIG.army.minAttack) return;
     this.lastHunt = this.tickSec;
     this.hunt = { x: Math.round(best.x), y: Math.round(best.y), until: this.tickSec + 120 };
     cmds.push({ t: 'send', from: castle.id, count: n, x: this.hunt.x, y: this.hunt.y });

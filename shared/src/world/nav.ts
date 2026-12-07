@@ -23,6 +23,8 @@ export class NavGrid {
   private closed: Uint32Array;
   private search = 0;
   private heap: Heap;
+  /** Pendant un calcul : facteur de vitesse sur route propre à ce trajet (convois, bien plus rapides sur route). */
+  private boost = 0;
 
   constructor(readonly terrain: Terrain) {
     this.w = terrain.w;
@@ -43,7 +45,8 @@ export class NavGrid {
   }
 
   cost(idx: number, extra?: ExtraCost): number {
-    const c = this.base[idx] / this.road[idx];
+    const r = this.road[idx];
+    const c = this.base[idx] / (r > 1 && this.boost > 0 ? this.boost * (r / CONFIG.speed.road) : r);
     return extra ? c + extra(idx) : c;
   }
 
@@ -74,7 +77,12 @@ export class NavGrid {
    * Trajet lissé de `from` à `to`, ou null si inaccessible.
    * Si la destination est infranchissable, vise le point accessible le plus proche.
    */
-  findPath(from: Vec, to: Vec, extra?: ExtraCost): Vec[] | null {
+  findPath(from: Vec, to: Vec, extra?: ExtraCost, roadBoost = 0): Vec[] | null {
+    this.boost = roadBoost;
+    try { return this.findPathInner(from, to, extra); } finally { this.boost = 0; }
+  }
+
+  private findPathInner(from: Vec, to: Vec, extra?: ExtraCost): Vec[] | null {
     const t = this.terrain;
     const start = this.nearestPassable(cellIndex(t, from.x, from.y), 6, extra);
     const goalRaw = cellIndex(t, to.x, to.y);
@@ -92,7 +100,7 @@ export class NavGrid {
   private astar(start: number, goal: number, extra?: ExtraCost): number[] | null {
     const { w, h, g, came, stamp, closed, heap } = this;
     const id = ++this.search;
-    const minCost = 1 / CONFIG.speed.road;
+    const minCost = 1 / (Math.max(CONFIG.speed.road, this.boost) * CONFIG.roads.pavedSpeed);
     const gi = goal % w, gj = Math.floor(goal / w);
     const heur = (k: number) => {
       const dx = Math.abs((k % w) - gi), dy = Math.abs(Math.floor(k / w) - gj);

@@ -2,7 +2,8 @@
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, RouteView, WorldView } from '../messages';
 import type { PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
-import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
+import { canSendFrom, fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
+import { campaignCount, guardOf, leviable, levyCapOf, reserveCap } from './levy';
 import { territory } from './territory';
 import { cachedIncomes, cachedPowers, deserting, pastureBonus } from './economy';
 import type { Army, Building, Player, World } from './state';
@@ -24,6 +25,12 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
     income: mine && b.kind === 'field' ? Math.round(fieldIncome(b, tick) * 100) / 100 : 0,
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
   };
+  if (mine && canSendFrom(b.kind)) {
+    v.guard = guardOf(b);
+    v.levyCap = Number.isFinite(levyCapOf(b)) ? levyCapOf(b) : Math.floor(b.garrison);
+    v.leviable = leviable(world, b);
+    if (b.levy) v.levy = { left: b.levy.left, total: b.levy.total };
+  }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
     if (b.resource) v.resource = b.resource;
@@ -62,7 +69,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
   switch (e.e) {
     case 'error': return e.player === pid;
     case 'eliminated': case 'victory': case 'conquered': case 'rebellion':
-    case 'fealty': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'route': return true;
+    case 'fealty': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'route': case 'paved': return true;
     case 'routeOffer': return e.from === pid || e.to === pid;
     case 'towerAlert': return e.owner === pid;
     case 'pactOffer': return e.from === pid || e.to === pid;
@@ -120,7 +127,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     }
   }
   for (const b of world.buildings.values()) if (b.owner === pid) garrisoned += Math.floor(b.garrison);
-  const soldiers = inArmies + garrisoned;
+  const soldiers = inArmies + garrisoned + Math.floor(p.reserve);
   const incomes = cachedIncomes(world);
   const pow = cachedPowers(world);
   const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, tributeIn: 0, tributeOut: 0, trade: 0, upkeep: 0, net: 0, soldiers: 0 };
@@ -134,7 +141,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       id: pid, gold: Math.floor(p.gold), income: r2(inc.net),
       breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), tributeIn: r2(inc.tributeIn), tributeOut: r2(inc.tributeOut), trade: r2(inc.trade), upkeep: r2(inc.upkeep) },
       fieldCost: fieldCost(fieldsOwned(world, pid)), overlord: p.overlord, falls: p.falls, alive: p.alive,
-      castleId: p.castleId, soldiers, garrisoned, inArmies, rank: p.rank, cause: p.cause,
+      castleId: p.castleId, soldiers, garrisoned, inArmies,
+      reserve: Math.floor(p.reserve), reserveCap: spectator ? 0 : reserveCap(world, pid), campaign: spectator ? 0 : campaignCount(world, pid), rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
       deserting: deserting(world, pid, inc.net),
       rebellion: rebellionView(world, p),
@@ -175,7 +183,7 @@ function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
     rank: null, allies: new Set(), overlord: null, vassalSince: null, falls: 0, desertAcc: 0, rebelled: false, mark: null,
-    fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: null,
+    fealtyTo: null, fealtyUntil: 0, lastAttackAlert: -1e9, mercsReady: 0, reserve: 0, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, routeOffer: null, lastMarch: -1e9, personality: null,
     stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
   };
 }
@@ -191,7 +199,7 @@ function tradeView(world: World): { routes: RouteView[]; caravans: CaravanView[]
     if (!ma || !mb) continue;
     routes.push({
       id: r.id, kind: r.kind, a: r.a, b: r.b, ownerA: ma.owner, ownerB: mb.owner, path: r.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),
-      length: Math.round(r.length), gold: r.gold,
+      length: Math.round(r.length), gold: r.gold, ...(r.paved ? { paved: true } : {}),
     });
   }
   const caravans: CaravanView[] = [...world.caravans.values()].map((k) => ({ id: k.id, route: k.route, owner: k.owner, x: Math.round(k.x), y: Math.round(k.y) }));

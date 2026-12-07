@@ -1,5 +1,5 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
-import type { GameEvent, VictoryKind } from '../messages';
+import type { GameEvent, TargetRef, VictoryKind } from '../messages';
 import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
@@ -53,6 +53,8 @@ export interface Player {
   lastAttackAlert: number;
   /** Mercenaires de nouveau disponibles à ce tick. */
   mercsReady: number;
+  /** Réserve du royaume : hommes mobilisables, hors carte (levés dans un château ou un village). */
+  reserve: number;
   /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
   pattern: number;
   /** Proposition de pacte (à qui, jusqu'à quand) ; fin de l'étiquette « Traître » après une rupture (tick). */
@@ -96,6 +98,20 @@ export interface Building {
   cartReady: number;
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
+  /** Levée en cours : soldats restant à sortir, cadence, armée en formation, destination. */
+  levy: Levy | null;
+}
+
+export interface Levy {
+  owner: PlayerId;
+  left: number;
+  total: number;
+  acc: number;
+  rate: number;
+  army: EntityId | null;
+  x: number;
+  y: number;
+  target: TargetRef | null;
 }
 
 export type Target =
@@ -126,6 +142,8 @@ export interface Army {
   /** Fin de la retraite (tick) : pas de nouvel accrochage avant. */
   retreatUntil: number;
   repathAt: number;
+  /** Armée en cours de levée dans ce lieu (immobile tant que la levée n'est pas finie). */
+  musterAt: EntityId | null;
   dead: boolean;
 }
 
@@ -154,6 +172,9 @@ export interface World {
   caravans: Map<EntityId, Caravan>;
   /** Nombre de routes qui passent sur chaque cellule de navigation (les armées y vont plus vite). */
   roadCount: Uint16Array;
+  /** Routes pavées passant sur chaque cellule (encore plus rapides), et routes de chaque cellule (trafic). */
+  pavedCount: Uint16Array;
+  cellRoutes: Map<number, EntityId[]>;
   /** Ressources spéciales (visibles de tous dès le départ). */
   resources: Resource[];
   /** Charrettes de grain en chemin, batailles en cours. */
@@ -224,6 +245,9 @@ export interface Route {
   /** Or apporté par chaque caravane, qui l'a payée. */
   gold: number;
   by: PlayerId;
+  /** Passages de convois (1 = un parcours complet) ; au-delà d'un seuil, la route est pavée. */
+  traffic: number;
+  paved: boolean;
 }
 
 export interface Caravan {
@@ -282,6 +306,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     routes: new Map(),
     caravans: new Map(),
     roadCount: new Uint16Array(nav.road.length),
+    pavedCount: new Uint16Array(nav.road.length),
+    cellRoutes: new Map(),
     resources: [],
     carts: new Map(),
     battles: new Map(),
