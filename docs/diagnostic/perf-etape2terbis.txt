@@ -1,0 +1,86 @@
+Étape 2 ter bis — bug de siège, siège proportionnel, butin, pacification supprimée, alertes
+==========================================================================================
+Commande : cd server && npx tsx src/bench.ts seed=1 bots=49 minutes=25
+« Avant » : docs/diagnostic/perf-etape2bis.txt et perf-etape2ter.txt (même graine, même nombre de bots).
+
+                                          2 bis          2 ter          2 ter bis
+-------------------------------------------------------------------------------------
+Durée de la partie                        19,2 min (dom.) 25,0 min       25,0 min (temps)
+Joueurs éliminés                          0 / 49         18 / 49        12 / 49
+Durée de vie moyenne des éliminés         —              18,4 min       16,7 min
+Armées par joueur vivant                  2,55           2,93           3,21
+Nouvelles armées créées                   5772           6374           5765
+Part des mouvements internes              36 %           36 %           30 %
+Villages pris par minute                  42,31          49,68          40,28
+Villages repris dans les 60 s             104            0 (bouclier)   57
+Villages pris gardés plus de 2 min        —              —              82 % (731 / 892)
+Sièges commencés par minute (tous lieux)  —              —              87,7
+Sièges de château commencés               —              68             26
+  réussis                                 0              23             21
+  interrompus                             —              44             3
+  en cours à la fin                       —              1              2
+Butin total                               —              —              733 961 or
+  transféré (bâtiments pris ou détruits)  —              —              701 153 or
+  créé (batailles gagnées)                —              —              32 808 or
+Routes actives (moyenne)                  207            200            202
+Temps par tick moyenne / p99              12,6 / 36,7 ms 23,7 / 89 ms   22,2 / 78 ms
+Vue réseau d'un client (JSON)             185,9 Ko       183,8 Ko       180,2 Ko
+
+Bug de siège : cause
+--------------------
+stepSieges ne comptait comme assiégeantes que les armées « libres » (a.battle === null).
+Or une armée envoyée par le défenseur apparaît au bord de son château, c'est-à-dire au
+contact de l'assiégeant : une bataille s'ouvre aussitôt. Pendant cette bataille (même
+contre 3 hommes), le siège se croyait sans assiégeant et redescendait de 2 %/s. Une
+sortie toutes les 4 s suffisait à bloquer le siège vers 25-50 % pendant que le tir du
+château et les sorties usaient l'armée. Le tir du château n'interrompait rien, et
+l'armée immobile sur place restait bien comptée.
+Correctif : tous les assiégeants comptent, en bataille ou non. La progression ne fait que
+monter tant qu'une armée ennemie est sur le lieu ; elle ne redescend qu'après 1 s sans
+aucun assiégeant (siege.decayGrace), pour absorber un nouvel ordre donné sur place.
+
+Journal de reproduction (armée de 200 sur un château, test shared/test/siege2ter.test.ts) :
+AVANT le correctif
+B. armée de 200, le défenseur envoie 3 hommes toutes les 4 s
+ 1 s  siège   1.0 %  armée 199  actif     ← assiège
+ 2 s  siège   3.5 %  armée 197  actif
+ 3 s  siège   1.5 %  armée 194  en baisse ← armée en bataille
+ 4 s  siège   1.7 %  armée 191  actif     ← assiège
+ 5 s  siège   4.2 %  armée 190  actif
+ 6 s  siège   6.8 %  armée 188  actif
+ 7 s  siège   4.8 %  armée 185  en baisse ← armée en bataille
+ …
+39 s  siège  30.7 %  armée 113  en baisse ← armée en bataille
+ …
+70 s  siège  58.8 %  armée  44  actif
+  … (siège bloqué entre 25 et 60 %, armée 200 → 44 en 70 s, château debout)
+
+APRÈS le correctif
+B. armée de 200, le défenseur envoie 3 hommes toutes les 4 s
+ 1 s  siège   1.0 %  armée 199  actif     ← assiège
+ 2 s  siège   3.5 %  armée 197  actif     
+ 3 s  siège   6.0 %  armée 194  actif     
+ 4 s  siège   8.5 %  armée 191  actif     
+ 5 s  siège  11.0 %  armée 190  actif     
+  … progression monotone, château pris en 41 s
+
+Siège proportionnel
+-------------------
+vitesse = min(1, n / siege.fullArmy)^0,78 ; durée = siege.seconds / vitesse.
+Village : 20 s à 100 hommes, ~2 min à 10. Château : 40 s à 80 hommes ou plus.
+Les bots n'assiègent pas avec moins de 35 % de l'effectif plein (bots.siegeMinShare).
+
+Lecture
+-------
+- Des joueurs sont éliminés : 12 en 25 min. 21 châteaux pris sur 26 sièges : une fois
+  commencé avec assez d'hommes, un siège aboutit presque toujours.
+- Les bots lancent moins de sièges de château (26 contre 68) : ils engagent une armée
+  qui tient vraiment le siège. Il y a moins d'éliminations qu'à l'étape 2 ter (18), où le
+  bouclier figeait aussi les villages.
+- PING-PONG : sans pacification, 57 villages sont repris dans les 60 s (104 à l'étape 2 bis,
+  0 avec le bouclier de l'étape 2 ter). 82 % des villages pris sont gardés plus de 2 min.
+  Le ping-pong est donc réduit de moitié par le siège proportionnel et la distance, mais
+  il n'a pas disparu. Je le signale sans ajouter de règle, comme demandé.
+- Butin : les bots gardent beaucoup d'or. Les transferts sont donc élevés (700 000 or
+  en 25 min, en grande partie à la prise de villages), mais cet or n'est pas créé. Le
+  butin de bataille, créé, fait 33 000 or (≈ 670 or par joueur sur la partie).
