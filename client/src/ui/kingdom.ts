@@ -1,4 +1,5 @@
-// Panneau « Mon royaume » : réserve (plafond, production), armées n/6, châteaux et prix du prochain, revenu net, vassaux, place au classement.
+// Panneau « Mon royaume » : réserve (plafond, production), armées n/6, châteaux et prix du prochain, revenu net,
+// commerce ouvert, place au classement.
 import { CONFIG, type WorldView } from '@tdr/shared';
 import { kingdomRanking } from './players';
 
@@ -15,21 +16,21 @@ export class KingdomPanel {
     if (view.phase === 'placement' || !me.alive) { this.root.classList.add('hidden'); return; }
     this.root.classList.remove('hidden');
     const ranking = kingdomRanking(view);
-    const myLord = me.overlord ?? me.id;
-    const rank = ranking.findIndex((r) => r.lord.id === myLord) + 1;
-    const mine = ranking[rank - 1];
-    const vassals = view.players.filter((p) => p.alive && p.overlord === me.id).length;
-    const html = `<div class="title">Mon royaume${me.overlord ? ' <span class="muted">(vassal)</span>' : ''}</div>
+    const rank = ranking.findIndex((r) => r.lord.id === me.id) + 1;
+    const myself = view.players.find((p) => p.id === me.id);
+    const alliance = 1 + (myself?.allies.length ?? 0);
+    const both = me.tradeOpen.filter((o) => view.players.find((p) => p.id === o)?.tradeWithMe).length;
+    const html = `<div class="title">Mon royaume</div>
       <div class="r"><span>Classement</span><b>${rank} / ${ranking.length}</b></div>
       <div class="r big"><span>Réserve</span><b>${me.reserve} <span class="muted">/ ${me.reserveCap}</span></b></div>
       <div class="r sub"><span>production</span><span>${me.reserve >= me.reserveCap ? '<span class="warn">arrêtée (plafond)</span>' : `+${me.production.toFixed(2)}/s`}</span></div>
-      <div class="r"><span>Armées</span><b class="${me.campaign >= CONFIG.army.maxCampaign ? 'neg' : ''}">${me.campaign} / ${CONFIG.army.maxCampaign}${me.mercs ? ` <span class="muted">+ ${me.mercs} merc.</span>` : ''}</b></div>
+      <div class="r"><span>Armées</span><b class="${me.campaign >= CONFIG.army.maxCampaign ? 'neg' : ''}">${me.campaign} / ${CONFIG.army.maxCampaign}</b></div>
       <div class="r sub"><span>soldats en campagne</span><span>${me.inArmies}</span></div>
       <div class="r"><span>Châteaux</span><b>${me.castles}</b></div>
       <div class="r sub"><span>prochain château</span><span class="${me.gold >= me.nextCastle ? 'ok' : ''}">${me.nextCastle} or</span></div>
       <div class="r"><span>Revenu net</span><b class="${me.income < 0 ? 'neg' : ''}">${me.income >= 0 ? '+' : ''}${me.income.toFixed(2)}/s</b></div>
-      <div class="r"><span>Vassaux</span><b>${vassals}</b></div>
-      <div class="r"><span>Membres du royaume</span><b>${mine?.members.length ?? 1} / ${view.domination.needed}</b></div>`;
+      <div class="r" title="Bouton ⚖ dans la liste des royaumes : les caravanes ne circulent qu’entre deux royaumes qui ont ouvert le commerce tous les deux."><span>Commerce ouvert</span><b>${both} <span class="muted">/ ${me.tradeOpen.length}</span></b></div>
+      <div class="r" title="Une alliance (pacte) qui rassemble cette part des joueurs en vie l’emporte."><span>Mon alliance</span><b>${alliance} / ${view.domination.needed}</b></div>`;
     if (this.root.innerHTML !== html) this.root.innerHTML = html;
   }
 }

@@ -1,7 +1,7 @@
 // Formes (coordonnées monde), style « carte dessinée » : ombre portée, trait d'encre, couleur du propriétaire
 // bien visible (toits, bannières, liserés). Les sites neutres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
-import { CONFIG, type ArmyView, type BuildingView } from '@tdr/shared';
+import type { ArmyView, BuildingView } from '@tdr/shared';
 
 export const INK = 0x3b2d20;
 const STONE = 0xcfc4ae;
@@ -95,14 +95,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       g.rect(x - r * 0.75, y - r * 0.95, r * 1.5, r * 0.22).fill({ color, alpha }).stroke(thin);
       g.rect(x - r * 0.12, y - r * 0.4, r * 0.24, r * 0.4).fill({ color: INK, alpha });
       banner(g, x, y - r * 1.2, r * 0.9, color, alpha);
-      break;
-    }
-    case 'wall': {
-      const t = CONFIG.wall.thickness;
-      g.moveTo(b.x + 3, b.y + 4).lineTo(b.x2 + 3, b.y2 + 4).stroke({ width: t + 2, color: SHADOW.color, alpha: SHADOW.alpha * alpha, cap: 'round' });
-      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t + 4, color: INK, alpha, cap: 'round' });
-      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: t, color: STONE, alpha, cap: 'round' });
-      g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: 3, color, alpha });
       break;
     }
     case 'camp': {

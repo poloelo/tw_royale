@@ -30,7 +30,7 @@ export interface Scene {
 }
 
 const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8, pasture: 0x7cc457 } as const;
-export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie', pasture: 'Pâturage' } as const;
+export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie' } as const;
 
 export class WorldRenderer {
   readonly world = new Container();
@@ -98,7 +98,7 @@ export class WorldRenderer {
   }
 
   /** Frontières : liseré de la couleur du royaume à l'intérieur de sa zone, posé sur un trait sombre fin qui suit
-   *  la frontière exacte ; deux voisins se lisent donc côte à côte. Les vassaux ont un liseré fin en nuance du seigneur. */
+   *  la frontière exacte ; deux voisins se lisent donc côte à côte. */
   private drawBorders(show: boolean, myLord: string | null) {
     const z = this.cam.zoom, P = CONFIG.politics;
     const zq = Math.round(Math.log2(z) * 6);
@@ -110,22 +110,15 @@ export class WorldRenderer {
     if (!show) return;
     const px = 1 / Math.pow(2, zq / 6); // un pixel écran, en unités du monde
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
-    // limites intérieures des vassaux : seulement de près (de loin, un royaume = une couleur)
     for (const b of this.politics.borders) {
-      if (!b.vassal || z < CONFIG.politics.vassalBorderZoom) continue;
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.vassalBorderPx * px, color: b.color, alpha: 0.85, alignment: inner(l.hole), join: 'round' });
-    }
-    for (const b of this.politics.borders) {
-      if (b.vassal) continue;
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
     }
     for (const b of this.politics.borders) {
-      if (b.vassal) continue;
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: 0.55, join: 'round' });
     }
     // mon royaume : un liseré blanc à l'intérieur, contre ma couleur
     for (const b of this.politics.borders) {
-      if (b.vassal || b.id !== myLord) continue;
+      if (b.id !== myLord) continue;
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: 1.4 * px, color: 0xffffff, alpha: 0.9, alignment: inner(l.hole), join: 'round' });
     }
   }
@@ -138,7 +131,7 @@ export class WorldRenderer {
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
     this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
-    this.drawBorders(view.phase !== 'placement', view.me.overlord ?? view.me.id);
+    this.drawBorders(view.phase !== 'placement', view.me.id);
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -148,23 +141,21 @@ export class WorldRenderer {
     const sel = ui.selected;
     for (const b of view.buildings) {
       // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
-      if (b.owner === s.me && b.kind !== 'wall' && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+      if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
       drawBuilding(g, b, s.colorOf(b.owner), 1, now / 100);
-      if (b.kind !== 'wall' && b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
+      if (b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
       const selected = sel?.t === 'building' && sel.id === b.id;
       if (selected) {
-        if (b.kind === 'wall') g.moveTo(b.x, b.y).lineTo(b.x2, b.y2).stroke({ width: CONFIG.wall.thickness + 10, color: 0xffffff, alpha: 0.35, cap: 'round' });
-        else g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
+        g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
       if (b.kind === 'tower' && (selected || this.hovered(ui, b))) {
-        // vision (grande, en pointillé clair) et portée de tir (petite, rouge)
-        g.circle(b.x, b.y, CONFIG.buildings.tower.vision).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.6 });
-        g.circle(b.x, b.y, CONFIG.tower.range).fill({ color: 0xff5050, alpha: 0.06 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
+        // vision (grande, claire) et ralentissement des ennemis (plus petit, bleu)
+        g.circle(b.x, b.y, CONFIG.buildings.tower.vision).fill({ color: 0xfff1c8, alpha: 0.05 }).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.75 });
+        g.circle(b.x, b.y, CONFIG.tower.slowRange).fill({ color: 0x6a8cff, alpha: 0.08 }).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.8 });
       }
     }
     // sièges (barre circulaire), pacification (anneau-sablier), pillage, portée de tir des châteaux
     for (const b of view.buildings) {
-      if (b.kind === 'wall') continue;
       const R = b.r + 16 / Math.max(z, 0.4), top = { x: b.x, y: b.y - R };
       if (b.siege) {
         // moveTo au départ de l'arc : sinon Pixi le relie au dernier point
@@ -176,6 +167,11 @@ export class WorldRenderer {
         const r2 = b.r + 7 / Math.max(z, 0.4);
         g.circle(b.x, b.y, r2).stroke({ width: 3 / z, color: 0x203040, alpha: 0.35 });
         g.moveTo(b.x, b.y - r2).arc(b.x, b.y, r2, -Math.PI / 2, -Math.PI / 2 + (1 - b.pacified) * Math.PI * 2).stroke({ width: 3 / z, color: 0x9fc4ff, alpha: 0.9, cap: 'round' });
+        // bouclier : lieu protégé, inattaquable pendant la pacification
+        const sz = Math.max(9, 11 / Math.max(z, 0.5)), sx = b.x + r2 * 0.72, sy = b.y - r2 * 0.72;
+        g.poly([sx - sz, sy - sz * 0.8, sx + sz, sy - sz * 0.8, sx + sz, sy + sz * 0.1, sx, sy + sz, sx - sz, sy + sz * 0.1])
+          .fill({ color: 0x9fc4ff, alpha: 0.95 }).stroke({ width: 1.8 / z, color: 0x203040, alpha: 0.9 });
+        g.moveTo(sx, sy - sz * 0.55).lineTo(sx, sy + sz * 0.6).stroke({ width: 1.5 / z, color: 0x203040, alpha: 0.7 });
       }
       if (b.raided) {
         const k = b.r * 0.7;
@@ -195,7 +191,6 @@ export class WorldRenderer {
     for (const a of s.armies) {
       if (a.owner === s.me) ag.circle(a.x, a.y, a.r + 3).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.9 });
       drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000);
-      if (a.merc) ag.circle(a.x, a.y, a.r + 5).stroke({ width: 2.5 / z, color: 0xd9a520, alpha: 0.9 }).circle(a.x, a.y, a.r + 9).stroke({ width: 1.2 / z, color: 0xd9a520, alpha: 0.5 });
       if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
     }
@@ -359,7 +354,7 @@ export class WorldRenderer {
       g.poly([m.tx, m.ty, hx - ux * hl * 0.3 - uy * hw, hy - uy * hl * 0.3 + ux * hw, hx - ux * hl * 0.3 + uy * hw, hy - uy * hl * 0.3 - ux * hw]).fill({ color: col, alpha: 0.95 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
     }
     if (!this.labels.showAll) return;
-    // lignes diplomatiques : vassalité (pleine, vers le seigneur), alliances (pointillés clairs)
+    // lignes diplomatiques : alliances (pointillés clairs)
     const seat = new Map<PlayerId, BuildingView>();
     for (const b of [...s.view.buildings, ...s.ghosts]) if (b.kind === 'castle' || (b.kind === 'camp' && !seat.has(b.owner))) seat.set(b.owner, b);
     const done = new Set<string>();
@@ -367,10 +362,6 @@ export class WorldRenderer {
       if (!p.alive) continue;
       const a = seat.get(p.id);
       if (!a) continue;
-      if (p.overlord) {
-        const l = seat.get(p.overlord);
-        if (l) g.moveTo(a.x, a.y).lineTo(l.x, l.y).stroke({ width: 3 / z, color: s.colorOf(p.overlord), alpha: 0.9 }).circle(l.x, l.y, 10 / z).fill({ color: s.colorOf(p.overlord) });
-      }
       for (const o of p.allies) {
         const key = [p.id, o].sort().join();
         const b = seat.get(o);
@@ -393,7 +384,7 @@ export class WorldRenderer {
     if (s.view.phase !== 'placement' && z < P.nameHideZoom) {
       const power = new Map<PlayerId, number>();
       const byId = new Map(s.view.players.map((p) => [p.id, p]));
-      for (const p of s.view.players) if (p.alive) power.set(p.overlord ?? p.id, (power.get(p.overlord ?? p.id) ?? 0) + p.power);
+      for (const p of s.view.players) if (p.alive) power.set(p.id, p.power);
       const max = Math.max(1, ...power.values());
       const fade = Math.min(1, (P.nameHideZoom - z) / 0.15);
       const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
@@ -527,23 +518,14 @@ export class WorldRenderer {
     const ok = s.previewError === null;
     const color = ok ? 0x5bd17a : 0xff4d4d;
     const p = s.previewPos;
-    if (kind === 'wall') {
-      if (!ui.wallStart) {
-        g.circle(p.x, p.y, 8).fill({ color, alpha: 0.8 });
-        return;
-      }
-      const fake: BuildingView = { id: -1, owner: s.me, kind, x: ui.wallStart.x, y: ui.wallStart.y, x2: p.x, y2: p.y, r: 0, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
-      drawBuilding(g, fake, s.colorOf(s.me), 0.6);
-      g.moveTo(fake.x, fake.y).lineTo(p.x, p.y).stroke({ width: 4 / z, color, alpha: 0.9 });
-      return;
-    }
-    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, x2: p.x, y2: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
+    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
     const tr = CONFIG.territory.radius[kind] ?? 0;
     if (tr > 0) g.circle(p.x, p.y, tr).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.5 });
     if (kind === 'tower') {
-      g.circle(p.x, p.y, CONFIG.tower.range).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.6 });
+      g.circle(p.x, p.y, CONFIG.buildings.tower.vision).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.6 });
+      g.circle(p.x, p.y, CONFIG.tower.slowRange).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.7 });
       g.circle(p.x, p.y, CONFIG.tower.minSpacing).stroke({ width: 1.5 / z, color: 0xc0392b, alpha: 0.5 });
     }
     if (kind === 'field' && CONFIG.fire.enabled) g.circle(p.x, p.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / z, color: 0xff7a1a, alpha: 0.6 });
@@ -587,11 +569,10 @@ export class WorldRenderer {
         if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
       }
       if (far && !focus) continue;
-      if (b.pacified !== undefined) L.add(`⏳ ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s`, p.x, p.y - b.r * z - 14, 0xcfe0ff, 11, prio - 5);
+      if (b.pacified !== undefined) L.add(`🛡 ⏳ ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s`, p.x, p.y - b.r * z - 14, 0xcfe0ff, 11, prio - 5);
       if (castle) {
         const o = players.get(b.owner);
-        const lord = o?.overlord ? players.get(o.overlord) : null;
-        L.add(s.nameOf(b.owner) + (lord ? ` (vassal de ${lord.name})` : ''), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
+        L.add(s.nameOf(b.owner), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
         if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - 30, 0xe0605a, 12, focus ? 98 : 58);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
       } else if (neutral && (!mid || focus)) {

@@ -20,7 +20,6 @@ export class SelectionPanel {
         case 'split': this.send({ t: 'split', army: id }); break;
         case 'recall': this.send({ t: 'recall', army: id }); break;
         case 'hold': this.send({ t: 'hold', army: id }); break;
-        case 'mercs': this.send({ t: 'mercs', target: id, gold: Number(b.dataset.gold) }); break;
       }
     });
   }
@@ -35,9 +34,8 @@ export class SelectionPanel {
       const mine = a.owner === me;
       const state = a.sieging !== null ? 'assiège' : a.battle !== undefined ? 'en bataille' : a.holding ? 'tient sa position' : 'en marche';
       this.render(`a|${a.id}|${a.count}|${state}`, `
-        <h3>${a.merc ? 'Mercenaires' : 'Armée'}${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
+        <h3>Armée${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
         <div class="row">${state}</div>
-        ${mine && a.merc ? '<div class="hint">Compagnie de mercenaires : elle ne tient aucune garnison et repart à la fin de son contrat.</div>' : ''}
         ${mine ? `<div class="actions">
           <button data-action="split" data-id="${a.id}">Diviser [X]</button>
           <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
@@ -54,9 +52,10 @@ export class SelectionPanel {
       const left = Math.ceil((1 - b.siege.p) * siegeSeconds(b.kind));
       body += `<div class="row ${mine ? 'err' : ''}"><span>⚔ Assiégé par ${this.nameOf(b.siege.by)}</span><b>${Math.round(b.siege.p * 100)} % · ${left} s</b></div>`;
     }
-    if (b.pacified !== undefined) body += `<div class="row"><span>⏳ Pacification</span><b>${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s</b></div><div class="hint">Lieu pris récemment : il ne produit rien pendant ce temps.</div>`;
+    if (b.pacified !== undefined) body += `<div class="row"><span>⏳ Pacification</span><b>${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s</b></div><div class="hint">🛡 Lieu pris récemment : il ne produit rien et ne peut pas être attaqué pendant ce temps.</div>`;
     if (b.raided) body += '<div class="row err">🔥 Pillé : ne produit rien tant qu’une armée ennemie est dessus</div>';
     if (!b.stale && (b.kind === 'camp' || b.kind === 'site') && b.owner === NEUTRAL) body += `<div class="row"><span>Garnison</span><b>${b.garrison}</b></div>`;
+    if (b.kind === 'village' && b.production !== undefined) body += `<div class="row"><span>Production réelle</span><b>+${b.production} soldat/s (×${b.distanceFactor ?? 1})</b></div><div class="hint">Pleine production à moins de ${CONFIG.villages.distance.full} u de votre château le plus proche, puis de moins en moins jusqu’à ${CONFIG.villages.distance.far} u (${Math.round(CONFIG.villages.distance.min * 100)} % au plus loin).</div>`;
     if (b.kind === 'village') body += `<div class="hint">Un village augmente la production et le plafond de la réserve (chacun un peu moins que le précédent). Pas de garnison : il se défend mal, gardez une armée près de lui.</div>`;
     if (mine && b.kind === 'castle') {
       const n = sendCount(view.me.reserve, this.ui.sendPercent);
@@ -68,12 +67,12 @@ export class SelectionPanel {
       const cost = CONFIG.castle.upgradeCost[b.level];
       body += `<div class="actions"><button data-action="upgrade" data-id="${b.id}" ${cost === undefined || view.me.gold < cost ? 'disabled' : ''}>
         ${cost === undefined ? 'Niveau max' : `Améliorer niv. ${b.level + 2} (${cost})`}</button></div>
-        <div class="hint">Niveau ${b.level + 1} : +${CONFIG.reserve.castleProduction[b.level]} soldats/s à la réserve, plafond +${CONFIG.reserve.castleCap[b.level]}, tir ${CONFIG.castleDefense.perSecond[b.level]} hommes/s à ${CONFIG.castleDefense.range} u.</div>`;
+        <div class="hint">Niveau ${b.level + 1} : +${CONFIG.reserve.castleProduction[b.level]} soldats/s à la réserve, plafond +${CONFIG.reserve.castleCap[b.level]}, tir ${CONFIG.castleDefense.perSecond} hommes/s à ${CONFIG.castleDefense.range} u.</div>`;
     }
     if (b.kind === 'field' && mine) {
       body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Grain</span><b>+${b.income} or/s</b></div>`;
       if (b.fertility !== undefined && !b.resource) body += `<div class="row"><span>Fertilité</span><b>×${b.fertility}</b></div>`;
-      if (b.grain !== undefined && b.resource !== 'fish' && b.resource !== 'pasture') body += `<div class="row"><span>Stock</span><b>${b.grain} or</b></div>`;
+      if (b.grain !== undefined && b.resource !== 'fish') body += `<div class="row"><span>Stock</span><b>${b.grain} or</b></div>`;
       if (b.supplied === false) body += '<div class="row err">Hors de votre zone : ne produit plus</div>';
     }
     if (b.kind === 'market') {
@@ -82,10 +81,10 @@ export class SelectionPanel {
         const other = r.a === b.id ? r.ownerB : r.ownerA;
         body += `<div class="row"><span>Commerce${other !== b.owner ? ` avec ${this.nameOf(other)}` : ''} · ${r.length} u</span><b>+${r.gold}/caravane</b></div>`;
       }
-      body += `<div class="hint">Les marchés commercent d’eux-mêmes avec les ${CONFIG.trade.partners} marchés les plus proches (à moins de ${CONFIG.trade.maxDistance} u), quel que soit leur maître. Une caravane part toutes les ${CONFIG.trade.caravanEvery} s ; chaque arrivée paie les deux bouts. Une armée ennemie au contact la pille.</div>`;
+      body += `<div class="hint">Les marchés commercent d’eux-mêmes avec les ${CONFIG.trade.partners} marchés les plus proches (à moins de ${CONFIG.trade.maxDistance} u), si le commerce est ouvert des deux côtés (bouton ⚖ dans la liste des royaumes ; toujours ouvert avec vous-même). Une caravane part toutes les ${CONFIG.trade.caravanEvery} s ; chaque arrivée paie les deux bouts. Une armée ennemie au contact la pille.</div>`;
     }
     if (mine && !['castle', 'site'].includes(b.kind)) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.garrison}|${b.siege ? Math.round(b.siege.p * 100) : -1}|${b.pacified !== undefined ? Math.ceil(b.pacified * CONFIG.pacification.seconds) : -1}|${b.raided}|${view.me.campaign}|${view.me.reserve}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${b.growth}|${b.income}`, `
+    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.garrison}|${b.siege ? Math.round(b.siege.p * 100) : -1}|${b.pacified !== undefined ? Math.ceil(b.pacified * CONFIG.pacification.seconds) : -1}|${b.raided}|${view.me.campaign}|${view.me.reserve}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${b.growth}|${b.income}|${b.production}`, `
       <h3>${def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }

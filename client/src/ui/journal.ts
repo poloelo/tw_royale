@@ -14,7 +14,6 @@ export class MatchJournal {
   firstNeutralTick: number | null = null;
   castlesTaken = 0;
   falls: Fall[] = [];
-  vassalOf: PlayerId | null = null;
   private lastTick = -1;
   private castleGarrison = 0;
   /** Plus grande armée annoncée vers mon château, par joueur. */
@@ -27,7 +26,6 @@ export class MatchJournal {
     if (me.alive && view.phase === 'play') {
       this.peakSoldiers = Math.max(this.peakSoldiers, me.soldiers);
       if (me.gold <= 0) this.brokeSec += dt;
-      if (me.overlord) this.vassalOf = me.overlord;
     }
     const castle = view.buildings.find((b) => b.id === me.castleId);
     for (const ev of view.events) {

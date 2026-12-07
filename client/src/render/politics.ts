@@ -12,12 +12,6 @@ export interface KingdomArea {
   cells: number;
 }
 
-const mix = (a: number, b: number, t: number) => {
-  const ch = (c: number, s: number) => (c >> s) & 255;
-  const m = (s: number) => Math.round(ch(a, s) * (1 - t) + ch(b, s) * t);
-  return (m(16) << 16) | (m(8) << 8) | m(0);
-};
-
 /** Motif n° k au pixel (x, y) de la texture lissée : uni, rayures, points, hachures, damier… */
 function patternAt(k: number, x: number, y: number): boolean {
   const P = 9;
@@ -36,10 +30,9 @@ function patternAt(k: number, x: number, y: number): boolean {
 /** Une frontière fermée (coordonnées du monde, x0 y0 x1 y1…) ; `hole` : enclave dans la zone. */
 export interface BorderLoop { pts: number[]; hole: boolean }
 export interface KingdomBorder {
-  /** Seigneur (royaume) ou propriétaire vassal ; `vassal` : limite intérieure entre un vassal et son seigneur. */
+  /** Royaume (joueur). */
   id: PlayerId;
   color: number;
-  vassal: boolean;
   loops: BorderLoop[];
 }
 
@@ -173,7 +166,6 @@ export class PoliticalMap {
   private kingdom: Int16Array;
   private owner: Int16Array;
   private lords: PlayerId[] = [];
-  private owners: PlayerId[] = [];
 
   constructor() {
     this.n = Math.ceil(CONFIG.world.size / CONFIG.territory.cell);
@@ -199,16 +191,14 @@ export class PoliticalMap {
     if (t && t.version === this.drawn && !force) return;
     this.drawn = t?.version ?? -1;
     const byId = new Map(players.map((p) => [p.id, p]));
-    const lordOf = (id: PlayerId) => byId.get(id)?.overlord ?? id;
     this.best.fill(0);
     this.kingdom.fill(-1);
     this.owner.fill(-1);
     const lordIdx = new Map<PlayerId, number>();
-    this.lords = []; this.owners = t ? [...t.ids] : [];
+    this.lords = [];
     const kOf = t ? t.ids.map((id) => {
-      const l = lordOf(id);
-      let i = lordIdx.get(l);
-      if (i === undefined) { i = this.lords.length; this.lords.push(l); lordIdx.set(l, i); }
+      let i = lordIdx.get(id);
+      if (i === undefined) { i = this.lords.length; this.lords.push(id); lordIdx.set(id, i); }
       return i;
     }) : [];
     if (t) {
@@ -226,7 +216,7 @@ export class PoliticalMap {
       for (let i = 0; i < n; i++) {
         const c = j * n + i, k = this.kingdom[c], q = c * 4;
         if (k < 0) { data[q + 3] = 0; continue; }
-        // un royaume se remplit d'une seule couleur, celle du seigneur (enclaves des vassaux comprises)
+        // un royaume se remplit d'une seule couleur
         const col = lordCol[k];
         const edge = (i > 0 && this.kingdom[c - 1] !== k) || (i < n - 1 && this.kingdom[c + 1] !== k) || (j > 0 && this.kingdom[c - n] !== k) || (j < n - 1 && this.kingdom[c + n] !== k);
         const fade = Math.min(1, this.best[c] * 4);
@@ -237,18 +227,8 @@ export class PoliticalMap {
       }
     }
     this.ctx.putImageData(this.img, 0, 0);
-    // frontières : un contour par propriétaire ; un royaume sans vassal le réutilise, sinon contour de l'ensemble
-    const ownerKing = this.owners.map((_, o) => kOf[o]);
-    const ownerLoops = this.owners.map((_, o) => contours(n, cell, (c) => this.owner[c] === o));
-    const ownerCol = this.owners.map((id, o) => (id === this.lords[ownerKing[o]] ? lordCol[ownerKing[o]] : mix(lordCol[ownerKing[o]], colorOf(id), P.vassalTint)));
-    this.borders = this.lords.map((lord, k) => {
-      const members = this.owners.map((_, o) => o).filter((o) => ownerKing[o] === k);
-      const loops = members.length === 1 ? ownerLoops[members[0]] : contours(n, cell, (c) => this.kingdom[c] === k);
-      return { id: lord, color: lordCol[k], vassal: false, loops };
-    });
-    this.owners.forEach((id, o) => {
-      if (id !== this.lords[ownerKing[o]]) this.borders.push({ id, color: ownerCol[o], vassal: true, loops: ownerLoops[o] });
-    });
+    // frontières : un contour par royaume
+    this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: contours(n, cell, (c) => this.kingdom[c] === k) }));
     this.version++;
     // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)
     const B = this.bctx, size = this.big.width, sc = size / (n * cell);

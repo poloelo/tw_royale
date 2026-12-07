@@ -78,18 +78,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #topbar .income-tip b.neg { color: #ff9a80; }
 .income-tip .tot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 3px; }
 .income-tip .warn { color: #ff9a80; margin-top: 4px; }
-#topbar .vassal { color: #e8b06a; font-style: italic; }
 #topbar .crown { color: #e8c15a; font-weight: 600; }
 #topbar .crown.urgent { color: #ffd34d; animation: pulse 1s infinite alternate; }
 #topbar .desert { color: #ff6b5a; font-weight: 700; animation: pulse 0.8s infinite alternate; }
 @keyframes pulse { from { opacity: 1; } to { opacity: .55; } }
-#topbar button.rebel { background: #7a2a1c; border-color: #c2553a; font-weight: 700; }
-#topbar button.rebel:disabled { background: #3a2a22; border-color: #6a4a3a; color: #c8b8a0; font-weight: 400; cursor: help; opacity: 1; }
-#topbar button.rebel.ready { animation: pulse 1s infinite alternate; }
-#players .player.vassal { padding-left: 16px; font-size: 12px; opacity: .9; }
-#players .player.vassal::before { content: '↳ '; color: var(--muted); }
 #players .pers { color: var(--muted); font-size: 10px; font-style: italic; }
-/* domination, vent, mercenaires, allégeance, feu */
+/* domination, vent, feu */
 #topbar .dom { color: #e8d9b0; }
 #topbar .dom.urgent { color: #ffd34d; animation: pulse 1s infinite alternate; }
 .offers { position: fixed; top: calc(var(--top-h) + 10px); right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
@@ -110,7 +104,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #players .krow .km::before { content: '👥'; font-size: 9px; margin-right: 2px; }
 #players .krow .bar { grid-column: 3 / 6; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
 #players .krow .bar i { display: block; height: 100%; opacity: .85; }
-#players .kvassal { padding-left: 34px; font-size: 11px; opacity: .85; }
 #players .gap { margin-top: 4px; font-size: 11px; }
 #players .traitor { color: #e0605a; font-size: 10px; font-weight: 600; }
 #players .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
@@ -146,7 +139,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .placement-legend .lg-forbid, .placement-legend .lg-res { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin: 0 3px 0 6px; }
 .placement-legend .lg-forbid { background: rgba(60, 60, 70, 0.6); border: 1.5px solid rgba(232, 232, 240, 0.8); }
 .placement-legend .lg-res { background: rgba(240, 198, 74, 0.45); border: 1.5px solid #f0c64a; }
-#topbar .mercs button { padding: 1px 6px; margin-left: 3px; font-size: 12px; }
 
 /* spectateur : pas de royaume à soi */
 body.spectate #buildbar, body.spectate #topbar .gold-box, body.spectate #topbar .stat:has(.label), body.spectate .onboarding { display: none !important; }

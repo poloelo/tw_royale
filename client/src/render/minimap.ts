@@ -52,8 +52,7 @@ export class Minimap {
     g.clear();
     for (const b of buildings) {
       const size = b.kind === 'castle' ? 5 : b.kind === 'village' ? 3.5 : 2;
-      if (b.kind === 'wall') g.moveTo(b.x * s, b.y * s).lineTo(b.x2 * s, b.y2 * s).stroke({ width: 1.5, color: colorOf(b.owner) });
-      else g.rect(b.x * s - size / 2, b.y * s - size / 2, size, size).fill(colorOf(b.owner));
+      g.rect(b.x * s - size / 2, b.y * s - size / 2, size, size).fill(colorOf(b.owner));
     }
     for (const a of armies) g.circle(a.x * s, a.y * s, 2).fill(0xffffff).circle(a.x * s, a.y * s, 1.3).fill(colorOf(a.owner));
     const v = this.cam.view;

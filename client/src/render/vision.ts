@@ -5,8 +5,7 @@ export function visionCircles(buildings: BuildingView[], armies: ArmyView[], isF
   const out: VisionCircle[] = [];
   for (const b of buildings) {
     if (!isFriend(b.owner)) continue;
-    if (b.kind === 'wall') out.push({ x: (b.x + b.x2) / 2, y: (b.y + b.y2) / 2, r: CONFIG.wall.vision + Math.hypot(b.x2 - b.x, b.y2 - b.y) / 2 });
-    else out.push({ x: b.x, y: b.y, r: visionOf(b) });
+    out.push({ x: b.x, y: b.y, r: visionOf(b) });
   }
   for (const a of armies) if (isFriend(a.owner)) out.push({ x: a.x, y: a.y, r: CONFIG.army.vision });
   return out;
