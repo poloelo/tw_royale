@@ -1,0 +1,50 @@
+Étape 2 ter — partie témoin après les corrections
+=================================================
+Commande : cd server && npx tsx src/bench.ts seed=1 bots=49 minutes=25
+« Avant » : docs/diagnostic/perf-etape2bis.txt (même graine, même nombre de bots).
+
+La partie « avant » s'est terminée par domination à 19,2 min ; celle-ci va au bout
+des 25 min (pas de domination : une alliance compte 3 royaumes au plus ; victoire au
+score à 30 min). Les valeurs par minute sont comparables, les totaux un peu moins.
+
+                                          AVANT (étape 2 bis)    APRÈS (étape 2 ter)
+-------------------------------------------------------------------------------------
+Durée de la partie                        19,2 min (domination)  25,0 min (temps)
+Armées par joueur vivant                  2,55                   2,93
+Nouvelles armées créées                   5772                   6374
+Part des mouvements internes              36 %                   36 %
+  (vers l'ennemi / vers un neutre)        55 % / 8 %             50 % / 13 %
+Villages pris par minute                  42,31                  49,68
+Villages repris dans les 60 s             104                    0
+Routes actives (moyenne / fin)            207 / 236              200 / 205
+Part de routes inter-royaumes (moy./fin)  10 % / 20 (abs.)       12 % / 26 (abs.)
+Joueurs éliminés                          0 / 49                 18 / 49
+Durée de vie moyenne des éliminés         —                      18,4 min
+Sièges de château commencés               (non mesuré)           68
+  réussis                                 0 (aucune chute)       23
+  interrompus (retombés à 0 ou repris)    —                      44
+  en cours à la fin                       —                      1
+Commerce : paires ouvertes des 2 côtés    (automatique)          99
+  liens de commerce / caravanes (fin)     — / 83                 67 / 91
+Temps par tick moyenne / p99              12,59 / 36,7 ms        23,73 / 89,0 ms
+Vue réseau d'un client (JSON)             185,9 Ko/tick          183,8 Ko/tick
+
+Hommes tués par un château pendant un siège complet
+---------------------------------------------------
+castleDefense.perSecond × siege.seconds.castle = 1,5 × 40 = 60 hommes
+(fonction castleSiegeKills() dans shared/src/sim/siege.ts). Le tir ne dépend plus
+du niveau du château. Les bots envoient (1,5 × (40 + 10) + 10) × 1,3 hommes plus la
+moitié de la force estimée du défenseur.
+
+Lecture
+-------
+- Les parties se terminent de nouveau : 18 éliminations en 25 min (aucune avant).
+  23 châteaux pris sur 68 sièges ; 44 interrompus (le défenseur revient, ou l'armée
+  meurt) : la décroissance lente laisse une vraie chance de reprendre.
+- Le ping-pong a disparu : 0 village repris en moins de 60 s (104 avant), grâce à la
+  protection pendant la pacification. Les villages changent toujours souvent de main
+  (49,7/min) mais plus jamais aussitôt.
+- Le commerce est désormais choisi : 99 paires ouvertes des deux côtés.
+- Le temps par tick a presque doublé (23,7 ms, p99 89 ms) : il y a plus de joueurs en
+  vie plus longtemps (44 en moyenne), donc plus de vues de bots à filtrer (45 % du
+  tick). Les performances ne sont pas traitées ici (étape 4).
