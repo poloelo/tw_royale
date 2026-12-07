@@ -9,8 +9,6 @@ import type { Building, World } from './state';
 
 export const castlesOf = (world: World, pid: PlayerId): Building[] => [...world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'castle');
 
-/** Le lieu est-il en pacification (capturé il y a peu : il ne produit rien) ? */
-export const pacified = (world: World, b: Building) => world.tick < b.pacifiedUntil;
 
 /** Somme des rendements décroissants des `n` premiers villages : 1 + d + d² + … */
 export function villageFactor(n: number): number {
@@ -63,7 +61,8 @@ export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
   for (const v of villages) {
     const r = info(v.owner);
     r.villages++;
-    if (!pacified(world, v)) { r.productive++; r.factors.push(villageDistanceFactor(world, v, castles.get(v.owner) ?? [])); }
+    r.productive++;
+    r.factors.push(villageDistanceFactor(world, v, castles.get(v.owner) ?? []));
   }
   for (const r of out.values()) {
     r.factors.sort((a, b) => b - a);

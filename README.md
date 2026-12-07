@@ -30,7 +30,7 @@ le multijoueur réseau, sans changer le format des données du client.
 ### Les 10 règles
 
 Principe : une règle n'existe que si on la comprend en la voyant à l'écran. Tous les chiffres sont dans
-`shared/src/config.ts` (sections `reserve`, `villages`, `castles`, `pacification`, `siege`, `castleDefense`,
+`shared/src/config.ts` (sections `reserve`, `villages`, `castles`, `siege`, `loot`, `castleDefense`,
 `roads`, `water`, `tower`, `trade`).
 
 1. **Réserve unique.** Chaque royaume a une seule réserve de soldats, hors carte, affichée en grand en haut
@@ -49,16 +49,24 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 4. **Châteaux supplémentaires.** On peut bâtir d'autres châteaux (`K` ou barre du bas), dans sa zone et à 500 u au
    moins de ses autres châteaux. Prix 450 or, puis ×1,8 à chaque château (`castles.growth`) ; le prix du prochain
    est affiché sur le bouton et dans « Mon royaume ».
-5. **Pacification et protection.** Un village (ou un site) pris ne produit rien pendant 75 s, et **ne peut pas être
-   attaqué** pendant ce temps : anneau bleu qui se remplit, bouclier et « 🛡 ⏳ 52 s » au-dessus. Fini le ping-pong.
-6. **Siège et pillage.** Prendre un lieu demande de rester dessus : village 20 s, château 40 s, autres 15 s. Une
-   barre circulaire et un pourcentage sont visibles des deux camps. Si l'assiégeant est attaqué, repart ou meurt, le
-   siège **redescend lentement** (2 %/s, `siege.decayPerSecond`) et reprend où il en était si une armée revient. Un camp ou site neutre garde sa garnison, à battre d'abord. Les **champs** ne sont jamais détruits :
+5. **Prise d'un village.** Un village (ou un site) pris produit **tout de suite** pour son nouveau maître. Pas de
+   période de protection : ce qui freine les reprises en boucle, c'est le siège proportionnel (une petite troupe met
+   longtemps) et la production qui baisse loin du château (un village pris loin de chez soi rapporte peu).
+6. **Siège et pillage.** Prendre un lieu demande de rester dessus : village 20 s (avec 100 hommes ou plus), château 40 s (80 hommes ou
+   plus), autres 15 s. Le siège est **proportionnel à l'effectif** : vitesse = min(1, n / effectif plein)^0,78, donc
+   ~2 min pour un village avec 10 hommes (`siege.fullArmy`, `siege.sizeExponent`). La barre affiche le temps restant
+   estimé. Une
+   barre circulaire et un pourcentage sont visibles des deux camps. Tant qu'une armée
+   ennemie reste dessus, la progression **ne fait que monter**, même si l'armée est attaquée. Si plus aucune armée
+   n'assiège (partie ou morte), elle **redescend lentement** (2 %/s, `siege.decayPerSecond`) et reprend où elle en
+   était si une armée revient. Un camp ou site neutre garde sa garnison, à battre d'abord. Les **champs** ne sont jamais détruits :
    une armée ennemie posée dessus les **pille** (grain volé, plus de production, croix rouge) tant qu'elle y reste.
-   Alertes cliquables qui centrent la caméra : « Ton village est assiégé », « Tes champs sont pillés ».
+   Alertes cliquables qui centrent la caméra : « Ton village est assiégé », « Tes champs sont pillés ». Les alertes
+   proches dans le temps (8 s) sont regroupées (« Ton château et 2 villages sont assiégés par… ») ; un siège mené par
+   moins de 15 soldats donne une alerte discrète (`siege.smallAlert`, `siege.alertGroupSeconds`).
 7. **Défense du château.** Un château tire seul sur les armées ennemies à portée (230 u) : 1,5 homme/s, quel que soit
    son niveau. Portée affichée au survol ou à la sélection, tirs visibles. Un siège complet de 40 s coûte donc
-   **60 hommes** à l'assiégeant, plus ce que le défenseur enverra : un château est prenable.
+   **60 hommes** à l'assiégeant (prévoir 60 + 80 pour rester à pleine vitesse jusqu'au bout), plus ce que le défenseur enverra : un château est prenable.
 8. **Routes émergentes.** Personne ne construit de route : le passage des convois, armées et caravanes trace des
    chemins (ocre) là où on passe souvent. Une route sert à tout le monde, ennemis compris (×1,4). Les caravanes entre
    royaumes tracent des routes entre royaumes. Une route délaissée pâlit puis disparaît.
@@ -72,6 +80,9 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 
 - **Or** : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres, pêcheries,
   commerce. Survolez l'or pour le détail.
+- **Butin** : prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
+  (château 30 %, village 10 %, autres 5 % : `loot.share`) ; gagner une bataille rapporte 0,5 or par soldat ennemi tué
+  (`loot.perKill`). Texte flottant « +N or » à l'endroit du gain.
 - **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables ; camps et sites neutres non.
 - **Fusion** : deux de vos armées qui vont au même endroit fusionnent (petit éclat blanc). Une armée qui rentre
   dans votre château retourne dans la réserve.
@@ -125,12 +136,13 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 ```bash
 npm test           # combat, pathfinding, collisions, visibilité, déterminisme, économie, pactes,
                    # et shared/test/rules.test.ts : un scénario par règle des étapes 2 bis et 2 ter
+                   # et shared/test/siege2ter.test.ts : siège, siège proportionnel, butin
 npm run typecheck
 npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
 npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
 npm run diag -- seed=1 out=logs/diag/v3/1.json   # diagnostic chiffré d'une partie (JSON)
 npm run diag:report -- logs/diag/apres logs/diag/v3            # rapport par tranche de 2 min, comparaison avant/après
-npx tsx server/src/bench.ts seed=1 bots=49 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations, sièges de château, commerce
+npx tsx server/src/bench.ts seed=1 bots=49 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations, sièges de château, commerce, butin
 ```
 
 Le diagnostic (`server/src/diag.ts`) suit chaque attaque de château (issue : réussie, battue au siège,
@@ -149,7 +161,7 @@ niveau du château, soldats produits/tués, châteaux pris) · `event` (combats,
 ## Modifier l'équilibrage
 
 Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
-vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, pacification, siège, défense du château, routes, eau, ressources, batailles, bonus défensifs,
+vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, siège, butin, défense du château, routes, eau, ressources, batailles, bonus défensifs,
 combat, tours, sites neutres, conquête, commerce, vitesse selon l'effectif, bots (temps de réaction,
 qualité des décisions, profil de chaque personnalité). Les noms et descriptions sont dans `shared/src/defs.ts`.
 

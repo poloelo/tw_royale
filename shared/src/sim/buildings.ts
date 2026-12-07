@@ -66,7 +66,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
     garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, pacifiedUntil: 0, raidedBy: null,
+    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null,
   };
   if (kind === 'field') {
     b.fertility = fertilityAt(world.terrain, x, y);
@@ -98,9 +98,9 @@ export function garrisonDefense(b: Building): number {
   return n.defense;
 }
 
-/** Revenu continu d'un site neutre conquis (rien pendant la pacification). */
+/** Revenu continu d'un site neutre conquis. */
 export function holdingIncome(b: Building, tick = 0): number {
-  if (b.owner === NEUTRAL || tick < b.pacifiedUntil) return 0;
+  if (b.owner === NEUTRAL) return 0;
   const n = CONFIG.neutrals;
   return b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0;
 }

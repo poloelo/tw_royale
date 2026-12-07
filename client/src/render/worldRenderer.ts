@@ -154,7 +154,7 @@ export class WorldRenderer {
         g.circle(b.x, b.y, CONFIG.tower.slowRange).fill({ color: 0x6a8cff, alpha: 0.08 }).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.8 });
       }
     }
-    // sièges (barre circulaire), pacification (anneau-sablier), pillage, portée de tir des châteaux
+    // sièges (barre circulaire), pillage, portée de tir des châteaux
     for (const b of view.buildings) {
       const R = b.r + 16 / Math.max(z, 0.4), top = { x: b.x, y: b.y - R };
       if (b.siege) {
@@ -162,16 +162,6 @@ export class WorldRenderer {
         g.circle(b.x, b.y, R).stroke({ width: 6 / z, color: INK, alpha: 0.45 });
         g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, b.siege.p) * Math.PI * 2)
           .stroke({ width: 5 / z, color: b.owner === s.me ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
-      }
-      if (b.pacified !== undefined) {
-        const r2 = b.r + 7 / Math.max(z, 0.4);
-        g.circle(b.x, b.y, r2).stroke({ width: 3 / z, color: 0x203040, alpha: 0.35 });
-        g.moveTo(b.x, b.y - r2).arc(b.x, b.y, r2, -Math.PI / 2, -Math.PI / 2 + (1 - b.pacified) * Math.PI * 2).stroke({ width: 3 / z, color: 0x9fc4ff, alpha: 0.9, cap: 'round' });
-        // bouclier : lieu protégé, inattaquable pendant la pacification
-        const sz = Math.max(9, 11 / Math.max(z, 0.5)), sx = b.x + r2 * 0.72, sy = b.y - r2 * 0.72;
-        g.poly([sx - sz, sy - sz * 0.8, sx + sz, sy - sz * 0.8, sx + sz, sy + sz * 0.1, sx, sy + sz, sx - sz, sy + sz * 0.1])
-          .fill({ color: 0x9fc4ff, alpha: 0.95 }).stroke({ width: 1.8 / z, color: 0x203040, alpha: 0.9 });
-        g.moveTo(sx, sy - sz * 0.55).lineTo(sx, sy + sz * 0.6).stroke({ width: 1.5 / z, color: 0x203040, alpha: 0.7 });
       }
       if (b.raided) {
         const k = b.r * 0.7;
@@ -566,10 +556,9 @@ export class WorldRenderer {
       // siège : visible des deux camps (barre + pourcentage)
       if (b.siege) {
         const involved = b.owner === s.me || b.siege.by === s.me;
-        if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
+        if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
       }
       if (far && !focus) continue;
-      if (b.pacified !== undefined) L.add(`🛡 ⏳ ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s`, p.x, p.y - b.r * z - 14, 0xcfe0ff, 11, prio - 5);
       if (castle) {
         const o = players.get(b.owner);
         L.add(s.nameOf(b.owner), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);

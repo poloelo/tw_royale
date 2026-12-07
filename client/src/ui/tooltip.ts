@@ -1,6 +1,6 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, T, TERRAIN_NAMES, fertilityAt, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
+  BUILDING_DEFS, CONFIG, NEUTRAL, T, TERRAIN_NAMES, fertilityAt, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
 } from '@tdr/shared';
 
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
@@ -28,8 +28,7 @@ export class Tooltip {
     const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
     let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
     if (b.owner === NEUTRAL && (b.kind === 'camp' || b.kind === 'site')) s += b.stale || b.garrison < 0 ? '<br><span class="muted">Hors de vue : garnison inconnue</span>' : `<br>Garnison : ${b.garrison}`;
-    if (b.siege) s += `<br><span class="err">⚔ Assiégé par ${this.nameOf(b.siege.by)} : ${Math.round(b.siege.p * 100)} %</span>`;
-    if (b.pacified !== undefined) s += `<br><span class="warn">🛡 ⏳ Protégé (pacification) : inattaquable et ne produit rien encore ${Math.ceil(b.pacified * CONFIG.pacification.seconds)} s</span>`;
+    if (b.siege) s += `<br><span class="err">⚔ Assiégé par ${this.nameOf(b.siege.by)} : ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ≈ ${b.siege.left} s` : ' · arrêté, redescend'}</span>`;
     if (b.raided) s += '<br><span class="err">🔥 Pillé : bloqué tant qu’une armée ennemie est dessus</span>';
     if (b.kind === 'castle' && b.owner === me) s += `<br>Réserve du royaume : <b>${reserve}</b> · clic puis clic droit pour envoyer une armée`;
     if (b.kind === 'castle' && b.owner !== NEUTRAL) s += `<br><span class="muted">Tire sur les armées ennemies à ${CONFIG.castleDefense.range} u : ${CONFIG.castleDefense.perSecond} hommes/s</span>`;
@@ -51,7 +50,7 @@ export class Tooltip {
     }
     if (b.kind === 'market') s += '<br><span class="muted">Commerce avec les marchés voisins des royaumes où il est ouvert des deux côtés (⚖)</span>';
     if (b.kind === 'village' && b.production !== undefined) s += `<br>Production réelle : <b>+${b.production} soldat/s</b> <span class="muted">(×${b.distanceFactor ?? 1} selon la distance au château)</span>`;
-    if (b.kind === 'village') s += `<br><span class="muted">+ production et plafond de la réserve · siège de ${CONFIG.siege.seconds.village} s pour le prendre</span>`;
+    if (b.kind === 'village') s += `<br><span class="muted">+ production et plafond de la réserve · siège de ${CONFIG.siege.seconds.village} s avec ${CONFIG.siege.fullArmy.village} hommes (plus long avec moins)</span>`;
     return s;
   }
 
@@ -75,12 +74,12 @@ export class Tooltip {
 
   /** Cible face à une armée sélectionnée (ou à un envoi) : durée du siège, feu du château, garnison neutre. */
   attackLine(b: BuildingView, force: number, mine: boolean): string {
-    const secs = CONFIG.siege.seconds[b.kind] ?? CONFIG.siege.seconds.other;
+    const secs = Math.round(siegeDuration(b.kind, force));
     const who = mine ? 'Votre armée' : 'Envoi';
     if (b.kind === 'field' && b.owner !== NEUTRAL) return `<hr>${who} : ${force} hommes → <b>pillage</b> : le champ ne produit plus tant qu’elle reste dessus.`;
-    let s = `<hr>Siège : <b>${secs} s</b> sur place, interrompu si l’armée est attaquée ou repart.`;
+    let s = `<hr>Siège : <b>≈ ${secs} s</b> avec ${force} hommes (${siegeSeconds(b.kind)} s à ${siegeFullArmy(b.kind)} hommes ou plus). Il progresse tant que l’armée reste dessus, même attaquée ; il redescend lentement si elle repart.`;
     if (b.kind === 'castle') {
-      const fire = CONFIG.castleDefense.perSecond * secs;
+      const fire = CONFIG.castleDefense.perSecond * Math.min(secs, siegeSeconds(b.kind) * 2);
       const v = force >= fire * 1.5 ? '<span class="ok">tient le siège</span>' : force > fire ? '<span class="warn">juste</span>' : '<span class="err">fondra sous le feu</span>';
       s += `<br>Feu du château : ≈ <b>${Math.round(fire)}</b> hommes perdus pendant le siège → ${who.toLowerCase()} de ${force} : ${v}<br><span class="muted">Sans compter les armées que le défenseur enverra.</span>`;
     }

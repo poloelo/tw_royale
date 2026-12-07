@@ -26,6 +26,7 @@ import { PlayersPanel, kingdomRanking } from './ui/players';
 import { KingdomPanel } from './ui/kingdom';
 import { createUiState } from './ui/state';
 import { Toasts } from './ui/toasts';
+import { Alerts } from './ui/alerts';
 import { Tooltip } from './ui/tooltip';
 
 type Pick = { t: 'army'; a: ArmyView } | { t: 'building'; b: BuildingView; ghost: boolean } | null;
@@ -48,6 +49,7 @@ export class GameClient {
   private spectate = false;
   private tooltip: Tooltip;
   private toasts = new Toasts();
+  private alerts = new Alerts(this.toasts, (p) => this.nameOf(p), (x, y, id) => this.goTo(x, y, id));
   private nav: ClientNav;
   private panKeys: (dt: number) => void;
   private me: PlayerId;
@@ -191,8 +193,12 @@ export class GameClient {
         case 'raided':
           fx.ring(ev.x, ev.y, 8, 70, 0xd9493a, 700);
           if (ev.gold) fx.text(ev.x, ev.y, `Pillé ! −${ev.gold} or`, 0xd9493a, 15);
-          if (ev.owner === this.me) this.toasts.show(`⚠ Tes champs sont pillés par ${this.nameOf(ev.by)} — cliquer pour y aller`, 'error', 5000, () => this.goTo(ev.x, ev.y));
+          if (ev.owner === this.me) this.alerts.raid({ kind: 'field', by: ev.by, x: ev.x, y: ev.y });
           if (ev.by === this.me && ev.gold) this.toasts.show(`Champ pillé : +${ev.gold} or`);
+          break;
+        case 'loot':
+          if (ev.to === this.me) fx.text(ev.x, ev.y - 18, `+${ev.gold} or`, 0xf2c94c, 16, 1800);
+          else if (ev.from === this.me) fx.text(ev.x, ev.y - 18, `−${ev.gold} or`, 0xff8a6a, 15, 1800);
           break;
         case 'neutralTaken':
           fx.ring(ev.x, ev.y, 10, 90, this.colorOf(ev.by), 800);
@@ -209,7 +215,7 @@ export class GameClient {
           break;
         }
         case 'siegeAlert':
-          if (ev.owner === this.me) this.toasts.show(`⚠ ${ev.kind === 'castle' ? 'Ton château est assiégé' : ev.kind === 'village' ? 'Ton village est assiégé' : `Ton ${BUILDING_DEFS[ev.kind].name.toLowerCase()} est assiégé`} par ${this.nameOf(ev.by)} — cliquer pour y aller`, 'error big', 6000, () => this.goTo(ev.x, ev.y, ev.id));
+          if (ev.owner === this.me) this.alerts.siege({ kind: ev.kind, by: ev.by, x: ev.x, y: ev.y, id: ev.id, count: ev.count });
           break;
         case 'levied': {
           if (ev.owner === this.me || view.armies.some((o) => o.id === ev.army)) fx.file(ev.x, ev.y, () => this.displayed.find((o) => o.id === ev.army) ?? null, ev.count, this.colorOf(ev.owner));

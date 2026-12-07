@@ -39,7 +39,8 @@ export type GameEvent =
   /** Château détruit ; `left` : châteaux qui restent à son propriétaire (0 : éliminé). */
   | { e: 'castleFell'; x: number; y: number; owner: PlayerId; by: PlayerId; left: number }
   /** Siège d'un de ses bâtiments (au début, puis régulièrement) : alerte cliquable du propriétaire. */
-  | { e: 'siegeAlert'; owner: PlayerId; by: PlayerId; id: EntityId; kind: BuildingKind; x: number; y: number }
+  | { e: 'loot'; to: PlayerId; from: PlayerId | null; gold: number; x: number; y: number }
+  | { e: 'siegeAlert'; owner: PlayerId; by: PlayerId; id: EntityId; kind: BuildingKind; x: number; y: number; count: number }
   /** Une armée sort d'un château (effet visuel de sortie en file). */
   | { e: 'levied'; owner: PlayerId; x: number; y: number; army: EntityId; count: number }
   /** Deux armées d'un joueur fusionnent. */
@@ -85,9 +86,8 @@ export interface BuildingView {
   /** Château hors de vue (toujours visible) : état inconnu. */
   stale?: boolean;
   /** Siège en cours : par qui, avancement (0..1). */
-  siege?: { by: PlayerId; p: number };
-  /** Lieu capturé en pacification : part du délai restante (1 → 0), il ne produit rien et ne peut pas être attaqué. */
-  pacified?: number;
+  /** p : progression 0–1 ; left : secondes restantes estimées à l'effectif actuel (null : siège arrêté). */
+  siege?: { by: PlayerId; p: number; left: number | null };
   /** Village : soldats/s qu'il apporterait à la réserve de son propriétaire hors rendements décroissants (distance au
    *  château le plus proche comprise), et part de la production pleine (1 = près d'un château). */
   production?: number;

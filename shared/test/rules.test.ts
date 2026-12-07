@@ -1,4 +1,4 @@
-// Scénarios des 10 règles de l'étape 2 bis (réserve, villages, envoi, châteaux, pacification, siège, défense,
+// Scénarios des 10 règles de l'étape 2 bis (réserve, villages, envoi, châteaux, siège, défense,
 // routes émergentes, eau, élimination) et des corrections de l'étape 2 ter.
 import { describe, expect, it } from 'vitest';
 import {
@@ -141,9 +141,9 @@ describe('4. châteaux supplémentaires', () => {
   });
 });
 
-describe('5-6. pacification, siège et pillage', () => {
+describe('5-6. siège et pillage', () => {
   /** Village de p1 assiégé par une armée de p0 ; renvoie le village et l'armée. */
-  function siegeVillage(count = 30) {
+  function siegeVillage(count = CONFIG.siege.fullArmy.village) {
     const m = playingMatch();
     const village = createBuilding(m.world, 'p1', 'village', 3000, 2620);
     const a = spawnArmy(m.world, 'p0', count, 3000, 2450);
@@ -178,17 +178,26 @@ describe('5-6. pacification, siège et pillage', () => {
     }
   });
 
-  it('un siège attaqué s’arrête : sa progression redescend lentement, et il est perdu si l’assiégeant est battu', () => {
+  it('un assiégeant attaqué continue d’assiéger tant qu’il est là ; battu, son siège redescend puis est perdu', () => {
     const { m, village, a } = siegeVillage();
-    run(m, CONFIG.siege.seconds.village * 0.6);
+    run(m, CONFIG.siege.seconds.village * 0.3);
     const t0 = village.siege!.t;
     expect(t0).toBeGreaterThan(5);
-    const relief = spawnArmy(m.world, 'p1', 200, a.x + a.r + 20, a.y);
+    const relief = spawnArmy(m.world, 'p1', 400, a.x + a.r + 20, a.y);
     m.queueCommand('p1', { t: 'move', army: relief.id, x: a.x, y: a.y, target: { t: 'army', id: a.id } });
-    run(m, 2);
-    expect(village.siege!.t).toBeLessThan(t0);
-    expect(village.siege!.t).toBeGreaterThan(t0 - 3 * CONFIG.siege.decayPerSecond * CONFIG.siege.seconds.village);
-    run(m, CONFIG.siege.seconds.village);
+    let prev = t0, engagedSeen = false;
+    while (!a.dead) {
+      m.step();
+      engagedSeen ||= a.battle !== null;
+      expect(village.siege!.t).toBeGreaterThanOrEqual(prev); // en bataille, toujours sur place : ne baisse pas
+      prev = village.siege!.t;
+    }
+    expect(engagedSeen).toBe(true);
+    expect(village.owner).toBe('p1');
+    run(m, 3);
+    expect(village.siege!.t).toBeLessThan(prev); // plus personne : elle redescend
+    run(m, prev / (CONFIG.siege.decayPerSecond * CONFIG.siege.seconds.village) + 2);
+    expect(village.siege).toBeNull();
     expect(village.owner).toBe('p1');
   });
 
@@ -199,7 +208,7 @@ describe('5-6. pacification, siège et pillage', () => {
     m.queueCommand('p0', { t: 'move', army: a.id, x: 3000, y: 2350 });
     run(m, 5);
     const total = CONFIG.siege.seconds.village;
-    expect(village.siege!.t).toBeCloseTo(t0 - 5 * CONFIG.siege.decayPerSecond * total, 0);
+    expect(village.siege!.t).toBeCloseTo(t0 - (5 - CONFIG.siege.decayGrace) * CONFIG.siege.decayPerSecond * total, 0);
     expect(village.siege!.by).toBe('p0');
     const left = village.siege!.t;
     m.queueCommand('p0', { t: 'move', army: a.id, x: village.x, y: village.y, target: { t: 'building', id: village.id } });
@@ -208,29 +217,23 @@ describe('5-6. pacification, siège et pillage', () => {
     const took = (m.world.tick - start) / CONFIG.tickRate;
     expect(village.owner).toBe('p0');
     // il ne restait que total − left secondes de siège (plus le retour et la petite baisse pendant ce temps)
-    expect(took).toBeLessThan(total - left + 6);
+    expect(took).toBeLessThan(total - left + 9); // une armée de 100 marche moins vite qu’une de 30
     // sans retour, elle finit par retomber à zéro
     const { m: m2, village: v2, a: a2 } = siegeVillage();
     run(m2, 5);
     m2.queueCommand('p0', { t: 'move', army: a2.id, x: 3000, y: 2350 });
-    run(m2, 5 / (CONFIG.siege.decayPerSecond * total) + 2);
+    run(m2, 5 / (CONFIG.siege.decayPerSecond * total) + CONFIG.siege.decayGrace + 2);
     expect(v2.siege).toBeNull();
   });
 
-  it('pacification : un village pris ne produit rien pendant la durée réglée', () => {
+  it('un village pris produit tout de suite pour son nouveau maître', () => {
     const { m, village } = siegeVillage();
+    expect(reserveInfo(m.world, 'p0').productive).toBe(0);
     until(m, () => village.owner === 'p0', 40);
     expect(village.owner).toBe('p0');
     const info = reserveInfo(m.world, 'p0');
     expect(info.villages).toBe(1);
-    expect(info.productive).toBe(0);
-    const seen = m.viewFor('p0').buildings.find((b) => b.id === village.id)!;
-    expect(seen.pacified).toBeGreaterThan(0.95);
-    run(m, CONFIG.pacification.seconds - 2);
-    expect(reserveInfo(m.world, 'p0').productive).toBe(0);
-    run(m, 3);
-    expect(reserveInfo(m.world, 'p0').productive).toBe(1);
-    expect(m.viewFor('p0').buildings.find((b) => b.id === village.id)!.pacified).toBeUndefined();
+    expect(info.productive).toBe(1);
   });
 
   it('champs : pillés et bloqués tant qu’une armée ennemie est dessus, jamais détruits ; la production reprend ensuite', () => {
@@ -384,7 +387,7 @@ describe('étape 2 ter', () => {
     const c = castleOf(m, 'p1');
     const kills = castleSiegeKills();
     expect(kills).toBe(CONFIG.castleDefense.perSecond * CONFIG.siege.seconds.castle);
-    const n = Math.round(kills * 1.5);
+    const n = kills + CONFIG.siege.fullArmy.castle; // assez pour rester à pleine vitesse jusqu'au bout
     const a = spawnArmy(m.world, 'p0', n, c.x - c.r - 60, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     until(m, () => !m.world.buildings.has(c.id), CONFIG.siege.seconds.castle + 20);
@@ -408,30 +411,18 @@ describe('étape 2 ter', () => {
     expect(a.dead).toBe(true);
   });
 
-  it('un village qui vient d’être pris est protégé pendant sa pacification', () => {
+  it('un village qui vient d’être pris peut être repris aussitôt (pas de protection)', () => {
     const m = playingMatch();
     const v = createBuilding(m.world, 'p1', 'village', 3000, 2620);
-    const a = spawnArmy(m.world, 'p0', 30, 3000, 2450);
+    const a = spawnArmy(m.world, 'p0', CONFIG.siege.fullArmy.village, 3000, 2450);
     m.queueCommand('p0', { t: 'move', army: a.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
     until(m, () => v.owner === 'p0', 40);
     expect(v.owner).toBe('p0');
-    // la vue l'indique (sablier et bouclier côté client)
-    expect(m.viewFor('p1').buildings.find((b) => b.id === v.id)!.pacified).toBeGreaterThan(0.9);
-    // l'ordre d'attaque est refusé…
-    const b = spawnArmy(m.world, 'p1', 200, 3000, 2800);
+    a.dead = true;
+    m.world.armies.delete(a.id);
+    const b = spawnArmy(m.world, 'p1', CONFIG.siege.fullArmy.village, 3000, 2800);
     m.queueCommand('p1', { t: 'move', army: b.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
-    m.step();
-    expect(errors(m, 'p1').some((e) => e.e === 'error' && /protégé/.test(e.msg))).toBe(true);
-    // …et une armée déjà au contact ne peut pas l'assiéger
-    b.x = v.x; b.y = v.y + v.r + b.r - 2;
-    b.sieging = v.id;
-    run(m, 10);
-    expect(v.siege).toBeNull();
-    expect(v.owner).toBe('p0');
-    // après la pacification, il redevient attaquable
-    run(m, CONFIG.pacification.seconds);
-    m.queueCommand('p1', { t: 'move', army: b.id, x: v.x, y: v.y, target: { t: 'building', id: v.id } });
-    until(m, () => v.owner === 'p1', CONFIG.siege.seconds.village + 10);
+    until(m, () => v.owner === 'p1', CONFIG.siege.seconds.village + 15);
     expect(v.owner).toBe('p1');
   });
 

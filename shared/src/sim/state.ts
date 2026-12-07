@@ -81,11 +81,12 @@ export interface Building {
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
   /** Siège en cours : par qui, secondes accumulées (redescend lentement sans assiégeant actif). */
-  siege: { by: PlayerId; t: number } | null;
+  /** t : progression en secondes à pleine vitesse (0 → durée de base) ; idle : secondes sans assiégeant ; n : effectif
+   *  des assiégeants au dernier tick. */
+  siege: { by: PlayerId; t: number; idle: number; n: number } | null;
   /** Dernière alerte de siège envoyée au propriétaire (tick). */
   siegeAlertAt: number;
   /** Lieu capturé : ne produit rien jusqu'à ce tick. */
-  pacifiedUntil: number;
   /** Champ occupé par une armée ennemie (pillé : ne produit plus tant qu'elle y reste). */
   raidedBy: PlayerId | null;
 }
@@ -149,7 +150,7 @@ export interface World {
   /** Incendies et vent. */
   fire: FireState;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -179,6 +180,8 @@ export interface BattleSide {
   garrisonAcc: number;
   /** Soldats engagés en tout (bilan). */
   engaged: number;
+  /** Soldats ennemis tués par ce camp (butin de bataille). */
+  killed: number;
 }
 
 /** Bataille : chaque camp perd `rate` de force effective par seconde jusqu'à ce que l'un disparaisse. */
@@ -266,7 +269,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     carts: new Map(),
     battles: new Map(),
     fire: createFire(terrain, nav),
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0 },
   };
 }
 

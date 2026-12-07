@@ -142,21 +142,26 @@ export const CONFIG = {
     minDistance: 500,
   },
 
-  /** Un lieu capturé (village, site) ne produit rien pendant N s, et ne peut pas être attaqué pendant ce temps
-   *  (bouclier) : plus de villages repris en boucle. */
-  pacification: {
-    seconds: 75,
-  },
-
   /** Siège : détruire ou capturer un bâtiment prend du temps, l'armée doit rester sur place (barre de progression
-   *  visible de tous). Sans assiégeant (parti, ou engagé dans une bataille), la progression redescend de
-   *  `decayPerSecond` (part de la durée totale) par seconde ; elle reprend où elle en est si une armée revient.
-   *  Champs : pas de siège, ils sont pillés. */
+   *  visible de tous). Tant qu'une armée ennemie est sur le bâtiment (même engagée dans une bataille), la progression
+   *  ne fait que monter. Sans aucun assiégeant pendant `decayGrace` s, elle redescend de `decayPerSecond` (part de la
+   *  durée totale) par seconde ; elle reprend où elle en est si une armée revient. Champs : pas de siège, ils sont
+   *  pillés.
+   *  Vitesse proportionnelle à l'effectif n des assiégeants : vitesse = min(1, n / fullArmy)^sizeExponent.
+   *  Durée = seconds / vitesse. Avec fullArmy 100 et l'exposant 0,78 : village 20 s à 100 hommes ou plus,
+   *  ~2 min à 10 hommes (10^0,78 ≈ 6). Château : 40 s à 80 hommes ou plus. */
   siege: {
     seconds: { castle: 40, village: 20, other: 15 } as Record<string, number>,
+    fullArmy: { castle: 80, village: 100, other: 60 } as Record<string, number>,
+    sizeExponent: 0.78,
     decayPerSecond: 0.02,
+    decayGrace: 1,
     /** Alerte au propriétaire au début du siège, puis au plus toutes les N s. */
     alertEvery: 20,
+    /** Siège mené par moins de N soldats : alerte discrète (petit message gris, sans son ni gros bandeau). */
+    smallAlert: 15,
+    /** Les alertes de même nature arrivées à moins de N s d'intervalle sont regroupées (« 3 villages assiégés »). */
+    alertGroupSeconds: 8,
   },
 
   /** Chaque château tire sur l'armée ennemie la plus proche à portée : dégâts fixes et faibles (N soldats par
@@ -217,6 +222,14 @@ export const CONFIG = {
   /** Élimination (dernier château détruit) : part de l'or du vaincu prise par le vainqueur. */
   conquest: {
     goldShare: 0.6,
+  },
+
+  /** Butin. Prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
+   *  (transfert : l'or n'est pas créé). Gagner une bataille rapporte `perKill` or par soldat ennemi tué (créé,
+   *  volontairement faible). */
+  loot: {
+    share: { castle: 0.3, village: 0.1, other: 0.05 } as Record<string, number>,
+    perKill: 0.5,
   },
 
   /** Victoire par domination : une alliance (pacte) qui rassemble cette part des joueurs en vie gagne. */
@@ -504,6 +517,9 @@ export const CONFIG = {
     fieldCluster: 2,
     /** Un bot n'attaque pas un village qui lui rapporterait moins que cette part de la production pleine (distance). */
     villageMinValue: 0.35,
+    /** Un bot n'envoie pas assiéger moins que cette part de `siege.fullArmy` (en plus de ce qu'il faut pour battre
+     *  une garnison) : un siège à 35 % de l'effectif plein dure ~2,3 fois plus longtemps. */
+    siegeMinShare: 0.35,
     /** Marge sur la force jugée nécessaire pour prendre un château (tir pendant le siège compris). */
     castleMargin: 1.3,
     profiles: {

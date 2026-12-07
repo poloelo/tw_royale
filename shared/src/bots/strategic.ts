@@ -5,6 +5,7 @@ import type { BuildingView, Command, TargetRef, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { buildCheck } from '../sim/build';
 import { distanceFactor } from '../sim/reserve';
+import { siegeFullArmy } from '../sim/siege';
 import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Personality, type PlayerId } from '../types';
 import { T, fertilityAt, typeAt, type Terrain } from '../world/terrain';
 import { territoryAt, territoryRadius } from '../sim/territory';
@@ -21,8 +22,6 @@ interface Known {
   level: number;
   garrison: number;
   seen: number;
-  /** Protégé (pacification) jusqu'à ce tick. */
-  shieldUntil: number;
 }
 
 export class StrategicBot implements Bot {
@@ -123,11 +122,10 @@ export class StrategicBot implements Bot {
         // château vu de loin : propriétaire et niveau à jour
         const k = this.memory.get(b.id);
         if (k && k.kind === 'castle') { k.owner = b.owner; k.level = b.level; }
-        else this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: 0, seen: view.tick, shieldUntil: 0 });
+        else this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: 0, seen: view.tick });
         continue;
       }
-      const shieldUntil = b.pacified ? view.tick + Math.round(b.pacified * CONFIG.pacification.seconds * CONFIG.tickRate) : 0;
-      this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: b.garrison, seen: view.tick, shieldUntil });
+      this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: b.garrison, seen: view.tick });
     }
     for (const e of view.events) {
       if (e.e === 'destroyed') {
@@ -148,8 +146,7 @@ export class StrategicBot implements Bot {
       } else if (e.e === 'siegeAlert' || e.e === 'raided') {
         this.grudge.set(e.by, this.tickSec);
       } else if (e.e === 'neutralTaken' || e.e === 'captured') {
-        const shield = e.e === 'neutralTaken' && e.kind === 'field' ? 0 : view.tick + CONFIG.pacification.seconds * CONFIG.tickRate;
-        for (const k of this.memory.values()) if (Math.abs(k.x - e.x) < 1 && Math.abs(k.y - e.y) < 1) { k.owner = e.by; k.shieldUntil = shield; }
+        for (const k of this.memory.values()) if (Math.abs(k.x - e.x) < 1 && Math.abs(k.y - e.y) < 1) k.owner = e.by;
       }
     }
     if (view.phase !== 'play') return;
@@ -187,14 +184,17 @@ export class StrategicBot implements Bot {
   /** Hommes nécessaires pour tenir le siège d'un lieu : un château tue perSecond × (durée du siège + approche) soldats,
    *  avec une marge ; son maître peut envoyer une partie de ses troupes en renfort. */
   private castleNeed(k: Known): number {
-    if (k.owner === NEUTRAL) return this.estimate(k) * this.defenseOf(k);
-    if (k.kind !== 'castle') return 8;
+    if (k.owner === NEUTRAL) return this.estimate(k) * this.defenseOf(k) + this.siegeMin(k.kind);
+    if (k.kind !== 'castle') return this.siegeMin(k.kind);
+    // le tir pendant le siège et l'approche, plus une petite marge (en fin de siège l'armée réduite va un peu moins
+    // vite, mais les sorties du défenseur ne la font plus reculer)
     const fire = CONFIG.castleDefense.perSecond * (CONFIG.siege.seconds.castle + 10);
     return (fire + 10) * CONFIG.bots.castleMargin + this.strengthOf(k.owner) * 0.5;
   }
 
-  /** Lieu protégé par sa pacification (on ne peut pas l'attaquer). */
-  private shielded(k: Known) { return k.kind !== 'castle' && k.owner !== NEUTRAL && k.shieldUntil > this.view.tick; }
+  /** Plus petite armée qu'un bot envoie assiéger ce type de lieu (le siège est proportionnel à l'effectif). */
+  private siegeMin(kind: string) { return Math.ceil(siegeFullArmy(kind) * CONFIG.bots.siegeMinShare); }
+
 
   /** Part de la production pleine qu'un village rapporterait (distance à notre château le plus proche). */
   private villageValue(k: { x: number; y: number }) {
@@ -770,7 +770,7 @@ export class StrategicBot implements Bot {
     for (const k of this.memory.values()) {
       if (this.friendly(k.owner) || k.owner === NEUTRAL) continue;
       if (k.kind !== 'castle' && !(k.kind === 'village' && this.personality !== 'rusher')) continue;
-      if (k.kind === 'village' && (this.shielded(k) || this.villageValue(k) < CONFIG.bots.villageMinValue)) continue;
+      if (k.kind === 'village' && this.villageValue(k) < CONFIG.bots.villageMinValue) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (k.kind === 'castle' && this.view.truce > 0) { reject(k, d, 'treve'); continue; }
       if (this.committed(k) > 0) { reject(k, d, 'deja_engage'); continue; }
@@ -822,13 +822,14 @@ export class StrategicBot implements Bot {
       const villageLike = k.kind === 'village' || k.kind === 'camp' || k.kind === 'site' || k.kind === 'field';
       if (!villageLike || this.friendly(k.owner)) continue;
       if (k.owner !== NEUTRAL && k.kind !== 'village') continue; // champs ennemis : pillés par les raids
-      if (this.committed(k) > 0 || this.shielded(k)) continue;
+      if (this.committed(k) > 0) continue;
       // village trop loin de nos châteaux : il ne rapporterait presque rien
       const worth = k.kind === 'village' ? this.villageValue(k) : 1;
       if (worth < CONFIG.bots.villageMinValue) continue;
       // village ennemi : défendu par ce que son maître peut envoyer pendant le siège
       const backup = k.owner !== NEUTRAL ? Math.min(60, this.strengthOf(k.owner) * 0.25) : 0;
-      const need = Math.ceil((this.estimate(k) * this.defenseOf(k) + backup) * 1.25 + 6);
+      const garrison = this.estimate(k) * this.defenseOf(k);
+      const need = Math.max(Math.ceil((garrison + backup) * 1.25 + 6), Math.ceil(garrison) + this.siegeMin(k.kind));
       if (need > available) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (d > 2000 && !(this.profile.wantsCenter && (k.kind === 'site' && k.level > 0))) continue;

@@ -56,7 +56,7 @@ describe('combat par soustraction', () => {
     m.queueCommand('p1', { t: 'build', kind: 'field', x: 3000, y: 2420 }); // hors de portée du château, couvert par le village
     m.step();
     const field = [...m.world.buildings.values()].find((b) => b.kind === 'field')!;
-    const a = spawnArmy(m.world, 'p0', 30, 3000, 2500);
+    const a = spawnArmy(m.world, 'p0', CONFIG.siege.fullArmy.village, 3000, 2500);
     m.queueCommand('p0', { t: 'move', army: a.id, x: village.x, y: village.y, target: { t: 'building', id: village.id } });
     run(m, CONFIG.siege.seconds.village + 4);
     expect(village.owner).toBe('p0');

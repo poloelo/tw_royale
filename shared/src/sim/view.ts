@@ -5,7 +5,7 @@ import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
 import { campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
-import { siegeSeconds } from './siege';
+import { siegeLeft, siegeSeconds } from './siege';
 import { territory } from './territory';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
@@ -25,8 +25,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
     income: mine && b.kind === 'field' ? Math.round(fieldIncome(b, tick) * 100) / 100 : 0,
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
   };
-  if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(b.kind)) * 100) / 100) };
-  if (tick < b.pacifiedUntil) v.pacified = Math.round(((b.pacifiedUntil - tick) / (CONFIG.pacification.seconds * CONFIG.tickRate)) * 100) / 100;
+  if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(b.kind)) * 100) / 100), left: siegeLeft(b) };
   if (b.raidedBy !== null) v.raided = true;
   if (b.kind === 'village' && b.owner !== NEUTRAL) {
     const f = villageDistanceFactor(world, b);
@@ -67,6 +66,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'error': return e.player === pid;
     case 'eliminated': case 'victory': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'castleFell': return true;
     case 'siegeAlert': return e.owner === pid;
+    case 'loot': return e.to === pid || e.from === pid || !vision || vision.sees(e.x, e.y);
     case 'levied': case 'merged': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'towerAlert': return e.owner === pid;
     case 'pactOffer': return e.from === pid || e.to === pid;

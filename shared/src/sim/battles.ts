@@ -4,13 +4,14 @@
 // Les renforts rejoignent leur camp (le rythme est recalculé), une retraite coûte des soldats ; l'attaque d'un site
 // neutre gardé suit la même logique contre sa garnison.
 import { CONFIG } from '../config';
-import type { PlayerId } from '../types';
+import { NEUTRAL, type PlayerId } from '../types';
 import { creditKills, setCount } from './armies';
 import { defenseMult } from './combat';
 import { garrisonMult } from './endgame';
+import { addGold } from './economy';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
 
-const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, garrison: null, garrisonAcc: 0, engaged: 0 });
+const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, garrison: null, garrisonAcc: 0, engaged: 0, killed: 0 });
 
 function armiesOf(world: World, s: BattleSide): Army[] {
   const out: Army[] = [];
@@ -141,6 +142,14 @@ function endBattle(world: World, bt: Battle) {
     return n;
   });
   const winner = left[0] > 0 && left[1] <= 0 ? bt.sides[0].owner : left[1] > 0 && left[0] <= 0 ? bt.sides[1].owner : null;
+  // butin de bataille : le vainqueur gagne un peu d'or par soldat ennemi tué (créé, faible)
+  const ws = winner === null ? null : bt.sides[0].owner === winner ? bt.sides[0] : bt.sides[1];
+  const loot = ws && winner !== NEUTRAL ? Math.round(ws.killed * CONFIG.loot.perKill) : 0;
+  if (ws && loot > 0) {
+    addGold(world, ws.owner, loot);
+    world.stats.lootBattles += loot;
+    world.events.push({ e: 'loot', to: ws.owner, from: null, gold: loot, x: Math.round(bt.x), y: Math.round(bt.y) });
+  }
   world.events.push({
     e: 'combat', x: bt.x, y: bt.y,
     a: { owner: bt.sides[0].owner, count: bt.sides[0].engaged },
@@ -162,13 +171,13 @@ export function stepBattles(world: World, dt: number) {
     const e = [sideEff(world, bt, 0), sideEff(world, bt, 1)];
     if (e[0].count < 1 || e[1].count < 1 || bt.rate <= 0) { endBattle(world, bt); continue; }
     for (const k of [0, 1] as const) {
-      const s = bt.sides[k], foe = bt.sides[k === 0 ? 1 : 0].owner;
+      const s = bt.sides[k], foeSide = bt.sides[k === 0 ? 1 : 0], foe = foeSide.owner;
       // chaque soldat d'un camp perd la même part : pertes = rythme × dt × effectif / force du camp
       const perSoldier = Math.min(1, (bt.rate * dt) / e[k].eff);
       for (const a of armiesOf(world, s)) {
         a.lossAcc += a.count * perSoldier;
         const n = Math.min(a.count, Math.floor(a.lossAcc + 1e-9));
-        if (n > 0) { a.lossAcc -= n; setCount(a, a.count - n); creditKills(world, foe, n); }
+        if (n > 0) { a.lossAcc -= n; setCount(a, a.count - n); creditKills(world, foe, n); foeSide.killed += n; }
       }
       const g = garrisonOf(world, s);
       if (g && g.garrison >= 1) {
@@ -176,7 +185,7 @@ export function stepBattles(world: World, dt: number) {
         g.garrison -= loss;
         s.garrisonAcc += loss;
         const n = Math.floor(s.garrisonAcc + 1e-9);
-        if (n > 0) { s.garrisonAcc -= n; creditKills(world, foe, n); }
+        if (n > 0) { s.garrisonAcc -= n; creditKills(world, foe, n); foeSide.killed += n; }
         if (g.garrison < 1 - 1e-6) g.garrison = 0;
       }
     }

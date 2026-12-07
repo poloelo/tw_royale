@@ -4,7 +4,7 @@
 // compté à part, retiré de l'étape qui l'appelle). Bots : vue filtrée (vision) et réflexion séparées.
 // Réseau : vue d'un joueur puis JSON.stringify à chaque tick, comme le ferait un serveur pour un client.
 import {
-  BotRunner, CONFIG, Match, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
+  BotRunner, CONFIG, Match, NEUTRAL, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
   checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepCastleFire,
   stepDiplomacy, stepEconomy, stepFire, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
@@ -83,6 +83,32 @@ function gameplay() {
     if (e.e === 'eliminated') elimTick.set(e.player, w.tick);
   }
   if (w.tick % (60 * CONFIG.tickRate) === 0) roadSamples.push(roadComponents());
+  if (w.tick % CONFIG.tickRate === 0) trackHolds();
+}
+/** Tenue des villages : chaque changement de maître (prise, neutre après élimination) clôt la tenue précédente. */
+const holds = new Map<number, { owner: string; since: number }>();
+const held: number[] = []; // durées (s) des tenues closes de villages pris par un joueur
+function trackHolds() {
+  for (const b of w.buildings.values()) {
+    if (b.kind !== 'village') continue;
+    const h = holds.get(b.id);
+    if (h && h.owner === b.owner) continue;
+    if (h && h.since >= 0 && h.owner !== NEUTRAL) held.push((w.tick - h.since) / CONFIG.tickRate);
+    // une tenue ne compte que si le village a été pris (pas construit) : `since` = -1 pour un village posé par son maître
+    holds.set(b.id, { owner: b.owner, since: h ? w.tick : -1 });
+  }
+}
+function holdShare() {
+  const end = w.tick, keep = 120;
+  let kept = 0, total = 0;
+  for (const d of held) { total++; if (d >= keep) kept++; }
+  for (const h of holds.values()) {
+    if (h.since < 0 || h.owner === NEUTRAL) continue;
+    const d = (end - h.since) / CONFIG.tickRate;
+    if (d >= keep) { total++; kept++; } // encore tenu à la fin depuis plus de 2 min
+    // pris il y a moins de 2 min et encore tenu : issue inconnue, non compté
+  }
+  return { kept, total };
 }
 /** Routes actives = composantes connexes de cellules de route ; inter-royaumes = touchent les terres de ≥ 2 royaumes. */
 function roadComponents() {
@@ -194,6 +220,8 @@ const mv = moves.attaque + moves.interne + moves.neutre + moves.autre;
 console.log(`nouvelles armées : ${mv} — internes (vers un lieu, une armée ou un point de son camp) ${(100 * moves.interne / mv).toFixed(0)} % · vers l'ennemi ${(100 * moves.attaque / mv).toFixed(0)} % · vers un neutre ${(100 * moves.neutre / mv).toFixed(0)} % · autres ${(100 * moves.autre / mv).toFixed(0)} %`);
 const minutes = tickMs.length / CONFIG.tickRate / 60;
 console.log(`villages pris : ${villageTakes} (${(villageTakes / minutes).toFixed(2)} par minute) · repris dans les 60 s : ${retakes}`);
+const hs = holdShare();
+console.log(`sièges (tous lieux) : ${w.stats.sieges} commencés (${(w.stats.sieges / minutes).toFixed(2)} par minute) · villages pris gardés plus de 2 min : ${hs.total ? Math.round((100 * hs.kept) / hs.total) : 0} % (${hs.kept} / ${hs.total} prises dont l’issue est connue)`);
 const rAvg = (f: (r: typeof roadSamples[0]) => number) => roadSamples.reduce((s, r) => s + f(r), 0) / Math.max(1, roadSamples.length);
 const last = roadSamples[roadSamples.length - 1] ?? { comps: 0, inter: 0 };
 console.log(`routes actives : moyenne ${rAvg((r) => r.comps).toFixed(1)} (fin ${last.comps}) · inter-royaumes ${(100 * rAvg((r) => r.inter) / Math.max(1, rAvg((r) => r.comps))).toFixed(0)} % (fin ${last.inter})`);
@@ -203,6 +231,7 @@ const dead = [...elimTick.values()].map((t) => (t - start0) / CONFIG.tickRate / 
 console.log(`éliminés : ${elimTick.size} / ${w.players.size} · durée de vie moyenne des éliminés ${dead.length ? (dead.reduce((s, v) => s + v, 0) / dead.length).toFixed(1) : '—'} min · de tous ${(lives.reduce((s, v) => s + v, 0) / lives.length).toFixed(1)} min`);
 const st = w.stats;
 console.log(`sièges de château : ${st.castleSieges} commencés · ${st.castleSiegesWon} réussis · ${st.castleSiegesLost} interrompus (retombés à zéro ou repris par un autre) · ${st.castleSieges - st.castleSiegesWon - st.castleSiegesLost} en cours à la fin`);
+console.log(`butin : ${Math.round(st.lootTransferred + st.lootBattles)} or en tout · ${Math.round(st.lootTransferred)} transférés (bâtiments pris ou détruits) · ${Math.round(st.lootBattles)} créés (batailles gagnées)`);
 let open = 0, pairs = 0;
 for (const p of w.players.values()) for (const o of p.tradeOpen) { pairs++; if (w.players.get(o)?.tradeOpen.has(p.id)) open++; }
 console.log(`commerce : ${open / 2} paires de royaumes ouvertes des deux côtés (${pairs} ouvertures en tout) · ${w.routes.size} liens · ${w.caravans.size} caravanes à la fin`);

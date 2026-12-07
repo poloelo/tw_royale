@@ -39,9 +39,6 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
     const tb = world.buildings.get(target.id)!;
     const hostile = !allied(world, tb.owner, a.owner);
     if (truceProtects(world, tb) && hostile) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
-    if (hostile && tb.owner !== NEUTRAL && tb.kind !== 'castle' && world.tick < tb.pacifiedUntil) {
-      return `Lieu protégé (pacification) encore ${Math.ceil((tb.pacifiedUntil - world.tick) / CONFIG.tickRate)} s`;
-    }
   }
   const dest = targetPos(world, target) ?? { x, y };
   const path = world.nav.findPath(a, dest);

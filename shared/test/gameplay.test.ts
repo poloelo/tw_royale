@@ -102,12 +102,10 @@ describe('armées et sites neutres', () => {
     m.queueCommand('p0', { t: 'move', army: a.id, x: camp.x, y: camp.y, target: { t: 'building', id: camp.id } });
     const b = spawnArmy(m.world, 'p0', 40, 600, 1100);
     m.queueCommand('p0', { t: 'move', army: b.id, x: hamlet.x, y: hamlet.y, target: { t: 'building', id: hamlet.id } });
-    run(m, 30);
+    run(m, 60); // 30 soldats après la garnison : siège plus lent qu'à pleine armée
     expect(m.world.buildings.has(camp.id)).toBe(false);
     expect(hamlet.owner).toBe('p0');
     expect(p0.gold).toBeGreaterThan(g0 + CONFIG.neutrals.camp.reward - 1);
-    expect(incomeOf(m.world, 'p0').holdings).toBe(0); // pacification : rien pendant un temps
-    run(m, CONFIG.pacification.seconds);
     expect(incomeOf(m.world, 'p0').holdings).toBeCloseTo(CONFIG.neutrals.site.income, 5);
   });
 

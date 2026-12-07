@@ -1,11 +1,12 @@
-// Sièges : détruire ou capturer un bâtiment prend du temps (durée selon le type), l'armée doit rester sur place.
-// Barre de progression visible de tous. Sans assiégeant actif (parti, ou engagé dans une bataille), la progression
-// redescend lentement ; elle reprend où elle en est si une armée revient. Village, site, champ neutre : capturés (puis
-// pacifiés : protégés pendant ce temps). Château : détruit ; le joueur qui perd son dernier château est éliminé. Camps
+// Sièges : détruire ou capturer un bâtiment prend du temps (durée selon le type et l'effectif), l'armée doit rester
+// sur place. Barre de progression visible de tous. Tant qu'une armée ennemie est dessus, la progression ne fait que
+// monter ; sans assiégeant, elle redescend lentement et reprend où elle en est si une armée revient. Butin : une part
+// de l'or du propriétaire passe à l'attaquant. Village, site, champ neutre : capturés (puis
+// productifs aussitôt pour leur nouveau maître). Château : détruit ; le joueur qui perd son dernier château est éliminé. Camps
 // et sites neutres : il faut d'abord battre leur garnison.
 // Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
-import { NEUTRAL } from '../types';
+import { NEUTRAL, type PlayerId } from '../types';
 import { markTerritoryDirty, territoryRadius } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
@@ -13,7 +14,7 @@ import { addGold } from './economy';
 import { hasGarrison, removeBuilding } from './buildings';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
-import { castlesOf, pacified } from './reserve';
+import { castlesOf } from './reserve';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type World } from './state';
 
@@ -23,20 +24,54 @@ export function siegeSeconds(kind: string): number {
   return S[kind] ?? S.other;
 }
 
-/** Lieu protégé par sa pacification (capturé il y a peu : on ne peut pas l'attaquer). */
-export const shielded = (world: World, b: Building) => b.owner !== NEUTRAL && b.kind !== 'castle' && pacified(world, b);
+/** Effectif à partir duquel le siège va à pleine vitesse. */
+export const siegeFullArmy = (kind: string) => CONFIG.siege.fullArmy[kind] ?? CONFIG.siege.fullArmy.other;
 
-/** Soldats qu'un château tue pendant un siège complet (tir continu sur l'assiégeant). */
+/** Vitesse d'un siège mené par `n` soldats : min(1, n / fullArmy)^sizeExponent (1 = durée de base). */
+export function siegeSpeed(kind: string, n: number): number {
+  if (n <= 0) return 0;
+  return Math.pow(Math.min(1, n / siegeFullArmy(kind)), CONFIG.siege.sizeExponent);
+}
+
+/** Durée d'un siège complet mené par `n` soldats (effectif constant). */
+export const siegeDuration = (kind: string, n: number) => siegeSeconds(kind) / Math.max(1e-6, siegeSpeed(kind, n));
+
+/** Secondes restantes estimées à l'effectif actuel ; null si plus personne n'assiège. */
+export function siegeLeft(b: Building): number | null {
+  if (!b.siege || b.siege.idle > 0 || b.siege.n <= 0) return null;
+  return Math.ceil(Math.max(0, siegeSeconds(b.kind) - b.siege.t) / siegeSpeed(b.kind, b.siege.n));
+}
+
+/** Soldats qu'un château tue pendant un siège complet à pleine vitesse (tir continu sur l'assiégeant). */
 export const castleSiegeKills = () => CONFIG.castleDefense.perSecond * siegeSeconds('castle');
 
+/** Butin d'un bâtiment pris ou détruit : une part de l'or de son propriétaire passe à l'attaquant. */
+export function lootBuilding(world: World, b: Building, to: PlayerId) {
+  if (b.owner === NEUTRAL || b.owner === to) return;
+  const loser = world.players.get(b.owner);
+  if (!loser || loser.gold <= 0) return;
+  const share = CONFIG.loot.share[b.kind] ?? CONFIG.loot.share.other;
+  const gold = Math.floor(loser.gold * share);
+  if (gold <= 0) return;
+  loser.gold -= gold;
+  addGold(world, to, gold);
+  world.stats.lootTransferred += gold;
+  world.events.push({ e: 'loot', to, from: b.owner, gold, x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+/**
+ * Sièges. Tous les assiégeants comptent, même engagés dans une bataille (une sortie du défenseur ne fait pas
+ * redescendre le siège) : tant qu'une armée ennemie est sur le bâtiment, la progression ne peut que monter, à une
+ * vitesse qui dépend de l'effectif total. Sans assiégeant pendant `decayGrace` s, elle redescend lentement.
+ */
 export function stepSieges(world: World, dt: number) {
   const besiegers = new Map<number, Army[]>();
   for (const a of world.armies.values()) {
     if (a.dead || a.sieging === null) continue;
     const b = world.buildings.get(a.sieging);
-    if (!b || allied(world, b.owner, a.owner) || shielded(world, b)) {
+    if (!b || allied(world, b.owner, a.owner)) {
       if (a.target?.t === 'building' && a.target.id === a.sieging) holdArmy(a);
-      a.sieging = null; // bâtiment tombé, passé dans notre camp ou protégé : l'armée s'arrête là
+      a.sieging = null; // bâtiment tombé ou passé dans notre camp : l'armée s'arrête là
       continue;
     }
     if (truceProtects(world, b)) continue; // trêve du début : l'armée attend devant le château
@@ -52,30 +87,38 @@ export function stepSieges(world: World, dt: number) {
       b.siege = null;
       continue;
     }
-    const active = list?.filter((a) => a.battle === null) ?? [];
-    if (active.length === 0) {
-      // plus d'assiégeant libre : la progression redescend lentement
+    if (!list || list.length === 0) {
+      // plus aucun assiégeant : après un court délai, la progression redescend lentement
       if (!b.siege) continue;
+      b.siege.n = 0;
+      b.siege.idle += dt;
+      if (b.siege.idle <= CONFIG.siege.decayGrace) continue;
       b.siege.t -= CONFIG.siege.decayPerSecond * siegeSeconds(b.kind) * dt;
       if (b.siege.t <= 0) { if (b.kind === 'castle') world.stats.castleSiegesLost++; b.siege = null; }
       continue;
     }
-    const a = active.reduce((m, x) => (x.count > m.count ? x : m));
+    const a = list.reduce((m, x) => (x.count > m.count ? x : m));
     if (!b.siege || !allied(world, b.siege.by, a.owner)) {
+      world.stats.sieges++;
       if (b.kind === 'castle') { if (b.siege) world.stats.castleSiegesLost++; world.stats.castleSieges++; }
-      b.siege = { by: a.owner, t: 0 };
+      b.siege = { by: a.owner, t: 0, idle: 0, n: 0 };
       b.siegeAlertAt = -1e9;
     }
-    b.siege.t += dt;
+    let n = 0;
+    for (const o of list) if (allied(world, o.owner, b.siege.by)) n += o.count;
+    b.siege.n = n;
+    b.siege.idle = 0;
+    b.siege.t += dt * siegeSpeed(b.kind, n);
     if (b.owner !== NEUTRAL && world.tick - b.siegeAlertAt >= CONFIG.siege.alertEvery * CONFIG.tickRate) {
       b.siegeAlertAt = world.tick;
-      world.events.push({ e: 'siegeAlert', owner: b.owner, by: a.owner, id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y) });
+      world.events.push({ e: 'siegeAlert', owner: b.owner, by: a.owner, id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), count: n });
     }
     if (b.siege.t >= siegeSeconds(b.kind)) {
       b.siege = null;
       if (b.kind === 'castle') world.stats.castleSiegesWon++;
+      lootBuilding(world, b, a.owner);
       buildingFalls(world, b, a);
-      for (const o of list!) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
+      for (const o of list) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
     }
   }
 }
@@ -112,7 +155,7 @@ export function castleFalls(world: World, castle: Building, a: Army) {
   eliminate(world, loserId, a.owner, `Dernier château détruit par ${winner?.name ?? 'un ennemi'}`);
 }
 
-/** Le lieu change de camp et se pacifie ; les bâtiments qu'il était seul à couvrir passent au capteur. */
+/** Le lieu change de camp (et produit aussitôt pour son nouveau maître) ; les bâtiments qu'il était seul à couvrir passent au capteur. */
 export function capture(world: World, v: Building, a: Army) {
   const from = v.owner;
   v.owner = a.owner;
@@ -120,7 +163,6 @@ export function capture(world: World, v: Building, a: Army) {
   v.garrison = 0;
   v.prodAcc = 0;
   v.raidedBy = null;
-  if (v.kind !== 'field') v.pacifiedUntil = world.tick + Math.round(CONFIG.pacification.seconds * CONFIG.tickRate);
   if (from === NEUTRAL) {
     world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: 0 });
     return;
