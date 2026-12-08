@@ -1,0 +1,207 @@
+Mesures — prompt « zones, influence, gués et lisibilité », étape 1 (une seule définition de zone)
+================================================================================================
+
+Date : 2026-12-08. À comparer avec reference-zones.txt (étape 0, mêmes commandes, mêmes définitions) :
+
+  npm run sim -- bots=14 seed=1 map=archipel
+  npm run sim -- bots=14 seed=1 map=fleuve
+
+Changement de définition dans le relevé : le château dont dépend un bâtiment (pour « séparé de son château ») suit la
+nouvelle règle (village, tour : château le plus influent chez lui ; champ, marché : château de la sous-zone de sa case).
+« recalculs » : le territoire n'est plus recalculé périodiquement, seulement après un changement.
+
+Ancienne règle contre nouvelle sur l'état réel des mêmes parties (script de comparaison hors dépôt, relevé toutes les
+2 min, fonctions pures, ne change rien à la partie) :
+
+  map=archipel
+  royaumes à 2 châteaux ou plus (relevés toutes les 2 min) : 51 / 689 bâtiments changent de château (7.4 %)
+  villages : 475 relevés ; emporteraient en moyenne 0.08 bâtiments (ancienne règle) contre 0.31 (nouvelle) ; 112 écarts
+    min 12 Edmond : field #85 — plus proche #10 (304 u), sous-zone de #6 (562 u, niv. 0 contre 0)
+    min 12 Edmond : market #389 — plus proche #6 (547 u), sous-zone de #10 (642 u, niv. 0 contre 0)
+    min 12 Ingrid : field #80 — plus proche #12 (374 u), sous-zone de #1180 (380 u, niv. 0 contre 2)
+    min 12 Ingrid : field #948 — plus proche #12 (236 u), sous-zone de #1180 (377 u, niv. 0 contre 2)
+    min 12 Ingrid : field #1094 — plus proche #1180 (443 u), sous-zone de #12 (628 u, niv. 2 contre 0)
+    min 14 Edmond : field #85 — plus proche #10 (304 u), sous-zone de #6 (562 u, niv. 2 contre 0)
+    min 14 Edmond : market #389 — plus proche #6 (547 u), sous-zone de #10 (642 u, niv. 0 contre 2)
+    min 14 Edmond : field #1501 — plus proche #6 (527 u), sous-zone de #10 (558 u, niv. 0 contre 2)
+    min 14 Ingrid : field #80 — plus proche #12 (374 u), sous-zone de #1180 (380 u, niv. 0 contre 2)
+    min 14 Ingrid : field #948 — plus proche #12 (236 u), sous-zone de #1180 (377 u, niv. 0 contre 2)
+    min 14 Ingrid : field #1094 — plus proche #1180 (443 u), sous-zone de #12 (628 u, niv. 2 contre 0)
+    min 16 Edmond : field #85 — plus proche #10 (304 u), sous-zone de #6 (562 u, niv. 2 contre 0)
+
+  map=fleuve
+  royaumes à 2 châteaux ou plus (relevés toutes les 2 min) : 33 / 562 bâtiments changent de château (5.9 %)
+  villages : 363 relevés ; emporteraient en moyenne 0.14 bâtiments (ancienne règle) contre 0.38 (nouvelle) ; 88 écarts
+    min 12 Jorund : tower #533 — plus proche #8 (387 u), sous-zone de #2 (404 u, niv. 1 contre 0)
+    min 12 Edmond : tower #412 — plus proche #1125 (339 u), sous-zone de #6 (401 u, niv. 2 contre 0)
+    min 12 Edmond : field #568 — plus proche #6 (644 u), sous-zone de #905 (695 u, niv. 0 contre 2)
+    min 14 Isolde : village #64 — plus proche #1 (303 u), sous-zone de #5 (376 u, niv. 2 contre 0)
+    min 14 Isolde : field #512 — plus proche #5 (415 u), sous-zone de aucun château
+    min 14 Isolde : field #747 — plus proche #5 (374 u), sous-zone de aucun château
+    min 14 Isolde : market #951 — plus proche #5 (488 u), sous-zone de aucun château
+    min 14 Isolde : field #1052 — plus proche #5 (465 u), sous-zone de aucun château
+    min 14 Jorund : tower #533 — plus proche #8 (387 u), sous-zone de #2 (404 u, niv. 1 contre 0)
+    min 14 Edmond : tower #412 — plus proche #1125 (339 u), sous-zone de #6 (401 u, niv. 2 contre 0)
+    min 14 Sigurd : field #929 — plus proche #1277 (286 u), sous-zone de aucun château
+    min 16 Isolde : village #64 — plus proche #1 (303 u), sous-zone de #5 (376 u, niv. 2 contre 0)
+
+
+=============================== map=archipel ===============================
+min 4.5 — 14 en vie, 14 royaumes, 14 armées
+min 9.5 — 14 en vie, 12 royaumes, 12 armées
+min 14.5 — 9 en vie, 6 royaumes, 13 armées
+min 19.5 — 7 en vie, 4 royaumes, 19 armées
+
+=== Relevé de contrôle ===
+carte Archipel 4500 u, 14 joueurs, 56 villes libres
+fin : score à 22.0 min, gagnants Brunhild, Isolde, Ingrid
+châteaux tombés 9 (minutes 9.5, 10.0, 11.1, 12.7, 13.8, 16.1, 18.5, 19.1, 20.9)
+éliminations 8 (Daria 9.5, Sancha 10.0, Mathilde 11.1, Tancrède 12.7, Odile 13.8, Jorund 18.5, Nerys 19.1, Thibault 20.9)
+sièges commencés 193, sièges de château 10 (réussis 9, retombés 1), butin transféré 3825 or
+premier accrochage entre joueurs : 3.2 min (37 contre 31) ; premier siège de château : 8.9 min
+villes libres prises 54 / 56 ; par minute : 0, 12, 8, 11, 4, 5, 1, 3, 1, 0, 0, 3, 0, 0, 0, 0, 1, 1, 2, 0, 2, 0
+armées ayant visé un village ennemi 97, un château ennemi 13
+campagnes décidées par les bots (journal) : contre un village 86, contre un château 13
+prises : 9 châteaux (76 bâtiments emportés avec eux), 76 villages (6 bâtiments emportés avec eux)
+surfaces à la fin (cases de territoire, par royaume) : Ingrid 1679, Edmond 1391, Sigurd 1043, Isolde 1034, Perrine 871, Brunhild 631
+territoire : computeTerritory 0.935 ms en moyenne (pire relevé 1.688 ms, 20 appels par minute de jeu) ; 280 recalculs dans la partie (12.7 par minute)
+zones à 10 min : 3 / 117 bâtiments séparés de leur château, 1578 cases d'eau possédées sur 6025
+zones à la fin (22 min) : 4 / 147 bâtiments séparés de leur château, 1989 cases d'eau possédées sur 6649
+temps par tick : bots 0.38 ms + simulation 0.42 ms = 0.80 ms ; pire tick 13.7 ms
+
+| Minute | En vie | Trésor moyen / plafond | Réserve moyenne | Armées par joueur (soldats en campagne) | Châteaux achevés | Villages | Villes libres |
+|---|---|---|---|---|---|---|---|
+| 1 | 14 | 16 / 1000 | 26 | 0.93 (37) | 14 | 0 | 56 |
+| 2 | 14 | 60 / 1000 | 52 | 1.00 (34) | 14 | 12 | 44 |
+| 3 | 14 | 58 / 1043 | 73 | 0.93 (40) | 14 | 20 | 36 |
+| 4 | 14 | 45 / 1043 | 98 | 0.86 (44) | 14 | 31 | 25 |
+| 5 | 14 | 63 / 1043 | 93 | 0.93 (53) | 14 | 35 | 21 |
+| 6 | 14 | 93 / 1086 | 122 | 1.00 (65) | 14 | 40 | 16 |
+| 7 | 14 | 72 / 1229 | 105 | 0.86 (84) | 14 | 41 | 15 |
+| 8 | 14 | 85 / 1229 | 107 | 1.00 (82) | 14 | 44 | 12 |
+| 9 | 14 | 102 / 1229 | 107 | 0.79 (67) | 14 | 45 | 11 |
+| 10 | 13 | 96 / 1385 | 137 | 0.85 (61) | 14 | 45 | 11 |
+| 11 | 12 | 111 / 1500 | 138 | 1.08 (77) | 14 | 45 | 11 |
+| 12 | 11 | 171 / 1727 | 152 | 1.36 (105) | 15 | 49 | 8 |
+| 13 | 10 | 193 / 2040 | 187 | 1.50 (127) | 15 | 50 | 8 |
+| 14 | 9 | 269 / 2356 | 257 | 1.56 (137) | 15 | 50 | 8 |
+| 15 | 9 | 301 / 2356 | 248 | 1.56 (167) | 15 | 50 | 8 |
+| 16 | 9 | 262 / 2556 | 215 | 1.67 (235) | 16 | 50 | 8 |
+| 17 | 9 | 507 / 2778 | 271 | 1.78 (122) | 18 | 50 | 7 |
+| 18 | 9 | 464 / 2889 | 216 | 1.78 (199) | 19 | 50 | 6 |
+| 19 | 8 | 797 / 3750 | 194 | 2.13 (187) | 23 | 51 | 4 |
+| 20 | 7 | 1376 / 4286 | 195 | 2.43 (190) | 23 | 51 | 4 |
+| 21 | 6 | 2034 / 5300 | 262 | 3.00 (217) | 23 | 53 | 2 |
+| 22 | 6 | 2436 / 5400 | 383 | 2.83 (253) | 23 | 53 | 2 |
+
+Brunhild (Diplomate) : en vie, rang 1, châteaux pris 1, villes prises 2
+Mathilde (Opportuniste) : éliminé, rang 12, châteaux pris 0, villes prises 3
+Perrine (Seigneur) : en vie, rang 4, châteaux pris 1, villes prises 2
+Thibault (Rusher) : éliminé, rang 7, châteaux pris 0, villes prises 3
+Isolde (Avide) : en vie, rang 1, châteaux pris 1, villes prises 7
+Edmond (Marchand) : en vie, rang 4, châteaux pris 2, villes prises 5
+Tancrède (Pillard) : éliminé, rang 11, châteaux pris 0, villes prises 5
+Odile (Tortue) : éliminé, rang 10, châteaux pris 0, villes prises 3
+Daria (Rusher) : éliminé, rang 14, châteaux pris 0, villes prises 1
+Sancha (Marchand) : éliminé, rang 13, châteaux pris 0, villes prises 5
+Sigurd (Pillard) : en vie, rang 6, châteaux pris 1, villes prises 5
+Ingrid (Diplomate) : en vie, rang 1, châteaux pris 2, villes prises 5
+Jorund (Avide) : éliminé, rang 9, châteaux pris 0, villes prises 3
+Nerys (Tortue) : éliminé, rang 8, châteaux pris 1, villes prises 5
+
+=== Résultat ===
+Durée : 22.0 min de jeu (11.6 s de calcul)
+Premier château tombé : min 9.5 : château de Daria (Rusher) détruit par Nerys (Tortue)
+Partie terminée (score).
+  Camp de Brunhild (Diplomate) : 3 membre(s), 32 or, 1 châteaux pris
+  Camp de Perrine (Seigneur) : 2 membre(s), 2788 or, 1 châteaux pris
+  Camp de Sigurd (Pillard) : 1 membre(s), 1267 or, 1 châteaux pris
+Par personnalité (en vie / sans alliance / châteaux pris / total) :
+  Diplomate     2 / 0 / 3 / 2
+  Opportuniste  0 / 0 / 0 / 1
+  Seigneur      1 / 0 / 1 / 1
+  Rusher        0 / 0 / 0 / 2
+  Avide         1 / 0 / 1 / 2
+  Marchand      1 / 0 / 2 / 2
+  Pillard       1 / 1 / 1 / 2
+  Tortue        0 / 0 / 1 / 2
+
+
+=============================== map=fleuve ===============================
+min 4.5 — 14 en vie, 14 royaumes, 14 armées
+min 9.5 — 12 en vie, 10 royaumes, 13 armées
+min 14.5 — 10 en vie, 8 royaumes, 20 armées
+
+=== Relevé de contrôle ===
+carte Grand fleuve 3800 u, 14 joueurs, 56 villes libres
+fin : domination à 19.0 min, gagnants Isolde, Edmond, Ingrid
+châteaux tombés 9 (minutes 7.0, 7.7, 10.4, 12.9, 14.7, 17.3, 17.6, 18.8, 19.0)
+éliminations 5 (Mathilde 7.0, Perrine 7.7, Odile 10.4, Brunhild 12.9, Tancrède 19.0)
+sièges commencés 223, sièges de château 11 (réussis 9, retombés 2), butin transféré 3612 or
+premier accrochage entre joueurs : 1.4 min (20 contre 33) ; premier siège de château : 6.3 min
+villes libres prises 53 / 56 ; par minute : 0, 14, 8, 7, 6, 3, 0, 2, 0, 3, 1, 1, 2, 3, 2, 1, 0, 0, 0, 0
+armées ayant visé un village ennemi 121, un château ennemi 14
+campagnes décidées par les bots (journal) : contre un village 96, contre un château 20
+prises : 9 châteaux (39 bâtiments emportés avec eux), 95 villages (33 bâtiments emportés avec eux)
+surfaces à la fin (cases de territoire, par royaume) : Jorund 1130, Edmond 970, Sancha 935, Isolde 699, Sigurd 312, Ingrid 286, Nerys 283, Thibault 224, Daria 182, Tancrède 160
+territoire : computeTerritory 0.951 ms en moyenne (pire relevé 1.492 ms, 20 appels par minute de jeu) ; 355 recalculs dans la partie (18.7 par minute)
+zones à 10 min : 5 / 122 bâtiments séparés de leur château, 326 cases d'eau possédées sur 4906
+zones à la fin (19 min) : 9 / 188 bâtiments séparés de leur château, 352 cases d'eau possédées sur 5181
+temps par tick : bots 0.42 ms + simulation 0.45 ms = 0.88 ms ; pire tick 25.4 ms
+
+| Minute | En vie | Trésor moyen / plafond | Réserve moyenne | Armées par joueur (soldats en campagne) | Châteaux achevés | Villages | Villes libres |
+|---|---|---|---|---|---|---|---|
+| 1 | 14 | 18 / 1000 | 24 | 1.00 (29) | 14 | 0 | 56 |
+| 2 | 14 | 46 / 1000 | 49 | 0.93 (35) | 14 | 14 | 42 |
+| 3 | 14 | 44 / 1000 | 73 | 1.00 (32) | 14 | 22 | 34 |
+| 4 | 14 | 63 / 1000 | 74 | 0.93 (47) | 14 | 29 | 27 |
+| 5 | 14 | 81 / 1086 | 80 | 1.00 (42) | 14 | 35 | 21 |
+| 6 | 14 | 88 / 1171 | 112 | 1.00 (45) | 14 | 38 | 18 |
+| 7 | 13 | 115 / 1369 | 118 | 1.08 (64) | 14 | 38 | 18 |
+| 8 | 12 | 158 / 1483 | 116 | 1.17 (75) | 14 | 40 | 16 |
+| 9 | 12 | 130 / 1550 | 145 | 1.25 (74) | 14 | 40 | 16 |
+| 10 | 12 | 169 / 1767 | 147 | 1.17 (98) | 15 | 43 | 13 |
+| 11 | 11 | 250 / 1927 | 192 | 1.18 (74) | 15 | 44 | 12 |
+| 12 | 11 | 348 / 2127 | 151 | 1.55 (159) | 16 | 45 | 11 |
+| 13 | 10 | 341 / 2540 | 112 | 1.50 (230) | 18 | 47 | 9 |
+| 14 | 10 | 356 / 2720 | 135 | 1.70 (185) | 19 | 50 | 6 |
+| 15 | 10 | 405 / 2920 | 127 | 1.90 (239) | 21 | 51 | 4 |
+| 16 | 10 | 454 / 3100 | 160 | 2.10 (209) | 22 | 52 | 3 |
+| 17 | 10 | 580 / 3320 | 146 | 2.10 (256) | 23 | 52 | 3 |
+| 18 | 10 | 593 / 3320 | 197 | 2.00 (263) | 23 | 52 | 3 |
+| 19 | 10 | 544 / 3480 | 188 | 2.00 (298) | 24 | 52 | 3 |
+
+Brunhild (Diplomate) : éliminé, rang 11, châteaux pris 0, villes prises 3
+Mathilde (Opportuniste) : éliminé, rang 14, châteaux pris 0, villes prises 1
+Perrine (Seigneur) : éliminé, rang 13, châteaux pris 0, villes prises 5
+Thibault (Rusher) : en vie, rang 8, châteaux pris 0, villes prises 5
+Isolde (Avide) : en vie, rang 1, châteaux pris 2, villes prises 3
+Edmond (Marchand) : en vie, rang 1, châteaux pris 2, villes prises 7
+Tancrède (Pillard) : éliminé, rang 10, châteaux pris 0, villes prises 4
+Odile (Tortue) : éliminé, rang 12, châteaux pris 0, villes prises 3
+Daria (Rusher) : en vie, rang 9, châteaux pris 0, villes prises 2
+Sancha (Marchand) : en vie, rang 5, châteaux pris 2, villes prises 7
+Sigurd (Pillard) : en vie, rang 6, châteaux pris 0, villes prises 3
+Ingrid (Diplomate) : en vie, rang 1, châteaux pris 0, villes prises 2
+Jorund (Avide) : en vie, rang 4, châteaux pris 3, villes prises 5
+Nerys (Tortue) : en vie, rang 7, châteaux pris 0, villes prises 3
+
+=== Résultat ===
+Durée : 19.0 min de jeu (10.9 s de calcul)
+Premier château tombé : min 7.0 : château de Mathilde (Opportuniste) détruit par Jorund (Avide)
+Partie terminée (domination).
+  Camp de Ingrid (Diplomate) : 3 membre(s), 1146 or, 0 châteaux pris
+  Camp de Thibault (Rusher) : 1 membre(s), 41 or, 0 châteaux pris
+  Camp de Daria (Rusher) : 1 membre(s), 115 or, 0 châteaux pris
+  Camp de Sancha (Marchand) : 1 membre(s), 1170 or, 2 châteaux pris
+  Camp de Sigurd (Pillard) : 1 membre(s), 271 or, 0 châteaux pris
+  Camp de Jorund (Avide) : 1 membre(s), 523 or, 3 châteaux pris
+Par personnalité (en vie / sans alliance / châteaux pris / total) :
+  Diplomate     1 / 0 / 0 / 2
+  Opportuniste  0 / 0 / 0 / 1
+  Seigneur      0 / 0 / 0 / 1
+  Rusher        2 / 2 / 0 / 2
+  Avide         2 / 1 / 5 / 2
+  Marchand      2 / 1 / 4 / 2
+  Pillard       1 / 1 / 0 / 2
+  Tortue        1 / 1 / 0 / 2

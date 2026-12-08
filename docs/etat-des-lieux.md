@@ -111,6 +111,7 @@ Les valeurs entre parenthèses viennent de `shared/src/config.ts`. Unités :
   | Tour | 420 u |
 
   Champs et marchés n'ont pas de zone.
+- **Sous-zones** *(code)* : chaque village, tour ou chantier est rattaché au château achevé de son propriétaire dont l'influence est la plus forte à son emplacement (même formule, prolongée au-delà du rayon ; à égalité, le plus petit id). La sous-zone d'un château, ce sont les cases gagnées par lui ou par un bâtiment qui lui est rattaché ; un champ ou un marché appartient à la sous-zone de sa case. Les limites entre sous-zones d'un même royaume sont tracées en pointillé fin (zoom moyen et proche).
 - **Règle de construction** *(code)* :
   - On ne bâtit que dans sa propre zone, sur un terrain constructible et relié, sans chevaucher un autre bâtiment (écart de 4 u).
   - Les emplacements de ressource sont réservés aux champs.
@@ -216,10 +217,10 @@ Les valeurs entre parenthèses viennent de `shared/src/config.ts`. Unités :
   - Pendant un siège complet de 40 s, le tir du château tue 60 soldats.
   - Une ville libre doit d'abord perdre sa garnison au combat.
 - **Prise** *(code)* :
-  - **Château** : il passe au vainqueur avec sa « zone », c'est-à-dire les bâtiments du perdant dont c'est le château le plus proche. Les chantiers de la zone sont détruits.
+  - **Château** : il passe au vainqueur avec sa sous-zone : les bâtiments du perdant (hors autres châteaux achevés) posés sur ses cases. Les chantiers de la sous-zone sont détruits. Au survol d'un château ou d'un village, la surface et les bâtiments qui partiraient avec lui sont éclairés.
   - **Butin d'un château** : poids du château dans le royaume (même calcul que la puissance) × `lootMult` **1**, pris sur le trésor du perdant. Pour son dernier château, le perdant perd tout son trésor.
   - Le perdant ne peut pas rebâtir à moins de 800 u pendant 180 s.
-  - **Village et champ** : ils changent de camp. Un village emporte aussi les bâtiments que lui seul couvrait.
+  - **Village et champ** : ils changent de camp. Un village emporte aussi les bâtiments du perdant (hors châteaux) posés sur les cases qu'il gagne.
   - **Marché et tour** : détruits.
   - **Butin hors château** : 10 % du trésor pour un village, 5 % pour les autres bâtiments.
   - **Ville libre** : voir 2.1. Butin fixe de 15 à 60 or.
@@ -493,6 +494,8 @@ Les profils sont dans `bots.profiles`. Tous ont `neutralsFrom: 0` : ils s'étend
   - zone d'un royaume.
 - **Sur la carte** :
   - zones colorées avec motif si deux voisins ont des couleurs proches ;
+  - sous-frontières en pointillé entre les châteaux d'un même royaume (cachées de très loin) ;
+  - survol d'un château ou d'un village : ce qui partirait avec lui ;
   - noms de royaume dont la taille dépend de la puissance (ils s'effacent de près) ;
   - pastilles de garnison des villes libres (« ~30 ») ;
   - bannières d'armée avec effectif ;

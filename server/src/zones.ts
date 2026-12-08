@@ -1,7 +1,7 @@
 // Relevé des zones (prompt « zones, influence, gués ») : temps de calcul du territoire, bâtiments séparés de leur
 // château par l'eau, cases d'eau possédées. Mesure seulement : n'appelle que des fonctions pures, ne touche pas au
 // cache du territoire de la partie (un appel au mauvais moment décalerait un recalcul).
-import { NEUTRAL, T, castlesOf, computeTerritory, isCastle, typeAt, type Building, type PlayerId, type TerritoryGrid, type World } from '@tdr/shared';
+import { NEUTRAL, T, attachCastle, castlesOf, computeTerritory, isCastle, typeAt, type Building, type PlayerId, type TerritoryGrid, type World } from '@tdr/shared';
 
 /** Sur la grille de 20 u : rivière, lac ou mer (le gué n'en est pas). */
 const isWater = (t: number) => t === T.river || t === T.lake;
@@ -18,11 +18,13 @@ function passable(world: World, x0: number, y0: number, x1: number, y1: number):
   return !water;
 }
 
-/** Château dont dépend un bâtiment, selon la règle en vigueur (aujourd'hui `castleZone` : le château achevé le plus proche). */
-function homeCastle(b: Building, castles: Building[]): Building | null {
-  let best: Building | null = null, bd = Infinity;
-  for (const c of castles) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = c; } }
-  return best;
+/** Château dont dépend un bâtiment, selon la règle en vigueur : un village ou une tour est rattaché au château achevé
+ *  le plus influent à son emplacement (`attachCastle`) ; un champ ou un marché, au château de la sous-zone de sa case. */
+function homeCastle(b: Building, castles: Building[], grid: TerritoryGrid): Building | null {
+  if (b.kind === 'village' || b.kind === 'tower') return attachCastle(b, castles);
+  const c = Math.min(grid.n - 1, Math.floor(b.y / grid.cell)) * grid.n + Math.min(grid.n - 1, Math.floor(b.x / grid.cell));
+  const s = grid.src[c], k = s < 0 ? -1 : grid.srcCastle[s];
+  return castles.find((o) => o.id === k) ?? null;
 }
 
 export interface ZoneSample { min: number; separated: number; checked: number; waterOwned: number; ownedCells: number; cells: Map<PlayerId, number> }
@@ -69,7 +71,7 @@ export function zoneSample(world: World, grid: TerritoryGrid, min: number): Zone
     if (b.owner === NEUTRAL || isCastle(b) || b.kind === 'castle' || b.kind === 'town' || !world.players.get(b.owner)?.alive) continue;
     let cs = castles.get(b.owner);
     if (!cs) castles.set(b.owner, (cs = castlesOf(world, b.owner)));
-    const c = homeCastle(b, cs);
+    const c = homeCastle(b, cs, grid);
     if (!c) continue;
     checked++;
     const k = Math.min(n - 1, Math.floor(b.y / cell)) * n + Math.min(n - 1, Math.floor(b.x / cell));

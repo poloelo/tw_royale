@@ -15,6 +15,7 @@ import { ArmyAnimator } from './render/armyAnimator';
 import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
+import { takeaway } from './render/politics';
 import { showGameOver } from './ui/gameover';
 import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
@@ -45,7 +46,6 @@ export class GameClient {
   private kingdom = new KingdomPanel();
   private realm!: RealmPanel;
   private endActions: { replay?: () => void; menu?: () => void } = {};
-  private lastPolitics = 0;
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
   private debugLabels: boolean;
@@ -155,11 +155,8 @@ export class GameClient {
     this.players.update(view);
     this.kingdom.update(view);
     this.realm.update(view, (p) => this.colorOf(p));
-    const now = performance.now();
-    if (now - this.lastPolitics > CONFIG.politics.refresh * 1000) {
-      this.lastPolitics = now;
-      this.renderer.politics.update(view.phase === 'placement' ? null : view.territory, view.players, (p) => this.colorOf(p), true);
-    }
+    // carte politique : repeinte seulement quand la version du territoire change
+    this.renderer.politics.update(view.phase === 'placement' ? null : view.territory, view.players, (p) => this.colorOf(p));
     // éliminé : bilan tout de suite ; fin de partie : bilan complet (vainqueur, rangs finaux), même si on regardait la suite
     if ((!this.overShown && !view.me.alive && !view.spectator) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
@@ -395,10 +392,21 @@ export class GameClient {
         return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.attackEstimate(view, b));
       }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
-      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.attackEstimate(view, b) + card);
+      return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.takeawayLine(view, b, pick.ghost) + this.attackEstimate(view, b) + card);
     }
     const zone = view.phase === 'play' ? this.renderer.politics.lordAt(w.x, w.y) : null;
     this.tooltip.show(s.x, s.y, (zone ? `${this.kingdomCard(view, zone, null)}<hr>` : '') + this.tooltip.terrainAt(w.x, w.y, false));
+  }
+
+  /** Château ou village d'un joueur : ce qui partirait avec lui s'il était pris (la même surface est éclairée sur la carte). */
+  private takeawayLine(view: WorldView, b: BuildingView, ghost: boolean): string {
+    if (ghost || view.phase !== 'play') return '';
+    const tk = takeaway(this.renderer.politics, view.territory, b, view.buildings);
+    if (!tk) return '';
+    const sites = tk.buildings.filter((o) => o.kind === 'castle').length, n = tk.buildings.length - sites;
+    const what = b.kind === 'castle' ? 'S’il tombe, il emporte sa sous-zone' : 'S’il est pris, il emporte les cases qu’il tient';
+    const list = n ? ` et ${n} bâtiment${n > 1 ? 's' : ''}` : '';
+    return `<br><span class="muted">${what} (en clair)${list}${sites ? ` ; ${sites} chantier${sites > 1 ? 's' : ''} détruit${sites > 1 ? 's' : ''}` : ''}.</span>`;
   }
 
   /** Survol d'une cible ennemie ou neutre avec une de vos armées (ou garnisons) sélectionnée : défense estimée et verdict. */

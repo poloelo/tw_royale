@@ -81,15 +81,12 @@ export interface Building {
   r: number;
   level: number;
   garrison: number;
-  prodAcc: number;
   /** Champ : fertilité du sol (multiplicateur du grain), ressource spéciale exploitée. */
   fertility: number;
   resource: ResourceKind | null;
   /** Tour : temps écoulé depuis le dernier tir (s), tick de la dernière alerte de passage. */
   shotAcc: number;
   alertAt: number;
-  lastHitBy: PlayerId | null;
-  lastHitCount: number;
   /** Champ : tick de construction (pousse), grain stocké (en or, pillable), prochaine charrette possible (tick). */
   builtTick: number;
   grain: number;

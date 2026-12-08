@@ -11,7 +11,7 @@ import { Fog } from './fog';
 import { Labels, type Box } from './labels';
 import { darken, drawArmy, drawBuilding, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
-import { contours, PoliticalMap } from './politics';
+import { contours, PoliticalMap, takeaway } from './politics';
 import { fertilitySprite } from './fertility';
 
 export interface Scene {
@@ -32,7 +32,7 @@ export interface Scene {
 
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
 const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
-const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8, pasture: 0x7cc457 } as const;
+const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8 } as const;
 export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie' } as const;
 
 export class WorldRenderer {
@@ -59,6 +59,9 @@ export class WorldRenderer {
   /** Frontières des royaumes (contour net de la couleur du royaume), redessinées au changement de territoire ou de zoom. */
   private bordersG = new Graphics();
   private bordersKey = '';
+  /** Survol d'un château ou d'un village : ce qui partirait avec lui (redessiné au changement de cible ou de zoom). */
+  private takeawayG = new Graphics();
+  private takeawayKey = '';
   /** Noms des royaumes (écran, sous les étiquettes). */
   private names = new Container();
   private namePool: Text[] = [];
@@ -87,11 +90,10 @@ export class WorldRenderer {
       for (const [dx, dy, r] of [[-0.22, -0.2, 0.2], [0.22, 0.05, 0.22], [-0.08, 0.28, 0.17]]) fg.circle(x + dx * c, y + dy * c, r * c);
     }
     fg.fill({ color: 0xe8dcc0 }).stroke({ width: 1.6, color: 0x2a2016, alpha: 0.8 });
-    // cendres sous les bâtiments, flammes au-dessus ; la fumée passe au-dessus du brouillard (visible de tous)
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -109,6 +111,11 @@ export class WorldRenderer {
     g.clear();
     if (!show) return;
     const px = 1 / Math.pow(2, zq / 6); // un pixel écran, en unités du monde
+    // sous-frontières entre châteaux d'un même royaume : pointillé d'encre fin, sous les frontières des royaumes
+    if (z >= P.subBorderMinZoom && this.politics.subBorders.length) {
+      for (const line of this.politics.subBorders) dashedLine(g, line, P.subBorderDash * px, P.subBorderGap * px);
+      g.stroke({ width: P.subBorderPx * px, color: INK, alpha: P.subBorderAlpha });
+    }
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
     for (const b of this.politics.borders) {
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
@@ -132,6 +139,7 @@ export class WorldRenderer {
     // carte politique : nette de loin, discrète de près (le détail prime)
     this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
     this.drawBorders(view.phase !== 'placement', view.me.id);
+    this.drawTakeaway(s, ui);
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -412,6 +420,30 @@ export class WorldRenderer {
     for (let i = used; i < this.namePool.length; i++) this.namePool[i].visible = false;
   }
 
+  /** Survol d'un château ou d'un village d'un joueur (le sien ou un autre, visible) : la surface qui partirait avec
+   *  lui est mise en évidence, et chaque bâtiment concerné entouré (un chantier, détruit à la prise, en rouge). */
+  private drawTakeaway(s: Scene, ui: UiState) {
+    const t = s.view.territory, P = CONFIG.politics, z = this.cam.zoom;
+    const b = s.view.phase === 'play' && ui.tool.type === 'none'
+      ? s.view.buildings.find((o) => (o.kind === 'castle' || o.kind === 'village') && o.owner !== NEUTRAL && this.hovered(ui, o))
+      : undefined;
+    const tk = b ? takeaway(this.politics, t, b, s.view.buildings) : null;
+    const key = b && tk ? `${t.version}:${b.id}:${Math.round(Math.log2(z) * 6)}` : '';
+    if (key === this.takeawayKey) return;
+    this.takeawayKey = key;
+    const g = this.takeawayG;
+    g.clear();
+    if (!tk) return;
+    const loops = contours(t.n, t.cell, tk.inside);
+    for (const l of loops) if (!l.hole) g.poly(l.pts, true).fill({ color: 0xfff6dc, alpha: P.takeawayFill });
+    for (const l of loops) g.poly(l.pts, true);
+    g.stroke({ width: 2.5 / z, color: 0xfff6dc, alpha: P.takeawayLine, join: 'round' });
+    for (const o of tk.buildings) {
+      const doomed = o.kind === 'castle';
+      g.circle(o.x, o.y, o.r + 7).stroke({ width: 3 / z, color: doomed ? 0xff6050 : 0xfff6dc, alpha: P.takeawayLine });
+    }
+  }
+
   private hovered(ui: UiState, b: BuildingView) {
     return !!ui.hover && Math.hypot(ui.hover.x - b.x, ui.hover.y - b.y) <= b.r + 6;
   }
@@ -604,5 +636,22 @@ export class WorldRenderer {
       L.add(`~${m.count}`, p.x + 4, p.y - 16, 0xffffff, 15, 70, darken(s.colorOf(m.owner), 0.55), 'banner');
     }
     L.end();
+  }
+}
+
+/** Ligne ouverte en pointillé (tirets de `dash`, vides de `gap`, en unités du monde), motif continu d'un segment à l'autre. */
+function dashedLine(g: Graphics, pts: number[], dash: number, gap: number) {
+  let on = true, left = dash;
+  for (let i = 2; i < pts.length; i += 2) {
+    let x = pts[i - 2], y = pts[i - 1];
+    const x1 = pts[i], y1 = pts[i + 1];
+    let len = Math.hypot(x1 - x, y1 - y);
+    while (len > 0) {
+      const step = Math.min(left, len), f = step / len;
+      const nx = x + (x1 - x) * f, ny = y + (y1 - y) * f;
+      if (on) g.moveTo(x, y).lineTo(nx, ny);
+      x = nx; y = ny; len -= step; left -= step;
+      if (left <= 0) { on = !on; left = on ? dash : gap; }
+    }
   }
 }

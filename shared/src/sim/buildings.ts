@@ -69,7 +69,7 @@ export const fieldsOwned = (world: World, owner: PlayerId) => countOwned(world, 
 export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind, x: number, y: number): Building {
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, level: 0,
-    garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, town: null, garrison0: 0, lastHitBy: null, lastHitCount: 0,
+    garrison: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, town: null, garrison0: 0,
     builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0,
   };
   if (kind === 'field') {

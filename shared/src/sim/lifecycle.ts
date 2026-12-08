@@ -21,6 +21,7 @@ export function placeCastle(world: World, pid: PlayerId, x: number, y: number): 
   if (existing) {
     existing.x = x;
     existing.y = y;
+    markTerritoryDirty(world); // château déplacé pendant le placement : sa zone le suit
   } else {
     const c = createBuilding(world, pid, 'castle', x, y);
     p.reserve = CONFIG.reserve.start;
@@ -127,6 +128,7 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
   if (!p || !p.alive) return;
   p.rank = [...world.players.values()].filter((o) => o.alive).length;
   p.alive = false;
+  markTerritoryDirty(world); // un éliminé n'a plus de zone
   p.eliminatedTick = world.tick;
   p.cause = cause;
   p.killedBy = by;

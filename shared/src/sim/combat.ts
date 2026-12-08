@@ -1,21 +1,8 @@
-// Combat par soustraction et bonus défensifs.
+// Bonus défensifs (les batailles elles-mêmes sont dans battles.ts : résultat de la soustraction, progressif).
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { T, typeAt } from '../world/terrain';
 import type { World } from './state';
-
-export interface FightResult { aLeft: number; bLeft: number }
-
-/**
- * La plus petite force (effectif × bonus) est détruite ; la plus grande perd l'équivalent.
- * Ex. sans bonus : 40 contre 25 → il reste 15.
- */
-export function fight(a: number, aMult: number, b: number, bMult: number): FightResult {
-  const ea = a * aMult, eb = b * bMult;
-  if (ea > eb) return { aLeft: Math.round((ea - eb) / aMult), bLeft: 0 };
-  if (eb > ea) return { aLeft: 0, bLeft: Math.round((eb - ea) / bMult) };
-  return { aLeft: 0, bLeft: 0 };
-}
 
 /** Multiplicateur défensif d'une force à la position donnée. */
 /** `base` : bonus propre à la position (garnison d'un château, d'un village…). */

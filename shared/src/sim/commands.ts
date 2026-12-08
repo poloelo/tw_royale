@@ -10,7 +10,7 @@ import { armyLimit, armyLimitMessage, campaignCount, castlesOf, nextCastleCost, 
 import { answerOffer, makeOffer, setPassage, setTrade } from './diplomacy';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
-import { territory } from './territory';
+import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
@@ -47,6 +47,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (p.gold < cost) return 'Pas assez d’or';
       p.gold -= cost;
       b.level++;
+      markTerritoryDirty(world); // le rayon du château grandit
       return null;
     }
     case 'demolish': {

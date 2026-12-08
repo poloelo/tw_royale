@@ -420,9 +420,9 @@ export const CONFIG = {
     radius: { castle: 520, village: 320, tower: 420 } as Record<string, number>,
     /** Le rayon du château grandit de N par niveau (×). */
     castleLevelGrowth: 0.15,
-    /** Taille des cases (unités) ; recalcul au plus toutes les N s (et à chaque construction ou destruction). */
+    /** Taille des cases (unités). Recalcul seulement quand le territoire change (construction, destruction, prise,
+     *  niveau de château, chantier achevé, élimination). */
     cell: 50,
-    refresh: 1,
   },
 
   /** Fertilité du sol : riche le long des rivières et dans certaines plaines, pauvre ailleurs. Multiplie le grain des champs. */
@@ -522,8 +522,16 @@ export const CONFIG = {
     /** Frontières (pixels à l'écran) : liseré du royaume, trait sombre de la frontière exacte. */
     borderPx: 3.5,
     inkPx: 1,
-    /** Rafraîchissement (s). */
-    refresh: 1,
+    /** Sous-frontières entre les sous-zones de deux châteaux d'un même royaume : pointillé d'encre fin (pixels à
+     *  l'écran : épaisseur, tiret, vide ; opacité), masqué sous ce zoom (vue très lointaine). */
+    subBorderPx: 1,
+    subBorderDash: 5,
+    subBorderGap: 5,
+    subBorderAlpha: 0.45,
+    subBorderMinZoom: 0.2,
+    /** Survol d'un château ou d'un village : ce qui partirait avec lui (remplissage, contour, anneau des bâtiments). */
+    takeawayFill: 0.16,
+    takeawayLine: 0.85,
     /** Nom du royaume au centre de sa zone (pixels à l'écran), selon sa puissance relative au plus fort. */
     nameMinPx: 12,
     nameMaxPx: 34,

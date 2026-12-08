@@ -1,7 +1,7 @@
 // Prise de château proportionnelle (zone et butin), chantiers, interdiction de reconstruire, or : recrutement,
 // entretien, trésor plafonné. Économie réelle (pas de freeEconomy) : chaque test fixe l'or dont il a besoin.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, addGold, castleWeight, castleZone, createBuilding, incomeOf, sendArmy, spawnArmy, type Match } from '../src';
+import { CONFIG, addGold, castleSubZone, castleWeight, createBuilding, incomeOf, sendArmy, spawnArmy, type Match } from '../src';
 import { playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -30,7 +30,7 @@ function twoCastles() {
 describe('prise de château proportionnelle', () => {
   it('le château pris passe au vainqueur avec sa zone ; le reste du royaume ne bouge pas', () => {
     const { m, main, west, vWest, fWest, vMain, fMain } = twoCastles();
-    expect(castleZone(m.world, west).map((b) => b.id).sort()).toEqual([vWest.id, fWest.id].sort());
+    expect(castleSubZone(m.world, west).map((b) => b.id).sort()).toEqual([vWest.id, fWest.id].sort());
     const a = spawnArmy(m.world, 'p0', 300, west.x - west.r - 40, west.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: west.x, y: west.y, target: { t: 'building', id: west.id } });
     until(m, () => west.owner === 'p0', CONFIG.siege.seconds.castle + 20);

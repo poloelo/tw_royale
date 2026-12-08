@@ -117,7 +117,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
    sur une île sans gué.
 10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
-    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours). Butin : le
+    bâtiments du perdant posés sur sa **sous-zone** (villages, champs, marchés, tours ; pas les autres châteaux).
+    Chaque village, tour ou chantier est rattaché au château de son maître dont l'influence est la plus forte chez
+    lui ; la sous-zone d'un château, ce sont les cases gagnées par lui ou par un bâtiment rattaché (pointillé fin
+    sur la carte, et éclairée au survol du château). Un village pris emporte les bâtiments posés sur ses cases. Butin : le
     poids de ce château dans le royaume perdant × `conquest.lootMult` (1), pris sur son trésor. Le poids reprend la
     puissance du classement : soldats (au prorata de la production de soldats de la zone, château et villages),
     revenu en or de la zone, niveaux du château. Prendre 1 château sur 4 rapporte donc environ 35 à 40 % du trésor. Le perdant ne peut pas bâtir de château à
@@ -286,5 +289,6 @@ client/src/         Vite + PixiJS : terrain en shader (parchemin, eau animée, a
                     animation des armées (purement visuelle), minimap, interface
 ```
 
-La grille interne (cellules de 20 unités) ne sert qu'au terrain et au pathfinding : elle n'est jamais
-affichée, les positions et déplacements sont continus et les trajets sont lissés.
+Deux grilles internes, jamais affichées : celle de 20 unités sert au terrain, au pathfinding et aux routes (trace du
+passage) ; celle de 50 unités, au territoire (`territory.cell`). Les positions et déplacements sont continus et les
+trajets sont lissés.

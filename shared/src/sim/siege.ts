@@ -2,13 +2,14 @@
 // sur place. Barre de progression visible de tous. Tant qu'une armée ennemie est dessus, la progression ne fait que
 // monter ; sans assiégeant, elle redescend lentement et reprend où elle en est si une armée revient. Butin : une part
 // de l'or du propriétaire passe à l'attaquant. Village, champ neutre : capturés (puis
-// productifs aussitôt pour leur nouveau maître). Château : capturé avec tout ce qui en dépend, butin proportionnel à son
-// poids dans le royaume ; le joueur qui perd son dernier château est éliminé. Chantier de château : détruit. Villes
+// productifs aussitôt pour leur nouveau maître), avec les bâtiments posés sur les cases qu'il gagnait. Château : capturé
+// avec sa sous-zone (territory.ts), butin proportionnel à son poids dans le royaume ; le joueur qui perd son dernier
+// château est éliminé. Chantier de château : détruit. Villes
 // libres : il faut d'abord battre leur garnison ; prises, elles deviennent des villages (château pour une ville riche).
 // Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';
-import { markTerritoryDirty, territoryRadius } from './territory';
+import { markTerritoryDirty, sourceAt, territory, zoneCastleAt } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
@@ -155,7 +156,6 @@ export function takeTown(world: World, b: Building, a: Army) {
   if (gold > 0) addGold(world, a.owner, gold);
   b.owner = a.owner;
   b.garrison = 0;
-  b.prodAcc = 0;
   b.siege = null;
   if (kind === 'riche') {
     b.kind = 'castle';
@@ -185,16 +185,14 @@ function soldierValue(world: World, b: Building, castles: Building[]): number {
   return 0;
 }
 
-/** Zones d'un royaume : chaque bâtiment (hors châteaux) dépend du château achevé le plus proche de son propriétaire. */
-export function castleZone(world: World, castle: Building): Building[] {
-  const castles = castlesOf(world, castle.owner);
-  if (!castles.includes(castle)) castles.push(castle);
+/** Sous-zone d'un château : les bâtiments de son propriétaire (hors autres châteaux achevés) posés sur une case gagnée
+ *  par lui ou par un bâtiment qui lui est rattaché (territory.ts). Les chantiers en font partie. */
+export function castleSubZone(world: World, castle: Building): Building[] {
+  const t = territory(world);
   const out: Building[] = [];
   for (const b of world.buildings.values()) {
     if (b.owner !== castle.owner || b === castle || isCastle(b)) continue;
-    let best: Building | null = null, bd = Infinity;
-    for (const c of castles) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = c; } }
-    if (best === castle) out.push(b);
+    if (zoneCastleAt(t, b.x, b.y) === castle.id) out.push(b);
   }
   return out;
 }
@@ -204,7 +202,7 @@ export function castleZone(world: World, castle: Building): Building[] {
  * sa zone (lui compris) apporte une part du revenu en or, ses niveaux, et une part des soldats du royaume égale à sa
  * part de la production de soldats (château et villages). Poids = puissance de la zone / puissance du royaume.
  */
-export function castleWeight(world: World, castle: Building, zone = castleZone(world, castle)): number {
+export function castleWeight(world: World, castle: Building, zone = castleSubZone(world, castle)): number {
   const castles = castlesOf(world, castle.owner);
   if (castles.length <= 1) return 1;
   const P = CONFIG.power, pid = castle.owner;
@@ -224,8 +222,8 @@ export function castleWeight(world: World, castle: Building, zone = castleZone(w
 }
 
 /**
- * Prise d'un château : il passe au vainqueur avec sa zone (villages, champs, marchés, tours, sites ; les chantiers de la
- * zone sont détruits). Butin : poids du château × `conquest.lootMult` du trésor du perdant. Pas de nouveau château du
+ * Prise d'un château : il passe au vainqueur avec sa sous-zone (villages, champs, marchés, tours ; les chantiers de la
+ * sous-zone sont détruits). Butin : poids du château × `conquest.lootMult` du trésor du perdant. Pas de nouveau château du
  * perdant près de là pendant un délai. Dernier château : le perdant est éliminé. Un chantier pris est détruit.
  */
 export function castleFalls(world: World, castle: Building, a: Army) {
@@ -234,7 +232,7 @@ export function castleFalls(world: World, castle: Building, a: Army) {
   const loser = world.players.get(loserId);
   const winner = world.players.get(a.owner);
   if (!loser) { removeBuilding(world, castle, a.owner); return; }
-  const zone = castleZone(world, castle);
+  const zone = castleSubZone(world, castle);
   const weight = castleWeight(world, castle, zone);
   const gold = Math.floor(Math.max(0, loser.gold) * Math.min(1, weight * CONFIG.conquest.lootMult));
   if (gold > 0) {
@@ -267,13 +265,15 @@ export function castleFalls(world: World, castle: Building, a: Army) {
   eliminate(world, loserId, a.owner, `Dernier château pris par ${winner?.name ?? 'un ennemi'}`);
 }
 
-/** Le lieu change de camp (et produit aussitôt pour son nouveau maître) ; les bâtiments qu'il était seul à couvrir passent au capteur. */
+/** Le lieu change de camp (et produit aussitôt pour son nouveau maître) ; les bâtiments du perdant (hors châteaux)
+ *  posés sur les cases qu'il gagnait passent au preneur. */
 export function capture(world: World, v: Building, a: Army) {
   const from = v.owner;
+  // cases gagnées par ce lieu : lues avant le changement de main
+  const t = from !== NEUTRAL ? territory(world) : null;
   v.owner = a.owner;
   markTerritoryDirty(world);
   v.garrison = 0;
-  v.prodAcc = 0;
   v.raidedBy = null;
   if (from !== NEUTRAL) startConsolidation(world, v);
   if (from === NEUTRAL) {
@@ -281,19 +281,11 @@ export function capture(world: World, v: Building, a: Army) {
     return;
   }
   world.events.push({ e: 'captured', x: v.x, y: v.y, id: v.id, from, by: a.owner });
-  const radius = territoryRadius(v);
-  if (radius <= 0) return;
-  const covered = (o: Building) => {
-    for (const c of world.buildings.values()) {
-      if (c === v || c.owner !== from) continue;
-      const r = territoryRadius(c);
-      if (r > 0 && Math.hypot(c.x - o.x, c.y - o.y) <= r) return true;
-    }
-    return false;
-  };
+  if (!t) return;
   for (const o of world.buildings.values()) {
-    if (o.owner !== from || o.kind === 'castle' || Math.hypot(o.x - v.x, o.y - v.y) > radius) continue;
-    if (!covered(o)) { o.owner = a.owner; startConsolidation(world, o); }
+    if (o.owner !== from || o.kind === 'castle' || sourceAt(t, o.x, o.y) !== v.id) continue;
+    o.owner = a.owner;
+    startConsolidation(world, o);
   }
 }
 

@@ -42,18 +42,15 @@ export class Fog {
   readonly sprite: Sprite;
   readonly texture: Texture;
   private canvas = document.createElement('canvas');
-  private explored = document.createElement('canvas');
   private wash: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private ectx: CanvasRenderingContext2D;
   private scale: number;
 
   constructor() {
     const px = PX;
     this.scale = px / CONFIG.world.size;
-    for (const c of [this.canvas, this.explored]) c.width = c.height = px;
+    this.canvas.width = this.canvas.height = px;
     this.ctx = this.canvas.getContext('2d')!;
-    this.ectx = this.explored.getContext('2d')!;
     this.wash = inkWash(px);
     this.texture = Texture.from(this.canvas);
     this.texture.source.scaleMode = 'linear';
@@ -80,7 +77,7 @@ export class Fog {
   }
 
   update(circles: VisionCircle[], territory: TerritoryGrid | null = null, friend: (p: PlayerId) => boolean = () => false) {
-    const { ctx, ectx, scale } = this;
+    const { ctx, scale } = this;
     const px = this.canvas.width;
     const mask = this.territoryMask(territory, friend);
     const drawMask = (c: CanvasRenderingContext2D) => {
@@ -91,19 +88,6 @@ export class Fog {
       c.drawImage(mask, 0, 0, size, size);
       c.filter = 'none';
     };
-    ectx.globalCompositeOperation = 'source-over';
-    drawMask(ectx);
-    // mémoire de l'exploré : disques aux bords doux
-    for (const c of circles) {
-      const x = c.x * scale, y = c.y * scale, r = c.r * scale;
-      const g = ectx.createRadialGradient(x, y, r * 0.6, x, y, r);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ectx.fillStyle = g;
-      ectx.beginPath();
-      ectx.arc(x, y, r, 0, Math.PI * 2);
-      ectx.fill();
-    }
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, px, px);
     // voile léger : le terrain reste lisible partout, seules les zones vues sont claires
@@ -125,11 +109,5 @@ export class Fog {
     drawMask(ctx);
     ctx.globalCompositeOperation = 'source-over';
     this.texture.source.update();
-  }
-
-  /** Zone déjà explorée ? (pour l'infobulle) */
-  explored01(x: number, y: number): boolean {
-    const d = this.ectx.getImageData(Math.floor(x * this.scale), Math.floor(y * this.scale), 1, 1).data;
-    return d[3] > 40;
   }
 }

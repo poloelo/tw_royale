@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, createBuilding, defenseMult, fight, orderArmy, spawnArmy } from '../src';
+import { CONFIG, createBuilding, defenseMult, orderArmy, spawnArmy } from '../src';
 import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
 
 freeEconomy();
 
 describe('combat par soustraction', () => {
-  it('40 contre 25 → il reste 15', () => {
-    expect(fight(40, 1, 25, 1)).toEqual({ aLeft: 15, bLeft: 0 });
-    expect(fight(25, 1, 40, 1)).toEqual({ aLeft: 0, bLeft: 15 });
-    expect(fight(30, 1, 30, 1)).toEqual({ aLeft: 0, bLeft: 0 });
-  });
-
-  it('le bonus défensif peut inverser l’issue', () => {
-    expect(fight(40, 1, 30, 1.5)).toEqual({ aLeft: 0, bLeft: 3 }); // 30×1.5 = 45 > 40
-  });
-
+  // (l'ancienne résolution instantanée `fight()` a été retirée : les batailles passent par battles.ts, testées ici)
   it('deux armées ennemies qui se touchent s’accrochent, puis le résultat est celui de la soustraction', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 40, 1500, 1500);

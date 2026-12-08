@@ -1,15 +1,32 @@
-// Carte politique : le territoire de chaque royaume (calculé par la simulation), fusionné par camp (joueur et
-// alliés de pacte). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage léger
-// est peint le long de ces mêmes contours. Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
+// Carte politique : le territoire de chaque royaume, un par joueur (calculé par la simulation ; les alliés gardent
+// chacun leur zone). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage
+// léger est peint le long de ces mêmes contours. Les sous-frontières séparent les sous-zones de deux châteaux d'un
+// même royaume (ce qui partirait avec chacun). Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
 import { Texture } from 'pixi.js';
-import { CONFIG, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
+import { CONFIG, NEUTRAL, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
 export interface KingdomArea {
   lord: PlayerId;
-  /** Centre de la zone (pondéré par l'influence) et nombre de cases. */
+  /** Centre de la zone (moyenne des cases) et nombre de cases. */
   x: number;
   y: number;
   cells: number;
+}
+
+/** Ce qui partirait avec un lieu pris : ses cases et les bâtiments (connus) de son maître posés dessus. */
+export interface Takeaway { inside: (c: number) => boolean; buildings: BuildingView[] }
+
+/**
+ * Survol d'un château achevé ou d'un village d'un joueur : un château emporte sa sous-zone (bâtiments hors autres
+ * châteaux, chantiers détruits), un village les cases qu'il gagne (bâtiments hors châteaux). Mêmes règles que siege.ts.
+ */
+export function takeaway(map: PoliticalMap, t: TerritoryGrid, b: BuildingView, buildings: readonly BuildingView[]): Takeaway | null {
+  if (b.owner === NEUTRAL) return null;
+  const castle = b.kind === 'castle' && !b.build;
+  if (!castle && b.kind !== 'village') return null;
+  const inside = map.cellsOf(t, castle ? { castle: b.id } : { source: b.id });
+  const list = buildings.filter((o) => o.owner === b.owner && o.id !== b.id && (castle ? !(o.kind === 'castle' && !o.build) : o.kind !== 'castle') && inside(territoryCell(t, o.x, o.y)));
+  return { inside, buildings: list };
 }
 
 /** Motif n° k au pixel (x, y) de la texture lissée : uni, rayures, points, hachures, damier… */
@@ -151,8 +168,10 @@ export class PoliticalMap {
   readonly flatTexture: Texture;
   readonly n: number;
   areas: KingdomArea[] = [];
-  /** Frontières vectorielles (camps, puis limites entre alliés) ; `version` change à chaque recalcul. */
+  /** Frontières vectorielles, une par royaume ; `version` change à chaque recalcul. */
   borders: KingdomBorder[] = [];
+  /** Sous-frontières (lignes ouvertes, x0 y0 x1 y1…) entre les sous-zones de deux châteaux d'un même royaume. */
+  subBorders: number[][] = [];
   version = 0;
   private canvas = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
@@ -161,10 +180,9 @@ export class PoliticalMap {
   private bctx: CanvasRenderingContext2D;
   static readonly UPSCALE = 8;
   private img: ImageData;
-  private best: Float32Array;
-  /** Royaume (index dans `lords`) et propriétaire du bâtiment dominant, par case (−1 : personne). */
+  /** Royaume (index dans `lords`) et château dont dépend chaque case (−1 : personne). */
   private kingdom: Int16Array;
-  private owner: Int16Array;
+  private zone: Int32Array;
   private lords: PlayerId[] = [];
 
   constructor() {
@@ -174,9 +192,8 @@ export class PoliticalMap {
     this.img = this.ctx.createImageData(this.n, this.n);
     this.big.width = this.big.height = this.n * PoliticalMap.UPSCALE;
     this.bctx = this.big.getContext('2d')!;
-    this.best = new Float32Array(this.n * this.n);
     this.kingdom = new Int16Array(this.n * this.n);
-    this.owner = new Int16Array(this.n * this.n);
+    this.zone = new Int32Array(this.n * this.n);
     this.texture = Texture.from(this.big);
     this.texture.source.scaleMode = 'linear';
     this.flatTexture = Texture.from(this.canvas);
@@ -186,14 +203,14 @@ export class PoliticalMap {
   /** Version du territoire déjà dessinée (pas de recalcul inutile). */
   private drawn = -1;
 
-  update(t: TerritoryGrid | null, players: PlayerView[], colorOf: (p: PlayerId) => number, force = false) {
+  /** Repeint seulement quand la version du territoire change (et au passage du placement à la partie). */
+  update(t: TerritoryGrid | null, players: PlayerView[], colorOf: (p: PlayerId) => number) {
     const P = CONFIG.politics, n = this.n, cell = CONFIG.territory.cell;
-    if (t && t.version === this.drawn && !force) return;
+    if ((t?.version ?? -1) === this.drawn) return;
     this.drawn = t?.version ?? -1;
     const byId = new Map(players.map((p) => [p.id, p]));
-    this.best.fill(0);
     this.kingdom.fill(-1);
-    this.owner.fill(-1);
+    this.zone.fill(-1);
     const lordIdx = new Map<PlayerId, number>();
     this.lords = [];
     const kOf = t ? t.ids.map((id) => {
@@ -205,12 +222,13 @@ export class PoliticalMap {
       for (let c = 0; c < n * n; c++) {
         const o = t.owner[c];
         if (o < 0) continue;
-        this.owner[c] = o; this.kingdom[c] = kOf[o]; this.best[c] = 1;
+        this.kingdom[c] = kOf[o];
+        this.zone[c] = zoneCastleOfCell(t, c) ?? -1;
       }
     }
     // couleurs, bordures et centres
     const data = this.img.data;
-    const sums = this.lords.map(() => ({ x: 0, y: 0, w: 0, cells: 0 }));
+    const sums = this.lords.map(() => ({ x: 0, y: 0, cells: 0 }));
     const lordCol = this.lords.map((l) => colorOf(l));
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -219,16 +237,16 @@ export class PoliticalMap {
         // un royaume se remplit d'une seule couleur
         const col = lordCol[k];
         const edge = (i > 0 && this.kingdom[c - 1] !== k) || (i < n - 1 && this.kingdom[c + 1] !== k) || (j > 0 && this.kingdom[c - n] !== k) || (j < n - 1 && this.kingdom[c + n] !== k);
-        const fade = Math.min(1, this.best[c] * 4);
         data[q] = (col >> 16) & 255; data[q + 1] = (col >> 8) & 255; data[q + 2] = col & 255;
-        data[q + 3] = Math.round(255 * (edge ? P.border : P.minimapAlpha * fade));
-        const s = sums[k], w = this.best[c];
-        s.x += (i + 0.5) * cell * w; s.y += (j + 0.5) * cell * w; s.w += w; s.cells++;
+        data[q + 3] = Math.round(255 * (edge ? P.border : P.minimapAlpha));
+        const s = sums[k];
+        s.x += (i + 0.5) * cell; s.y += (j + 0.5) * cell; s.cells++;
       }
     }
     this.ctx.putImageData(this.img, 0, 0);
     // frontières : un contour par royaume
     this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: contours(n, cell, (c) => this.kingdom[c] === k) }));
+    this.subBorders = this.computeSubBorders();
     this.version++;
     // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)
     const B = this.bctx, size = this.big.width, sc = size / (n * cell);
@@ -260,7 +278,50 @@ export class PoliticalMap {
     });
     this.texture.source.update();
     this.flatTexture.source.update();
-    this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].w || 1), y: sums[k].y / (sums[k].w || 1), cells: sums[k].cells }));
+    this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].cells || 1), y: sums[k].y / (sums[k].cells || 1), cells: sums[k].cells }));
+  }
+
+  /** Royaume (index) et château dont dépend la case qui contient (x, y) ; −1 hors carte ou sans propriétaire. */
+  private zoneAt(x: number, y: number): { k: number; z: number } {
+    const cell = CONFIG.territory.cell, i = Math.floor(x / cell), j = Math.floor(y / cell);
+    if (i < 0 || j < 0 || i >= this.n || j >= this.n) return { k: -1, z: -1 };
+    const c = j * this.n + i;
+    return { k: this.kingdom[c], z: this.zone[c] };
+  }
+
+  /**
+   * Sous-frontières : le contour lissé de chaque sous-zone, dont on garde les morceaux qui longent une autre sous-zone
+   * du même royaume (pas la frontière du royaume). Chaque limite est tracée une fois, depuis le château de plus petit id.
+   */
+  private computeSubBorders(): number[][] {
+    const n = this.n, cell = CONFIG.territory.cell, out: number[][] = [];
+    const ids = [...new Set(this.zone)].filter((z) => z >= 0).sort((a, b) => a - b);
+    for (const z of ids) {
+      for (const l of contours(n, cell, (c) => this.zone[c] === z)) {
+        let cur: number[] = [];
+        const flush = () => { if (cur.length >= 4) out.push(cur); cur = []; };
+        const m = l.pts.length;
+        for (let i = 0; i < m; i += 2) {
+          const x0 = l.pts[i], y0 = l.pts[i + 1], x1 = l.pts[(i + 2) % m], y1 = l.pts[(i + 3) % m];
+          const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+          const nx = (-(y1 - y0) / len) * cell * 0.5, ny = ((x1 - x0) / len) * cell * 0.5;
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          const a = this.zoneAt(mx + nx, my + ny), b = this.zoneAt(mx - nx, my - ny);
+          const other = a.z === z ? b.z : b.z === z ? a.z : -1;
+          const inner = a.k >= 0 && a.k === b.k && other > z;
+          if (inner) { if (cur.length === 0) cur.push(x0, y0); cur.push(x1, y1); } else flush();
+        }
+        flush();
+      }
+    }
+    return out;
+  }
+
+  /** Cases de la sous-zone d'un château (`castle`) ou gagnées par un bâtiment (`source`), pour le survol. */
+  cellsOf(t: TerritoryGrid, what: { castle: EntityId } | { source: EntityId }): (c: number) => boolean {
+    if ('castle' in what) return (c) => this.zone[c] === what.castle;
+    const s = t.srcIds.indexOf(what.source);
+    return (c) => s >= 0 && t.src[c] === s;
   }
 
   /** Royaume dont la zone couvre ce point (null : aucun). */
