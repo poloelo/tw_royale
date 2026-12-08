@@ -252,7 +252,9 @@ describe('commerce', () => {
     m.step();
     const r = [...m.world.routes.values()].find((x) => (x.a === a1.id && x.b === b.id) || (x.a === b.id && x.b === a1.id))!;
     expect(r).toBeTruthy();
-    expect(r.gold).toBeCloseTo(routeGold(r.length), 5);
+    // selon la taille des deux économies (bornée), maturité ×1 au départ
+    expect(r.gold).toBeGreaterThanOrEqual(routeGold(r.length, CONFIG.trade.econMin) - 1);
+    expect(r.gold).toBeLessThanOrEqual(routeGold(r.length, CONFIG.trade.econMax) + 1);
     m.step();
     expect(m.viewFor('p2').routes.length).toBeGreaterThan(0);
     expect(m.viewFor('p1').caravans.length).toBeGreaterThan(0);

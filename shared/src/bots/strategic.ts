@@ -34,6 +34,18 @@ export class StrategicBot implements Bot {
   /** Dernier affrontement (s) avec chaque royaume : pas de pacte ni de commerce avec un ennemi récent. */
   private grudge = new Map<PlayerId, number>();
   private hostile(pid: PlayerId) { return this.tickSec - (this.grudge.get(pid) ?? -1e9) < 180; }
+  /** Intrus récents (armée entrée sans droit de passage) : pas de nouvelle faveur pendant un moment. */
+  private suspect = new Map<PlayerId, number>();
+  /** Propositions refusées (« genre:royaume » → s) : pas de nouvelle demande avant `bots.offerRetry` s. */
+  private refused = new Map<string, number>();
+  private mayOffer(kind: string, to: PlayerId) { return this.tickSec - (this.refused.get(`${kind}:${to}`) ?? -1e9) > CONFIG.bots.offerRetry; }
+  private suspicious(pid: PlayerId) { return this.hostile(pid) || this.tickSec - (this.suspect.get(pid) ?? -1e9) < 120; }
+  /** Maturité (0–1) du meilleur lien commercial avec ce royaume. */
+  private tradeMaturity(pid: PlayerId): number {
+    let best = 0;
+    for (const r of this.view.routes) if ((r.ownerA === this.id && r.ownerB === pid) || (r.ownerB === this.id && r.ownerA === pid)) best = Math.max(best, r.mature);
+    return best;
+  }
   private lastThink = 0;
   private scouted = 0;
   private lastScout = 0;
@@ -145,6 +157,10 @@ export class StrategicBot implements Bot {
         this.grudge.set(e.by, this.tickSec);
       } else if (e.e === 'siegeAlert' || e.e === 'raided') {
         this.grudge.set(e.by, this.tickSec);
+      } else if (e.e === 'offerAnswer' && e.from === this.id && !e.accept) {
+        this.refused.set(`${e.kind}:${e.to}`, this.tickSec); // refusé : on ne repropose pas de sitôt
+      } else if (e.e === 'trespass' && e.owner === this.id) {
+        this.suspect.set(e.by, this.tickSec); // entré sans droit de passage : on se méfie
       } else if (e.e === 'neutralTaken' || e.e === 'captured') {
         for (const k of this.memory.values()) if (Math.abs(k.x - e.x) < 1 && Math.abs(k.y - e.y) < 1) k.owner = e.by;
       }
@@ -266,7 +282,18 @@ export class StrategicBot implements Bot {
     };
 
     // un château de plus quand on en a les moyens (point de départ et production supplémentaires)
-    if (m >= 5 && count('castle') < 1 + Math.floor(m / 7) && count('village') >= 1 && gold >= v.me.nextCastle + 150 && tryBuild('castle')) this.note('chateau_construit');
+    // un château de plus = une armée de plus en campagne : on en bâtit dès qu'on a l'or
+    // trésor presque plein : l'or dort, on le dépense (châteaux, améliorations de tous les châteaux)
+    const rich = gold > v.me.goldCap * 0.6;
+    if (m >= 4 && (count('castle') < 1 + Math.floor(m / 4) || rich) && gold >= v.me.nextCastle + 100 && tryBuild('castle')) this.note('chateau_construit');
+    if (rich) for (const c of mine) {
+      if (c.kind !== 'castle' || c.build || c.id === castle.id || c.level >= 2) continue;
+      const cost = CONFIG.castle.upgradeCost[c.level];
+      if (gold < cost + reserve) break;
+      cmds.push({ t: 'upgrade', id: c.id });
+      gold -= cost;
+      this.note('amelioration');
+    }
     if (castle.level < 2 && m >= p.upgradeFrom && gold >= CONFIG.castle.upgradeCost[castle.level] + reserve && (castle.level === 0 || m >= p.upgradeFrom + 4 || gold > 900)) {
       cmds.push({ t: 'upgrade', id: castle.id });
       gold -= CONFIG.castle.upgradeCost[castle.level];
@@ -657,6 +684,7 @@ export class StrategicBot implements Bot {
     const v = this.view;
     const power = new Map<PlayerId, number>();
     for (const o of v.players) if (o.alive) power.set(o.id, o.power);
+    this.answers(cmds);
     this.pacts(cmds, castle, power);
     this.trade(cmds, castle);
   }
@@ -664,20 +692,62 @@ export class StrategicBot implements Bot {
   /** Commerce : ouvert avec nos alliés et nos voisins en paix, fermé avec ceux qui nous font la guerre. */
   private lastTrade = -1e9;
   private trade(cmds: Command[], castle: BuildingView) {
-    const v = this.view, B = CONFIG.bots;
+    const v = this.view, B = CONFIG.bots, p = this.profile;
     if (this.tickSec - this.lastTrade < B.tradeEvery) return;
     this.lastTrade = this.tickSec;
     const open = new Set(v.me.tradeOpen);
+    const sent = new Set(v.me.offersSent.filter((o) => o.kind === 'trade').map((o) => o.to));
+    // marchands : partenaires lointains aussi ; tous : voisins et alliés
+    const range = p.farTrade ? B.pactRange * 1.6 : B.pactRange;
     const neighbors = new Set<PlayerId>();
     for (const k of this.memory.values()) {
-      if (k.kind === 'castle' && k.owner !== NEUTRAL && k.owner !== this.id && Math.hypot(k.x - castle.x, k.y - castle.y) <= B.pactRange) neighbors.add(k.owner);
+      if (k.kind === 'castle' && k.owner !== NEUTRAL && k.owner !== this.id && Math.hypot(k.x - castle.x, k.y - castle.y) <= range) neighbors.add(k.owner);
     }
+    let proposed = false;
     for (const o of v.players) {
       if (o.id === this.id || !o.alive) continue;
-      const want = !this.hostile(o.id) && (this.friendly(o.id) || neighbors.has(o.id));
-      if (want === open.has(o.id)) continue;
-      cmds.push({ t: 'trade', with: o.id, open: want });
-      this.note(want ? 'commerce_ouvert' : 'commerce_ferme');
+      // un marchand garde un commerce mûr, même avec un voisin turbulent
+      const keep = p.farTrade && this.tradeMaturity(o.id) > 0.5;
+      const stable = !o.traitor && !this.suspicious(o.id);
+      const want = (keep && !this.hostile(o.id)) || (!this.hostile(o.id) && (this.friendly(o.id) || (neighbors.has(o.id) && (stable || !p.farTrade))));
+      if (!want && open.has(o.id)) { cmds.push({ t: 'trade', with: o.id, open: false }); this.note('commerce_ferme'); continue; }
+      // proposer un échange (une proposition à la fois), seulement s'il n'est pas déjà ouvert des deux côtés
+      if (want && !proposed && !sent.has(o.id) && !(open.has(o.id) && o.tradeWithMe) && this.mayOffer('trade', o.id)) {
+        cmds.push({ t: 'offer', kind: 'trade', to: o.id });
+        proposed = true;
+        this.note('echange_propose');
+      }
+    }
+    // droit de passage : les tempéraments ouverts l'accordent à leurs partenaires commerciaux mûrs
+    const passage = new Set(v.me.passageOpen);
+    for (const o of v.players) {
+      if (o.id === this.id || !o.alive) continue;
+      const give = this.friendly(o.id) || (p.pacts === 'seek' && this.tradeMaturity(o.id) > 0.25 && !this.suspicious(o.id));
+      if (give !== passage.has(o.id) && (give || !this.friendly(o.id))) {
+        cmds.push({ t: 'passage', with: o.id, open: give });
+        this.note(give ? 'passage_ouvert' : 'passage_ferme');
+      }
+      // et demandent la réciproque
+      if (give && !o.passageForMe && p.pacts === 'seek' && this.mayOffer('passage', o.id) && !v.me.offersSent.some((x) => x.kind === 'passage' && x.to === o.id)) {
+        cmds.push({ t: 'offer', kind: 'passage', to: o.id });
+        this.note('passage_demande');
+      }
+    }
+  }
+
+  /** Réponses aux propositions reçues, selon le tempérament. */
+  private answers(cmds: Command[]) {
+    const v = this.view, p = this.profile, max = CONFIG.pacts.maxMembers;
+    const size = (pid: PlayerId) => 1 + (v.players.find((o) => o.id === pid)?.allies.length ?? 0);
+    for (const f of v.me.offers) {
+      const o = v.players.find((x) => x.id === f.from);
+      if (!o) continue;
+      let yes = false;
+      if (f.kind === 'pact') yes = p.pacts !== 'never' && !this.suspicious(f.from) && !o.traitor && size(this.id) + size(f.from) <= max;
+      else if (f.kind === 'trade') yes = !this.hostile(f.from) && (p.pacts !== 'never' || p.routes > 0) && !(p.farTrade && o.traitor);
+      else yes = this.friendly(f.from) || (p.pacts === 'seek' && !this.suspicious(f.from) && !o.traitor);
+      cmds.push({ t: 'answer', kind: f.kind, from: f.from, accept: yes });
+      this.note(`${f.kind}_${yes ? 'accepte' : 'refuse'}`);
     }
   }
 
@@ -686,11 +756,14 @@ export class StrategicBot implements Bot {
     const v = this.view, B = CONFIG.bots, max = CONFIG.pacts.maxMembers, mode = this.profile.pacts;
     if (mode === 'never') return;
     const size = (pid: PlayerId) => 1 + (v.players.find((o) => o.id === pid)?.allies.length ?? 0);
-    for (const o of v.players) {
-      if (!o.alive || o.pactTo !== this.id || this.hostile(o.id) || size(this.id) + size(o.id) > max) continue;
-      cmds.push({ t: 'acceptPact', from: o.id });
-      this.note('pacte_accepte');
-      return;
+    // trahison de fin de partie : un seigneur ambitieux rompt quand il reste peu de royaumes et que ses alliés sont
+    // nettement plus faibles (jamais un marchand avec un commerce mûr)
+    const me = v.players.find((o) => o.id === this.id);
+    if (this.personality === 'seigneur' && me && me.allies.length > 0 && this.minute > 10) {
+      const alive = v.players.filter((o) => o.alive).length;
+      const mine = power.get(this.id) ?? 0;
+      const weak = me.allies.every((a) => (power.get(a) ?? 0) < mine * 0.5 && this.tradeMaturity(a) < 0.5);
+      if (alive <= 6 && weak) { cmds.push({ t: 'breakPact' }); this.note('pacte_rompu'); return; }
     }
     if (mode !== 'seek' || size(this.id) >= max || this.tickSec - this.lastPact < B.pactEvery) return;
     if (v.players.find((o) => o.id === this.id)?.pactTo) return;
@@ -698,7 +771,8 @@ export class StrategicBot implements Bot {
     for (const k of this.memory.values()) {
       if (k.kind !== 'castle' || k.owner === NEUTRAL || this.friendly(k.owner)) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
-      if (d > B.pactRange || this.hostile(k.owner) || size(this.id) + size(k.owner) > max) continue;
+      if (d > B.pactRange || this.suspicious(k.owner) || size(this.id) + size(k.owner) > max || !this.mayOffer('pact', k.owner)) continue;
+      if (v.players.find((o) => o.id === k.owner)?.traitor) continue;
       const score = (power.get(k.owner) ?? 0) / Math.max(300, d);
       if (score > bs) { best = k.owner; bs = score; }
     }
@@ -785,6 +859,8 @@ export class StrategicBot implements Bot {
     for (const k of this.memory.values()) {
       if (this.friendly(k.owner) || k.owner === NEUTRAL) continue;
       if (k.kind !== 'castle' && !(k.kind === 'village' && this.personality !== 'rusher')) continue;
+      // un marchand ne casse pas un commerce qui mûrit (sauf s'il l'a attaqué)
+      if (this.profile.farTrade && !this.hostile(k.owner) && this.tradeMaturity(k.owner) > 0.25) { reject(k, Math.hypot(k.x - castle.x, k.y - castle.y), 'partenaire_commercial'); continue; }
       if (k.kind === 'village' && this.villageValue(k) < CONFIG.bots.villageMinValue) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (k.kind === 'castle' && this.view.truce > 0) { reject(k, d, 'treve'); continue; }

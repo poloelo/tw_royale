@@ -26,6 +26,8 @@ export interface PlayerStats {
   goldUpkeep: number;
   goldOverflow: number;
   soldiersDeserted: number;
+  /** Intrusions annoncées (armée sur des terres sans droit de passage). */
+  trespasses: number;
 }
 
 export interface Player {
@@ -44,6 +46,8 @@ export interface Player {
   /** Royaumes avec qui ce joueur ouvre le commerce (fermé par défaut) ; les caravanes ne circulent qu'entre deux
    *  royaumes qui l'ont ouvert tous les deux. */
   tradeOpen: Set<PlayerId>;
+  /** Royaumes à qui ce joueur ouvre ses terres et ses routes (ses alliés par défaut). */
+  passage: Set<PlayerId>;
   /** Réserve du royaume : soldats hors carte, envoyés depuis ses châteaux. */
   reserve: number;
   /** Plafond du trésor (selon ses châteaux achevés, mis à jour à chaque tick) : l'or gagné au-delà est perdu. */
@@ -156,6 +160,9 @@ export interface World {
   /** Routes commerciales et caravanes en chemin. */
   routes: Map<EntityId, Route>;
   caravans: Map<EntityId, Caravan>;
+  offers: Offer[];
+  /** Dernière annonce d'intrusion par paire « propriétaire>intrus » (tick). */
+  trespassAt: Map<string, number>;
   /** Routes émergentes : trace laissée par les passages sur chaque cellule de navigation, cellules devenues routes. */
   traffic: Float32Array;
   roadOn: Uint8Array;
@@ -167,7 +174,7 @@ export interface World {
   /** Incendies et vent. */
   fire: FireState;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number };
+  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -226,6 +233,16 @@ export interface Route {
   /** Or apporté par chaque caravane à chaque bout ; tick du calcul du trajet. */
   gold: number;
   at: number;
+  /** Début de la maturité (tick) : remis à zéro par un pillage, une rupture de pacte ou la guerre. */
+  since: number;
+}
+
+/** Proposition d'échange commercial ou de droit de passage (les pactes passent par `Player.pactTo`). */
+export interface Offer {
+  kind: 'trade' | 'passage';
+  from: PlayerId;
+  to: PlayerId;
+  until: number;
 }
 
 export interface Caravan {
@@ -280,13 +297,15 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     victory: null,
     routes: new Map(),
     caravans: new Map(),
+    offers: [],
+    trespassAt: new Map(),
     traffic: new Float32Array(nav.road.length),
     roadOn: new Uint8Array(nav.road.length),
     resources: [],
     carts: new Map(),
     battles: new Map(),
     fire: createFire(terrain, nav),
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0 },
+    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0 },
   };
 }
 
@@ -304,6 +323,11 @@ export function campOf(world: World, id: PlayerId): PlayerId {
 }
 
 /** Commerce ouvert des deux côtés entre deux royaumes (toujours avec soi-même). */
+/** `visitor` a le droit de passage sur les terres de `owner`. */
+export function hasPassage(world: World, owner: PlayerId, visitor: PlayerId): boolean {
+  return owner === visitor || !!world.players.get(owner)?.passage.has(visitor);
+}
+
 export function tradeOpen(world: World, a: PlayerId, b: PlayerId): boolean {
   if (a === b) return true;
   return !!world.players.get(a)?.tradeOpen.has(b) && !!world.players.get(b)?.tradeOpen.has(a);

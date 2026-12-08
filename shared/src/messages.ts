@@ -22,7 +22,15 @@ export type Command =
   | { t: 'acceptPact'; from: PlayerId }
   | { t: 'breakPact' }
   /** Ouvre ou ferme le commerce avec un royaume (les caravanes ne circulent que s'il est ouvert des deux côtés). */
-  | { t: 'trade'; with: PlayerId; open: boolean };
+  | { t: 'trade'; with: PlayerId; open: boolean }
+  /** Propose un échange commercial (ouvre son commerce) ou demande le droit de passage sur ses terres. */
+  | { t: 'offer'; kind: 'trade' | 'passage'; to: PlayerId }
+  /** Accepte ou refuse une proposition reçue. */
+  | { t: 'answer'; kind: OfferKind; from: PlayerId; accept: boolean }
+  /** Ouvre ou ferme ses terres et ses routes à un royaume. */
+  | { t: 'passage'; with: PlayerId; open: boolean };
+
+export type OfferKind = 'pact' | 'trade' | 'passage';
 
 // ---- Événements ------------------------------------------------------------
 
@@ -55,6 +63,13 @@ export type GameEvent =
   | { e: 'pact'; a: PlayerId; b: PlayerId }
   /** Un royaume ouvre ou ferme son commerce avec un autre. */
   | { e: 'trade'; from: PlayerId; to: PlayerId; open: boolean }
+  /** Proposition d'échange ou demande de passage, et réponse. */
+  | { e: 'offer'; kind: 'trade' | 'passage'; from: PlayerId; to: PlayerId }
+  | { e: 'offerAnswer'; kind: OfferKind; from: PlayerId; to: PlayerId; accept: boolean }
+  /** Un royaume ouvre ou ferme ses terres à un autre. */
+  | { e: 'passage'; from: PlayerId; to: PlayerId; open: boolean }
+  /** Armée entrée sans droit de passage sur les terres de `owner` : acte hostile annoncé (`war` : pas alliés). */
+  | { e: 'trespass'; owner: PlayerId; by: PlayerId; x: number; y: number; count: number; war: boolean }
   /** Une grande armée se met en marche (visible de tous). */
   | { e: 'march'; owner: PlayerId; count: number; x: number; y: number; tx: number; ty: number }
   | { e: 'fire'; by: PlayerId; x: number; y: number }
@@ -154,9 +169,14 @@ export interface RouteView {
   b: EntityId;
   ownerA: PlayerId;
   ownerB: PlayerId;
+  /** Positions des deux marchés (lignes dorées du commerce). */
+  ax: number; ay: number; bx: number; by: number;
   length: number;
   /** Or apporté par chaque caravane, à chaque bout. */
   gold: number;
+  /** Maturité : multiplicateur (×1 → ×trade.maxMult) et part atteinte (0–1). */
+  mult: number;
+  mature: number;
 }
 
 /** Convoi de marchandises en chemin (visible de tous). */
@@ -189,8 +209,9 @@ export interface PlayerView {
   isBot: boolean;
   rank: number | null;
   allies: PlayerId[];
-  /** Ce joueur a ouvert le commerce avec moi. */
+  /** Ce joueur a ouvert le commerce avec moi ; m'ouvre ses terres. */
   tradeWithMe: boolean;
+  passageForMe: boolean;
   /** Personnalité (bots, pour l'étiquette de débogage). */
   personality: Personality | null;
   /** À qui ce joueur propose un pacte (visible du destinataire et de lui-même). */
@@ -244,8 +265,12 @@ export interface MeView {
   rank: number | null;
   cause: string | null;
   survivedTicks: number;
-  /** Royaumes avec qui j'ai ouvert le commerce. */
+  /** Royaumes avec qui j'ai ouvert le commerce ; à qui j'ouvre mes terres. */
   tradeOpen: PlayerId[];
+  passageOpen: PlayerId[];
+  /** Propositions reçues (secondes restantes) et envoyées. */
+  offers: { kind: OfferKind; from: PlayerId; left: number }[];
+  offersSent: { kind: OfferKind; to: PlayerId }[];
 }
 
 export interface WorldView {

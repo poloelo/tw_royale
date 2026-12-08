@@ -7,7 +7,7 @@ import { buildCheck, buildCost } from './build';
 import { countOwned, createBuilding, removeBuilding } from './buildings';
 import { placeCastle } from './lifecycle';
 import { armyLimit, armyLimitMessage, campaignCount, castlesOf, nextCastleCost, sendArmy } from './reserve';
-import { setTrade } from './diplomacy';
+import { answerOffer, makeOffer, setPassage, setTrade } from './diplomacy';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
 import { territory } from './territory';
@@ -69,6 +69,12 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       return breakPact(world, pid);
     case 'trade':
       return setTrade(world, pid, cmd.with, cmd.open);
+    case 'offer':
+      return makeOffer(world, pid, cmd.kind, cmd.to);
+    case 'answer':
+      return answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept);
+    case 'passage':
+      return setPassage(world, pid, cmd.with, cmd.open);
     case 'move': case 'split': case 'recall': case 'hold': {
       const a = world.armies.get(cmd.army);
       if (!a || a.dead || a.owner !== pid) return 'Armée introuvable';

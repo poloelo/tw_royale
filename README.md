@@ -18,7 +18,7 @@ Ouvrir http://localhost:5173. Options d'URL :
 | Option | Effet |
 |---|---|
 | `?seed=123` | rejoue la même carte et la même partie |
-| `?bots=N` | nombre de bots (défaut 15, max 49) |
+| `?bots=N` | nombre de bots (défaut 19 : 20 joueurs ; max 49) |
 | `?spectate=1` | spectateur : aucun royaume, carte entière visible, clic sur un royaume de la liste pour centrer la carte, vitesses ×1 à ×8 (combinable avec `seed` et `bots`) |
 | `?fps=1` | compteur d'images par seconde (et pire image) en bas à droite |
 | `?debug=1` | affiche l'étiquette de personnalité des bots (masquée par défaut) |
@@ -47,7 +47,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 3. **Envoyer une armée.** Clic sur un de vos châteaux, puis **clic droit** sur la cible : une armée de **X % de la
    réserve** part. X est un seul réglage global : curseur « Envoi » en haut, touches `1`–`9` (10–90 %), `0` (100 %),
    ou `Maj` + molette. Les armées partent seulement des châteaux, sans minimum. Les hommes sortent en file du château
-   (effet visuel seulement). 6 armées en campagne au plus (« Armées : n/6 »).
+   (effet visuel seulement). **Une armée en campagne par château** achevé, 4 au plus (`army.perCastle`,
+   `army.maxCampaign` ; « Armées : n/m »). Clic droit sur **une de vos armées** : le renfort la rejoint et ne compte pas
+   dans la limite. Un soldat en campagne coûte 4 fois plus d'entretien qu'en réserve (`economy.armyUpkeepMult`) ;
+   le coût s'affiche à l'envoi (« Entretien : 0,8 or/s »).
 4. **Châteaux supplémentaires.** On peut bâtir d'autres châteaux (`K` ou barre du bas), dans sa zone et à 500 u au
    moins de ses autres châteaux. Prix 450 or, puis ×1,8 à chaque château (`castles.growth`, chantiers compris) ; le prix du prochain
    est affiché sur le bouton et dans « Mon royaume ». Un château acheté est d'abord un **chantier** de 60 s
@@ -99,8 +102,19 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   dans votre château retourne dans la réserve.
 - **Convois de grain** : les champs stockent leur grain ; un convoi (petite caisse de bois, blé doré) l'emporte au
   château ou village le plus proche, payé en or à l'arrivée. Une armée ennemie, même petite, au contact le vole.
+- **Consolidation** : une zone fraîchement conquise rend 50 % pendant 3 min (`conquest.consolidation`) : sablier ⏳
+  sur la carte.
+- **Diplomatie** : cliquez la zone, un château ou le nom d'un royaume : son panneau propose pacte (proposer, retirer,
+  rompre — étiquette « Traître »), échange commercial et **droit de passage** (ouvrir ou fermer vos terres et vos
+  routes ; ouvert aux alliés par défaut, fermé aux autres). Sans droit de passage, une armée peut entrer, mais c'est un
+  acte hostile annoncé au propriétaire et elle n'y profite pas des routes. Les propositions reçues s'affichent en bas
+  avec Accepter / Refuser. Les bots proposent et répondent selon leur tempérament.
+- **Commerce mûrissant** : l'or d'une caravane grandit avec la distance et la taille des deux économies
+  (`trade.refIncome`, `econMin`, `econMax`), et la maturité du lien passe de ×1 à ×3 en 8 min sans interruption
+  (jauge dans le panneau du royaume ; lignes dorées sur la carte pour le royaume sélectionné). Elle retombe à zéro si une
+  caravane est pillée, si un pacte est rompu ou en cas de guerre (siège ou bataille entre les deux).
 - **Commerce choisi** : chaque joueur ouvre ou ferme le commerce avec chaque royaume (bouton ⚖ dans la liste des
-  royaumes ; fermé par défaut). Les marchés commercent avec leurs 2 voisins les plus proches (1600 u au plus) dont le
+  royaumes, ou « Proposer un échange » dans son panneau ; fermé par défaut). Les marchés commercent avec leurs 2 voisins les plus proches (1600 u au plus) dont le
   maître a ouvert le commerce **des deux côtés** (toujours ouvert avec soi-même). Les bots l'ouvrent avec leurs alliés
   et leurs voisins paisibles, et le ferment en guerre. Une **caravane** (grand chariot bâché blanc, losange doré) part toutes les 12 s ; chaque
   arrivée paie les deux bouts. Une armée ennemie au contact la pille.
@@ -109,7 +123,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 - **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent ; résultat = soustraction. Un ordre de
   marche à une armée engagée est une retraite (−15 %).
 - **Pactes** (🤝, 3 royaumes au plus) : pas d'attaque entre alliés, vision partagée ; rompre vaut l'étiquette
-  « Traître » 5 min. La **domination** compte une alliance : elle n'arrive donc qu'en fin de partie.
+  « Traître » 5 min. La **domination** compte une alliance : elle n'arrive donc qu'en fin de partie. Dès 12 min, un camp qui pèse 50 % de la puissance de tous gagne aussi (`domination.powerShare`) ; sinon victoire au score à 22 min (`score.at`).
 - **Tours de guet** : bâtiment d'information. Grande vision, alerte quand une troupe ennemie passe, et **ralentit les
   ennemis** à 220 u (−30 %, non cumulable entre tours). Presque aucune défense : 1 homme toutes les 6 s, jamais
   sous 15 hommes (une tour seule ne détruit jamais une armée de 20). Rayons de vision et de ralentissement au survol.
@@ -135,7 +149,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 | Régler X % | curseur « Envoi » en haut, `1`–`9` = 10–90 %, `0` = 100 %, `Maj` + molette |
 | Ordres d'armée | clic droit : déplacer, assiéger (lieu ennemi), piller (champ ennemi), rentrer (votre château) ; `X` diviser, `R` rappeler, `H` stop |
 | Alerte (siège, pillage) | clic sur le message : la caméra va sur le lieu |
-| Pacte / commerce | liste des royaumes → 🤝 (✂ rompre) / ⚖ ouvrir-fermer ; accepter un pacte : bandeau en haut à droite |
+| Diplomatie | clic sur une zone, un château ou un nom du classement : panneau du royaume (pacte, échange, passage) ; propositions reçues : bandeau en bas, Accepter / Refuser ; `Échap` ferme |
 | Calque de fertilité | `F` (aussi affiché avec l'outil Champ) |
 | Recentrer sur le château | `Espace` |
 | Afficher toutes les étiquettes et les lignes diplomatiques (alliances) | `Tab` maintenu |

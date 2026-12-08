@@ -262,6 +262,11 @@ export const CONFIG = {
     /** Quand il ne reste que `lateKingdoms` royaumes ou moins, le seuil devient `lateShare` (égal à `share` : pas de changement). */
     lateKingdoms: 7,
     lateShare: 0.6,
+    /** Domination par la puissance : à partir de `powerFrom` min, un camp (joueur seul ou alliance) qui pèse au moins
+     *  `powerShare` de la puissance de tous les royaumes en vie l'emporte. À 20 joueurs, le seuil en nombre (60 % des
+     *  survivants dans une alliance de 3 au plus) ne joue qu'à 5 survivants ou moins, comme à 49. */
+    powerShare: 0.5,
+    powerFrom: 12,
   },
 
   /** Feu : un champ pillé prend feu, et le feu gagne les champs voisins (l'entassement se paie). */
@@ -290,9 +295,9 @@ export const CONFIG = {
 
   /** Filet de sécurité : à cette minute, le royaume le plus puissant (même puissance que le classement) l'emporte. */
   score: {
-    at: 30,
+    at: 22,
     /** Le HUD annonce la victoire au score à partir de cette minute. */
-    announceFrom: 20,
+    announceFrom: 17,
   },
 
   army: {
@@ -330,6 +335,16 @@ export const CONFIG = {
     traitorSeconds: 300,
   },
 
+  /** Diplomatie : propositions (pacte, échange commercial, droit de passage) et droit de passage. Chacun ouvre ou ferme
+   *  ses terres (et ses routes) à chaque royaume : ouvert aux alliés par défaut, fermé aux autres. Une armée qui entre
+   *  sans droit de passage le peut, mais c'est un acte hostile annoncé au propriétaire, et elle n'y profite pas des routes. */
+  diplomacy: {
+    /** Validité d'une proposition d'échange ou de passage (s). */
+    offerSeconds: 60,
+    /** Une annonce d'intrusion au plus toutes les N s par paire de royaumes. */
+    trespassEvery: 45,
+  },
+
   /** Commerce choisi : chaque marché commerce avec ses `partners` marchés les plus proches à moins de `maxDistance`,
    *  les siens ou ceux d'un royaume avec qui le commerce est ouvert des deux côtés (fermé par défaut). Des caravanes
    *  font l'aller-retour et rapportent de l'or aux deux bouts. */
@@ -343,6 +358,16 @@ export const CONFIG = {
     maxDistance: 1600,
     /** Trajets recalculés toutes les N s (ils suivent les routes nées entre-temps). */
     repath: 60,
+    /** Taille des économies : l'or d'une caravane est multiplié par √(revenu A × revenu B) / refIncome (revenus hors
+     *  commerce, or/s), borné entre econMin et econMax. */
+    refIncome: 12,
+    econMin: 0.5,
+    econMax: 1.5,
+    /** Maturité : le lien rapporte ×1 à sa création, puis jusqu'à ×maxMult après `matureSeconds` sans interruption.
+     *  Remise à zéro si une caravane est pillée, si un pacte entre les deux est rompu ou s'ils se font la guerre
+     *  (siège ou bataille entre eux). */
+    maxMult: 3,
+    matureSeconds: 480,
   },
 
 
@@ -535,6 +560,8 @@ export const CONFIG = {
     /** Pactes (diplomates, marchands) : partenaire cherché dans ce rayon, au plus une proposition toutes les N s. */
     pactRange: 1800,
     pactEvery: 30,
+    /** Après un refus, pas de nouvelle proposition du même genre au même royaume avant N s. */
+    offerRetry: 240,
     /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
     tradeEvery: 15,
     caravanHuntRange: 900,

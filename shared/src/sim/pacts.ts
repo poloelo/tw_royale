@@ -2,6 +2,7 @@
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import type { World } from './state';
+import { resetMaturity } from './trade';
 
 /** Alliance d'un joueur : lui et ses alliés de pacte. */
 export function allianceOf(world: World, pid: PlayerId): PlayerId[] {
@@ -39,10 +40,12 @@ export function acceptPact(world: World, pid: PlayerId, from: PlayerId): string 
   if (members.length > CONFIG.pacts.maxMembers) return `Une alliance compte ${CONFIG.pacts.maxMembers} royaumes au plus`;
   a.pactTo = null;
   // les deux alliances fusionnent : chacun est allié de tous les autres
+  // et s'ouvrent leurs terres (droit de passage par défaut entre alliés)
   for (const m of members) {
     const pm = world.players.get(m)!;
-    for (const o of members) if (o !== m) pm.allies.add(o);
+    for (const o of members) if (o !== m) { pm.allies.add(o); pm.passage.add(o); }
   }
+  world.offers = world.offers.filter((o) => !(members.includes(o.from) && members.includes(o.to) && o.kind === 'passage'));
   world.events.push({ e: 'pact', a: from, b: pid });
   return null;
 }
@@ -61,6 +64,13 @@ export function breakPact(world: World, pid: PlayerId): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Joueur inconnu';
   if (p.allies.size === 0) return 'Aucun pacte à rompre';
+  // les anciens alliés se ferment leurs terres ; leurs liens commerciaux perdent leur maturité
+  for (const o of p.allies) {
+    const po = world.players.get(o);
+    po?.passage.delete(pid);
+    p.passage.delete(o);
+    resetMaturity(world, pid, o);
+  }
   leavePacts(world, pid);
   p.traitorUntil = world.tick + CONFIG.pacts.traitorSeconds * CONFIG.tickRate;
   world.events.push({ e: 'pactBroken', player: pid });

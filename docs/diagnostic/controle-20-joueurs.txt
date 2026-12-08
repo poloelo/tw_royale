@@ -1,0 +1,21 @@
+Partie de contrôle : graine 1, 20 joueurs (bots), carte 3000. Script : simulation sans rendu, une ligne par minute.
+Fin : victoire au score à 22 min (bot12). Personne n'a atteint la domination par la puissance (50 %).
+
+minute  en vie  trésor moyen  armées sur la carte  armées/joueur  châteaux pris  part du 1er (%)  or gagné/min  dont commerce
+  5      20        84             16                 0,8             0              15              5943          40
+ 10      17       196             20                 1,2             3              18              9388        1653
+ 15      10       841             16                 1,6            12              20             12447        3330
+ 20       8      1944             19                 2,4            18              29             13369        2409
+ 22       8      2339             19                 2,4            19              28             14261        3137
+
+Châteaux pris : 19 (cible ≈ 20). En vie : 10 à 15 min, 8 à la fin (22 min).
+Boule de neige : part de puissance du 1er 18 % à 10 min, 20 % à 15 min, 29 % à 20 min.
+  Prises enchaînées (même royaume, autre château pris dans les 3 min) : 7 sur 19.
+Armées : durée moyenne en campagne 43 s (médiane 25 s), 480 armées levées.
+  Au plus 24 armées sur la carte en même temps ; au plus 5 pour un même joueur (renforts en route compris).
+Trésor moyen : 841 à 15 min, 2339 à 22 min ; à 49 joueurs avant ce lot : 1358 à 15 min, 2894 à 25 min.
+  Ramené aux 20 joueurs de départ : 420 or par joueur à 15 min, 936 à 22 min. Or perdu au plafond : 0.
+Diplomatie : 5 pactes, 0 rupture, 459 échanges proposés, 251 acceptés, 212 refus ;
+  0 demande de passage, 531 intrusions annoncées.
+Commerce : 16,9 % de l'or gagné sur la partie (2e source après le grain), jusqu'à 26 % sur une minute (15e min).
+  5 liens arrivés à maturité (×3), 3 liens mûrs remis à zéro (pillage, guerre), 50 caravanes arrivées à ×3.

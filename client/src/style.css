@@ -161,3 +161,30 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #topbar .pct-slider { width: 90px; accent-color: #c9a25a; }
 #topbar b.pct-out { font-size: 13px; min-width: 64px; }
 #mine .r.big b { font-size: 18px; color: #d6e6ff; }
+/* panneau du royaume sélectionné (diplomatie, commerce) */
+.realm { position: fixed; top: calc(var(--top-h) + 10px); right: 282px; width: 270px; background: var(--panel); border: 1px solid #e8c15a; border-radius: 8px; padding: 10px 12px; z-index: 3; font-size: 13px; }
+.realm .head { display: flex; align-items: center; gap: 6px; }
+.realm .head h3 { margin: 0; font-size: 16px; flex: 1; }
+.realm .head .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.realm .head button.close { flex: 0; padding: 0 6px; }
+.realm .row { display: flex; justify-content: space-between; color: var(--muted); }
+.realm .row b { color: var(--text); }
+.realm .ok { color: #9fe39a; }
+.realm .traitor { color: #ff8a7a; font-weight: 600; }
+.realm .sec { margin-top: 8px; padding-top: 5px; border-top: 1px solid var(--line); font-weight: 600; color: #e8c15a; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.realm .actions { display: flex; gap: 6px; margin-top: 5px; }
+.realm button { flex: 1; background: #4a3b28; border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 5px 4px; cursor: pointer; font: inherit; font-size: 12px; }
+.realm button:disabled { opacity: .4; cursor: default; }
+.realm .offer-row { margin-top: 8px; padding: 6px 8px; border: 1px solid #e8c15a; border-radius: 6px; background: rgba(232, 193, 90, 0.08); }
+.realm .route { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.realm .gauge { position: relative; height: 12px; background: rgba(0,0,0,0.35); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-top: 2px; }
+.realm .gauge i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8a6a20, #f2c230); }
+.realm .gauge b { position: relative; display: block; text-align: center; font-size: 10px; line-height: 12px; color: #fff; text-shadow: 0 0 2px #000; }
+.realm .hint { margin-top: 6px; color: var(--muted); font-size: 11px; }
+.offers .offer .actions { display: inline-flex; gap: 4px; }
+.offers .offer.trade { border-color: #f2c230; }
+.offers .offer.passage { border-color: #c9a0ff; }
+.realm .small { font-size: 11px; margin-top: 4px; }
+/* propositions reçues : en bas au centre, au-dessus de la barre de construction (hors des panneaux de droite) */
+.offers { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: 112px; align-items: center; }
+.offers .offer a.who { color: #ffe08a; font-weight: 600; cursor: pointer; text-decoration: underline dotted; }

@@ -12,6 +12,8 @@ export interface HudCallbacks {
   setSpeed?(speed: number): void;
   /** Le pourcentage d'envoi a changé (curseur). */
   setPercent?(pct: number): void;
+  /** Ouvre le panneau d'un royaume. */
+  openKingdom?: (p: string) => void;
 }
 
 const ICON: Partial<Record<BuildingKind, string>> = { castle: '♜', field: '▤', market: '⛺', tower: '♖', village: '⌂' };
@@ -52,8 +54,9 @@ export class Hud {
     pctBox.append(this.pct, this.pctOut);
     pctBox.title = 'Part de la réserve envoyée quand vous donnez un ordre depuis un château (clic sur le château puis clic droit sur la cible). Touches 1 à 9 = 10 à 90 %, 0 = 100 %, ou Maj + molette.';
     this.offers.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button');
-      if (b?.dataset.pact) cb.send({ t: 'acceptPact', from: b.dataset.pact });
+      const b = (e.target as HTMLElement).closest<HTMLElement>('button, a');
+      if (b?.dataset.from) cb.send({ t: 'answer', kind: b.dataset.kind as 'pact' | 'trade' | 'passage', from: b.dataset.from, accept: b.dataset.yes === '1' });
+      else if (b?.dataset.open) cb.openKingdom?.(b.dataset.open);
     });
     document.body.appendChild(this.offers);
     document.body.appendChild(this.legend);
@@ -141,13 +144,14 @@ export class Hud {
     setText(this.endgame, endTxt);
     this.endgame.classList.toggle('hidden', endTxt === '');
     this.endgame.title = endTitle;
-    // Offres reçues : pacte
-    const pacts = view.players.filter((p) => p.alive && p.pactTo === me.id);
-    const key = pacts.map((p) => p.id).join();
+    // Propositions reçues : pacte, échange commercial, droit de passage (Accepter / Refuser)
+    const offers = view.me.offers;
+    const key = offers.map((f) => `${f.kind}${f.from}`).join();
     if (key !== this.offersKey) {
       this.offersKey = key;
-      this.offers.innerHTML = pacts.map((p) => `<div class="offer pact">${p.name} propose un pacte (pas d’attaque, portes ouvertes, vision partagée) <button data-pact="${p.id}">Accepter</button></div>`).join('');
-      this.offers.classList.toggle('hidden', pacts.length === 0);
+      const what = { pact: 'propose un pacte (pas d’attaque, terres ouvertes, vision partagée)', trade: 'propose un échange commercial (caravanes entre vos marchés)', passage: 'demande le droit de passage sur vos terres' };
+      this.offers.innerHTML = offers.map((f) => `<div class="offer ${f.kind}"><a data-open="${f.from}" class="who">${this.cb.nameOf(f.from)}</a> ${what[f.kind]} <span class="actions"><button data-kind="${f.kind}" data-from="${f.from}" data-yes="1">Accepter</button><button data-kind="${f.kind}" data-from="${f.from}" data-yes="0">Refuser</button></span></div>`).join('');
+      this.offers.classList.toggle('hidden', offers.length === 0);
     }
     for (const [kind, b] of this.buttons) {
       const placement = view.phase === 'placement';

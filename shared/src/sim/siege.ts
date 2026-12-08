@@ -18,6 +18,7 @@ import { eliminate } from './lifecycle';
 import { castlesOf, villageDistanceFactor } from './reserve';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type World } from './state';
+import { resetMaturity } from './trade';
 
 /** Durée du siège d'un bâtiment (s). */
 export function siegeSeconds(kind: string): number {
@@ -107,6 +108,7 @@ export function stepSieges(world: World, dt: number) {
       world.stats.sieges++;
       if (isCastle(b)) { if (b.siege) world.stats.castleSiegesLost++; world.stats.castleSieges++; }
       b.siege = { by: a.owner, t: 0, idle: 0, n: 0 };
+      if (b.owner !== NEUTRAL) resetMaturity(world, b.owner, a.owner); // la guerre coupe la maturité du commerce
       b.siegeAlertAt = -1e9;
     }
     let n = 0;

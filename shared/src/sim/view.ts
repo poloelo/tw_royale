@@ -1,5 +1,5 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
-import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, RouteView, WorldView } from '../messages';
+import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
@@ -7,6 +7,7 @@ import { armyLimit, campaignCount, castlesOf, nextCastleCost, reserveInfo, villa
 import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
 import { territory } from './territory';
+import { maturity } from './trade';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
@@ -63,6 +64,14 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   return v;
 }
 
+/** Propositions reçues : pactes (`pactTo`), échanges et demandes de passage. */
+function offersFor(world: World, pid: PlayerId): { kind: OfferKind; from: PlayerId; left: number }[] {
+  const out: { kind: OfferKind; from: PlayerId; left: number }[] = [];
+  for (const o of world.players.values()) if (o.pactTo === pid && o.alive) out.push({ kind: 'pact', from: o.id, left: Math.max(0, Math.ceil((o.pactUntil - world.tick) / CONFIG.tickRate)) });
+  for (const f of world.offers) if (f.to === pid) out.push({ kind: f.kind, from: f.from, left: Math.max(0, Math.ceil((f.until - world.tick) / CONFIG.tickRate)) });
+  return out;
+}
+
 function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision | null): boolean {
   switch (e.e) {
     case 'error': return e.player === pid;
@@ -72,7 +81,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'levied': case 'merged': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'towerAlert': return e.owner === pid;
     case 'pactOffer': return e.from === pid || e.to === pid;
-    case 'trade': return e.from === pid || e.to === pid;
+    case 'trade': case 'offer': case 'offerAnswer': case 'passage': return e.from === pid || e.to === pid;
+    case 'trespass': return e.owner === pid || e.by === pid;
     case 'raided': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'neutralTaken': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'captured': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
@@ -144,11 +154,18 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
       tradeOpen: [...p.tradeOpen],
+      passageOpen: [...p.passage],
+      offers: spectator ? [] : offersFor(world, pid),
+      offersSent: spectator ? [] : [
+        ...(p.pactTo !== null ? [{ kind: 'pact' as const, to: p.pactTo }] : []),
+        ...world.offers.filter((f) => f.from === pid).map((f) => ({ kind: f.kind, to: f.to })),
+      ],
     },
     players: [...world.players.values()].map((o) => {
       return {
         id: o.id, name: o.name, color: o.color, pattern: o.pattern, alive: o.alive, isBot: o.isBot, rank: o.rank, allies: [...o.allies], personality: o.personality,
         tradeWithMe: o.tradeOpen.has(pid),
+        passageForMe: o.passage.has(pid),
         pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
         traitor: o.alive && world.tick < o.traitorUntil,
         power: o.id === pid || spectator ? Math.round(pow.get(o.id) ?? 0) : roundSig(pow.get(o.id) ?? 0, CONFIG.power.digits),
@@ -177,8 +194,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
 function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-    rank: null, allies: new Set(), tradeOpen: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
-    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0 },
+    rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
+    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
   };
 }
 
@@ -191,7 +208,8 @@ function tradeView(world: World): { routes: RouteView[]; caravans: CaravanView[]
   for (const r of world.routes.values()) {
     const ma = world.buildings.get(r.a), mb = world.buildings.get(r.b);
     if (!ma || !mb) continue;
-    routes.push({ id: r.id, a: r.a, b: r.b, ownerA: ma.owner, ownerB: mb.owner, length: Math.round(r.length), gold: r.gold });
+    const mult = maturity(world, r);
+    routes.push({ id: r.id, a: r.a, b: r.b, ownerA: ma.owner, ownerB: mb.owner, ax: Math.round(ma.x), ay: Math.round(ma.y), bx: Math.round(mb.x), by: Math.round(mb.y), length: Math.round(r.length), gold: r.gold, mult: Math.round(mult * 100) / 100, mature: Math.round(((mult - 1) / (CONFIG.trade.maxMult - 1)) * 100) / 100 });
   }
   const caravans: CaravanView[] = [...world.caravans.values()].map((k) => ({ id: k.id, route: k.route, owner: k.owner, x: Math.round(k.x), y: Math.round(k.y) }));
   tradeCache.set(world, { tick: world.tick, routes, caravans });

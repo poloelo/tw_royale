@@ -1,4 +1,4 @@
-import type { BuildableKind, EntityId, Vec } from '@tdr/shared';
+import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
 
 export type Tool = { type: 'none' } | { type: 'build'; kind: 'castle' | BuildableKind };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
@@ -16,8 +16,10 @@ export interface UiState {
   plannedPath: Vec[] | null;
   /** Calque de fertilité (touche F). */
   showFertility: boolean;
+  /** Royaume sélectionné (clic sur sa zone, un de ses châteaux ou son nom) : panneau diplomatique, liens commerciaux. */
+  kingdom: PlayerId | null;
 }
 
 export const createUiState = (): UiState => ({
-  tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, sendPercent: 50, plannedPath: null, showFertility: false,
+  tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, sendPercent: 50, plannedPath: null, showFertility: false, kingdom: null,
 });

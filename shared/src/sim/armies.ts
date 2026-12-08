@@ -9,6 +9,7 @@ import { engage, reinforce } from './battles';
 import { truceLeft, truceProtects } from './endgame';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
+import { trespassing } from './diplomacy';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
   const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false };
@@ -79,9 +80,9 @@ export function nearestCastle(world: World, a: Army): Building | null {
 }
 
 /** Vitesse d'une armée : terrain × route × effectif (les petites armées sont rapides) × avantage du terrain (si `owner`). */
-export function armySpeed(world: World, x: number, y: number, count: number): number {
+export function armySpeed(world: World, x: number, y: number, count: number, roads = true): number {
   const s = terrainSpeed(typeAt(world.terrain, x, y)) || CONFIG.speed.ford;
-  const road = world.nav.road[Math.floor(y / world.terrain.cell) * world.terrain.w + Math.floor(x / world.terrain.cell)] ?? 1;
+  const road = roads ? world.nav.road[Math.floor(y / world.terrain.cell) * world.terrain.w + Math.floor(x / world.terrain.cell)] ?? 1 : 1;
   return CONFIG.speed.base * s * road * sizeSpeed(count);
 }
 
@@ -103,7 +104,9 @@ export function moveArmies(world: World, dt: number) {
       if (!t || t.dead) { holdArmy(a); a.reinforce = false; }
       else orderArmy(world, a, t.x, t.y, { t: 'army', id: t.id });
     }
-    let budget = armySpeed(world, a.x, a.y, a.count) * dt;
+    // sans droit de passage, les routes d'autrui ne servent pas
+    const onRoad = (world.nav.road[Math.floor(a.y / world.terrain.cell) * world.terrain.w + Math.floor(a.x / world.terrain.cell)] ?? 1) > 1;
+    let budget = armySpeed(world, a.x, a.y, a.count, !onRoad || trespassing(world, a) === null) * dt;
     if (towers.length && a.path.length && towerSlowed(world, towers, a.owner, a.x, a.y)) budget *= CONFIG.tower.slow;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];

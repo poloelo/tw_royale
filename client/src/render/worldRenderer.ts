@@ -181,7 +181,7 @@ export class WorldRenderer {
         g.circle(b.x, b.y, CONFIG.castleDefense.range).fill({ color: 0xff5050, alpha: 0.05 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
       }
     }
-    this.drawRoutes(s, now);
+    this.drawRoutes(s, now, ui);
     this.drawResources(s, ui);
 
     this.drawFire(s, now);
@@ -206,7 +206,7 @@ export class WorldRenderer {
 
   /** Routes émergentes (cellules reliées à leurs voisines, plus pâles en s'effaçant), caravanes et convois de grain. */
   private roadsKey: number[] | null = null;
-  private drawRoutes(s: Scene, _now: number) {
+  private drawRoutes(s: Scene, now: number, ui: UiState) {
     const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
     const roads = s.view.roads;
     if (roads !== this.roadsKey) {
@@ -234,6 +234,17 @@ export class WorldRenderer {
       }
     }
     cg.clear();
+    // liens commerciaux du royaume sélectionné : lignes dorées entre marchés, plus épaisses et plus vives en mûrissant
+    const k = ui.kingdom;
+    if (k) {
+      for (const r of s.view.routes) {
+        if (r.ownerA !== k && r.ownerB !== k) continue;
+        const w = (2 + r.mature * 5) / Math.max(0.4, z), pulse = r.mature >= 1 ? 0.15 * Math.sin(now / 300) : 0;
+        cg.moveTo(r.ax, r.ay).lineTo(r.bx, r.by).stroke({ width: w + 3 / z, color: 0x3a2a10, alpha: 0.55 });
+        cg.moveTo(r.ax, r.ay).lineTo(r.bx, r.by).stroke({ width: w, color: r.mature >= 1 ? 0xffd84a : 0xe0b040, alpha: 0.55 + r.mature * 0.3 + pulse, cap: 'round' });
+        for (const [x, y] of [[r.ax, r.ay], [r.bx, r.by]]) cg.circle(x, y, 7 / Math.max(0.4, z)).fill({ color: 0xf2c230 }).stroke({ width: 1.5 / z, color: INK });
+      }
+    }
     // caravanes (or des marchés) : grand chariot bâché blanc, bande aux couleurs du marchand, losange doré
     const sz = Math.max(7, 6 / z, z < 0.35 ? 8 / z : 0);
     for (const k of s.view.caravans) {

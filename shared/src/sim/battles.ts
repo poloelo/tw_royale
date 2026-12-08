@@ -10,6 +10,7 @@ import { defenseMult } from './combat';
 import { garrisonMult } from './endgame';
 import { addGold } from './economy';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
+import { resetMaturity } from './trade';
 
 const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, garrison: null, garrisonAcc: 0, engaged: 0, killed: 0 });
 
@@ -53,6 +54,7 @@ function addArmy(world: World, b: Battle, k: 0 | 1, a: Army) {
 function createBattle(world: World, x: number, y: number, o0: PlayerId, o1: PlayerId): Battle {
   const b: Battle = { id: world.nextId++, x, y, sides: [newSide(o0), newSide(o1)], rate: 0, start: world.tick };
   world.battles.set(b.id, b);
+  resetMaturity(world, o0, o1);
   return b;
 }
 

@@ -5,15 +5,54 @@
 import { CONFIG } from '../config';
 import type { EntityId, PlayerId, Vec } from '../types';
 import { cartSpeed } from './carts';
-import { addGold } from './economy';
+import { addGold, incomeBreakdowns } from './economy';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, tradeOpen, type Army, type Building, type Route, type World } from './state';
 
-/** Or apporté par chaque caravane à chaque propriétaire des deux marchés. */
-export function routeGold(length: number): number {
+/** Or apporté par chaque caravane à chaque propriétaire des deux marchés : selon la longueur, la taille des deux
+ *  économies (`econ`, voir `econFactor`) et la maturité du lien (`mult`). */
+export function routeGold(length: number, econ = 1, mult = 1): number {
   const T = CONFIG.trade;
-  return Math.max(1, Math.round(T.goldPer1000 * Math.pow(length / 1000, T.exponent)));
+  return Math.max(1, Math.round(T.goldPer1000 * Math.pow(length / 1000, T.exponent) * econ * mult));
+}
+
+/** Taille des deux économies : √(revenu A × revenu B) / refIncome, bornée (revenus hors commerce, or/s). */
+export function econFactor(incomeA: number, incomeB: number): number {
+  const T = CONFIG.trade;
+  return Math.min(T.econMax, Math.max(T.econMin, Math.sqrt(Math.max(0, incomeA) * Math.max(0, incomeB)) / T.refIncome));
+}
+
+/** Multiplicateur de maturité d'un lien : ×1 à sa naissance, ×maxMult après `matureSeconds` sans interruption. */
+export function maturity(world: World, r: Pick<Route, 'since'>): number {
+  const T = CONFIG.trade;
+  const k = Math.min(1, (world.tick - r.since) / (T.matureSeconds * CONFIG.tickRate));
+  return 1 + (T.maxMult - 1) * k;
+}
+
+/** Les liens entre deux royaumes repartent de zéro (pillage, rupture de pacte, guerre). */
+export function resetMaturity(world: World, a: PlayerId, b: PlayerId) {
+  for (const r of world.routes.values()) {
+    const oa = world.buildings.get(r.a)?.owner, ob = world.buildings.get(r.b)?.owner;
+    if ((oa === a && ob === b) || (oa === b && ob === a)) {
+      if (maturity(world, r) >= CONFIG.trade.maxMult - 0.01) world.stats.matureRoutesLost++;
+      r.since = world.tick;
+    }
+  }
+}
+
+/** Revenu hors commerce de chaque joueur (or/s), pour la taille des économies. */
+function baseIncomes(world: World): Map<PlayerId, number> {
+  const out = new Map<PlayerId, number>();
+  for (const [id, b] of incomeBreakdowns(world)) out.set(id, b.castle + b.fields + b.holdings);
+  return out;
+}
+
+/** Or d'une caravane partant maintenant sur ce lien. */
+function currentGold(world: World, r: Route, incomes: Map<PlayerId, number>): number {
+  const oa = world.buildings.get(r.a)?.owner, ob = world.buildings.get(r.b)?.owner;
+  const ia = (oa && incomes.get(oa)) || 0, ib = (ob && incomes.get(ob)) || 0;
+  return routeGold(r.length, econFactor(ia, ib), maturity(world, r));
 }
 
 /** Revenu moyen (or/s) d'un lien pour un propriétaire de l'un de ses marchés. */
@@ -90,7 +129,7 @@ function syncLinks(world: World) {
     const ma = world.buildings.get(a)!, mb = world.buildings.get(b)!;
     const p = pathOf(world, ma, mb);
     if (!p || p.length > CONFIG.trade.maxDistance * 1.6) continue;
-    const r: Route = { id: world.nextId++, a, b, path: p.path, cum: p.cum, length: p.length, nextDeparture: world.tick, side: 0, gold: routeGold(p.length), at: world.tick };
+    const r: Route = { id: world.nextId++, a, b, path: p.path, cum: p.cum, length: p.length, nextDeparture: world.tick, side: 0, gold: routeGold(p.length), at: world.tick, since: world.tick };
     world.routes.set(r.id, r);
   }
 }
@@ -107,13 +146,16 @@ export function stepTrade(world: World, dt: number) {
   const hash = new SpatialHash<Army>(200);
   for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r);
   // départs (et trajet recalculé de temps en temps : il suit les routes nées entre-temps)
+  let incomes: Map<PlayerId, number> | null = null;
   for (const r of world.routes.values()) {
     if (world.tick < r.nextDeparture) continue;
+    incomes ??= baseIncomes(world);
     if (world.tick - r.at >= T.repath * CONFIG.tickRate && ![...world.caravans.values()].some((c) => c.route === r.id)) {
       const p = pathOf(world, world.buildings.get(r.a)!, world.buildings.get(r.b)!);
-      if (p) { r.path = p.path; r.cum = p.cum; r.length = p.length; r.gold = routeGold(p.length); }
+      if (p) { r.path = p.path; r.cum = p.cum; r.length = p.length; }
       r.at = world.tick;
     }
+    r.gold = currentGold(world, r, incomes);
     r.nextDeparture = world.tick + Math.round(T.caravanEvery * CONFIG.tickRate);
     const from = r.side;
     r.side = from === 0 ? 1 : 0;
@@ -138,6 +180,9 @@ export function stepTrade(world: World, dt: number) {
       const pt = world.players.get(thief.owner);
       if (pt) pt.stats.lootGold += r.gold;
       world.events.push({ e: 'convoyLooted', x: Math.round(c.x), y: Math.round(c.y), by: thief.owner, owner: c.owner, gold: r.gold });
+      // le lien pillé perd sa maturité
+      if (maturity(world, r) >= CONFIG.trade.maxMult - 0.01) world.stats.matureRoutesLost++;
+      r.since = world.tick;
       continue;
     }
     if (c.dist >= r.length) {
@@ -145,6 +190,7 @@ export function stepTrade(world: World, dt: number) {
       addGold(world, oa, r.gold);
       if (ob !== oa) addGold(world, ob, r.gold);
       for (const o of new Set([oa, ob])) { const po = world.players.get(o); if (po) po.stats.tradeGold += r.gold; }
+      if (maturity(world, r) >= CONFIG.trade.maxMult - 0.01) world.stats.matureArrivals++;
     }
   }
 }

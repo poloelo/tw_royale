@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, canSendFrom, fertilityAt, fieldGroup, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
+  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, territoryAt, canSendFrom, fertilityAt, fieldGroup, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -24,6 +24,7 @@ import { bindInput } from './ui/input';
 import { sendCount, SelectionPanel } from './ui/panel';
 import { PlayersPanel, kingdomRanking } from './ui/players';
 import { KingdomPanel } from './ui/kingdom';
+import { RealmPanel } from './ui/realm';
 import { createUiState } from './ui/state';
 import { Toasts } from './ui/toasts';
 import { Alerts } from './ui/alerts';
@@ -42,6 +43,7 @@ export class GameClient {
   private panel: SelectionPanel;
   private players: PlayersPanel;
   private kingdom = new KingdomPanel();
+  private realm!: RealmPanel;
   private lastPolitics = 0;
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
@@ -75,6 +77,7 @@ export class GameClient {
     this.players.onPick = (lord) => {
       const c = this.buffer.latest?.buildings.find((b) => b.kind === 'castle' && b.owner === lord);
       if (c) { this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35)); this.ui.selected = { t: 'building', id: c.id }; }
+      this.ui.kingdom = lord === this.me ? null : lord;
     };
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
@@ -86,8 +89,9 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), ...extra }, seed, this.spectate);
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), openKingdom: (p) => { this.ui.kingdom = p; }, ...extra }, seed, this.spectate);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
+    this.realm = new RealmPanel(this.ui, (cmd) => host.send(cmd));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
       onRightClick: (w) => this.rightClick(w),
@@ -148,6 +152,7 @@ export class GameClient {
     this.onboarding.update(view, this.journal);
     this.players.update(view);
     this.kingdom.update(view);
+    this.realm.update(view, (p) => this.colorOf(p));
     const now = performance.now();
     if (now - this.lastPolitics > CONFIG.politics.refresh * 1000) {
       this.lastPolitics = now;
@@ -234,7 +239,7 @@ export class GameClient {
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
         case 'pactOffer':
-          if (ev.to === this.me) this.toasts.show(`${this.nameOf(ev.from)} vous propose un pacte (bandeau à droite pour accepter)`, 'big');
+          if (ev.to === this.me) this.toasts.show(`${this.nameOf(ev.from)} vous propose un pacte (Accepter / Refuser dans le bandeau)`, 'big');
           break;
         case 'pact':
           this.toasts.show(ev.a === this.me || ev.b === this.me ? `🤝 Pacte conclu avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)}` : `🤝 ${this.nameOf(ev.a)} et ${this.nameOf(ev.b)} concluent un pacte`, ev.a === this.me || ev.b === this.me ? 'big' : '');
@@ -255,6 +260,19 @@ export class GameClient {
           break;
         case 'trade':
           if (ev.to === this.me) this.toasts.show(`⚖ ${this.nameOf(ev.from)} ${ev.open ? 'ouvre' : 'ferme'} son commerce avec vous`);
+          break;
+        case 'offer':
+          if (ev.to === this.me) this.toasts.show(ev.kind === 'trade' ? `⚖ ${this.nameOf(ev.from)} vous propose un échange commercial` : `🚪 ${this.nameOf(ev.from)} demande le droit de passage sur vos terres`, '', 4000, () => { this.ui.kingdom = ev.from; });
+          break;
+        case 'offerAnswer':
+          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.to)} ${ev.accept ? 'accepte' : 'refuse'} votre ${ev.kind === 'pact' ? 'pacte' : ev.kind === 'trade' ? 'échange commercial' : 'demande de passage'}`, ev.accept ? '' : 'error');
+          break;
+        case 'passage':
+          if (ev.to === this.me) this.toasts.show(`🚪 ${this.nameOf(ev.from)} ${ev.open ? 'vous ouvre' : 'vous ferme'} ses terres`, ev.open ? '' : 'error');
+          break;
+        case 'trespass':
+          if (ev.owner === this.me) this.toasts.show(`⚠ ${ev.count} soldats de ${this.nameOf(ev.by)} entrent sur vos terres sans droit de passage`, 'error', 3500, () => this.goTo(ev.x, ev.y));
+          else if (ev.by === this.me) this.toasts.show(`Vos troupes entrent sur les terres de ${this.nameOf(ev.owner)} sans droit de passage : acte hostile, annoncé`, 'quiet', 3000);
           break;
         case 'fire':
           fx.ring(ev.x, ev.y, 10, 120, 0xff7a1a, 1200);
@@ -477,6 +495,9 @@ export class GameClient {
     }
     const p = this.pick(view, this.displayed, w);
     this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
+    // royaume sélectionné : celui du bâtiment ou de l'armée cliqués, sinon celui de la zone cliquée
+    const owner = p ? (p.t === 'army' ? p.a.owner : p.b.owner) : territoryAt(view.territory, w.x, w.y);
+    this.ui.kingdom = owner && owner !== NEUTRAL && owner !== this.me ? owner : null;
   }
 
   private rightClick(w: Vec) {
@@ -516,6 +537,7 @@ export class GameClient {
     } else if (code === 'Escape') {
       if (view?.phase !== 'placement') this.ui.tool = { type: 'none' };
       this.ui.selected = null;
+      this.ui.kingdom = null;
     } else if (code === 'Space') {
       e.preventDefault();
       const c = view?.buildings.find((b) => b.id === view.me.castleId);
