@@ -1,7 +1,7 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, T, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime, modColor, modLabel } from '../ui/dom';
@@ -11,7 +11,7 @@ import { Fog } from './fog';
 import { Labels, type Box } from './labels';
 import { darken, drawArmy, drawBuilding, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
-import { contours, PoliticalMap, takeaway } from './politics';
+import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
 
 export interface Scene {
@@ -33,6 +33,9 @@ export interface Scene {
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
 const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
 const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8 } as const;
+/** Routes : terre battue, nettement plus sombre que le sable des rives (écart OKLab avec le sable, une fois posée
+ *  sur lui : 0,23 pavée, 0,19 moyenne, 0,12 qui s'efface ; l'ancien ocre clair 0xd9c08a n'en était qu'à 0,04). */
+const ROAD_COLOR = 0xa87a48;
 export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie' } as const;
 
 export class WorldRenderer {
@@ -45,7 +48,6 @@ export class WorldRenderer {
   private ghostsG = new Graphics();
   /** Routes commerciales (sous les bâtiments) et caravanes (au niveau des armées). */
   private routesG = new Graphics();
-  private fordsG = new Graphics();
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
@@ -88,19 +90,11 @@ export class WorldRenderer {
     this.navW = terrain.w;
     this.navCell = terrain.cell;
     this.terrain = new TerrainMesh(terrain);
-    // gués : pierres de passage sur chaque cellule de gué (les armées ne traversent l'eau que là)
-    const fg = this.fordsG;
-    for (let k = 0; k < terrain.types.length; k++) {
-      if (terrain.types[k] !== T.ford) continue;
-      const i = k % terrain.w, j = (k - i) / terrain.w, c = terrain.cell;
-      const x = (i + 0.5) * c, y = (j + 0.5) * c;
-      for (const [dx, dy, r] of [[-0.22, -0.2, 0.2], [0.22, 0.05, 0.22], [-0.08, 0.28, 0.17]]) fg.circle(x + dx * c, y + dy * c, r * c);
-    }
-    fg.fill({ color: 0xe8dcc0 }).stroke({ width: 1.6, color: 0x2a2016, alpha: 0.8 });
+    // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -250,7 +244,7 @@ export class WorldRenderer {
           }
           if (!linked) { g.circle(x, y, width / 2); any = true; }
         }
-        if (any) g.stroke({ width, color: 0xd9c08a, alpha, cap: 'round', join: 'round' });
+        if (any) g.stroke({ width, color: ROAD_COLOR, alpha, cap: 'round', join: 'round' });
       }
     }
     cg.clear();
@@ -376,7 +370,10 @@ export class WorldRenderer {
     }
   }
 
-  /** Nom de chaque royaume au centre de sa zone, taille selon sa puissance (style carte ancienne). */
+  /** Place du nom de chaque royaume (unités monde), recalculée quand le territoire ou la taille du nom change. */
+  private nameAt = new Map<PlayerId, { key: string; scale: number; places: NamePlace[] }>();
+
+  /** Nom de chaque royaume dans sa zone, taille selon sa puissance (style carte ancienne) ; toujours dans la carte. */
   private drawNames(s: Scene) {
     const P = CONFIG.politics, z = this.cam.zoom;
     let used = 0;
@@ -394,18 +391,6 @@ export class WorldRenderer {
         const k = (power.get(a.lord) ?? 0) / max;
         const px = P.nameMinPx + (P.nameMaxPx - P.nameMinPx) * k;
         if (px < 15 && z < 0.12) continue;
-        const sp = this.cam.toScreen(a.x, a.y);
-        // anti-chevauchement : le royaume le plus puissant garde sa place
-        const hw = lord.name.length * px * 0.5 + 6, hh = px * 0.6;
-        const hit = (b: Box, list: Box[]) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-        // le nom se décale pour ne toucher aucune étiquette (château, garnison, armée) ; sinon il est masqué
-        let box: Box | null = null;
-        for (const dy of [0, -1.3, 1.3]) { // petit décalage seulement : le nom reste dans son royaume
-          const y = sp.y + dy * px, b = { x0: sp.x - hw, y0: y - hh, x1: sp.x + hw, y1: y + hh };
-          if (!hit(b, placed) && !hit(b, this.labels.placed)) { box = b; sp.y = y; break; }
-        }
-        if (!box) continue;
-        placed.push(box);
         let t = this.namePool[used];
         if (!t) {
           t = new Text({ text: '', style: { fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic', fontWeight: 'bold', fill: 0xffffff, stroke: { color: 0x1d140c, width: 4 }, letterSpacing: 3 } });
@@ -413,11 +398,46 @@ export class WorldRenderer {
           this.names.addChild(t);
           this.namePool.push(t);
         }
-        used++;
         const label = lord.name.toUpperCase();
         if (t.text !== label) t.text = label;
-        t.style.fontSize = Math.round(px);
-        t.style.letterSpacing = Math.round(px * 0.18);
+        // boîte mesurée sur le texte lui-même (lettres espacées, contour compris), ramenée à la taille `px`
+        const cur = Number(t.style.fontSize) || px;
+        const hw0 = (t.width / 2) * (px / cur) + 2, hh0 = px * 0.6;
+        // dans sa zone si possible (un peu plus petit s'il le faut), toujours dans la carte ; recalculé quand le
+        // territoire change ou au zoom
+        const key = `${this.politics.version}:${Math.round(Math.log(hw0 / z) * 20)}:${Math.round(Math.log(hh0 / z) * 20)}`;
+        let at = this.nameAt.get(a.lord);
+        if (!at || at.key !== key) {
+          for (const f of P.nameFit) {
+            const places = this.politics.namePlaces(a, ((hw0 * f) / z) * 1.05, ((hh0 * f) / z) * 1.05);
+            if (!at || at.key !== key || places[0].inside > at.places[0].inside) at = { key, scale: f, places };
+            if (places[0].inside >= 1) break;
+          }
+          this.nameAt.set(a.lord, at!);
+        }
+        if (!at) continue;
+        const fs = Math.round(px * at.scale), hw = hw0 * at.scale, hh = hh0 * at.scale;
+        if (t.style.fontSize !== fs) t.style.fontSize = fs;
+        t.style.letterSpacing = Math.round(fs * 0.18);
+        const m0 = this.cam.toScreen(0, 0), m1 = this.cam.toScreen(CONFIG.world.size, CONFIG.world.size);
+        // anti-chevauchement : le royaume le plus puissant garde sa place
+        const hit = (b: Box, list: Box[]) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+        // le nom évite toute étiquette (château, garnison, armée) sans sortir de la carte : sa meilleure place, un petit
+        // décalage, puis les places de repli ; sinon il est masqué
+        let box: Box | null = null;
+        const sp = { x: 0, y: 0 };
+        for (const q of at.places) {
+          const c = this.cam.toScreen(q.x, q.y);
+          for (const dy of [0, -1.3, 1.3]) {
+            const y = c.y + dy * px, b = { x0: c.x - hw, y0: y - hh, x1: c.x + hw, y1: y + hh };
+            if (b.x0 < m0.x || b.y0 < m0.y || b.x1 > m1.x || b.y1 > m1.y) continue;
+            if (!hit(b, placed) && !hit(b, this.labels.placed)) { box = b; sp.x = c.x; sp.y = y; break; }
+          }
+          if (box) break;
+        }
+        if (!box) continue;
+        placed.push(box);
+        used++;
         t.style.fill = lighten(s.colorOf(a.lord), 0.45);
         t.position.set(sp.x, sp.y);
         t.alpha = 0.85 * fade;
@@ -607,16 +627,19 @@ export class WorldRenderer {
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
       const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
-      // seules les villes libres ont une garnison : arrondie (~30, ~200), exacte au survol avec une armée sélectionnée
+      // seules les villes libres ont une garnison : arrondie (~30, ~200), exacte au survol avec une armée sélectionnée ;
+      // dans un écusson sous la ville (une armée, elle, porte une bannière)
       const armed = sel?.t === 'army' || (sel?.t === 'building' && sel.id !== b.id);
-      if (neutral && b.garrison >= 0 && !b.stale) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      const shield = neutral && b.garrison >= 0 && !b.stale;
+      if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)
       if (b.consolid && !b.siege && (castle || (!mid && !far))) L.add(castle ? `⏳ Consolidation · ${formatTime(b.consolid, 1)}` : '⏳', p.x, p.y + b.r * z + (castle ? 26 : 12), 0xe8d8a8, castle ? 12 : 11, castle ? (mine ? 74 : 52) : 20, 0x2a2418);
       if (b.siege) {
         const involved = b.owner === s.me || b.siege.by === s.me;
-        if (!far || involved) L.add(`${b.blocked ? '🔒 ' : ''}⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
+        // sous l'écusson de garnison s'il y en a un (sa pointe descend plus bas qu'une pastille)
+        if (!far || involved) L.add(`${b.blocked ? '🔒 ' : ''}⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + (shield ? 38 : 26), b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
       }
       if (far && !focus && !plan) continue;
       if (castle) {

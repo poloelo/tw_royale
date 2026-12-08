@@ -111,10 +111,11 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    rentre dans un château assiégé doit d'abord battre l'assiégeant. La réserve continue de se remplir et le château
    tire toujours. Signe sur la carte : cadenas devant le pourcentage de siège et quatre verrous d'encre sur l'anneau.
 8. **Routes émergentes.** Personne ne construit de route : le passage des convois, armées et caravanes trace des
-   chemins (ocre) là où on passe souvent. Une route sert à tout le monde, ennemis compris (×1,4). Les caravanes entre
+   chemins (terre battue, plus sombre que le sable des rives) là où on passe souvent. Une route sert à tout le monde, ennemis compris (×1,4). Les caravanes entre
    royaumes tracent des routes entre royaumes. Une route délaissée pâlit puis disparaît.
-9. **Eau.** Les armées ne traversent pas l'eau. La génération de la carte place des **gués** (pierres de passage) aux
-   passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
+9. **Eau.** Les armées ne traversent pas l'eau. La génération de la carte place des **gués** aux passages étroits
+   pour relier toutes les terres (sur la carte : eau claire peu profonde semée de pierres, bordée d'un trait d'encre,
+   exactement sur les cases de gué de la règle, en mer comme sur les rivières) ; armées, convois et bots passent par là. Aucun château ne démarre
    sur une île sans gué.
 10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
     bâtiments du perdant posés sur sa **sous-zone** (villages, champs, marchés, tours ; pas les autres châteaux).

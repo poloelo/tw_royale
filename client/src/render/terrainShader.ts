@@ -2,13 +2,14 @@
 // contours nets à tous les zooms (anticrénelage par fwidth), eau animée avec dégradé vers les rives,
 // bosquets d'arbres stylisés, relief des montagnes ombré, grain du papier.
 import { BufferImageSource, Geometry, Mesh, Shader, Texture } from 'pixi.js';
-import { CONFIG, distToSegment, type Terrain } from '@tdr/shared';
+import { CONFIG, T, distToSegment, typeAt, type Terrain } from '@tdr/shared';
 
 /** Résolution de la texture de données (altitude, humidité, rivières, gués). */
 const DATA_PX = 1024;
 /** Distance (unités) encodée dans le canal « rivière ». */
 const RIVER_RANGE = 90;
-const FORD_RANGE = 40;
+/** Échantillons par côté de texel pour la part couverte par des cases de gué. */
+const FORD_SAMPLES = 3;
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
@@ -69,6 +70,8 @@ const vec3 PEAK = vec3(0.95, 0.93, 0.89);
 const vec3 SAND = vec3(0.87, 0.80, 0.62);
 const vec3 WATER_SHALLOW = vec3(0.62, 0.76, 0.76);
 const vec3 WATER_DEEP = vec3(0.35, 0.53, 0.64);
+const vec3 FORD_WATER = vec3(0.78, 0.86, 0.80);
+const vec3 FORD_STONE = vec3(0.86, 0.81, 0.68);
 
 // interpolation bilinéaire faite à la main (indépendante du filtrage de l'échantillonneur)
 vec4 bil(sampler2D s, vec2 uv) {
@@ -185,19 +188,25 @@ void main() {
   float wave = sin(p.x * 0.045 + sin(p.y * 0.021 + t * 0.6) * 2.2 + t * 0.9) * sin(p.y * 0.05 - t * 0.7 + sin(p.x * 0.018) * 1.7);
   float ripple = smoothstep(0.82, 0.97, wave) * (0.35 + 0.65 * (1.0 - depth));
   wc = mix(wc, vec3(0.88, 0.94, 0.93), ripple * 0.35);
-  // gués : eau claire et pierres de passage
+  // gués : exactement les cases de gué de la logique (ford = part couverte), eau claire peu profonde semée de
+  // petites pierres de passage, bordée d'un trait d'encre ; même dessin pour la mer et les rivières
+  float fordIn = edge(ford, 0.5);
   if (ford > 0.01) {
-    wc = mix(wc, vec3(0.70, 0.82, 0.80), ford * 0.8);
-    vec2 sg = floor(p / 9.0);
-    vec2 sp = (sg + 0.5 + (hash2(sg) - 0.5) * 0.5) * 9.0;
-    float st = 1.0 - smoothstep(2.2, 3.2, length(p - sp));
-    wc = mix(wc, vec3(0.82, 0.77, 0.64), st * step(0.45, hash(sg + 9.1)) * smoothstep(0.4, 0.8, ford));
+    wc = mix(wc, FORD_WATER, fordIn);
+    vec2 sg = floor(p / 12.0);
+    vec2 sp = (sg + 0.5 + (hash2(sg) - 0.5) * 0.4) * 12.0;
+    float sd = length(p - sp) - (3.4 + hash(sg + 2.7) * 1.2);
+    float keep = step(0.4, hash(sg + 9.1)) * fordIn;
+    wc = mix(wc, FORD_STONE, (1.0 - smoothstep(-px, px, sd)) * keep);
+    wc = mix(wc, INK, (1.0 - smoothstep(0.0, px * 1.2, abs(sd))) * keep * 0.5);
+    float fordLine = 1.0 - smoothstep(0.0, max(fwidth(ford), 1e-5) * 1.5, abs(ford - 0.5));
+    wc = mix(wc, INK, fordLine * 0.6);
   }
   col = mix(col, wc, water);
-  // trait d'encre le long des rives
+  // trait d'encre le long des rives (interrompu là où un gué touche la terre : le passage continue)
   float lakeLine = 1.0 - smoothstep(0.0, fwidth(e) * 1.5, abs(e - uLake));
   float riverLine = 1.0 - smoothstep(0.0, fwidth(rd) * 1.5, abs(rd - uRiverHalf));
-  col = mix(col, INK, max(lakeLine, riverLine * (1.0 - ford)) * 0.55);
+  col = mix(col, INK, max(lakeLine, riverLine) * (1.0 - fordIn) * 0.55);
 
   // grain du papier et teinte aquarelle
   col *= 0.94 + paper * 0.1;
@@ -207,7 +216,19 @@ void main() {
   finalColor = vec4(col, 1.0);
 }`;
 
-/** Encode altitude, humidité, distance aux rivières et proximité des gués dans une texture RGBA. */
+/** Part du carré (x, y, côté s) couverte par des cases de gué de la logique (grille du terrain) : ce que la carte
+ *  montre comme gué est exactement ce sur quoi la règle du gué s'applique. */
+function fordCover(t: Terrain, x: number, y: number, s: number): number {
+  // un texel est plus petit qu'une case : s'il ne touche aucune case de gué par ses coins, il n'en contient pas
+  if (typeAt(t, x, y) !== T.ford && typeAt(t, x + s, y) !== T.ford && typeAt(t, x, y + s) !== T.ford && typeAt(t, x + s, y + s) !== T.ford) return 0;
+  let n = 0;
+  for (let b = 0; b < FORD_SAMPLES; b++) for (let a = 0; a < FORD_SAMPLES; a++) {
+    if (typeAt(t, x + ((a + 0.5) / FORD_SAMPLES) * s, y + ((b + 0.5) / FORD_SAMPLES) * s) === T.ford) n++;
+  }
+  return n / (FORD_SAMPLES * FORD_SAMPLES);
+}
+
+/** Encode altitude, humidité, distance aux rivières et cases de gué dans une texture RGBA. */
 function buildData(t: Terrain): { data: Uint8Array; water: Uint8Array; emin: number; emax: number } {
   const n = DATA_PX;
   const s = t.size / n;
@@ -239,11 +260,7 @@ function buildData(t: Terrain): { data: Uint8Array; water: Uint8Array; emin: num
     for (let i = 0; i < n; i++) {
       const k = j * n + i;
       const x = (i + 0.5) * s, y = (j + 0.5) * s;
-      let ford = 0;
-      for (const f of t.fords) {
-        const d = Math.hypot(f.x - x, f.y - y);
-        if (d < FORD_RANGE) ford = Math.max(ford, 1 - d / FORD_RANGE);
-      }
+      const ford = fordCover(t, i * s, j * s, s);
       const e16 = Math.round(((E[k] - emin) / (emax - emin)) * 65535);
       data[k * 4] = e16 >> 8;
       data[k * 4 + 1] = e16 & 255;

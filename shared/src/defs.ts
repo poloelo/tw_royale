@@ -27,11 +27,16 @@ export const PERSONALITY_NAMES: Record<Personality, string> = {
 /** Couleurs des joueurs, bien distinctes et lisibles sur fond parchemin. */
 /** Palette très contrastée (inspirée des 22 couleurs de Kelly, sans les gris et beiges qui se confondent avec
  *  le parchemin), attribuée selon le voisinage à la fin du placement (voir sim/colors.ts). */
-/** 12 teintes très distinctes (écart perceptif ≥ 0,13) ; la première, bleu vif, est réservée au joueur
- *  humain dès son arrivée (les bots ne la prennent jamais). */
+/** 12 teintes très distinctes : écart perceptif (OKLab) d'au moins `colors.contrast` entre elles, avec l'encre et avec
+ *  le parchemin (test `couleurs-palette`). La première, bleu vif, est réservée au joueur humain dès son arrivée (les
+ *  bots ne la prennent jamais). Rose 0xff6f91 et bleu canard 0x0b6e6e remplacent le gris très sombre (trop proche de
+ *  l'encre) et la lavande (invisible sur le parchemin). */
 export const PLAYER_COLORS = [
-  0x2f6fe0, 0xd62828, 0x1e9e4a, 0xf3c300, 0x7b3fb8, 0x00b8c8, 0xf38400, 0xf032e6, 0x882d17, 0xdcbeff, 0x2a2a2a, 0x8db600,
+  0x2f6fe0, 0xd62828, 0x1e9e4a, 0xf3c300, 0x7b3fb8, 0x00b8c8, 0xf38400, 0xf032e6, 0x882d17, 0xff6f91, 0x0b6e6e, 0x8db600,
 ];
+/** Encre des traits (bâtiments, contours) et fond parchemin de la carte : la palette doit s'en distinguer. */
+export const INK_COLOR = 0x3b2d20;
+export const PARCHMENT_COLOR = 0xece0c6;
 export const NEUTRAL_COLOR = 0x8c8070;
 
 export const BOT_NAMES = [

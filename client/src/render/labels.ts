@@ -1,5 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js';
 
+/** Pointe de l'écusson sous le texte, en part de la hauteur de l'étiquette. */
+export const SHIELD_TIP = 0.55;
+
 /** Une étiquette demandée pour cette image (coordonnées écran). */
 interface Req {
   text: string;
@@ -9,11 +12,13 @@ interface Req {
   size: number;
   /** Plus c'est haut, plus elle est prioritaire en cas de chevauchement. */
   priority: number;
-  /** Pastille de fond (garnisons) : couleur, ou null pour un simple texte détouré. */
+  /** Fond (garnisons, armées, repères) : couleur, ou null pour un simple texte détouré. */
   badge: number | null;
-  /** Forme du fond : pastille (garnisons) ou bannière (armées). */
-  shape: 'pill' | 'banner';
+  /** Forme du fond : pastille (repères : siège, chantier…), écusson (garnison d'une ville libre) ou bannière (armées). */
+  shape: LabelShape;
 }
+
+export type LabelShape = 'pill' | 'shield' | 'banner';
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -38,7 +43,7 @@ export class Labels {
 
   begin() { this.reqs.length = 0; }
 
-  add(text: string, x: number, y: number, color = 0xffffff, size = 14, priority = 0, badge: number | null = null, shape: 'pill' | 'banner' = 'pill') {
+  add(text: string, x: number, y: number, color = 0xffffff, size = 14, priority = 0, badge: number | null = null, shape: LabelShape = 'pill') {
     this.reqs.push({ text, x, y, color, size, priority, badge, shape });
   }
 
@@ -49,9 +54,11 @@ export class Labels {
     g.clear();
     let used = 0;
     for (const r of reqs) {
-      const w = r.text.length * r.size * 0.58 + (r.badge !== null ? (r.shape === 'banner' ? 16 : 10) : 4);
+      const w = r.text.length * r.size * 0.58 + (r.badge !== null ? (r.shape === 'banner' ? 16 : r.shape === 'shield' ? 12 : 10) : 4);
       const h = r.size + (r.badge !== null ? 4 : 0);
-      const box = { x0: r.x - w / 2, y0: r.y - h / 2, x1: r.x + w / 2, y1: r.y + h / 2 };
+      // écusson : sa pointe descend sous le texte (comptée dans l'anti-chevauchement)
+      const tip = r.badge !== null && r.shape === 'shield' ? Math.round(h * SHIELD_TIP) : 0;
+      const box = { x0: r.x - w / 2, y0: r.y - h / 2, x1: r.x + w / 2, y1: r.y + h / 2 + tip };
       if (!this.showAll && placed.some((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0)) continue;
       placed.push(box);
       if (r.badge !== null && r.shape === 'banner') {
@@ -59,6 +66,12 @@ export class Labels {
         const { x0, y0, x1, y1 } = box, ym = (y0 + y1) / 2;
         g.moveTo(x0, y0 - 2).lineTo(x0, y1 + 7).stroke({ width: 2, color: 0x22170d, alpha: 0.95 });
         g.poly([x0, y0, x1 + 4, y0, x1 - 3, ym, x1 + 4, y1, x0, y1]).fill({ color: r.badge, alpha: 0.92 }).stroke({ width: 1.5, color: 0x22170d, alpha: 0.9 });
+      } else if (r.badge !== null && r.shape === 'shield') {
+        // écusson : bord supérieur droit, flancs droits, pointe en bas ; ni hampe ni queue d'aronde
+        const { x0, y0, x1 } = box, yb = r.y + h / 2, xm = (x0 + x1) / 2;
+        g.moveTo(x0, y0).lineTo(x1, y0).lineTo(x1, yb).quadraticCurveTo(x1, yb + tip * 0.75, xm, yb + tip)
+          .quadraticCurveTo(x0, yb + tip * 0.75, x0, yb).closePath()
+          .fill({ color: r.badge, alpha: 0.9 }).stroke({ width: 1.5, color: 0x22170d, alpha: 0.9 });
       } else if (r.badge !== null) {
         g.roundRect(box.x0, box.y0, w, h, h / 2).fill({ color: r.badge, alpha: 0.88 }).stroke({ width: 1.5, color: 0x22170d, alpha: 0.9 });
       }

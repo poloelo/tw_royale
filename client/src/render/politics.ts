@@ -5,6 +5,14 @@
 import { Texture } from 'pixi.js';
 import { CONFIG, NEUTRAL, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
+/** Points de contrôle (en largeur, en hauteur) de la boîte d'un nom de royaume, pour savoir s'il tient dans sa zone. */
+const NAME_SAMPLES = [9, 3] as const;
+/** Places de repli gardées pour un nom de royaume. */
+const NAME_PLACES = 6;
+
+/** Place possible d'un nom de royaume (centre, unités monde) et part de sa boîte dans la zone (0 à 1). */
+export interface NamePlace { x: number; y: number; inside: number }
+
 export interface KingdomArea {
   lord: PlayerId;
   /** Centre de la zone (moyenne des cases) et nombre de cases. */
@@ -323,6 +331,41 @@ export class PoliticalMap {
     if ('castle' in what) return (c) => this.zone[c] === what.castle;
     const s = t.srcIds.indexOf(what.source);
     return (c) => s >= 0 && t.src[c] === s;
+  }
+
+  /**
+   * Où poser le nom d'un royaume, boîte de demi-taille `hw` × `hh` (unités monde) : toujours entièrement dans la carte ;
+   * dans sa zone si le nom y tient, au plus près du centre de la zone ; sinon là où il en couvre le plus. Les centres
+   * essayés sont ceux des cases du royaume, la boîte est testée en `NAME_SAMPLES` points. Rend les meilleures places,
+   * de la meilleure à la moins bonne, assez éloignées l'une de l'autre (repli si une étiquette occupe la première).
+   */
+  namePlaces(a: KingdomArea, hw: number, hh: number): NamePlace[] {
+    const n = this.n, cell = CONFIG.territory.cell, size = CONFIG.world.size;
+    const cx = (x: number) => Math.min(size - hw, Math.max(hw, x)), cy = (y: number) => Math.min(size - hh, Math.max(hh, y));
+    const fallback = [{ x: cx(a.x), y: cy(a.y), inside: 0 }];
+    const k = this.lords.indexOf(a.lord);
+    if (k < 0) return fallback;
+    const [SX, SY] = NAME_SAMPLES;
+    const at = (x: number, y: number) => {
+      const i = Math.floor(x / cell), j = Math.floor(y / cell);
+      return i >= 0 && j >= 0 && i < n && j < n && this.kingdom[j * n + i] === k;
+    };
+    const all: { x: number; y: number; inside: number; d: number }[] = [];
+    for (let c = 0; c < n * n; c++) {
+      if (this.kingdom[c] !== k) continue;
+      const i = c % n, x = cx((i + 0.5) * cell), y = cy(((c - i) / n + 0.5) * cell);
+      let inside = 0;
+      for (let b = 0; b < SY; b++) for (let q = 0; q < SX; q++) if (at(x - hw + (2 * hw * q) / (SX - 1), y - hh + (2 * hh * b) / (SY - 1))) inside++;
+      all.push({ x, y, inside: inside / (SX * SY), d: Math.hypot(x - a.x, y - a.y) });
+    }
+    all.sort((p, q) => q.inside - p.inside || p.d - q.d);
+    const out: NamePlace[] = [];
+    for (const p of all) {
+      if (out.length >= NAME_PLACES) break;
+      if (out.some((o) => Math.abs(o.x - p.x) < hw && Math.abs(o.y - p.y) < hh * 2)) continue;
+      out.push({ x: p.x, y: p.y, inside: p.inside });
+    }
+    return out.length ? out : fallback;
   }
 
   /** Royaume dont la zone couvre ce point (null : aucun). */

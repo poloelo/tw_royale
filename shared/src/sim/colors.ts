@@ -1,6 +1,7 @@
 // Couleurs et motifs des joueurs : palette très contrastée, attribuée à la fin du placement pour maximiser
 // l'écart (perceptif, OKLab) entre voisins sur la carte ; un motif par joueur (zone politique) départage
-// deux voisins de couleurs proches. Déterministe (ordre des joueurs, positions des châteaux).
+// deux voisins de couleurs proches, et deux royaumes de même couleur, où qu'ils soient. Déterministe (ordre des
+// joueurs, positions des châteaux).
 import { CONFIG } from '../config';
 import { PLAYER_COLORS } from '../defs';
 import type { World } from './state';
@@ -26,6 +27,8 @@ export function colorDistance(a: number, b: number): number {
 /**
  * Attribue couleur et motif à chaque joueur : les plus entourés d'abord, chacun prend la couleur la plus éloignée
  * (pondérée par la distance) de celles de ses voisins déjà servis, puis le motif le moins utilisé autour de lui.
+ * Une couleur déjà portée, même à l'autre bout de la carte, impose un motif : deux royaumes de même couleur n'ont
+ * jamais le même motif (le premier peut rester uni). Une couleur sert donc au plus `PATTERN_COUNT` fois.
  */
 export function assignColors(world: World) {
   const P = CONFIG.colors, R = P.neighborRadius;
@@ -41,9 +44,12 @@ export function assignColors(world: World) {
   const order = players.filter((p) => p.isBot).sort((a, b) => crowd.get(b.id)! - crowd.get(a.id)! || (a.id < b.id ? -1 : 1));
   const done: typeof players = [...humans];
   const uses = new Map<number, number>();
+  // motifs déjà pris, par couleur
+  const taken = new Map<number, Set<number>>();
   for (const p of order) {
     let best = palette[0], bs = Infinity;
     for (const c of palette) {
+      if ((uses.get(c) ?? 0) >= PATTERN_COUNT) continue; // tous ses motifs sont pris
       let penalty = (uses.get(c) ?? 0) * P.reusePenalty;
       for (const o of done) {
         const d = near(p.id, o.id);
@@ -55,15 +61,21 @@ export function assignColors(world: World) {
     }
     p.color = best;
     uses.set(best, (uses.get(best) ?? 0) + 1);
-    // motif : seulement si un voisin a une couleur proche (sinon uni) ; alors le moins présent chez ces voisins-là
+    // motif : obligatoire si la couleur est déjà portée (n'importe où) ou si un voisin a une couleur proche, sinon uni ;
+    // jamais celui d'un royaume de même couleur, et le moins présent chez les voisins de couleur proche
     const close = done.filter((o) => near(p.id, o.id) < R && colorDistance(best, o.color) < P.patternBelow);
+    const used = taken.get(best) ?? new Set<number>();
+    const need = used.size > 0 || close.length > 0;
     let pat = 0, ps = Infinity;
-    for (let k = close.length ? 1 : 0; k < (close.length ? PATTERN_COUNT : 1); k++) {
+    for (let k = need ? 1 : 0; k < (need ? PATTERN_COUNT : 1); k++) {
+      if (used.has(k)) continue;
       let pen = 0;
       for (const o of close) if (o.pattern === k) pen += 1 - near(p.id, o.id) / R;
       if (pen < ps) { ps = pen; pat = k; }
     }
     p.pattern = pat;
+    used.add(pat);
+    taken.set(best, used);
     done.push(p);
   }
 }

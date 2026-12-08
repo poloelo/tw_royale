@@ -1,0 +1,67 @@
+Mesures — prompt « zones, influence, gués et lisibilité », étape 4 (lisibilité)
+==============================================================================
+
+Date : 2026-12-08. Rendu seulement (et la palette, dans shared) : aucune règle ne change. La partie de contrôle sans
+rendu est identique à celle de l'étape 3 (zones-etape3.txt) :
+
+  npm run sim -- bots=14 seed=1 map=archipel
+  fin : score à 22.0 min ; châteaux tombés 5 (9.4, 9.8, 17.2, 19.1, 19.1) ; éliminations 3 ; villes libres 54 / 56 ;
+  batailles sur un gué : 2 sur 171
+
+1. Palette (shared/src/defs.ts, test shared/test/couleurs-palette.test.ts)
+-------------------------------------------------------------------------
+
+Écart perceptif OKLab (colorDistance). Encre : 0x3b2d20 (traits des bâtiments, INK_COLOR) ; parchemin : 0xece0c6
+(fond de la carte, PARCHMENT_COLOR, = PAPER du shader). Seuil demandé : 0,12 (= colors.contrast).
+
+  0x2f6fe0 bleu (humain)  plus proche : violet 0.146 ; encre 0.333 ; parchemin 0.410
+  0xd62828 rouge          plus proche : brun 0.161 ; encre 0.318 ; parchemin 0.392
+  0x1e9e4a vert           plus proche : vert clair 0.130 ; encre 0.346 ; parchemin 0.330
+  0xf3c300 jaune          plus proche : orange 0.150 ; encre 0.546 ; parchemin 0.153
+  0x7b3fb8 violet         plus proche : bleu (humain) 0.146 ; encre 0.280 ; parchemin 0.459
+  0x00b8c8 cyan           plus proche : vert 0.171 ; encre 0.431 ; parchemin 0.242
+  0xf38400 orange         plus proche : rose 0.148 ; encre 0.437 ; parchemin 0.235
+  0xf032e6 magenta        plus proche : rose 0.182 ; encre 0.467 ; parchemin 0.377
+  0x882d17 brun           plus proche : encre 0.159 ; parchemin 0.492
+  0xff6f91 rose (NOUVEAU)        plus proche : orange 0.148 ; encre 0.447 ; parchemin 0.253
+  0x0b6e6e bleu canard (NOUVEAU) plus proche : vert 0.174 ; encre 0.207 ; parchemin 0.432
+  0x8db600 vert clair     plus proche : vert 0.130 ; encre 0.443 ; parchemin 0.243
+  plus petit écart de la palette : vert / vert clair 0.130 ; rose / bleu canard : 0.350
+
+  remplacées : 0x2a2a2a gris très sombre (encre 0.039) ; 0xdcbeff lavande (parchemin 0.139, et pâle une fois posée en
+  voile léger sur le parchemin).
+
+Motifs : une couleur déjà portée impose un motif, où que soient les royaumes ; deux royaumes de même couleur n'ont
+jamais le même motif (le premier peut rester uni). Partie de contrôle (spectateur, sans humain : les bots ont les
+12 teintes) : 2 couleurs portées deux fois au moins, chaque fois avec des motifs différents.
+
+2. Routes et rives (client/src/render/worldRenderer.ts, ROAD_COLOR)
+------------------------------------------------------------------
+
+Sable des rives rendu ≈ 0xe0cea3, plaine ≈ 0xd0d3a3 (shader, mélange parchemin compris). Écart entre la route posée
+sur le sable (selon son opacité : pavée 0,95, moyenne 0,8, qui s'efface 0,5) et le sable :
+
+  ancien ocre 0xd9c08a       0.040 / 0.034 / 0.021
+  terre battue 0xa87a48      0.232 / 0.194 / 0.121   (plaine : 0.234 / 0.196 / 0.121)
+  la terre battue reste à 0,14 au moins de chaque teinte de royaume (orange 0,14).
+
+3. Noms de royaume (partie de contrôle, minute 9 de jeu, tick 5770, carte entière au centre)
+------------------------------------------------------------------------------------------
+
+Part de la boîte de chaque nom (27 points) dans la zone de son royaume ; aucun nom hors de la carte, avant comme après
+sur cette image (avant, rien ne l'empêchait : le nom était posé au barycentre de la zone, sans borne).
+
+                    avant                                  après
+  zoom minimum      1 / 14 entièrement, moyenne 76 %       6 / 14 entièrement, moyenne 94 %
+  zoom 0,3          9 / 13, moyenne 94 % (1 masqué)        12 / 14, moyenne 99 %
+  zoom 0,45         10 / 14, moyenne 96 %                  14 / 14, moyenne 100 %
+
+Au zoom minimum, le nom d'un royaume puissant fait jusqu'à 1500 u de large : il ne tient pas toujours dans sa zone,
+même réduit à 70 % (politics.nameFit) ; il prend alors la place où il en couvre le plus.
+
+4. Gués
+-------
+
+Le canal « gué » de la texture du shader n'est plus un disque de 40 u autour du point central de chaque gué (qui ne
+couvrait que le milieu d'une traversée de mer) mais la part de chaque texel (4,4 u) couverte par les cases de gué de
+la règle (20 u). Partie de contrôle : traversée la plus longue (3030, 210) : 63 cases de gué, dessinées en entier.

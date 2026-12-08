@@ -1,9 +1,9 @@
 // Formes (coordonnées monde), style « carte dessinée » : ombre portée, trait d'encre, couleur du propriétaire
 // bien visible (toits, bannières, liserés). Les villes libres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
-import type { ArmyView, BuildingView } from '@tdr/shared';
+import { INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
 
-export const INK = 0x3b2d20;
+export const INK = INK_COLOR;
 const STONE = 0xcfc4ae;
 const STONE_DARK = 0xa89c84;
 const SHADOW = { color: 0x2a2015, alpha: 0.22 };

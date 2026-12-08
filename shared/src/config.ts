@@ -410,7 +410,8 @@ export const CONFIG = {
     contrast: 0.12,
     /** Pénalité de réutilisation d'une couleur (répartit la palette sur toute la carte). */
     reusePenalty: 0.02,
-    /** Motif de zone seulement si un voisin a une couleur plus proche que cet écart (sinon zone unie). */
+    /** Motif de zone si un voisin a une couleur plus proche que cet écart, ou si la couleur est déjà portée par un autre
+     *  royaume, où qu'il soit (sinon zone unie). */
     patternBelow: 0.2,
   },
 
@@ -549,6 +550,9 @@ export const CONFIG = {
     nameMaxPx: 34,
     /** Au-delà de ce zoom (vue rapprochée), les noms de royaume s'effacent. */
     nameHideZoom: 0.6,
+    /** Tailles essayées (part de la taille selon la puissance) pour qu'un nom tienne entièrement dans sa zone ; s'il
+     *  ne tient à aucune, la taille où il en couvre le plus. */
+    nameFit: [1, 0.85, 0.7],
   },
 
   /** Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. */

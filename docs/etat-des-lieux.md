@@ -501,18 +501,19 @@ Les profils sont dans `bots.profiles`. Tous ont `neutralsFrom: 0` : ils s'étend
   - ville libre : sorte, défense ~N, valeur, butin, ce qu'elle devient, croissance, limite de villages, et défense exacte avec une armée sélectionnée ;
   - zone d'un royaume.
 - **Sur la carte** :
-  - zones colorées avec motif si deux voisins ont des couleurs proches ;
+  - zones colorées : 12 teintes à au moins 0,12 d'écart OKLab entre elles, de l'encre et du parchemin (bleu réservé à l'humain ; rose 0xff6f91 et bleu canard 0x0b6e6e remplacent le gris très sombre et la lavande) ; motif si deux voisins ont des couleurs proches, et dès qu'une couleur est réutilisée, où que soient les royaumes (deux royaumes de même couleur n'ont jamais le même motif ; le premier peut rester uni) ;
   - sous-frontières en pointillé entre les châteaux d'un même royaume (cachées de très loin) ;
   - survol d'un château ou d'un village : ce qui partirait avec lui ;
-  - noms de royaume dont la taille dépend de la puissance (ils s'effacent de près) ;
-  - pastilles de garnison des villes libres (« ~30 ») ;
+  - noms de royaume dont la taille dépend de la puissance (ils s'effacent de près) : toujours entièrement dans la carte, et dans leur zone si possible (au plus près de son centre, jusqu'à 70 % de leur taille s'il le faut, `politics.nameFit`) ;
+  - écussons de garnison des villes libres (« ~30 », bord droit et pointe en bas, sans hampe ni queue d'aronde : rien à voir avec une bannière d'armée) ;
   - bannières d'armée avec effectif ;
   - combats « 102 ⚔ 16 » ;
   - anneaux de siège avec pourcentage ;
   - sablier de consolidation « ⏳ Consolidation · 2:07 » ;
   - flèches des grandes marches ;
   - tirs des châteaux et des tours ;
-  - routes ocre, convois, caravanes ;
+  - routes en terre battue (0xa87a48 ; écart OKLab avec le sable des rives 0,12 à 0,23 selon l'usure, contre 0,04 avant), convois, caravanes ;
+  - gués : eau claire peu profonde, petites pierres et trait d'encre, dessinés par le shader exactement sur les cases de gué de la règle ;
   - textes flottants « +N or ».
 - **Pendant qu'on place un bâtiment qui a une zone** (château, village, tour) : les cases qu'il gagnerait sont éclairées et cernées de blanc (même calcul que le jeu, au plus 20 fois par seconde, `politics.previewEvery`).
 - **Pendant le placement** :
@@ -672,7 +673,7 @@ Source : partie de contrôle **[M]** lancée pour ce document avec le script `co
 ### 8.4 Lisibilité
 
 13. **[O]** Captures : à zoom moyen, beaucoup d'éléments se superposent (routes, convois, champs, étiquettes de villes, bannières). L'audit jugeait déjà les convois et caravanes « trop petits et trop nombreux ».
-14. **[A]** Les étiquettes « ~100 » des villes libres en guerre se confondent visuellement avec les bannières d'armée (même forme de pastille).
+14. ~~**[A]** Les étiquettes « ~100 » des villes libres en guerre se confondent visuellement avec les bannières d'armée (même forme de pastille).~~ Réglé (zones, étape 4) : la garnison est dans un écusson.
 15. **[O]** Le classement montre les 10 premiers seulement (tous en spectateur) ; à 14 joueurs, les 4 derniers sont réduits à « + 4 autres royaumes ».
 
 ---
