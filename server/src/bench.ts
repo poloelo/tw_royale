@@ -1,16 +1,18 @@
 // Mesure de performance d'une partie sans affichage, sans modifier la simulation :
-//   npx tsx src/bench.ts [seed=1] [bots=49] [minutes=25]
+//   npx tsx src/bench.ts [seed=1] [bots=14] [map=random] [size=] [difficulty=normal] [minutes=25]
+// La partie est montée comme depuis le menu (createGame, voir sim.ts).
 // Rejoue Match.step étape par étape en chronométrant chacune (temps exclusif : le pathfinding est
 // compté à part, retiré de l'étape qui l'appelle). Bots : vue filtrée (vision) et réflexion séparées.
 // Réseau : vue d'un joueur puis JSON.stringify à chaque tick, comme le ferait un serveur pour un client.
 import {
-  BotRunner, CONFIG, Match, NEUTRAL, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
-  checkVictory, generateTerrain, makeBots, moveArmies, stepTowns, resolveContacts, stepBattles, stepCarts, stepCastleFire,
+  CONFIG, NEUTRAL, createGame, gameOptionsFromArgs, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, checkDomination, checkScoreVictory,
+  checkVictory, moveArmies, stepTowns, resolveContacts, stepBattles, stepCarts, stepCastleFire,
   stepDiplomacy, stepEconomy, stepFire, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
-const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 25);
+const opts = gameOptionsFromArgs(args);
+const n = opts.bots, seed = opts.seed, maxMin = Number(args.minutes ?? 25);
 
 // --- chronométrage exclusif (pile) ---
 const total = new Map<string, number>();
@@ -28,15 +30,10 @@ const origFind = NavGrid.prototype.findPath;
 let pathCalls = 0;
 NavGrid.prototype.findPath = function (this: NavGrid, ...a: Parameters<typeof origFind>) { pathCalls++; return timed('pathfinding', () => origFind.apply(this, a)); };
 
-const terrain = generateTerrain(seed);
-const specs = botSpecs(n, seed);
-const match = new Match(seed, specs, terrain);
+const { match, bots, map } = createGame(opts); // le BotRunner n'est pas utilisé : sa boucle est rejouée ici
 const w = match.world;
-const bots = makeBots(specs, terrain, seed);
-const runner = new BotRunner(match, bots); // seulement pour son intervalle ; la boucle est rejouée ici
 const interval = Math.max(1, Math.round(CONFIG.bots.perceiveInterval * CONFIG.tickRate));
 const buffers: GameEvent[][] = bots.map(() => []);
-void runner;
 
 // --- mouvements : chaque nouvelle armée classée selon sa destination ---
 const seen = new Set<number>();
@@ -209,7 +206,7 @@ const mean = tickMs.reduce((s, v) => s + v, 0) / tickMs.length;
 const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 const sum = [...total.values()].reduce((s, v) => s + v, 0);
 const avg = (f: (s: typeof samples[0]) => number) => samples.reduce((s, x) => s + f(x), 0) / samples.length;
-console.log(`graine ${seed}, ${n} bots, ${(tickMs.length / CONFIG.tickRate / 60).toFixed(1)} min de jeu, fin : ${w.phase === 'over' ? w.victory : 'temps écoulé'} — ${(wall / 1000).toFixed(0)} s réels`);
+console.log(`graine ${seed}, ${n} bots, carte ${map} ${CONFIG.world.size} u, ${(tickMs.length / CONFIG.tickRate / 60).toFixed(1)} min de jeu, fin : ${w.phase === 'over' ? w.victory : 'temps écoulé'} — ${(wall / 1000).toFixed(0)} s réels`);
 console.log(`temps par tick (phase de jeu) : moyenne ${mean.toFixed(2)} ms · médiane ${pct(0.5).toFixed(2)} · p99 ${pct(0.99).toFixed(1)} · pire ${sorted[sorted.length - 1].toFixed(1)} ms`);
 console.log('répartition (temps exclusif, toute la partie) :');
 for (const [k, v] of [...total.entries()].sort((a, b) => b[1] - a[1])) console.log(`  ${k.padEnd(48)} ${(100 * v / sum).toFixed(1).padStart(5)} %  ${(v / tickMs.length).toFixed(2)} ms/tick`);

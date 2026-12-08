@@ -1,20 +1,24 @@
 // Partie sans affichage entre bots :
-//   npm run sim -- [bots=49] [seed=1] [minutes=60] [log=logs/partie.jsonl] [cmds=1] [every=30]
+//   npm run sim -- [bots=14] [seed=1] [map=random] [size=] [difficulty=normal] [minutes=60] [log=logs/partie.jsonl] [cmds=1] [every=30]
+// La partie est montée comme depuis le menu (createGame) : mêmes valeurs que les options d'URL ?map, ?size, ?difficulty ;
+// sans `size`, taille équilibrée pour le nombre de joueurs ; « random » : type tiré de la graine.
+// En fin de partie, le relevé de contrôle (control.ts) : chutes, éliminations, sièges, villes prises, tableau par minute.
 // `log` écrit un journal JSON Lines (une ligne = un objet) : début de partie, événements, instantanés
 // réguliers de chaque joueur, et avec `cmds=1` chaque commande des bots (et ses refus).
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { BotRunner, CONFIG, Match, PERSONALITY_NAMES, botSpecs, generateTerrain, incomeBreakdowns, makeBots, type Personality, campOf } from '@tdr/shared';
+import { CONFIG, PERSONALITY_NAMES, createGame, gameOptionsFromArgs, incomeBreakdowns, type Personality, campOf } from '@tdr/shared';
+import { Control } from './control';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
-const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 60);
+const opts = gameOptionsFromArgs(args);
+const seed = opts.seed, n = opts.bots, maxMin = Number(args.minutes ?? 60);
 
 const t0 = Date.now();
-const terrain = generateTerrain(seed);
-const specs = botSpecs(n, seed);
-const match = new Match(seed, specs, terrain);
-const runner = new BotRunner(match, makeBots(specs, terrain, seed));
+const game = createGame(opts);
+const { match, runner, specs } = game;
 const w = match.world;
+const control = new Control(game);
 
 // ---- journal --------------------------------------------------------------
 const logPath = args.log ? resolve(process.env.INIT_CWD ?? process.cwd(), args.log) : null;
@@ -50,7 +54,7 @@ function snapshot() {
   }
 }
 
-log('start', { seed, bots: n, config: CONFIG, players: specs.map((s) => ({ id: s.id, name: s.name, personality: s.personality })) });
+log('start', { seed, bots: n, map: game.map, size: CONFIG.world.size, difficulty: opts.difficulty, config: CONFIG, players: specs.map((s) => ({ id: s.id, name: s.name, personality: s.personality })) });
 const pers = new Map(specs.map((s) => [s.id, s.personality]));
 const label = (id: string) => `${w.players.get(id)?.name} (${PERSONALITY_NAMES[pers.get(id) as Personality]})`;
 const min = (tick: number) => (tick / CONFIG.tickRate / 60).toFixed(1);
@@ -59,8 +63,11 @@ let firstFall: string | null = null;
 let lastReport = 0;
 const maxTicks = maxMin * 60 * CONFIG.tickRate + w.placementEnds;
 while (w.phase !== 'over' && w.tick < maxTicks) {
+  const ta = performance.now();
   runner.tick();
+  const tb = performance.now();
   match.step();
+  control.tick(tb - ta, performance.now() - tb);
   if (w.tick === w.placementEnds) {
     for (const p of w.players.values()) log('castle', { player: p.id, x: Math.round(p.stats.castleSpot?.x ?? -1), y: Math.round(p.stats.castleSpot?.y ?? -1) });
   }
@@ -80,6 +87,8 @@ while (w.phase !== 'over' && w.tick < maxTicks) {
 }
 
 const playMin = min(w.tick - w.placementEnds);
+console.log('\n=== Relevé de contrôle ===');
+console.log(control.report());
 console.log('\n=== Résultat ===');
 console.log(`Durée : ${playMin} min de jeu (${((Date.now() - t0) / 1000).toFixed(1)} s de calcul)`);
 console.log(`Premier château tombé : ${firstFall ?? 'aucun'}`);

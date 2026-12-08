@@ -1,4 +1,4 @@
-import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, makeBots, scaleWorld, type Difficulty, type MapType, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import { BotRunner, CONFIG, Match, createGame, type Difficulty, type MapType, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
@@ -21,17 +21,13 @@ export class LocalHost implements GameHost {
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
   constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
     opts: { difficulty?: Difficulty; map?: MapType; name?: string; size?: number } = {}) {
-    const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
-    // la carte : taille choisie (sinon équilibrée pour le nombre de joueurs), neutres en proportion de la surface ;
-    // les châteaux partent des emplacements de l'aperçu du menu (startSpots, mêmes arguments)
-    scaleWorld(n + (spectate ? 0 : 1), opts.map ?? 'continent', opts.size);
-    this.terrain = generateTerrain(seed, opts.map ?? 'continent');
-    const specs = botSpecs(n, seed);
+    // même montage que les scripts sans rendu (createGame) : taille, type de carte, terrain, joueurs, bots
+    const g = createGame({ seed, bots: botCount, map: opts.map, size: opts.size, difficulty: opts.difficulty,
+      human: spectate ? null : { id: ME, name: opts.name || 'Vous', auto } });
     this.me = spectate ? SPECTATOR : ME;
-    this.match = new Match(seed, spectate ? specs : [{ id: ME, name: opts.name || 'Vous', isBot: false }, ...specs], this.terrain);
-    const bots = makeBots(specs, this.terrain, seed, opts.difficulty ?? 'normal');
-    if (auto && !spectate) bots.push(new StrategicBot(ME, this.terrain, seed * 7 + 1, auto));
-    this.runner = new BotRunner(this.match, bots);
+    this.terrain = g.terrain;
+    this.match = g.match;
+    this.runner = g.runner;
   }
 
   async init(): Promise<HostInfo> {

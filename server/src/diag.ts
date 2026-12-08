@@ -1,25 +1,23 @@
 // Diagnostic chiffré d'une partie sans affichage (une graine), résultat en JSON :
-//   npm run diag -- seed=1 [bots=49] [minutes=25] [out=logs/diag/1.json]
+//   npm run diag -- seed=1 [bots=14] [map=random] [size=] [difficulty=normal] [minutes=31] [out=logs/diag/1.json]
+// La partie est montée comme depuis le menu (createGame, voir sim.ts).
 // Mesures par tranche de 2 minutes : royaumes, attaques de châteaux et leur issue, chutes,
 // éliminations, armées vs défense effective des châteaux, revenus,
 // et pour les bots les raisons qui bloquent leurs attaques. Agrégation : src/diagReport.ts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
-  BotRunner, CONFIG, Match, StrategicBot, allied, armySpeed, botSpecs, defenseMult, garrisonDefense, generateTerrain,
-  incomeBreakdowns, campOf, makeBots, type Personality,
+  CONFIG, StrategicBot, allied, armySpeed, createGame, defenseMult, gameOptionsFromArgs, garrisonDefense,
+  incomeBreakdowns, campOf, type Personality,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
-const n = Number(args.bots ?? 49), seed = Number(args.seed ?? 1), maxMin = Number(args.minutes ?? 31);
+const opts = gameOptionsFromArgs(args);
+const n = opts.bots, seed = opts.seed, maxMin = Number(args.minutes ?? 31);
 const outPath = resolve(process.env.INIT_CWD ?? process.cwd(), args.out ?? `logs/diag/${seed}.json`);
 const BUCKET = 2;
 
-const terrain = generateTerrain(seed);
-const specs = botSpecs(n, seed);
-const match = new Match(seed, specs, terrain);
-const bots = makeBots(specs, terrain, seed);
-const runner = new BotRunner(match, bots);
+const { match, runner, bots, terrain, specs, map } = createGame(opts);
 // Rythme : décisions (commandes utiles) et contacts (combats, prises) par joueur en vie et par minute, par fenêtre de temps.
 const WINDOWS: [number, number][] = [[0, 3], [3, 8], [8, 15]];
 const rhythm = WINDOWS.map(([a, b]) => ({ from: a, to: b, cmds: {} as Record<string, number>, combats: 0, neutrals: 0, captures: 0, castles: 0, aliveMin: 0 }));
@@ -271,7 +269,7 @@ const result = {
   trade: { routesAtEnd: w.routes.size, byPersonality: Object.fromEntries(Object.entries(tradeBy).map(([k, v]) => [k, { goldPerBot: Math.round(v.gold / v.n), lootPerBot: Math.round(v.loot / v.n) }])) },
   diplo, fireStats: w.stats,
   kingdomsAt,
-  seed, bots: n, endMin, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
+  seed, bots: n, map, size: CONFIG.world.size, difficulty: opts.difficulty, endMin, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
   needRatios: Object.fromEntries(Object.entries(needRatios).map(([k, v]) => {
     const s = [...v].sort((a, b) => a - b);
     return [k, { n: s.length, median: s[Math.floor(s.length / 2)] ?? 0, p25: s[Math.floor(s.length / 4)] ?? 0 }];

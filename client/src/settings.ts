@@ -1,5 +1,5 @@
 // Réglages d'une partie : menu d'accueil, options d'URL, « Rejouer ». Mémorisés d'une fois sur l'autre (localStorage).
-import { CONFIG, DIFFICULTIES, MAP_TYPES, PERSONALITIES, type Difficulty, type MapType, type Personality } from '@tdr/shared';
+import { CONFIG, DIFFICULTIES, DIFFICULTY_ALIASES, MAP_ALIASES, MAP_TYPES, PERSONALITIES, type Difficulty, type MapType, type Personality } from '@tdr/shared';
 
 export interface GameSettings {
   name: string;
@@ -61,8 +61,6 @@ export function saveSettings(s: GameSettings) {
 
 export const clampPlayers = (n: number) => Math.max(PLAYERS.min, Math.min(PLAYERS.max, Math.round(Number(n) || PLAYERS.default)));
 
-const DIFF_ALIASES: Record<string, Difficulty> = { easy: 'easy', facile: 'easy', normal: 'normal', hard: 'hard', difficile: 'hard' };
-const MAP_ALIASES: Record<string, MapType | 'random'> = { random: 'random', aleatoire: 'random', 'aléatoire': 'random', continent: 'continent', archipel: 'archipel', archipelago: 'archipel', fleuve: 'fleuve', river: 'fleuve', montagnes: 'montagnes', mountains: 'montagnes', plaines: 'plaines', plains: 'plaines' };
 const URL_KEYS = ['bots', 'seed', 'map', 'size', 'spectate', 'difficulty', 'fps', 'auto'];
 
 /** Options d'URL (?bots, ?seed, ?map, ?size, ?spectate, ?difficulty, ?fps, ?auto) : null s'il n'y en a aucune (→ menu). */
@@ -76,7 +74,7 @@ export function settingsFromUrl(search: string): GameSettings | null {
   s.size = p.has('size') && Number(p.get('size')) > 0 ? Math.round(Number(p.get('size'))) : null;
   const map = MAP_ALIASES[(p.get('map') ?? '').toLowerCase()];
   if (map) s.map = map;
-  const diff = DIFF_ALIASES[(p.get('difficulty') ?? '').toLowerCase()];
+  const diff = DIFFICULTY_ALIASES[(p.get('difficulty') ?? '').toLowerCase()];
   if (diff) s.difficulty = diff;
   if (p.has('fps')) s.fps = p.get('fps') === '1';
   const auto = p.get('auto') as Personality | null;

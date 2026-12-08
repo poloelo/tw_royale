@@ -231,12 +231,16 @@ npm test           # combat, pathfinding, collisions, visibilité, déterminisme
                    # et shared/test/rules.test.ts : un scénario par règle des étapes 2 bis et 2 ter
                    # et shared/test/siege2ter.test.ts : siège, siège proportionnel, butin
 npm run typecheck
-npm run sim -- bots=49 seed=1 minutes=60   # partie sans affichage entre bots, avec résumé
-npm run sim -- bots=49 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
+npm run sim -- bots=14 seed=1 map=archipel difficulty=normal   # partie de contrôle sans affichage : relevé (chutes, sièges, villes prises, tableau par minute)
+npm run sim -- bots=14 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
 npm run diag -- seed=1 out=logs/diag/v3/1.json   # diagnostic chiffré d'une partie (JSON)
 npm run diag:report -- logs/diag/apres logs/diag/v3            # rapport par tranche de 2 min, comparaison avant/après
-npx tsx server/src/bench.ts seed=1 bots=49 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations, sièges de château, commerce, butin
+npx tsx server/src/bench.ts seed=1 bots=14 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations, sièges de château, commerce, butin
 ```
+
+`sim`, `diag` et `bench` montent la partie exactement comme le menu (`createGame`, `shared/src/game.ts`) et
+acceptent `bots=` (14 par défaut), `seed=` (1), `map=` (mêmes valeurs que `?map=`, `random` par défaut : type tiré
+de la graine), `size=` (sinon taille équilibrée) et `difficulty=` (`normal` par défaut).
 
 Le diagnostic (`server/src/diag.ts`) suit chaque attaque de château (issue : réussie, battue au siège,
 interceptée, détruite en route, rappelée…), les chutes, éliminations, la taille
