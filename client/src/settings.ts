@@ -5,6 +5,8 @@ export interface GameSettings {
   name: string;
   /** Joueurs en tout, bots compris (en spectateur : rien que des bots). */
   players: number;
+  /** Taille de la carte (u) ; null : équilibrée pour le nombre de joueurs (bouton « Équilibrer »). */
+  size: number | null;
   difficulty: Difficulty;
   /** Type de carte choisi (« random » : tiré de la graine). */
   map: MapType | 'random';
@@ -23,13 +25,13 @@ export interface GameSettings {
 const KEY = 'tdr.settings';
 const LAST = 'tdr.lastGame';
 const REPLAY = 'tdr.replay';
-export const PLAYERS = { min: 4, max: 30, default: 20 };
+export const PLAYERS = { min: 4, max: 30, default: 14 };
 
 export const randomSeed = () => Math.floor(Math.random() * 1e9);
 
 export function defaults(): GameSettings {
   return {
-    name: 'Seigneur', players: PLAYERS.default, difficulty: 'easy', map: 'random', seedMode: 'random', seed: randomSeed(),
+    name: 'Seigneur', players: PLAYERS.default, size: null, difficulty: 'easy', map: 'random', seedMode: 'random', seed: randomSeed(),
     mode: 'play', speed: 1, fps: false, onboarding: localStorage.getItem('tdr.onboarding') !== 'off',
   };
 }
@@ -42,6 +44,7 @@ export function loadSettings(): GameSettings {
     if (!s) return d;
     const out = { ...d, ...s };
     out.players = clampPlayers(out.players);
+    if (typeof out.size !== 'number' || !Number.isFinite(out.size)) out.size = null;
     if (!DIFFICULTIES.includes(out.difficulty)) out.difficulty = d.difficulty;
     if (out.map !== 'random' && !MAP_TYPES.includes(out.map)) out.map = 'random';
     if (out.seedMode === 'random') out.seed = randomSeed();
@@ -60,9 +63,9 @@ export const clampPlayers = (n: number) => Math.max(PLAYERS.min, Math.min(PLAYER
 
 const DIFF_ALIASES: Record<string, Difficulty> = { easy: 'easy', facile: 'easy', normal: 'normal', hard: 'hard', difficile: 'hard' };
 const MAP_ALIASES: Record<string, MapType | 'random'> = { random: 'random', aleatoire: 'random', 'aléatoire': 'random', continent: 'continent', archipel: 'archipel', archipelago: 'archipel', fleuve: 'fleuve', river: 'fleuve', montagnes: 'montagnes', mountains: 'montagnes', plaines: 'plaines', plains: 'plaines' };
-const URL_KEYS = ['bots', 'seed', 'map', 'spectate', 'difficulty', 'fps', 'auto'];
+const URL_KEYS = ['bots', 'seed', 'map', 'size', 'spectate', 'difficulty', 'fps', 'auto'];
 
-/** Options d'URL (?bots, ?seed, ?map, ?spectate, ?difficulty, ?fps, ?auto) : null s'il n'y en a aucune (→ menu). */
+/** Options d'URL (?bots, ?seed, ?map, ?size, ?spectate, ?difficulty, ?fps, ?auto) : null s'il n'y en a aucune (→ menu). */
 export function settingsFromUrl(search: string): GameSettings | null {
   const p = new URLSearchParams(search);
   if (!URL_KEYS.some((k) => p.has(k))) return null;
@@ -70,6 +73,7 @@ export function settingsFromUrl(search: string): GameSettings | null {
   s.mode = p.get('spectate') === '1' ? 'watch' : 'play';
   if (p.has('bots')) s.players = Math.max(1, Math.min(CONFIG.bots.maxCount, Math.floor(Number(p.get('bots')) || 0))) + (s.mode === 'play' ? 1 : 0);
   if (p.has('seed') && Number.isFinite(Number(p.get('seed')))) { s.seedMode = 'fixed'; s.seed = Number(p.get('seed')); } else { s.seedMode = 'random'; s.seed = randomSeed(); }
+  s.size = p.has('size') && Number(p.get('size')) > 0 ? Math.round(Number(p.get('size'))) : null;
   const map = MAP_ALIASES[(p.get('map') ?? '').toLowerCase()];
   if (map) s.map = map;
   const diff = DIFF_ALIASES[(p.get('difficulty') ?? '').toLowerCase()];
@@ -96,4 +100,9 @@ export function takeReplay(): GameSettings | null {
 export function saveLastGame(seed: number, map: MapType) { localStorage.setItem(LAST, JSON.stringify({ seed, map })); }
 export function lastGame(): { seed: number; map: MapType } | null {
   try { return JSON.parse(localStorage.getItem(LAST) ?? 'null'); } catch { return null; }
+}
+
+/** Nom de la taille de carte (menu, bandeau). */
+export function sizeName(size: number): string {
+  return size < 2000 ? 'Petite' : size < 3200 ? 'Moyenne' : size < 4400 ? 'Grande' : 'Très grande';
 }

@@ -5,6 +5,7 @@ export * from './rng';
 export * from './noise';
 export * from './messages';
 export * from './world/terrain';
+export * from './world/spots';
 export * from './world/nav';
 export * from './sim/state';
 export * from './sim/spatial';

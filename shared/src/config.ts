@@ -55,6 +55,19 @@ export const CONFIG = {
 
   /** Carte pour 20 joueurs : même densité de royaumes qu'avant à 49 (distance moyenne entre voisins ≈ taille / √joueurs :
    *  3000 / √20 ≈ 671 contre 4800 / √49 ≈ 686). Neutres et ressources réduits en proportion. */
+  /** Taille de la carte (menu) : de `min` à `max` u. Équilibrée : 2 × marge + √joueurs × `balancedSpacing` ; au plus
+   *  serré, `minSpacing` (sous lui, les châteaux ne tiennent plus). Densité affichée d'après la distance moyenne de
+   *  chaque château à son plus proche voisin : « Serré » sous `tight`, « Espacé » au-delà de `loose`. */
+  mapSize: {
+    min: 1200,
+    max: 6000,
+    margin: 200,
+    balancedSpacing: 581,
+    minSpacing: 520,
+    density: { tight: 545, loose: 700 },
+    /** Emplacements de départ : candidats tirés pour chaque château (le plus éloigné des autres l'emporte). */
+    spotCandidates: 80,
+  },
   world: {
     size: 3000,
     /** Taille des cellules de la grille interne invisible (terrain, pathfinding). */
@@ -577,8 +590,8 @@ export const CONFIG = {
     /** Fréquence de la perception (s) : le bot regarde son écran ; il décide au plus toutes les `thinkInterval` s,
      *  ou dès qu'un événement perçu appelle une réaction. */
     perceiveInterval: 1,
-    /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL) : 20 joueurs avec vous. */
-    defaultCount: 19,
+    /** Nombre de bots par défaut en partie locale (?bots=N dans l’URL) : 14 joueurs avec vous. */
+    defaultCount: 13,
     maxCount: 49,
     /** Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). */
     debugLabels: false,
@@ -600,9 +613,14 @@ export const CONFIG = {
     /** Attente maximale au ralliement avant de lancer quand même (si ≥ 70 % du besoin), puis abandon (s). */
     gatherWait: 50,
     gatherAbort: 120,
-    /** Pactes (diplomates, marchands) : partenaire cherché dans ce rayon, au plus une proposition toutes les N s. */
+    /** Pactes (diplomates, marchands) : partenaire cherché dans ce rayon (rythme : `diplo`). */
     pactRange: 1800,
-    pactEvery: 30,
+    /** Rythme diplomatique (pactes, échanges, demandes de passage) : aucune proposition avant `firstAt` s de jeu, plus un
+     *  décalage propre à chaque bot (0 à `firstSpread` s) ; ensuite au plus une proposition toutes les `cooldown` s
+     *  (tiré entre les deux bornes), jamais deux à la fois au même royaume. Un pacte n'est proposé (ou accepté) que s'il
+     *  a un sens : intérêt ≥ `minInterest` (voisin +1, ennemi commun ou voisin menaçant commun +2, commerce +1…).
+     *  Refus d'un pacte avec un royaume plus de `tooStrong` fois plus puissant (sauf ennemi commun). */
+    diplo: { firstAt: 120, firstSpread: 90, cooldown: [120, 180] as [number, number], minInterest: 2, tooStrong: 2 },
     /** Après un refus, pas de nouvelle proposition du même genre au même royaume avant N s. */
     offerRetry: 240,
     /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
@@ -619,6 +637,24 @@ export const CONFIG = {
     siegeMinShare: 0.35,
     /** Marge sur la force jugée nécessaire pour prendre un château (tir pendant le siège compris). */
     castleMargin: 1.3,
+    /** Cohérence géographique du choix de cible. Voisins : royaumes dont un château connu est à moins de
+     *  max(neighborMin, neighborFactor × distance du royaume étranger le plus proche) de l'un des nôtres. */
+    neighborMin: 900,
+    neighborFactor: 1.6,
+    /** Score d'une cible : − distance × targetDistCost, + neighborBonus pour un voisin, − crossCost par royaume tiers
+     *  dont il faudrait traverser les terres (moitié si nous y avons le droit de passage) ; chaque tiers traversé
+     *  ajoute crossNeed soldats au besoin (danger). Tiers : château à moins de crossWidth du trajet. */
+    targetDistCost: 3,
+    neighborBonus: 800,
+    crossCost: 700,
+    crossNeed: 15,
+    crossWidth: 380,
+    /** Conquête lointaine (non-voisin) : seulement si aucun voisin hostile, ou si la cible est très faible (puissance
+     *  < farWeakShare × la nôtre) et affaiblie (pertes récentes ≥ farWeakMin) ; jamais si un voisin hostile pèse
+     *  plus de exposedShare × notre puissance (nos châteaux resteraient exposés). */
+    farWeakShare: 0.35,
+    farWeakMin: 30,
+    exposedShare: 0.5,
     profiles: {
       seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
       tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
@@ -654,17 +690,41 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 /** Réglages de référence (20 joueurs) : la carte et les neutres s'y ramènent en proportion. */
 const WORLD_REF = { players: 20, size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
 
-/** Taille de carte pour `players` joueurs : même densité de royaumes (distance moyenne entre voisins ≈ taille / √joueurs). */
+/** Taille de carte « équilibrée » pour `players` joueurs : marge aux bords + √joueurs × espacement
+ *  (`mapSize.balancedSpacing`), 3000 u à 20 joueurs. Une carte où l'eau prend plus de place est agrandie d'autant. */
 export function worldSizeFor(players: number, map: MapType | 'random' = 'continent'): number {
-  // une carte où l'eau prend plus de place est agrandie d'autant (même surface de terre par joueur)
-  const scale = map === 'random' ? 1 : ((CONFIG.maps[map] as { worldScale?: number }).worldScale ?? 1);
-  return Math.round((WORLD_REF.size * scale * Math.sqrt(Math.max(2, players) / WORLD_REF.players)) / 100) * 100;
+  return roundSize(sizeFor(players, CONFIG.mapSize.balancedSpacing, map));
 }
 
-/** Adapte la carte (taille, camps et sites neutres) au nombre de joueurs. À appeler avant de générer le terrain. */
-export function scaleWorld(players: number, map: MapType = 'continent') {
-  const k = Math.max(2, players) / WORLD_REF.players;
-  CONFIG.world.size = worldSizeFor(players, map);
+/** Plus petite carte où tous les châteaux tiennent (espacement `mapSize.minSpacing`). */
+export function minWorldSize(players: number, map: MapType | 'random' = 'continent'): number {
+  return Math.max(CONFIG.mapSize.min, Math.ceil(sizeFor(players, CONFIG.mapSize.minSpacing, map) / 100) * 100);
+}
+
+function sizeFor(players: number, spacing: number, map: MapType | 'random') {
+  const scale = map === 'random' ? 1 : ((CONFIG.maps[map] as { worldScale?: number }).worldScale ?? 1);
+  return (2 * CONFIG.mapSize.margin + Math.sqrt(Math.max(2, players)) * spacing) * scale;
+}
+const roundSize = (s: number) => Math.round(s / 100) * 100;
+
+/** Distance entre voisins ramenée à une carte sans surplus d'eau (l'archipel est agrandi pour sa mer). */
+export function landNearest(nearest: number, map: MapType | 'random' = 'continent'): number {
+  const scale = map === 'random' ? 1 : ((CONFIG.maps[map] as { worldScale?: number }).worldScale ?? 1);
+  return nearest / scale;
+}
+
+/** Densité de la partie d'après la distance moyenne au plus proche voisin (u). */
+export function densityLabel(nearest: number, map: MapType | 'random' = 'continent'): 'Serré' | 'Équilibré' | 'Espacé' {
+  const D = CONFIG.mapSize.density, n = landNearest(nearest, map);
+  return n < D.tight ? 'Serré' : n > D.loose ? 'Espacé' : 'Équilibré';
+}
+
+/** Adapte la carte (taille, camps et sites neutres) : taille donnée, sinon équilibrée pour `players`. Neutres en
+ *  proportion de la surface. À appeler avant de générer le terrain. */
+export function scaleWorld(players: number, map: MapType = 'continent', size?: number) {
+  const s = Math.max(minWorldSize(players, map), Math.min(CONFIG.mapSize.max, size ?? worldSizeFor(players, map)));
+  const k = (s / WORLD_REF.size) ** 2;
+  CONFIG.world.size = s;
   CONFIG.neutrals.camps = Math.max(2, Math.round(WORLD_REF.camps * k));
   CONFIG.neutrals.sites = Math.max(1, Math.round(WORLD_REF.sites * k));
 }

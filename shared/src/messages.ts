@@ -26,7 +26,7 @@ export type Command =
   /** Propose un échange commercial (ouvre son commerce) ou demande le droit de passage sur ses terres. */
   | { t: 'offer'; kind: 'trade' | 'passage'; to: PlayerId }
   /** Accepte ou refuse une proposition reçue. */
-  | { t: 'answer'; kind: OfferKind; from: PlayerId; accept: boolean }
+  | { t: 'answer'; kind: OfferKind; from: PlayerId; accept: boolean; reason?: string }
   /** Ouvre ou ferme ses terres et ses routes à un royaume. */
   | { t: 'passage'; with: PlayerId; open: boolean };
 
@@ -65,7 +65,7 @@ export type GameEvent =
   | { e: 'trade'; from: PlayerId; to: PlayerId; open: boolean }
   /** Proposition d'échange ou demande de passage, et réponse. */
   | { e: 'offer'; kind: 'trade' | 'passage'; from: PlayerId; to: PlayerId }
-  | { e: 'offerAnswer'; kind: OfferKind; from: PlayerId; to: PlayerId; accept: boolean }
+  | { e: 'offerAnswer'; kind: OfferKind; from: PlayerId; to: PlayerId; accept: boolean; reason?: string }
   /** Un royaume ouvre ou ferme ses terres à un autre. */
   | { e: 'passage'; from: PlayerId; to: PlayerId; open: boolean }
   /** Armée entrée sans droit de passage sur les terres de `owner` : acte hostile annoncé (`war` : pas alliés). */

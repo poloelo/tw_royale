@@ -72,7 +72,7 @@ export function makeOffer(world: World, pid: PlayerId, kind: 'trade' | 'passage'
 }
 
 /** Répond à une proposition reçue (pacte, échange, passage). */
-export function answerOffer(world: World, pid: PlayerId, kind: 'pact' | 'trade' | 'passage', from: PlayerId, accept: boolean): string | null {
+export function answerOffer(world: World, pid: PlayerId, kind: 'pact' | 'trade' | 'passage', from: PlayerId, accept: boolean, reason?: string): string | null {
   const a = world.players.get(from);
   if (!a) return 'Royaume inconnu';
   if (kind === 'pact') {
@@ -88,7 +88,9 @@ export function answerOffer(world: World, pid: PlayerId, kind: 'pact' | 'trade' 
       if (err) return err;
     }
   }
-  world.events.push({ e: 'offerAnswer', kind, from, to: pid, accept });
+  // raison courte d'un refus (bots), bornée pour l'affichage
+  const why = !accept && reason ? reason.slice(0, 80) : undefined;
+  world.events.push({ e: 'offerAnswer', kind, from, to: pid, accept, ...(why ? { reason: why } : {}) });
   return null;
 }
 

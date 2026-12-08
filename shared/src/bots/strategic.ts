@@ -36,6 +36,9 @@ export class StrategicBot implements Bot {
   /** Dernier affrontement (s) avec chaque royaume : pas de pacte ni de commerce avec un ennemi récent. */
   private grudge = new Map<PlayerId, number>();
   private hostile(pid: PlayerId) { return this.tickSec - (this.grudge.get(pid) ?? -1e9) < 180; }
+  /** Affrontements observés entre deux royaumes (« a|b » → s) : qui est en guerre contre qui. */
+  private fights = new Map<string, number>();
+  private atWar(a: PlayerId, b: PlayerId) { return this.tickSec - (this.fights.get(`${a}|${b}`) ?? -1e9) < 300; }
   /** Intrus récents (armée entrée sans droit de passage) : pas de nouvelle faveur pendant un moment. */
   private suspect = new Map<PlayerId, number>();
   /** Propositions refusées (« genre:royaume » → s) : pas de nouvelle demande avant `bots.offerRetry` s. */
@@ -58,6 +61,10 @@ export class StrategicBot implements Bot {
   /** Diagnostic : rapport besoin / disponible quand la force manque. */
   readonly needRatios: number[] = [];
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
+  /** Journal lisible des décisions importantes (cibles, pactes) : diagnostic, partie de vérification. */
+  readonly journal: { t: number; text: string }[] = [];
+  private log(text: string) { if (this.journal.length < 400) this.journal.push({ t: Math.round(this.tickSec), text }); }
+  private nameOf(pid: PlayerId) { return this.view.players.find((o) => o.id === pid)?.name ?? pid; }
 
   private quality: number;
   /** Limites humaines : attention, temps de réaction, rythme des ordres, engagement (voir human.ts). */
@@ -195,6 +202,10 @@ export class StrategicBot implements Bot {
       } else if (e.e === 'eliminated') {
         for (const k of this.memory.values()) if (k.owner === e.player) k.owner = NEUTRAL;
       } else if (e.e === 'combat') {
+        if (e.a.owner !== NEUTRAL && e.b.owner !== NEUTRAL) {
+          this.fights.set(`${e.a.owner}|${e.b.owner}`, this.tickSec);
+          this.fights.set(`${e.b.owner}|${e.a.owner}`, this.tickSec);
+        }
         if (this.friendly(e.a.owner) && !this.friendly(e.b.owner)) this.grudge.set(e.b.owner, this.tickSec);
         if (this.friendly(e.b.owner) && !this.friendly(e.a.owner)) this.grudge.set(e.a.owner, this.tickSec);
         const lost = (s: { owner: PlayerId; count: number }, other: number) => Math.min(s.count, other);
@@ -552,6 +563,7 @@ export class StrategicBot implements Bot {
       const target = this.castleTarget(castle, force);
       if (target) {
         this.note('attaque');
+        this.log(`attaque le ${this.lastWhy}`);
         const from = this.nearestCastleTo(target);
         const d = Math.hypot(from.x - target.x, from.y - target.y) || 1;
         const off = Math.min(CONFIG.bots.gatherDistance, d * 0.6);
@@ -761,9 +773,12 @@ export class StrategicBot implements Bot {
       const want = (keep && !this.hostile(o.id)) || (!this.hostile(o.id) && (this.friendly(o.id) || (neighbors.has(o.id) && (stable || !p.farTrade))));
       if (!want && open.has(o.id)) { cmds.push({ t: 'trade', with: o.id, open: false }); this.note('commerce_ferme'); continue; }
       // proposer un échange (une proposition à la fois), seulement s'il n'est pas déjà ouvert des deux côtés
-      if (want && !proposed && !sent.has(o.id) && !(open.has(o.id) && o.tradeWithMe) && this.mayOffer('trade', o.id)) {
+      // il a déjà ouvert de son côté : on ouvre le nôtre (ce n'est pas une proposition)
+      if (want && o.tradeWithMe && !open.has(o.id)) { cmds.push({ t: 'trade', with: o.id, open: true }); continue; }
+      if (want && !proposed && !sent.has(o.id) && !(open.has(o.id) && o.tradeWithMe) && this.mayOffer('trade', o.id) && this.mayPropose(o.id)) {
         cmds.push({ t: 'offer', kind: 'trade', to: o.id });
         proposed = true;
+        this.proposed();
         this.note('echange_propose');
       }
     }
@@ -777,27 +792,94 @@ export class StrategicBot implements Bot {
         this.note(give ? 'passage_ouvert' : 'passage_ferme');
       }
       // et demandent la réciproque
-      if (give && !o.passageForMe && p.pacts === 'seek' && this.mayOffer('passage', o.id) && !v.me.offersSent.some((x) => x.kind === 'passage' && x.to === o.id)) {
+      if (give && !o.passageForMe && p.pacts === 'seek' && this.mayOffer('passage', o.id) && this.mayPropose(o.id)) {
+        this.proposed();
         cmds.push({ t: 'offer', kind: 'passage', to: o.id });
         this.note('passage_demande');
       }
     }
   }
 
-  /** Réponses aux propositions reçues, selon le tempérament. */
+  /** Intérêt d'un pacte avec `o` (et ses raisons) : voisin, ennemi commun, voisin menaçant commun, commerce. */
+  private interest(o: PlayerId): { score: number; why: string[]; common: boolean } {
+    const why: string[] = [];
+    let score = 0, common = false;
+    const nb = this.neighbors();
+    if (nb.has(o)) { score += 1; why.push('voisin'); }
+    // ennemi commun : nous combattons X, lui aussi
+    for (const [pid] of this.grudge) {
+      if (pid !== o && this.hostile(pid) && this.atWar(o, pid)) { score += 2; common = true; why.push(`ennemi commun ${this.nameOf(pid)}`); break; }
+    }
+    // voisin menaçant commun : un royaume plus fort que nous, voisin de nous deux
+    if (!common) {
+      const mine = this.view.players.find((x) => x.id === this.id)?.power ?? 0;
+      const theirCastles = [...this.memory.values()].filter((k) => k.kind === 'castle' && k.owner === o);
+      for (const [pid] of nb) {
+        if (pid === o || this.friendly(pid)) continue;
+        const pow = this.view.players.find((x) => x.id === pid)?.power ?? 0;
+        if (pow < mine * 1.2) continue;
+        const near = [...this.memory.values()].some((k) => k.kind === 'castle' && k.owner === pid && theirCastles.some((c) => Math.hypot(c.x - k.x, c.y - k.y) < CONFIG.bots.neighborMin * 1.3));
+        if (near) { score += 2; common = true; why.push(`menace commune ${this.nameOf(pid)}`); break; }
+      }
+    }
+    const m = this.tradeMaturity(o);
+    if (m > 0 || this.view.routes.some((r) => (r.ownerA === this.id && r.ownerB === o) || (r.ownerB === this.id && r.ownerA === o))) { score += m > 0.5 ? 2 : 1; why.push('commerce'); }
+    return { score, why, common };
+  }
+
+  /** Réponses aux propositions reçues (après un délai humain : voir human.ts), selon l'intérêt et le tempérament ;
+   *  un refus porte une raison courte. */
   private answers(cmds: Command[]) {
-    const v = this.view, p = this.profile, max = CONFIG.pacts.maxMembers;
+    const v = this.view, p = this.profile, max = CONFIG.pacts.maxMembers, D = CONFIG.bots.diplo;
     const size = (pid: PlayerId) => 1 + (v.players.find((o) => o.id === pid)?.allies.length ?? 0);
+    const mine = v.players.find((o) => o.id === this.id)?.power ?? 0;
     for (const f of v.me.offers) {
       const o = v.players.find((x) => x.id === f.from);
       if (!o) continue;
-      let yes = false;
-      if (f.kind === 'pact') yes = p.pacts !== 'never' && !this.suspicious(f.from) && !o.traitor && size(this.id) + size(f.from) <= max;
-      else if (f.kind === 'trade') yes = !this.hostile(f.from) && (p.pacts !== 'never' || p.routes > 0) && !(p.farTrade && o.traitor);
-      else yes = this.friendly(f.from) || (p.pacts === 'seek' && !this.suspicious(f.from) && !o.traitor);
-      cmds.push({ t: 'answer', kind: f.kind, from: f.from, accept: yes });
+      // une seule réponse par proposition (la réponse attend son tour dans la file d'ordres)
+      const key = `${f.kind}:${f.from}`;
+      if (this.tickSec - (this.answered.get(key) ?? -1e9) < 25) continue;
+      this.answered.set(key, this.tickSec);
+      let reason = '';
+      if (f.kind === 'pact') {
+        const it = this.interest(f.from);
+        if (p.pacts === 'never') reason = 'Je ne m’allie avec personne';
+        else if (o.traitor) reason = 'Vous avez trahi vos alliés';
+        else if (this.suspicious(f.from)) reason = 'Je ne vous fais pas confiance';
+        else if (size(this.id) + size(f.from) > max) reason = 'Mon alliance est complète';
+        else if (o.power > mine * D.tooStrong && !it.common) reason = 'Vous êtes trop puissant';
+        else if (it.score + (p.pacts === 'seek' ? 1 : 0) < D.minInterest - (o.power > mine * 1.3 ? 1 : 0)) reason = 'Nous n’avons rien à y gagner';
+        this.log(`${reason ? 'refuse' : 'accepte'} le pacte de ${o.name}${reason ? ` (« ${reason} »)` : ''} — intérêt ${it.score}${it.why.length ? ` : ${it.why.join(', ')}` : ''}`);
+      } else if (f.kind === 'trade') {
+        if (this.hostile(f.from)) reason = 'Vous nous avez attaqués';
+        else if (p.pacts === 'never' && p.routes === 0) reason = 'Je ne commerce pas';
+        else if (p.farTrade && o.traitor) reason = 'Vous avez trahi vos alliés';
+      } else if (!this.friendly(f.from)) {
+        if (p.pacts !== 'seek') reason = 'Mes terres restent fermées';
+        else if (this.suspicious(f.from) || o.traitor) reason = 'Je ne vous fais pas confiance';
+      }
+      const yes = reason === '';
+      cmds.push({ t: 'answer', kind: f.kind, from: f.from, accept: yes, ...(yes ? {} : { reason }) });
       this.note(`${f.kind}_${yes ? 'accepte' : 'refuse'}`);
     }
+  }
+
+  private answered = new Map<string, number>();
+
+  /** Rythme diplomatique : première proposition après 2 min de jeu (+ décalage propre au bot), puis une toutes les
+   *  2 à 3 min ; jamais deux propositions en attente au même royaume. */
+  private nextProposal = -1;
+  private mayPropose(to: PlayerId): boolean {
+    const D = CONFIG.bots.diplo, v = this.view;
+    const play = this.tickSec - CONFIG.placement.duration;
+    if (this.nextProposal < 0) this.nextProposal = D.firstAt + this.rng.next() * D.firstSpread;
+    if (play < this.nextProposal) return false;
+    const me = v.players.find((o) => o.id === this.id);
+    return me?.pactTo !== to && !v.me.offersSent.some((o) => o.to === to);
+  }
+  private proposed() {
+    const [a, b] = CONFIG.bots.diplo.cooldown;
+    this.nextProposal = this.tickSec - CONFIG.placement.duration + a + this.rng.next() * (b - a);
   }
 
   /** Pactes : les diplomates et marchands en proposent à leurs voisins ; les tempéraments pacifiques acceptent. */
@@ -814,21 +896,27 @@ export class StrategicBot implements Bot {
       const weak = me.allies.every((a) => (power.get(a) ?? 0) < mine * 0.5 && this.tradeMaturity(a) < 0.5);
       if (alive <= 6 && weak) { cmds.push({ t: 'breakPact' }); this.note('pacte_rompu'); return; }
     }
-    if (mode !== 'seek' || size(this.id) >= max || this.tickSec - this.lastPact < B.pactEvery) return;
+    if (mode !== 'seek' || size(this.id) >= max) return;
     if (v.players.find((o) => o.id === this.id)?.pactTo) return;
-    let best: PlayerId | null = null, bs = 0;
+    // des partenaires qui ont un sens : voisins, partenaires commerciaux, ennemis d'un ennemi commun — pas tout le monde
+    let best: PlayerId | null = null, bs = 0, bestWhy: string[] = [];
+    const seen = new Set<PlayerId>();
     for (const k of this.memory.values()) {
-      if (k.kind !== 'castle' || k.owner === NEUTRAL || this.friendly(k.owner)) continue;
+      if (k.kind !== 'castle' || k.owner === NEUTRAL || this.friendly(k.owner) || seen.has(k.owner)) continue;
+      seen.add(k.owner);
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (d > B.pactRange || this.suspicious(k.owner) || size(this.id) + size(k.owner) > max || !this.mayOffer('pact', k.owner)) continue;
       if (v.players.find((o) => o.id === k.owner)?.traitor) continue;
-      const score = (power.get(k.owner) ?? 0) / Math.max(300, d);
-      if (score > bs) { best = k.owner; bs = score; }
+      const it = this.interest(k.owner);
+      if (it.score < B.diplo.minInterest) continue;
+      const score = it.score + (power.get(k.owner) ?? 0) / 500 - d / 3000;
+      if (score > bs) { best = k.owner; bs = score; bestWhy = it.why; }
     }
-    if (!best) return;
-    this.lastPact = this.tickSec;
+    if (!best || !this.mayPropose(best)) return;
+    this.proposed();
     cmds.push({ t: 'pact', to: best });
     this.note('pacte_propose');
+    this.log(`propose un pacte à ${this.nameOf(best)} : ${bestWhy.join(', ')}`);
   }
 
   // ------------------------------------------------------------ commerce
@@ -879,7 +967,6 @@ export class StrategicBot implements Bot {
 
   // ------------------------------------------------------------ feu
 
-  private lastPact = -1e9;
   private lastDouse = -1e9;
 
   private fireplay(cmds: Command[], castle: BuildingView) {
@@ -899,12 +986,54 @@ export class StrategicBot implements Bot {
     }
   }
 
+  /** Royaumes voisins (non alliés compris) → distance de leur château connu le plus proche à l'un des nôtres. */
+  private neighbors(): Map<PlayerId, number> {
+    const B = CONFIG.bots;
+    const mine = this.view.buildings.filter((b) => b.owner === this.id && b.kind === 'castle');
+    const dist = new Map<PlayerId, number>();
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'castle' || k.owner === NEUTRAL || k.owner === this.id) continue;
+      let d = Infinity;
+      for (const c of mine) d = Math.min(d, Math.hypot(c.x - k.x, c.y - k.y));
+      dist.set(k.owner, Math.min(dist.get(k.owner) ?? Infinity, d));
+    }
+    const closest = Math.min(Infinity, ...dist.values());
+    const limit = Math.max(B.neighborMin, closest * B.neighborFactor);
+    for (const [pid, d] of dist) if (d > limit) dist.delete(pid);
+    return dist;
+  }
+
+  /** Royaumes tiers dont il faudrait traverser les terres pour aller de `from` à `to` (moitié si passage accordé). */
+  private crossing(from: { x: number; y: number }, to: Known): { cost: number; who: PlayerId[] } {
+    const B = CONFIG.bots;
+    const dx = to.x - from.x, dy = to.y - from.y, L2 = dx * dx + dy * dy || 1;
+    const who = new Set<PlayerId>();
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'castle' || k.owner === NEUTRAL || k.owner === to.owner || this.friendly(k.owner)) continue;
+      const u = ((k.x - from.x) * dx + (k.y - from.y) * dy) / L2;
+      if (u < 0.1 || u > 0.9) continue;
+      if (Math.hypot(from.x + u * dx - k.x, from.y + u * dy - k.y) < B.crossWidth) who.add(k.owner);
+    }
+    let cost = 0;
+    for (const pid of who) cost += this.view.players.find((o) => o.id === pid)?.passageForMe ? 0.5 : 1;
+    return { cost, who: [...who] };
+  }
+
+  /** Raison de la dernière cible retenue (journal). */
+  private lastWhy = '';
+
   private castleTarget(castle: BuildingView, available: number): Known | null {
     const p = this.profile;
     let best: Known | null = null, bs = -Infinity;
     // diagnostic : raison de rejet du château ennemi connu le plus proche
     let why = 'aucune_cible_connue', whyD = Infinity, ratio = 0;
     const reject = (k: Known, d: number, r: string, q = 0) => { if (k.kind === 'castle' && d < whyD) { whyD = d; why = r; ratio = q; } };
+    const neighbors = new Set(this.neighbors().keys());
+    const myPower = this.view.players.find((o) => o.id === this.id)?.power ?? 0;
+    const hostile = [...neighbors].filter((n) => !this.friendly(n));
+    const hostileNeighbors = hostile.length;
+    // nos châteaux resteraient exposés : un voisin hostile assez fort pour nous frapper pendant une campagne lointaine
+    const exposed = hostile.some((n) => this.strengthOf(n) > myPower * 0.7 * CONFIG.bots.exposedShare); // strengthOf : ≈ 0,7 × puissance
     for (const k of this.memory.values()) {
       if (this.friendly(k.owner) || k.owner === NEUTRAL) continue;
       if (k.kind !== 'castle' && !(k.kind === 'village' && this.personality !== 'rusher')) continue;
@@ -914,26 +1043,39 @@ export class StrategicBot implements Bot {
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (k.kind === 'castle' && this.view.truce > 0) { reject(k, d, 'treve'); continue; }
       if (this.committed(k) > 0) { reject(k, d, 'deja_engage'); continue; }
-      // la portée des ambitions grandit avec le temps (fin de partie : tout le monde est une cible)
-      // traverser les terres des autres coûte cher (tours, armées croisées) : on frappe plutôt ses voisins
       const B = CONFIG.bots;
       if (d > B.attackRange + this.minute * B.attackRangePerMinute) { reject(k, d, 'trop_loin'); continue; }
       const weak = this.weakness.get(k.owner) ?? 0;
+      // cohérence géographique : ses voisins d'abord ; une conquête lointaine doit avoir une vraie raison
+      const neighbor = neighbors.has(k.owner);
+      if (!neighbor) {
+        if (exposed) { reject(k, d, 'chateaux_exposes'); continue; }
+        const veryWeak = this.strengthOf(k.owner) < myPower * 0.7 * B.farWeakShare && weak >= B.farWeakMin;
+        if (hostileNeighbors > 0 && !veryWeak) { reject(k, d, 'voisins_d_abord'); continue; }
+      }
+      const from = this.nearestCastleTo(k);
+      const cross = this.crossing(from, k);
       const picky = p.opportunist && weak < 15 && this.strengthOf(k.owner) > 40;
       // à court d'or, l'armée coûte sans rien rapporter : on tente plus volontiers sa chance
       const broke = this.view.me.gold < 20 && this.view.me.income < 0 ? 0.85 : 1;
       // armées ennemies visibles aux abords et tours qui tireront pendant l'approche
       const guards = this.view.armies.filter((a) => !this.friendly(a.owner) && a.owner === k.owner && Math.hypot(a.x - k.x, a.y - k.y) < 400).reduce((s, a) => s + this.misjudge(`a${a.id}`, a.count), 0);
-      const need = (this.castleNeed(k) + guards) * p.attackRatio * (picky ? 1.6 : 1) * broke + 5;
+      const need = (this.castleNeed(k) + guards + cross.cost * B.crossNeed) * p.attackRatio * (picky ? 1.6 : 1) * broke + 5;
       if (picky && this.minute < 15) { reject(k, d, 'opportuniste_difficile'); continue; }
       // part de risque selon la personnalité (l'estimation sous brouillard est de toute façon approximative)
       const near = Math.min(available, this.forceNear(k.x, k.y));
       if (near < need * (1 - p.risk)) { reject(k, d, 'force_insuffisante', need / Math.max(1, near)); continue; }
-      let s = -d * 1.5 + (k.kind === 'castle' ? 600 : 0) + weak * 10;
+      const dd = Math.hypot(from.x - k.x, from.y - k.y);
+      let s = -dd * B.targetDistCost - cross.cost * B.crossCost + (neighbor ? B.neighborBonus : 0) + (k.kind === 'castle' ? 600 : 0) + weak * 10;
       // une ressource spéciale exploitée près de la cible vaut d'être prise
       for (const r of this.view.resources) if (Math.hypot(r.x - k.x, r.y - k.y) < 600 && [...this.memory.values()].some((f) => f.kind === 'field' && f.owner === k.owner && Math.hypot(f.x - r.x, f.y - r.y) < 45)) s += 250;
       if (this.profile.wantsCenter) s -= Math.hypot(k.x - this.terrain.size / 2, k.y - this.terrain.size / 2) * 0.3;
-      if (s > bs) { bs = s; best = k; this.lastNeed = need; }
+      if (s > bs) {
+        bs = s; best = k; this.lastNeed = need;
+        const kind = k.kind === 'castle' ? 'château' : 'village';
+        const why = neighbor ? `voisin direct à ${Math.round(dd)} u` : hostileNeighbors === 0 ? `lointain (${Math.round(dd)} u), aucun voisin hostile` : `lointain (${Math.round(dd)} u) mais très affaibli`;
+        this.lastWhy = `${kind} de ${this.nameOf(k.owner)} : ${why}${cross.who.length ? `, traverse ${cross.who.map((w) => this.nameOf(w)).join(', ')}` : ''}${weak >= 15 ? `, pertes récentes ${Math.round(weak)}` : ''} ; besoin ≈ ${Math.round(need)}, disponibles ${Math.round(near)}`;
+      }
     }
     if (!best) {
       this.note(why);

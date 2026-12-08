@@ -1,7 +1,13 @@
 // Écran d'accueil : une seule page, les réglages de la partie et un aperçu de la carte.
-import { CONFIG, MAP_NAMES, MAP_TYPES, generateTerrain, resolveMapType, scaleWorld, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, MAP_TYPES, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
 import { renderTerrain } from '../render/terrainImage';
-import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, type GameSettings } from '../settings';
+import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
+
+/** Taille effective : celle choisie (au moins la plus petite où tous les châteaux tiennent), sinon l'équilibrée. */
+export function effectiveSize(s: GameSettings, type: MapType): number {
+  if (s.size === null) return worldSizeFor(s.players, type);
+  return Math.max(minWorldSize(s.players, type), Math.min(CONFIG.mapSize.max, s.size));
+}
 
 const MAP_DESC: Record<MapType | 'random', string> = {
   random: 'Un type tiré au hasard (affiché sous l’aperçu).',
@@ -35,6 +41,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
         <div class="menu-form">
           <label class="f"><span>Nom</span><input id="m-name" maxlength="18" value=""></label>
           <label class="f"><span>Joueurs</span><input id="m-players" type="range" min="${PLAYERS.min}" max="${PLAYERS.max}" step="1"><b id="m-players-out"></b></label>
+          <div class="f"><span>Taille</span><div class="row"><input id="m-size" type="range" min="${CONFIG.mapSize.min}" max="${CONFIG.mapSize.max}" step="100"><b id="m-size-out"></b><button type="button" id="m-balance" title="Ajuster la taille de la carte au nombre de joueurs (densité équilibrée)">Équilibrer</button></div></div>
           <div class="f"><span>Bots</span>${seg('difficulty', DIFF.map(([v, l, t]) => [v, l, t]), s.difficulty)}</div>
           <div class="f top"><span>Carte</span><div>${seg('map', [['random', 'Aléatoire'], ...MAP_TYPES.map((t) => [t, MAP_NAMES[t]] as [string, string])], s.map)}<div class="hint" id="m-map-desc"></div></div></div>
           <div class="f top"><span>Graine</span><div><div class="row"><input id="m-seed" inputmode="numeric" placeholder="Aléatoire"><button type="button" id="m-new">Nouvelle carte</button></div>
@@ -49,12 +56,13 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
         <div class="menu-preview">
           <div class="pv"><canvas id="m-canvas" width="260" height="260"></canvas><div class="pv-wait hidden" id="m-wait">…</div></div>
           <div class="pv-cap" id="m-cap"></div>
+          <div class="density" id="m-density" title="Distance moyenne entre chaque château et son plus proche voisin"><div class="dbar"><span>Serré</span><span>Équilibré</span><span>Espacé</span><i id="m-dmark"></i></div><div id="m-dtext"></div></div>
         </div>
       </div>
       <button id="m-start" class="start">Lancer la partie</button>
     </div>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
-  const name = $<HTMLInputElement>('m-name'), players = $<HTMLInputElement>('m-players'), seedIn = $<HTMLInputElement>('m-seed');
+  const name = $<HTMLInputElement>('m-name'), players = $<HTMLInputElement>('m-players'), seedIn = $<HTMLInputElement>('m-seed'), sizeIn = $<HTMLInputElement>('m-size');
   name.value = s.name;
   players.value = String(s.players);
   if (s.seedMode === 'fixed') seedIn.value = String(s.seed);
@@ -62,33 +70,58 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
   $<HTMLInputElement>('m-onb').checked = s.onboarding;
 
   let timer = 0, drawn = '';
+  const draw = (type: MapType, size: number) => {
+    const key = `${s.seed}|${type}|${size}|${s.players}|${s.mode}`;
+    if (key === drawn) return;
+    drawn = key;
+    // même carte et mêmes emplacements que la partie (graine, type, taille, nombre de joueurs)
+    const keep = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
+    scaleWorld(s.players, type, size);
+    const t = generateTerrain(s.seed, type);
+    const spots = startSpots(t, s.players, s.seed);
+    Object.assign(CONFIG.world, { size: keep.size }); Object.assign(CONFIG.neutrals, { camps: keep.camps, sites: keep.sites });
+    const ctx = $<HTMLCanvasElement>('m-canvas').getContext('2d')!;
+    ctx.drawImage(renderTerrain(t, 260, 130), 0, 0, 260, 260);
+    const k = 260 / size;
+    spots.forEach((p, i) => {
+      const mine = i === 0 && s.mode === 'play';
+      ctx.beginPath();
+      ctx.arc(p.x * k, p.y * k, mine ? 6 : 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = mine ? '#3b82f6' : `hsl(${(i * 47) % 360} 70% 45%)`;
+      ctx.fill();
+      ctx.lineWidth = mine ? 2.5 : 1;
+      ctx.strokeStyle = mine ? '#fff' : '#1c160f';
+      ctx.stroke();
+    });
+    // densité : distance moyenne au plus proche voisin, placée sur l'échelle Serré / Équilibré / Espacé
+    const nn = meanNearest(spots), D = CONFIG.mapSize.density;
+    const pos = Math.max(0, Math.min(1, (landNearest(nn, type) - (D.tight - 120)) / (D.loose + 120 - (D.tight - 120))));
+    $('m-dmark').style.left = `${(pos * 100).toFixed(1)}%`;
+    const placed = spots.length < s.players ? ` · <b class="warn">${spots.length}/${s.players} châteaux placés</b>` : '';
+    $('m-dtext').innerHTML = `Distance moyenne entre voisins : <b>${Math.round(nn)} u</b> · <b>${densityLabel(nn, type)}</b>${placed}`;
+    $('m-wait').classList.add('hidden');
+  };
   const refresh = () => {
     const type = resolveMapType(s.map, s.seed);
-    const size = worldSizeFor(s.players, type);
-    $('m-players-out').textContent = `${s.players} · carte ${size} u`;
+    const size = effectiveSize(s, type);
+    // échelle fixe (Petite → Très grande) ; sous le minimum pour ce nombre de joueurs, le curseur revient au minimum
+    if (document.activeElement !== sizeIn || Number(sizeIn.value) < size) sizeIn.value = String(size);
+    $('m-players-out').textContent = `${s.players}`;
+    $('m-size-out').textContent = `${sizeName(size)} · ${size} u${s.size === null ? ' (équilibrée)' : ''}`;
+    $<HTMLButtonElement>('m-balance').disabled = s.size === null;
     $('m-map-desc').textContent = MAP_DESC[s.map];
     $<HTMLButtonElement>('m-start').textContent = s.mode === 'watch' ? 'Regarder la partie' : 'Lancer la partie';
-    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} joueurs${s.mode === 'play' ? ' dont vous' : ''}, carte ${size} × ${size}</span>`;
-    // aperçu : régénéré un peu après le dernier changement (graine, type, taille)
-    const key = `${s.seed}|${type}|${size}`;
-    if (key === drawn) return;
+    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} joueurs${s.mode === 'play' ? ' dont vous (point bleu cerclé)' : ''}, carte ${size} × ${size}</span>`;
+    // aperçu en direct : redessiné pendant qu'on bouge un curseur (calcul de quelques dizaines de ms)
     $('m-wait').classList.remove('hidden');
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      drawn = key;
-      const keep = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
-      scaleWorld(s.players, type);
-      const t = generateTerrain(s.seed, type);
-      Object.assign(CONFIG.world, { size: keep.size }); Object.assign(CONFIG.neutrals, { camps: keep.camps, sites: keep.sites });
-      const img = renderTerrain(t, 260, 160);
-      const ctx = $<HTMLCanvasElement>('m-canvas').getContext('2d')!;
-      ctx.drawImage(img, 0, 0, 260, 260);
-      $('m-wait').classList.add('hidden');
-    }, 180);
+    timer = window.setTimeout(() => draw(type, size), 40);
   };
 
   name.oninput = () => { s.name = name.value.trim() || 'Seigneur'; };
   players.oninput = () => { s.players = clampPlayers(Number(players.value)); refresh(); };
+  sizeIn.oninput = () => { s.size = Number(sizeIn.value); refresh(); };
+  $('m-balance').onclick = () => { s.size = null; refresh(); };
   seedIn.oninput = () => {
     const v = seedIn.value.trim();
     if (v === '') { s.seedMode = 'random'; } else if (/^\d+$/.test(v)) { s.seedMode = 'fixed'; s.seed = Number(v); }
@@ -116,6 +149,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
   $<HTMLInputElement>('m-onb').onchange = (e) => { s.onboarding = (e.target as HTMLInputElement).checked; };
   const start = () => {
     clearTimeout(timer);
+    if (s.size !== null) s.size = effectiveSize(s, resolveMapType(s.map, s.seed));
     saveSettings(s);
     root.remove();
     onStart(s);

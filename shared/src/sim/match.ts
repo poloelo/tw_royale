@@ -14,7 +14,8 @@ import { stepBattles } from './battles';
 import { assignColors } from './colors';
 import { checkScoreVictory } from './endgame';
 import { stepFire } from './fire';
-import { autoPlaceCastles, checkVictory, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
+import { autoPlaceCastles, checkVictory, placeCastle, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
+import { startSpots, type Spot } from '../world/spots';
 import { stepCastleFire, stepSieges, stepTowers } from './siege';
 import { stepReserve } from './reserve';
 import { stepWorksites } from './buildings';
@@ -29,13 +30,18 @@ export class Match {
   private pending: { pid: PlayerId; cmd: Command }[] = [];
   private neutrals: boolean;
 
-  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean } = {}) {
+  /** `spots` : emplacements de départ des châteaux, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
+   *  l'aperçu du menu ; `false` : chacun choisit pendant le placement). */
+  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean; spots?: Spot[] | false } = {}) {
     this.world = createWorld(seed, terrain);
     this.world.placementEnds = placementTicks();
     this.world.truceEnds = this.world.placementEnds + CONFIG.truce.seconds * CONFIG.tickRate;
     this.neutrals = opts.neutrals !== false;
-    if (this.neutrals) generateNeutrals(this.world);
     players.forEach((p) => this.addPlayer(p));
+    const spots = opts.spots === false ? [] : opts.spots ?? startSpots(this.world.terrain, players.length, seed);
+    players.forEach((p, i) => { if (spots[i]) placeCastle(this.world, p.id, spots[i].x, spots[i].y); });
+    // les neutres et les ressources s'écartent des châteaux déjà posés
+    if (this.neutrals) generateNeutrals(this.world);
     generateResources(this.world, players.length);
   }
 

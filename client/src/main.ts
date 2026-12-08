@@ -15,7 +15,7 @@ async function startGame(s: GameSettings) {
   const spectate = s.mode === 'watch';
   const map = resolveMapType(s.map, s.seed);
   const bots = Math.max(1, s.players - (spectate ? 0 : 1));
-  const host = new LocalHost(s.seed, bots, s.auto ?? null, spectate, { difficulty: s.difficulty, map, name: s.name });
+  const host = new LocalHost(s.seed, bots, s.auto ?? null, spectate, { difficulty: s.difficulty, map, name: s.name, size: s.size ?? undefined });
   host.speed = s.speed;
   saveLastGame(s.seed, map);
   const info = await host.init();

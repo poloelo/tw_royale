@@ -267,7 +267,7 @@ export class GameClient {
           if (ev.to === this.me) this.toasts.show(ev.kind === 'trade' ? `⚖ ${this.nameOf(ev.from)} vous propose un échange commercial` : `🚪 ${this.nameOf(ev.from)} demande le droit de passage sur vos terres`, '', 4000, () => { this.ui.kingdom = ev.from; });
           break;
         case 'offerAnswer':
-          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.to)} ${ev.accept ? 'accepte' : 'refuse'} votre ${ev.kind === 'pact' ? 'pacte' : ev.kind === 'trade' ? 'échange commercial' : 'demande de passage'}`, ev.accept ? '' : 'error');
+          if (ev.from === this.me) this.toasts.show(`${this.nameOf(ev.to)} ${ev.accept ? 'accepte' : 'refuse'} votre ${ev.kind === 'pact' ? 'pacte' : ev.kind === 'trade' ? 'échange commercial' : 'demande de passage'}${!ev.accept && ev.reason ? ` : « ${ev.reason} »` : ''}`, ev.accept ? '' : 'error', ev.reason ? 5000 : undefined);
           break;
         case 'passage':
           if (ev.to === this.me) this.toasts.show(`🚪 ${this.nameOf(ev.from)} ${ev.open ? 'vous ouvre' : 'vous ferme'} ses terres`, ev.open ? '' : 'error');

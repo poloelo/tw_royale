@@ -93,8 +93,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .offers .offer { background: var(--panel); border: 1px solid #e8c15a; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .offers .offer button { margin-left: 8px; }
 #players button.fealty { font-size: 10px; padding: 0 5px; margin-left: 4px; }
-#players button.fealty:not(.on) { visibility: hidden; }
-#players .player:hover button.fealty { visibility: visible; }
+/* boutons pacte / commerce : discrets, pleinement visibles au survol de la ligne (ils restaient masqués : ancienne classe .player) */
+#players .krow .fealty:not(.on) { opacity: .45; }
+#players .krow:hover .fealty { opacity: 1; }
+#players span.fealty.off { font-size: 10px; margin-left: 4px; filter: grayscale(1); cursor: help; }
+.realm .small { font-size: 11.5px; margin-top: 3px; }
 /* classement des royaumes */
 #players { width: 230px; max-height: 60vh; }
 #players .krow { display: grid; grid-template-columns: 18px 12px 1fr auto auto; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 4px; }
@@ -222,6 +225,17 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #menu .pv canvas { display: block; }
 #menu .pv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(28,22,15,0.45); color: #f0d890; font-size: 28px; }
 #menu .pv-cap { text-align: center; font-size: 13px; line-height: 1.45; }
+#menu .density { margin-top: 10px; font-size: 12.5px; text-align: center; color: var(--muted); }
+#menu .density b { color: #f0d890; }
+#menu .density b.warn { color: #e07a5f; }
+#menu .dbar { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; height: 20px; margin: 0 4px 5px; border-radius: 4px; overflow: hidden; border: 1px solid #5c4a2e; font-size: 11px; line-height: 20px; }
+#menu .dbar span { text-align: center; }
+#menu .dbar span:nth-child(1) { background: rgba(200,90,60,.25); }
+#menu .dbar span:nth-child(2) { background: rgba(120,170,80,.25); }
+#menu .dbar span:nth-child(3) { background: rgba(80,130,190,.25); }
+#menu .dbar i { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: #f0d890; box-shadow: 0 0 4px #000; }
+#menu .row b { white-space: nowrap; align-self: center; font-size: 13px; }
+#menu .row button:disabled { opacity: .45; cursor: default; }
 #menu .start { display: block; margin: 18px auto 0; width: 100%; max-width: 420px; padding: 14px 20px; font: inherit; font-size: 22px; font-weight: 700; letter-spacing: .04em; color: #fff6dc; background: linear-gradient(#9a7440, #6e5029); border: 1px solid #f0d890; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 #menu .start:hover { background: linear-gradient(#ab8450, #7c5b30); }
 @media (max-width: 760px) { #menu .menu-body { grid-template-columns: 1fr; } }

@@ -20,10 +20,11 @@ export class LocalHost implements GameHost {
 
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
   constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
-    opts: { difficulty?: Difficulty; map?: MapType; name?: string } = {}) {
+    opts: { difficulty?: Difficulty; map?: MapType; name?: string; size?: number } = {}) {
     const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
-    // la carte (taille, neutres) suit le nombre de joueurs
-    scaleWorld(n + (spectate ? 0 : 1), opts.map ?? 'continent');
+    // la carte : taille choisie (sinon équilibrée pour le nombre de joueurs), neutres en proportion de la surface ;
+    // les châteaux partent des emplacements de l'aperçu du menu (startSpots, mêmes arguments)
+    scaleWorld(n + (spectate ? 0 : 1), opts.map ?? 'continent', opts.size);
     this.terrain = generateTerrain(seed, opts.map ?? 'continent');
     const specs = botSpecs(n, seed);
     this.me = spectate ? SPECTATOR : ME;

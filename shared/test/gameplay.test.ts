@@ -113,7 +113,7 @@ describe('armées et sites neutres', () => {
 
   it('la partie génère des sites neutres, dont la mine et la ville au centre', () => {
     const m = new (playingMatch().constructor as typeof Match)(11, [{ id: 'a', name: 'A', isBot: true }]);
-    const kinds = [...m.world.buildings.values()].map((b) => b.kind);
+    const kinds = [...m.world.buildings.values()].filter((b) => b.kind !== 'castle').map((b) => b.kind); // + château de départ
     const rich = [...m.world.buildings.values()].filter((b) => b.kind === 'site' && b.level > 0);
     expect(rich.length).toBe(CONFIG.neutrals.richSites);
     expect(new Set(kinds)).toEqual(new Set(['camp', 'site']));

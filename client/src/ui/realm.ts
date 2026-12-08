@@ -7,13 +7,17 @@ import type { UiState } from './state';
 export class RealmPanel {
   private root = el('div', 'realm hidden');
   private key = '';
+  private shown: PlayerId | null = null;
+  private drawn = 0;
 
   constructor(private ui: UiState, private send: (cmd: Command) => void) {
     document.body.appendChild(this.root);
-    this.root.addEventListener('click', (e) => {
+    // action dès l'appui : le panneau se redessine quand la situation change, un clic pouvait se perdre entre-temps
+    this.root.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
       const k = this.ui.kingdom;
-      if (!b || !k) return;
+      if (!b || !k || b.disabled) return;
       const a = b.dataset.a;
       if (a === 'close') this.ui.kingdom = null;
       else if (a === 'pact') this.send({ t: 'pact', to: k });
@@ -50,8 +54,12 @@ export class RealmPanel {
     const nameOf = (p: PlayerId) => (p === me.id ? 'vous' : view.players.find((x) => x.id === p)?.name ?? p);
     const room = me.allies.length + 1 + o.allies.length + 1 <= CONFIG.pacts.maxMembers;
     const free = view.phase === 'play' && view.me.alive;
-    const key = JSON.stringify([o, ally, sentPact, got, [...sent], tradeMine, passMine, routes.map((r) => [r.id, r.mature, r.gold]), free]);
+    // clé sans les valeurs qui bougent sans cesse (puissance, maturité au dixième) ; pas de redessin sous la souris
+    const key = JSON.stringify([o.id, o.allies, o.traitor, o.tradeWithMe, o.passageForMe, Math.round(o.power / 10), me.allies, ally, sentPact, got.map((f) => f.kind + f.from), [...sent], tradeMine, passMine, routes.map((r) => [r.id, Math.round(r.mature * 10), r.gold]), free]);
     if (key === this.key) return;
+    if (this.root.matches(':hover') && this.ui.kingdom === this.shown && performance.now() - this.drawn < 2000) return;
+    this.shown = this.ui.kingdom;
+    this.drawn = performance.now();
     this.key = key;
 
     const btn = (a: string, label: string, title: string, extra = '') => `<button data-a="${a}" ${extra} title="${title}" ${free ? '' : 'disabled'}>${label}</button>`;
@@ -63,7 +71,8 @@ export class RealmPanel {
     const pact = ally
       ? btn('break', '✂ Rompre le pacte', 'Rompre : étiquette « Traître » visible de tous ; vos terres se ferment entre anciens alliés ; les commerces perdent leur maturité.')
       : sentPact ? btn('unpact', 'Retirer la proposition', 'Retirer votre proposition de pacte')
-      : btn('pact', '🤝 Proposer un pacte', room ? `Pas d’attaque entre vous, vision partagée, terres ouvertes (${CONFIG.pacts.maxMembers} royaumes au plus par alliance)` : `Impossible : vos deux alliances dépasseraient ${CONFIG.pacts.maxMembers} royaumes`, room ? '' : 'disabled');
+      : room ? btn('pact', '🤝 Proposer un pacte', `Pas d’attaque entre vous, vision partagée, terres ouvertes (${CONFIG.pacts.maxMembers} royaumes au plus par alliance). Il répond après réflexion.`)
+      : `<span title="Impossible : vos deux alliances dépasseraient ${CONFIG.pacts.maxMembers} royaumes">${btn('pact', '🤝 Proposer un pacte', '', 'disabled')}</span><div class="muted small">Impossible : ${o.name} est déjà dans une alliance de ${o.allies.length + 1} royaumes, la vôtre en compte ${me.allies.length + 1} (${CONFIG.pacts.maxMembers} au plus).</div>`;
     const tradeState = tradeMine && tradeTheirs ? '<b class="ok">ouvert des deux côtés</b>' : tradeMine ? '<b>en attente de sa réponse</b>' : tradeTheirs ? '<b>ouvert de son côté</b>' : '<b class="muted">fermé</b>';
     const trade = tradeMine
       ? btn('untrade', 'Fermer le commerce', 'Fermer : les caravanes s’arrêtent et le lien perd sa maturité')

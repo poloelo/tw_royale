@@ -72,7 +72,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'offer':
       return makeOffer(world, pid, cmd.kind, cmd.to);
     case 'answer':
-      return answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept);
+      return answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
     case 'passage':
       return setPassage(world, pid, cmd.with, cmd.open);
     case 'move': case 'split': case 'recall': case 'hold': {

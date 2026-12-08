@@ -18,9 +18,11 @@ Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède 
 | Réglage | Effet |
 |---|---|
 | Nom | votre nom en partie (prérempli « Seigneur ») |
-| Joueurs | 4 à 30, bots compris (défaut 20) ; la carte s'adapte : 3000 u à 20 joueurs, ∝ √joueurs (`worldSizeFor`) |
+| Joueurs | 4 à 30, bots compris (défaut 14) |
+| Taille | curseur continu, de Petite à Très grande (`mapSize`) ; « Équilibrer » ajuste la taille au nombre de joueurs (2 × marge + √joueurs × 581 u : 2600 u à 14 joueurs, 3000 u à 20). En dessous d'un minimum, les châteaux ne tiennent plus |
 | Bots | Facile / Normal / Difficile (`bots.difficulty` : qualité des décisions, seuil et heure des attaques ; `bots.human` : réaction, attention, rythme, engagement, imprécision). Facile au premier lancement, puis le dernier choix |
-| Carte | Aléatoire, Continent, Archipel, Grand fleuve, Montagnes, Plaines (`maps`), avec un aperçu de la carte générée |
+| Carte | Aléatoire, Continent, Archipel, Grand fleuve, Montagnes, Plaines (`maps`) |
+| Aperçu | en direct : la carte générée et l'emplacement de départ de chaque château (le vôtre cerclé de blanc), avec la densité : distance moyenne entre voisins, « Serré / Équilibré / Espacé ». La partie part exactement de cette carte et de ces emplacements (`startSpots`) ; pendant les 20 s de placement, vous pouvez encore déplacer votre château |
 | Graine | vide = aléatoire ; « Nouvelle carte » en tire une autre ; la graine de la dernière partie est rappelée pour la rejouer |
 | Mode | Jouer / Regarder (spectateur) |
 | Plus d'options | vitesse de départ, compteur d'images/s, bandeau « Premiers pas » |
@@ -43,8 +45,9 @@ Options d'URL (elles passent le menu et lancent directement la partie) :
 | Option | Effet |
 |---|---|
 | `?seed=123` | rejoue la même carte et la même partie |
-| `?bots=N` | nombre de bots (défaut 19 : 20 joueurs ; max 49) |
+| `?bots=N` | nombre de bots (défaut : réglage du menu, 13 bots = 14 joueurs ; max 49) |
 | `?map=archipel` | type de carte : `continent`, `archipel`, `fleuve`, `montagnes`, `plaines`, `random` |
+| `?size=3500` | taille de la carte en u (défaut : équilibrée pour le nombre de joueurs) |
 | `?difficulty=hard` | difficulté des bots : `easy`, `normal`, `hard` (ou `facile`, `normal`, `difficile` ; défaut Normal) |
 | `?spectate=1` | spectateur : aucun royaume, carte entière visible, clic sur un royaume de la liste pour centrer la carte, vitesses ×1 à ×8 (combinable avec `seed` et `bots`) |
 | `?fps=1` | compteur d'images par seconde (et pire image) en bas à droite |
@@ -163,6 +166,18 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   envoient des armées depuis leurs châteaux selon leur réserve, prennent des villages, bâtissent un deuxième château
   quand ils en ont les moyens et défendent sur alerte de siège, avec la même vue filtrée et les mêmes commandes
   qu'un humain.
+- **Cohérence géographique** : un bot s'occupe d'abord de ses voisins directs (royaumes à moins de
+  max(900, 1,6 × la distance du plus proche)). Score d'une cible : −3 × distance, +800 pour un voisin, −700 par
+  royaume tiers dont il faudrait traverser les terres (moitié avec droit de passage, et 15 soldats de plus au
+  besoin). Conquête lointaine seulement si aucun voisin n'est hostile, ou si la cible est très faible et vient de
+  subir de lourdes pertes ; jamais si un voisin hostile pèse plus de la moitié de sa puissance (`bots.neighbor*`,
+  `cross*`, `far*`, `exposedShare`).
+- **Diplomatie des bots** (`bots.diplo`) : aucune proposition (pacte, échange, passage) avant 2 min de jeu, un
+  décalage propre à chaque bot, puis au plus une toutes les 2 à 3 min, jamais deux en attente au même royaume. Un
+  pacte n'est proposé qu'avec un intérêt réel : voisin (+1), ennemi commun ou voisin menaçant commun (+2), commerce
+  (+1 ou +2). Ils répondent aux vôtres après un délai humain (perception + réaction), selon cet intérêt, le
+  rapport de force et leur tempérament ; un refus porte une raison courte (« Je ne vous fais pas confiance »,
+  « Vous êtes trop puissant », « Nous n'avons rien à y gagner », « Je ne m'allie avec personne »…).
 - **Limites humaines des bots** (`bots.human`, par difficulté ; code : `shared/src/bots/human.ts`) :
 
   | | Facile | Normal | Difficile |

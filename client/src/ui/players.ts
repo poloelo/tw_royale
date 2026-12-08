@@ -27,8 +27,11 @@ export class PlayersPanel {
   showAll = false;
 
   constructor(private debug: boolean, private send: (cmd: Command) => void = () => {}) {
-    this.root.addEventListener('click', (e) => {
+    // action dès l'appui : la liste est redessinée souvent, un clic (appui + relâchement) pouvait se perdre
+    this.root.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       const b = (e.target as HTMLElement).closest('button');
+      if (b?.disabled) return;
       if (!b) { const row = (e.target as HTMLElement).closest<HTMLElement>('[data-lord]'); if (row?.dataset.lord) this.onPick(row.dataset.lord); return; }
       if (b.dataset.pact) this.send({ t: 'pact', to: b.dataset.pact === '-' ? null : b.dataset.pact });
       if (b.dataset.breakpact && confirm('Rompre vos pactes ? Vous porterez l’étiquette « Traître », visible de tous, pendant quelques minutes.')) this.send({ t: 'breakPact' });
@@ -43,6 +46,8 @@ export class PlayersPanel {
     const open = new Set(view.me.tradeOpen);
     const key = view.players.map((p) => `${p.id}${p.alive}${p.traitor}${p.allies.length}${p.tradeWithMe}${open.has(p.id)}`).join() + `|${free}|${me?.pactTo}`;
     if (key === this.key && now - this.last < 1000) return;
+    // sous la souris, la liste ne bouge pas (sauf changement réel, au plus toutes les 3 s)
+    if (this.root.matches(':hover') && now - this.last < 3000) return;
     this.key = key;
     this.last = now;
     const ranking = kingdomRanking(view);
@@ -64,7 +69,8 @@ export class PlayersPanel {
       const room = (me?.allies.length ?? 0) + 1 + l.allies.length + 1 <= CONFIG.pacts.maxMembers;
       const pact = free && l.id !== view.me.id && !allyOfMine && room
         ? (me!.pactTo === l.id ? ' <button data-pact="-" class="fealty on" title="Retirer l’offre de pacte">pacte ✕</button>' : ` <button data-pact="${l.id}" class="fealty" title="Proposer un pacte : pas d’attaque entre vous, vision partagée (${CONFIG.pacts.maxMembers} royaumes au plus)">🤝</button>`)
-        : free && allyOfMine ? ' <button data-breakpact="1" class="fealty" title="Rompre vos pactes (étiquette « Traître »)">✂</button>' : '';
+        : free && allyOfMine ? ' <button data-breakpact="1" class="fealty" title="Rompre vos pactes (étiquette « Traître »)">✂</button>'
+        : free && l.id !== view.me.id && !room ? ` <span class="fealty off" title="Pacte impossible : vos deux alliances dépasseraient ${CONFIG.pacts.maxMembers} royaumes (${l.name} en compte déjà ${l.allies.length + 1})">🤝</span>` : '';
       const badge = l.id === leader ? ` <span class="leader" title="1er en puissance : il gagne au score à ${CONFIG.score.at} min si aucune alliance ne domine">👑</span>` : allyOfMine ? ' <span class="ally" title="Pacte avec vous">🤝</span>' : '';
       let html = `<div class="krow ${mine ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : centrer la carte sur son château"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>` +
         `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${tags(l)}${pers}</span><span>${trade}${pact}</span>` +

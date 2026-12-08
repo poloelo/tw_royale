@@ -32,7 +32,7 @@ describe('garnisons, économie, visibilité', () => {
   });
 
   it('pendant le placement, toute la carte est visible', () => {
-    const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
+    const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { spots: false });
     const spot = [...Array(40).keys()].map((k) => ({ x: 400 + (k % 8) * 500, y: 400 + Math.floor(k / 8) * 900 }))
       .find((q) => [...m.world.buildings.values()].every((b) => Math.hypot(b.x - q.x, b.y - q.y) > 400))!;
     m.queueCommand('b', { t: 'placeCastle', ...spot });
