@@ -22,6 +22,7 @@ export * from './sim/diplomacy';
 export * from './sim/pacts';
 export * from './sim/trade';
 export * from './sim/territory';
+export * from './sim/passages';
 export * from './sim/carts';
 export * from './sim/battles';
 export * from './sim/colors';

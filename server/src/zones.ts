@@ -1,79 +1,85 @@
 // Relevé des zones (prompt « zones, influence, gués ») : temps de calcul du territoire, bâtiments séparés de leur
 // château par l'eau, cases d'eau possédées. Mesure seulement : n'appelle que des fonctions pures, ne touche pas au
 // cache du territoire de la partie (un appel au mauvais moment décalerait un recalcul).
-import { NEUTRAL, T, computeHomes, computeTerritory, isCastle, typeAt, type Building, type PlayerId, type TerritoryGrid, type World } from '@tdr/shared';
+// Depuis l'étape 2, « séparé » se lit avec les passages de la règle (passages.ts : ancrages, gués, pas de fuite par
+// les coins), et « case d'eau » est celle de la règle (centre sur l'eau, aucun gué dans la case). Un bâtiment séparé
+// l'est par l'eau (aucun chemin par la terre, quel qu'en soit le maître) ou par une terre étrangère (enclave : un
+// chemin existe, mais il passe chez un autre).
+import { DIRS, NEUTRAL, T, computeTerritory, isCastle, seedsOf, territoryCosts, typeAt, type Building, type PlayerId, type Spread, type TerritoryGrid, type World } from '@tdr/shared';
 
 /** Sur la grille de 20 u : rivière, lac ou mer (le gué n'en est pas). */
 const isWater = (t: number) => t === T.river || t === T.lake;
 
-/** Passage entre les centres de deux cases de territoire voisines : bloqué s'il croise de l'eau, sauf par un gué. */
-function passable(world: World, x0: number, y0: number, x1: number, y1: number): boolean {
-  const terrain = world.terrain, d = Math.hypot(x1 - x0, y1 - y0), steps = Math.max(1, Math.ceil(d / (terrain.cell / 4)));
-  let water = false;
-  for (let k = 0; k <= steps; k++) {
-    const t = typeAt(terrain, x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps);
-    if (t === T.ford) return true;
-    if (isWater(t)) water = true;
-  }
-  return !water;
+export interface ZoneSample {
+  /** separated : pas de chemin par les cases du royaume (comme à l'étape 0) ; byWater : pas de chemin du tout par la
+   *  terre (doit valoir 0) ; le reste est coupé par une terre étrangère. */
+  min: number; separated: number; byWater: number; checked: number;
+  /** Cases d'eau de la règle possédées (doit valoir 0) ; cases possédées dont le centre est sur l'eau (cases de gué). */
+  waterOwned: number; centerOnWater: number;
+  ownedCells: number; cells: Map<PlayerId, number>;
 }
-
-export interface ZoneSample { min: number; separated: number; checked: number; waterOwned: number; ownedCells: number; cells: Map<PlayerId, number> }
 
 /** Bâtiments séparés de leur château et cases d'eau possédées, sur une grille de territoire donnée. */
 export function zoneSample(world: World, grid: TerritoryGrid, min: number): ZoneSample {
   const { n, cell, owner, ids } = grid;
-  let waterOwned = 0, ownedCells = 0;
+  const costs = territoryCosts(world.terrain);
+  let waterOwned = 0, centerOnWater = 0, ownedCells = 0;
   const cells = new Map<PlayerId, number>();
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const o = owner[j * n + i];
     if (o < 0) continue;
     ownedCells++;
     cells.set(ids[o], (cells.get(ids[o]) ?? 0) + 1);
-    if (isWater(typeAt(world.terrain, (i + 0.5) * cell, (j + 0.5) * cell))) waterOwned++;
+    if (costs.water[j * n + i]) waterOwned++;
+    if (isWater(typeAt(world.terrain, (i + 0.5) * cell, (j + 0.5) * cell))) centerOnWater++;
   }
-  // cases du royaume atteignables depuis un château, sans traverser l'eau hors gué (8 voisines)
-  const reach = new Map<number, Uint8Array>();
-  const reachFrom = (c: Building) => {
-    const cached = reach.get(c.id);
+  // cases du royaume atteignables depuis un château par les passages de la règle (8 voisines)
+  // cases atteignables depuis un château par les passages de la règle (8 voisines) : celles du royaume, ou toutes
+  const reach = new Map<string, Uint8Array>();
+  const reachFrom = (c: Building, mine: boolean) => {
+    const key = `${c.id}:${mine}`, cached = reach.get(key);
     if (cached) return cached;
     const o = ids.indexOf(c.owner), seen = new Uint8Array(n * n);
-    const ci = Math.min(n - 1, Math.floor(c.x / cell)), cj = Math.min(n - 1, Math.floor(c.y / cell));
-    const stack = [cj * n + ci];
-    seen[stack[0]] = 1;
+    // départ : les premières cases du château (sa case, ou ses voisines s'il est au bord de l'eau)
+    const stack = seedsOf(costs, c.x, c.y).cells.filter((q) => !mine || owner[q] === o);
+    for (const q of stack) seen[q] = 1;
     while (stack.length) {
       const k = stack.pop()!, i = k % n, j = (k - i) / n;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const a = i + di, b = j + dj;
-        if ((!di && !dj) || a < 0 || b < 0 || a >= n || b >= n) continue;
+      for (let e = 0; e < 8; e++) {
+        const a = i + DIRS[e][0], b = j + DIRS[e][1];
+        if (a < 0 || b < 0 || a >= n || b >= n) continue;
         const q = b * n + a;
-        if (seen[q] || owner[q] !== o) continue;
-        if (!passable(world, (i + 0.5) * cell, (j + 0.5) * cell, (a + 0.5) * cell, (b + 0.5) * cell)) continue;
+        if (seen[q] || (mine && owner[q] !== o) || !(costs.step[k * 8 + e] < Infinity)) continue;
         seen[q] = 1;
         stack.push(q);
       }
     }
-    reach.set(c.id, seen);
+    reach.set(key, seen);
     return seen;
   };
-  let separated = 0, checked = 0;
+  let separated = 0, byWater = 0, checked = 0;
   // château dont dépend chaque bâtiment, selon la règle en vigueur (territory.ts), sur la grille donnée
-  const homes = computeHomes(grid, world.buildings.values());
+  const homes = grid.homes;
   for (const b of world.buildings.values()) {
     if (b.owner === NEUTRAL || isCastle(b) || b.kind === 'castle' || b.kind === 'town' || !world.players.get(b.owner)?.alive) continue;
     const c = world.buildings.get(homes.get(b.id) ?? -1);
     if (!c) continue;
     checked++;
     const k = Math.min(n - 1, Math.floor(b.y / cell)) * n + Math.min(n - 1, Math.floor(b.x / cell));
-    if (!reachFrom(c)[k]) separated++;
+    if (reachFrom(c, true)[k]) continue;
+    separated++;
+    if (!reachFrom(c, false)[k]) byWater++;
   }
-  return { min, separated, checked, waterOwned, ownedCells, cells };
+  return { min, separated, byWater, checked, waterOwned, centerOnWater, ownedCells, cells };
 }
 
 /** Suivi pendant une partie : un relevé par minute, chronométrage de `computeTerritory` sur l'état réel. */
 export class ZoneStats {
   samples: ZoneSample[] = [];
+  /** Temps d'un calcul complet (toutes les propagations refaites) et d'un recalcul en cours de partie (propagations
+   *  déjà faites reprises : seules les nouvelles sont calculées), en ms. */
   private ms: number[] = [];
+  private cold: number[] = [];
   /** Propriétaire de chaque bâtiment au tick précédent, pour compter ce qui change de main. */
   private owners = new Map<number, PlayerId>();
   /** Prises (le lieu visé) et bâtiments emportés avec elles, par chute de château et par prise de village. */
@@ -100,25 +106,31 @@ export class ZoneStats {
   }
 
   sample(min: number) {
-    const w = this.world, alive = (p: string) => !!w.players.get(p)?.alive;
-    const t0 = performance.now();
-    let grid: TerritoryGrid | null = null;
-    for (let k = 0; k < this.repeat; k++) grid = computeTerritory(w.buildings.values(), alive);
+    const w = this.world, alive = (p: string) => !!w.players.get(p)?.alive, costs = territoryCosts(w.terrain);
+    const local = new Map<string, Spread>(); // cache propre au relevé : celui de la partie n'est pas touché
+    let t0 = performance.now();
+    const coldRuns = Math.max(1, Math.round(this.repeat / 4));
+    for (let k = 0; k < coldRuns; k++) computeTerritory(w.buildings.values(), alive, costs, 0, null);
+    this.cold.push((performance.now() - t0) / coldRuns);
+    let grid = computeTerritory(w.buildings.values(), alive, costs, 0, local);
+    t0 = performance.now();
+    for (let k = 0; k < this.repeat; k++) grid = computeTerritory(w.buildings.values(), alive, costs, 0, local);
     this.ms.push((performance.now() - t0) / this.repeat);
-    this.samples.push(zoneSample(w, grid!, min));
+    this.samples.push(zoneSample(w, grid, min));
   }
 
   report(recomputes: number, minutes: number): string[] {
     const avg = this.ms.reduce((a, b) => a + b, 0) / Math.max(1, this.ms.length), max = Math.max(0, ...this.ms);
+    const cAvg = this.cold.reduce((a, b) => a + b, 0) / Math.max(1, this.cold.length), cMax = Math.max(0, ...this.cold);
     const at = (m: number) => this.samples.find((s) => s.min === m);
     const last = this.samples[this.samples.length - 1];
-    const line = (s: ZoneSample | undefined) => s ? `${s.separated} / ${s.checked} bâtiments séparés de leur château, ${s.waterOwned} cases d'eau possédées sur ${s.ownedCells}` : '—';
+    const line = (s: ZoneSample | undefined) => s ? `${s.separated} / ${s.checked} bâtiments séparés de leur château (${s.byWater} par l'eau, ${s.separated - s.byWater} par une terre étrangère), ${s.waterOwned} cases d'eau possédées sur ${s.ownedCells} (${s.centerOnWater} cases possédées dont le centre est sur l'eau : cases de gué)` : '—';
     const T2 = this.transfers;
     const surf = last ? [...last.cells].sort((a, b) => b[1] - a[1]).map(([p, c]) => `${this.world.players.get(p)?.name ?? p} ${c}`).join(', ') : '—';
     return [
       `prises : ${T2.castle.falls} châteaux (${T2.castle.with} bâtiments emportés avec eux), ${T2.village.falls} villages (${T2.village.with} bâtiments emportés avec eux)${T2.other ? `, ${T2.other} autres changements de main` : ''}`,
       `surfaces à la fin (cases de ${this.samples.length ? 'territoire' : '—'}, par royaume) : ${surf}`,
-      `territoire : computeTerritory ${avg.toFixed(3)} ms en moyenne (pire relevé ${max.toFixed(3)} ms, ${this.repeat} appels par minute de jeu) ; ${recomputes} recalculs dans la partie (${(recomputes / Math.max(1, minutes)).toFixed(1)} par minute)`,
+      `territoire : computeTerritory ${avg.toFixed(3)} ms en moyenne par recalcul (pire relevé ${max.toFixed(3)} ms, propagations déjà faites reprises) ; calcul complet ${cAvg.toFixed(3)} ms (pire ${cMax.toFixed(3)} ms) ; ${recomputes} recalculs dans la partie (${(recomputes / Math.max(1, minutes)).toFixed(1)} par minute)`,
       `zones à 10 min : ${line(at(10))}`,
       `zones à la fin (${last?.min ?? '—'} min) : ${line(last)}`,
     ];

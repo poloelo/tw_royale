@@ -3,6 +3,7 @@
 import { CONFIG, fieldCost } from '../config';
 import { NEUTRAL_KINDS, type BuildingKind, type PlayerId } from '../types';
 import { inWorld, isBuildableTerrain, reachableAt, typeAt, type Terrain } from '../world/terrain';
+import { territoryCosts } from './passages';
 import { computeTerritory, territoryAt, type TerritoryGrid } from './territory';
 
 export interface BuildingShape {
@@ -34,7 +35,7 @@ export function shapeCircleGap(b: BuildingShape, x: number, y: number, r: number
 
 /** Le point est-il dans la zone constructible du joueur (son propre territoire) ? */
 export function inBuildZone(ctx: BuildCtx, owner: PlayerId, x: number, y: number): boolean {
-  const t = ctx.territory ?? computeTerritory(ctx.buildings, () => true);
+  const t = ctx.territory ?? computeTerritory(ctx.buildings, () => true, territoryCosts(ctx.terrain));
   return territoryAt(t, x, y) === owner;
 }
 

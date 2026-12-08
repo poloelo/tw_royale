@@ -101,7 +101,13 @@ Les valeurs entre parenthèses viennent de `shared/src/config.ts`. Unités :
   - Il doit rester à 450 u au moins d'un autre château et à 260 u au moins d'une ville libre.
   - Les bots le déplacent une fois, entre 5 et 18 s.
 - **Trêve** *(code)* : les 120 premières secondes de jeu, les châteaux des joueurs sont inattaquables. Les villes libres, les villages et les champs ne le sont pas.
-- **Territoire** *(code)* : chaque case de 50 u appartient au bâtiment le plus influent (1 − distance / rayon), recalculé au plus toutes les secondes. Rayons :
+- **Territoire** *(code)* : chaque case de 50 u appartient au bâtiment le plus influent chez elle, recalculé à chaque changement (bâtiment posé, pris, détruit, élimination). L'influence suit le terrain : depuis la case du bâtiment, elle avance de case en case (8 voisines) ; chaque pas coûte la distance parcourue × le coût du terrain traversé, et l'influence d'une case vaut 1 − coût / rayon (on garde la plus forte, pas de somme ; à égalité, l'ordre des bâtiments).
+  - Coûts du terrain (`territory.terrainCost`) : plaine 1, forêt 1, montagne 1,5 ; sommet, rivière, lac et mer bloquants ; gué 1.
+  - Passages : précalculés une fois par carte, pour chaque case vers ses 8 voisines, en lisant la grille de 20 u le long du segment entre leurs centres. Un passage qui touche l'eau est fermé, sauf s'il passe par un gué. Une diagonale n'est ouverte que si l'un des deux chemins en équerre l'est : pas de fuite entre deux coins d'eau.
+  - Cases d'eau : une case dont le centre est sur une rivière, un lac ou la mer n'appartient à personne. Exception : si la case contient un gué, elle est ancrée sur lui et peut être tenue (case de gué).
+  - Conséquence : on ne bâtit pas de l'autre côté d'une rivière sans gué ; une zone ne franchit l'eau qu'aux gués.
+
+  Rayons :
 
   | Bâtiment | Rayon |
   |---|---|
@@ -111,7 +117,7 @@ Les valeurs entre parenthèses viennent de `shared/src/config.ts`. Unités :
   | Tour | 420 u |
 
   Champs et marchés n'ont pas de zone.
-- **Sous-zones** *(code)* : chaque village, tour ou chantier est rattaché au château achevé de son propriétaire dont l'influence est la plus forte à son emplacement (même formule, prolongée au-delà du rayon ; à égalité, le plus petit id). La sous-zone d'un château, ce sont les cases gagnées par lui ou par un bâtiment qui lui est rattaché ; un champ ou un marché appartient à la sous-zone de sa case. Un bâtiment posé sur une case qui n'est pas à son maître (zone d'un autre royaume ou de personne) est rattaché, comme un village, au château le plus influent. Les limites entre sous-zones d'un même royaume sont tracées en pointillé fin (zoom moyen et proche).
+- **Sous-zones** *(code)* : chaque village, tour ou chantier est rattaché au château achevé de son propriétaire dont l'influence est la plus forte à son emplacement (même calcul par le terrain, prolongé au-delà du rayon ; à égalité, le plus petit id ; faute de chemin par la terre, le plus influent à vol d'oiseau). La sous-zone d'un château, ce sont les cases gagnées par lui ou par un bâtiment qui lui est rattaché ; un champ ou un marché appartient à la sous-zone de sa case. Un bâtiment posé sur une case qui n'est pas à son maître (zone d'un autre royaume ou de personne) est rattaché, comme un village, au château le plus influent. Les limites entre sous-zones d'un même royaume sont tracées en pointillé fin (zoom moyen et proche).
 - **Règle de construction** *(code)* :
   - On ne bâtit que dans sa propre zone, sur un terrain constructible et relié, sans chevaucher un autre bâtiment (écart de 4 u).
   - Les emplacements de ressource sont réservés aux champs.
@@ -506,6 +512,7 @@ Les profils sont dans `bots.profiles`. Tous ont `neutralsFrom: 0` : ils s'étend
   - tirs des châteaux et des tours ;
   - routes ocre, convois, caravanes ;
   - textes flottants « +N or ».
+- **Pendant qu'on place un bâtiment qui a une zone** (château, village, tour) : les cases qu'il gagnerait sont éclairées et cernées de blanc (même calcul que le jeu, au plus 20 fois par seconde, `politics.previewEvery`).
 - **Pendant le placement** :
   - toutes les villes étiquetées (sorte et ~garnison) ;
   - cercle bleu de déplacement autour de son emplacement ;

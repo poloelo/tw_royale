@@ -1,0 +1,227 @@
+Mesures — prompt « zones, influence, gués et lisibilité », étape 2 (l'influence suit le terrain)
+=============================================================================================
+
+Date : 2026-12-08. À comparer avec reference-zones.txt (étape 0) et zones-etape1.txt (étape 1), mêmes commandes :
+
+  npm run sim -- bots=14 seed=1 map=archipel
+  npm run sim -- bots=14 seed=1 map=fleuve
+
+Changements de définition dans le relevé (server/src/zones.ts) :
+- « séparé de son château » se lit avec les passages de la règle (passages.ts : ancrages, gués, pas de fuite par les
+  coins). Le total compte, comme avant, les bâtiments qu'on n'atteint pas par les cases du royaume ; il est maintenant
+  partagé entre « par l'eau » (aucun chemin par la terre, quel qu'en soit le maître : doit valoir 0) et « par une terre
+  étrangère » (enclave : un chemin existe, il passe chez un autre).
+- « case d'eau possédée » : case d'eau de la règle (centre sur une rivière, un lac ou la mer, aucun gué dans la case).
+  Entre parenthèses, les cases possédées dont le centre est sur l'eau mais qui contiennent un gué (cases de gué).
+- computeTerritory : « en moyenne par recalcul » = recalcul en cours de partie (propagations et cartes de coûts déjà
+  faites reprises, comme dans le jeu, où un bâtiment neuf n'ajoute qu'une propagation) ; « calcul complet » = tout
+  refait (premier calcul de la partie). Hors partie (script hors dépôt) : une propagation neuve coûte 0,02 à 0,07 ms ;
+  la carte de coûts complète d'un château (rattachement hors de portée) 0,4 à 0,6 ms, une fois par château ; le
+  précalcul des passages 17 à 18 ms, une fois par carte.
+
+Comparaison
+-----------
+
+                                     archipel                               fleuve
+                                     réf. → étape 1 → étape 2               réf. → étape 1 → étape 2
+  fin de partie                      score 22,0 → score 22,0 → score 22,0   domination 12,3 → domination 15,5 → score 22,0
+  châteaux tombés                    7 → 9 → 7                              5 → 6 → 7
+  éliminations                       5 → 8 → 5                              4 → 5 → 6
+  bâtiments emportés (châteaux)      51 → 78 → 38                           32 → 30 → 39
+  villages pris (emportés avec eux)  100 (7) → 76 (6) → 107 (19)            55 (2) → 66 (15) → 142 (52)
+  villes libres prises               55 → — → 51 / 56                       45 → — → 55 / 56
+  séparés à 10 min                   2 / 110 → 3 / 117 → 6 / 120            12 / 126 → 11 / 128 → 5 / 126
+    dont par l'eau (étape 2)                          0                                          0
+  séparés à la fin                   8 / 168 → 9 / 152 → 15 / 157           8 / 145 → 20 / 184 → 18 / 194
+    dont par l'eau (étape 2)                          0                                          0
+  cases d'eau possédées (fin)        1998 / 6651 → 1989 / 6647 → 0 / 4378   357 / 5002 → 352 / 5086 → 0 / 4843
+  cases de gué possédées (fin)                         12                                         19
+  computeTerritory par recalcul      0,80 → 0,90 → 0,24 ms (pire 0,80)      0,75 → 0,91 → 0,37 ms (pire 0,62)
+  calcul complet (tout refait)                          3,8 ms (pire 8,2)                          6,1 ms (pire 18,1)
+  recalculs dans la partie           1515 → 279 → 320                       884 → 302 → 406
+
+Surfaces à la fin (cases de 50 u par royaume) :
+  archipel réf.   : Ingrid 1391, Edmond 1217, Perrine 1078, Nerys 975, Sigurd 708, Tancrède 436, Isolde 320, Jorund 298, Brunhild 228
+  archipel étape 1 (avant le rattachement des orphelins) : Ingrid 1679, Edmond 1391, Sigurd 1043, Isolde 1034, Perrine 871, Brunhild 631
+  archipel étape 2: Ingrid 810, Tancrède 673, Perrine 561, Nerys 544, Isolde 542, Sigurd 497, Sancha 419, Brunhild 169, Edmond 163
+  fleuve réf.     : Jorund 1073, Daria 860, Edmond 841, Ingrid 632, Sigurd 372, Nerys 294, Tancrède 281, Sancha 263, Isolde 228, Brunhild 158
+  fleuve étape 2  : Daria 1096, Isolde 767, Nerys 663, Jorund 612, Ingrid 589, Sancha 555, Mathilde 381, Edmond 180
+
+Lecture :
+- Aucune case d'eau possédée et aucun bâtiment séparé de son château par l'eau, sur les deux cartes. Les séparés
+  restants sont des enclaves : un village pris loin de ses châteaux, ou un champ posé sur la zone d'un autre royaume ;
+  le chemin par la terre existe, il passe chez un voisin.
+- Surfaces : sur l'archipel, la mer n'est plus à personne (−34 % de cases possédées, presque toutes de la mer : 1998
+  cases d'eau avant). Sur le fleuve, le total change peu (le fleuve est étroit) ; le plus grand royaume tient 1096
+  cases au lieu de 1073.
+- Bots, constructions (script hors dépôt, mêmes parties, étape 1 contre étape 2) : aucun ordre refusé pour « Hors de
+  votre zone constructible » (1 à l'étape 1 sur chaque carte) ; bâtiments posés archipel 107 → 118, fleuve 144 → 155 ;
+  refus « Destination inaccessible » archipel 97 → 65. Rien à corriger. Les 5 villes libres non prises de l'archipel
+  sont des villes à forte garnison (104 à 394) ou une ville riche que les bots ne visent pas d'eux-mêmes ; leur choix
+  de cible ne lit pas le territoire : c'est la partie qui a tourné autrement.
+
+
+=============================== map=archipel ===============================
+min 4.5 — 14 en vie, 13 royaumes, 13 armées
+min 9.5 — 13 en vie, 12 royaumes, 14 armées
+min 14.5 — 12 en vie, 9 royaumes, 19 armées
+min 19.5 — 10 en vie, 7 royaumes, 20 armées
+
+=== Relevé de contrôle ===
+carte Archipel 4500 u, 14 joueurs, 56 villes libres
+fin : score à 22.0 min, gagnants Isolde, Ingrid
+châteaux tombés 7 (minutes 9.4, 9.8, 17.2, 18.2, 18.5, 18.6, 19.7)
+éliminations 5 (Mathilde 9.4, Daria 9.8, Thibault 18.2, Jorund 18.6, Odile 19.7)
+sièges commencés 201, sièges de château 11 (réussis 7, retombés 3), butin transféré 2160 or
+premier accrochage entre joueurs : 0.3 min (4 contre 4) ; premier siège de château : 8.7 min
+villes libres prises 51 / 56 ; par minute : 0, 13, 7, 9, 6, 4, 0, 2, 1, 1, 2, 0, 1, 1, 0, 2, 0, 1, 0, 0, 1, 0
+armées ayant visé un village ennemi 112, un château ennemi 11
+campagnes décidées par les bots (journal) : contre un village 106, contre un château 17
+prises : 7 châteaux (38 bâtiments emportés avec eux), 107 villages (19 bâtiments emportés avec eux)
+surfaces à la fin (cases de territoire, par royaume) : Ingrid 810, Tancrède 673, Perrine 561, Nerys 544, Isolde 542, Sigurd 497, Sancha 419, Brunhild 169, Edmond 163
+territoire : computeTerritory 0.236 ms en moyenne par recalcul (pire relevé 0.800 ms, propagations déjà faites reprises) ; calcul complet 3.815 ms (pire 8.170 ms) ; 320 recalculs dans la partie (14.5 par minute)
+zones à 10 min : 6 / 120 bâtiments séparés de leur château (0 par l'eau, 6 par une terre étrangère), 0 cases d'eau possédées sur 4159 (5 cases possédées dont le centre est sur l'eau : cases de gué)
+zones à la fin (22 min) : 15 / 157 bâtiments séparés de leur château (0 par l'eau, 15 par une terre étrangère), 0 cases d'eau possédées sur 4378 (12 cases possédées dont le centre est sur l'eau : cases de gué)
+temps par tick : bots 0.32 ms + simulation 0.34 ms = 0.67 ms ; pire tick 17.4 ms
+
+| Minute | En vie | Trésor moyen / plafond | Réserve moyenne | Armées par joueur (soldats en campagne) | Châteaux achevés | Villages | Villes libres |
+|---|---|---|---|---|---|---|---|
+| 1 | 14 | 17 / 1000 | 38 | 0.71 (25) | 14 | 0 | 56 |
+| 2 | 14 | 63 / 1000 | 54 | 0.86 (29) | 14 | 13 | 43 |
+| 3 | 14 | 63 / 1043 | 91 | 0.86 (26) | 14 | 20 | 36 |
+| 4 | 14 | 69 / 1043 | 108 | 0.86 (39) | 14 | 29 | 27 |
+| 5 | 14 | 83 / 1086 | 123 | 0.79 (38) | 14 | 35 | 21 |
+| 6 | 14 | 92 / 1129 | 136 | 1.00 (46) | 14 | 39 | 17 |
+| 7 | 14 | 97 / 1186 | 122 | 0.93 (65) | 14 | 39 | 17 |
+| 8 | 14 | 102 / 1186 | 137 | 0.93 (55) | 14 | 41 | 15 |
+| 9 | 14 | 143 / 1300 | 134 | 1.07 (90) | 15 | 42 | 14 |
+| 10 | 12 | 163 / 1517 | 154 | 1.25 (89) | 15 | 43 | 13 |
+| 11 | 12 | 130 / 1750 | 146 | 1.33 (123) | 17 | 45 | 11 |
+| 12 | 12 | 120 / 1917 | 136 | 1.50 (149) | 19 | 45 | 11 |
+| 13 | 12 | 152 / 1983 | 119 | 1.58 (176) | 19 | 46 | 10 |
+| 14 | 12 | 216 / 1983 | 181 | 1.42 (123) | 19 | 47 | 9 |
+| 15 | 12 | 237 / 2100 | 187 | 1.50 (104) | 19 | 47 | 9 |
+| 16 | 12 | 186 / 2250 | 192 | 1.50 (97) | 20 | 49 | 7 |
+| 17 | 12 | 260 / 2417 | 146 | 1.67 (157) | 22 | 49 | 7 |
+| 18 | 12 | 294 / 2583 | 92 | 1.83 (189) | 24 | 49 | 6 |
+| 19 | 10 | 399 / 3100 | 145 | 2.10 (209) | 24 | 49 | 6 |
+| 20 | 9 | 394 / 3444 | 215 | 2.00 (207) | 24 | 49 | 6 |
+| 21 | 9 | 606 / 3667 | 302 | 2.44 (180) | 26 | 49 | 5 |
+| 22 | 9 | 706 / 3800 | 147 | 2.33 (326) | 26 | 49 | 5 |
+
+Brunhild (Diplomate) : en vie, rang 5, châteaux pris 1, villes prises 5
+Mathilde (Opportuniste) : éliminé, rang 14, châteaux pris 0, villes prises 3
+Perrine (Seigneur) : en vie, rang 5, châteaux pris 1, villes prises 1
+Thibault (Rusher) : éliminé, rang 12, châteaux pris 0, villes prises 4
+Isolde (Avide) : en vie, rang 1, châteaux pris 0, villes prises 6
+Edmond (Marchand) : en vie, rang 5, châteaux pris 0, villes prises 3
+Tancrède (Pillard) : en vie, rang 3, châteaux pris 1, villes prises 6
+Odile (Tortue) : éliminé, rang 10, châteaux pris 0, villes prises 3
+Daria (Rusher) : éliminé, rang 13, châteaux pris 0, villes prises 0
+Sancha (Marchand) : en vie, rang 4, châteaux pris 0, villes prises 6
+Sigurd (Pillard) : en vie, rang 8, châteaux pris 1, villes prises 4
+Ingrid (Diplomate) : en vie, rang 1, châteaux pris 1, villes prises 4
+Jorund (Avide) : éliminé, rang 11, châteaux pris 0, villes prises 2
+Nerys (Tortue) : en vie, rang 9, châteaux pris 2, villes prises 4
+
+=== Résultat ===
+Durée : 22.0 min de jeu (9.9 s de calcul)
+Premier château tombé : min 9.4 : château de Mathilde (Opportuniste) détruit par Sigurd (Pillard)
+Partie terminée (score).
+  Camp de Brunhild (Diplomate) : 3 membre(s), 58 or, 1 châteaux pris
+  Camp de Ingrid (Diplomate) : 2 membre(s), 1489 or, 1 châteaux pris
+  Camp de Tancrède (Pillard) : 1 membre(s), 15 or, 1 châteaux pris
+  Camp de Sancha (Marchand) : 1 membre(s), 2838 or, 0 châteaux pris
+  Camp de Sigurd (Pillard) : 1 membre(s), 38 or, 1 châteaux pris
+  Camp de Nerys (Tortue) : 1 membre(s), 0 or, 2 châteaux pris
+Par personnalité (en vie / sans alliance / châteaux pris / total) :
+  Diplomate     2 / 0 / 2 / 2
+  Opportuniste  0 / 0 / 0 / 1
+  Seigneur      1 / 0 / 1 / 1
+  Rusher        0 / 0 / 0 / 2
+  Avide         1 / 0 / 0 / 2
+  Marchand      2 / 1 / 0 / 2
+  Pillard       2 / 2 / 2 / 2
+  Tortue        1 / 1 / 2 / 2
+
+=============================== map=fleuve ===============================
+min 4.5 — 14 en vie, 14 royaumes, 13 armées
+min 9.5 — 11 en vie, 10 royaumes, 13 armées
+min 14.5 — 11 en vie, 9 royaumes, 19 armées
+min 19.5 — 9 en vie, 5 royaumes, 22 armées
+
+=== Relevé de contrôle ===
+carte Grand fleuve 3800 u, 14 joueurs, 56 villes libres
+fin : score à 22.0 min, gagnants Isolde, Ingrid
+châteaux tombés 7 (minutes 8.9, 8.9, 9.3, 14.8, 15.0, 16.4, 20.7)
+éliminations 6 (Tancrède 8.9, Perrine 8.9, Odile 9.3, Sigurd 14.8, Thibault 16.4, Brunhild 20.7)
+sièges commencés 264, sièges de château 9 (réussis 7, retombés 2), butin transféré 8306 or
+premier accrochage entre joueurs : 1.6 min (20 contre 33) ; premier siège de château : 8.3 min
+villes libres prises 55 / 56 ; par minute : 0, 13, 8, 6, 7, 3, 3, 4, 0, 1, 2, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 2
+armées ayant visé un village ennemi 144, un château ennemi 12
+campagnes décidées par les bots (journal) : contre un village 170, contre un château 11
+prises : 7 châteaux (39 bâtiments emportés avec eux), 142 villages (52 bâtiments emportés avec eux)
+surfaces à la fin (cases de territoire, par royaume) : Daria 1096, Isolde 767, Nerys 663, Jorund 612, Ingrid 589, Sancha 555, Mathilde 381, Edmond 180
+territoire : computeTerritory 0.370 ms en moyenne par recalcul (pire relevé 0.618 ms, propagations déjà faites reprises) ; calcul complet 6.092 ms (pire 18.131 ms) ; 406 recalculs dans la partie (18.5 par minute)
+zones à 10 min : 5 / 126 bâtiments séparés de leur château (0 par l'eau, 5 par une terre étrangère), 0 cases d'eau possédées sur 4111 (16 cases possédées dont le centre est sur l'eau : cases de gué)
+zones à la fin (22 min) : 18 / 194 bâtiments séparés de leur château (0 par l'eau, 18 par une terre étrangère), 0 cases d'eau possédées sur 4843 (19 cases possédées dont le centre est sur l'eau : cases de gué)
+temps par tick : bots 0.40 ms + simulation 0.41 ms = 0.81 ms ; pire tick 14.8 ms
+
+| Minute | En vie | Trésor moyen / plafond | Réserve moyenne | Armées par joueur (soldats en campagne) | Châteaux achevés | Villages | Villes libres |
+|---|---|---|---|---|---|---|---|
+| 1 | 14 | 16 / 1000 | 23 | 1.00 (34) | 14 | 0 | 56 |
+| 2 | 14 | 56 / 1000 | 48 | 0.93 (27) | 14 | 13 | 43 |
+| 3 | 14 | 46 / 1000 | 78 | 0.93 (27) | 14 | 21 | 35 |
+| 4 | 14 | 56 / 1000 | 74 | 1.00 (48) | 14 | 27 | 29 |
+| 5 | 14 | 70 / 1043 | 111 | 1.00 (49) | 14 | 34 | 22 |
+| 6 | 14 | 71 / 1043 | 120 | 0.79 (54) | 14 | 37 | 19 |
+| 7 | 14 | 94 / 1086 | 114 | 0.86 (62) | 14 | 41 | 15 |
+| 8 | 14 | 83 / 1086 | 138 | 0.93 (77) | 14 | 44 | 12 |
+| 9 | 12 | 120 / 1317 | 121 | 1.08 (98) | 14 | 44 | 12 |
+| 10 | 11 | 190 / 1636 | 158 | 1.27 (70) | 14 | 45 | 11 |
+| 11 | 11 | 298 / 1636 | 148 | 1.09 (84) | 14 | 47 | 9 |
+| 12 | 11 | 387 / 1945 | 104 | 1.45 (157) | 16 | 48 | 8 |
+| 13 | 11 | 417 / 2000 | 125 | 1.36 (117) | 16 | 49 | 7 |
+| 14 | 11 | 382 / 2364 | 98 | 1.73 (205) | 18 | 49 | 7 |
+| 15 | 10 | 563 / 2840 | 157 | 1.90 (185) | 19 | 49 | 7 |
+| 16 | 10 | 592 / 3020 | 126 | 1.80 (260) | 20 | 50 | 6 |
+| 17 | 9 | 666 / 3733 | 179 | 2.22 (193) | 22 | 50 | 5 |
+| 18 | 9 | 790 / 3956 | 89 | 2.56 (228) | 24 | 50 | 5 |
+| 19 | 9 | 1029 / 4333 | 160 | 2.67 (238) | 26 | 50 | 4 |
+| 20 | 9 | 950 / 4444 | 101 | 2.56 (333) | 27 | 50 | 4 |
+| 21 | 8 | 1326 / 5350 | 160 | 3.00 (275) | 29 | 50 | 3 |
+| 22 | 8 | 1623 / 5475 | 221 | 3.25 (341) | 30 | 51 | 1 |
+
+Brunhild (Diplomate) : éliminé, rang 9, châteaux pris 0, villes prises 2
+Mathilde (Opportuniste) : en vie, rang 7, châteaux pris 0, villes prises 2
+Perrine (Seigneur) : éliminé, rang 13, châteaux pris 0, villes prises 5
+Thibault (Rusher) : éliminé, rang 10, châteaux pris 0, villes prises 4
+Isolde (Avide) : en vie, rang 1, châteaux pris 0, villes prises 4
+Edmond (Marchand) : en vie, rang 3, châteaux pris 0, villes prises 5
+Tancrède (Pillard) : éliminé, rang 14, châteaux pris 0, villes prises 4
+Odile (Tortue) : éliminé, rang 12, châteaux pris 0, villes prises 4
+Daria (Rusher) : en vie, rang 6, châteaux pris 3, villes prises 4
+Sancha (Marchand) : en vie, rang 3, châteaux pris 1, villes prises 6
+Sigurd (Pillard) : éliminé, rang 11, châteaux pris 0, villes prises 5
+Ingrid (Diplomate) : en vie, rang 1, châteaux pris 1, villes prises 3
+Jorund (Avide) : en vie, rang 8, châteaux pris 2, villes prises 5
+Nerys (Tortue) : en vie, rang 3, châteaux pris 0, villes prises 2
+
+=== Résultat ===
+Durée : 22.0 min de jeu (12.3 s de calcul)
+Premier château tombé : min 8.9 : château de Tancrède (Pillard) détruit par Sancha (Marchand)
+Partie terminée (score).
+  Camp de Sancha (Marchand) : 3 membre(s), 1114 or, 1 châteaux pris
+  Camp de Ingrid (Diplomate) : 2 membre(s), 5532 or, 1 châteaux pris
+  Camp de Mathilde (Opportuniste) : 1 membre(s), 547 or, 0 châteaux pris
+  Camp de Daria (Rusher) : 1 membre(s), 197 or, 3 châteaux pris
+  Camp de Jorund (Avide) : 1 membre(s), 32 or, 2 châteaux pris
+Par personnalité (en vie / sans alliance / châteaux pris / total) :
+  Diplomate     1 / 0 / 1 / 2
+  Opportuniste  1 / 1 / 0 / 1
+  Seigneur      0 / 0 / 0 / 1
+  Rusher        1 / 1 / 3 / 2
+  Avide         2 / 1 / 2 / 2
+  Marchand      2 / 0 / 1 / 2
+  Pillard       0 / 0 / 0 / 2
+  Tortue        1 / 0 / 0 / 2

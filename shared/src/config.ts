@@ -423,6 +423,13 @@ export const CONFIG = {
     /** Taille des cases (unités). Recalcul seulement quand le territoire change (construction, destruction, prise,
      *  niveau de château, chantier achevé, élimination). */
     cell: 50,
+    /** L'influence suit le terrain : elle se propage de case en case, un pas coûtant sa longueur × le coût du terrain
+     *  traversé ; influence = 1 − coût / rayon. Infinity : bloquant (l'eau ne se franchit qu'aux gués ; mer = lac). */
+    terrainCost: { plain: 1, forest: 1, mountain: 1.5, peak: Infinity, river: Infinity, ford: 1, lake: Infinity },
+    /** Propagations gardées en mémoire (une par bâtiment, position et rayon) avant de tout vider. */
+    spreadCache: 4000,
+    /** Coûts sans limite depuis un château (rattachement hors de portée), gardés en mémoire avant de tout vider. */
+    fieldCache: 256,
   },
 
   /** Fertilité du sol : riche le long des rivières et dans certaines plaines, pauvre ailleurs. Multiplie le grain des champs. */
@@ -532,6 +539,8 @@ export const CONFIG = {
     /** Survol d'un château ou d'un village : ce qui partirait avec lui (remplissage, contour, anneau des bâtiments). */
     takeawayFill: 0.16,
     takeawayLine: 0.85,
+    /** Aperçu de construction : cases gagnées recalculées au plus toutes les N s quand la souris bouge. */
+    previewEvery: 0.05,
     /** Nom du royaume au centre de sa zone (pixels à l'écran), selon sa puissance relative au plus fort. */
     nameMinPx: 12,
     nameMaxPx: 34,

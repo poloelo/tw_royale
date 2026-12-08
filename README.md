@@ -158,7 +158,11 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   maître a ouvert le commerce **des deux côtés** (toujours ouvert avec soi-même). Les bots l'ouvrent avec leurs alliés
   et leurs voisins paisibles, et le ferment en guerre. Une **caravane** (grand chariot bâché blanc, losange doré) part toutes les 12 s ; chaque
   arrivée paie les deux bouts. Une armée ennemie au contact la pille.
-- **Territoire** : on ne construit que dans sa zone et on y voit tout. **Fertilité** : touche `F`.
+- **Territoire** : on ne construit que dans sa zone et on y voit tout. L'influence d'un bâtiment suit le terrain :
+  elle s'étend par la plaine et la forêt, plus court par la montagne (×1,5), jamais par un sommet ni par l'eau sauf
+  aux gués (`territory.terrainCost`). Une case dont le centre est sur l'eau n'est à personne. On ne bâtit donc pas de
+  l'autre côté d'une rivière sans gué. Pendant qu'on place un bâtiment, les cases qu'il gagnerait s'éclairent.
+  **Fertilité** : touche `F`.
 - **Ressources spéciales** : filon d'or, pêcherie — un champ posé dessus.
 - **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent ; résultat = soustraction. Un ordre de
   marche à une armée engagée est une retraite (−15 %).
@@ -291,5 +295,7 @@ client/src/         Vite + PixiJS : terrain en shader (parchemin, eau animée, a
 ```
 
 Deux grilles internes, jamais affichées : celle de 20 unités sert au terrain, au pathfinding et aux routes (trace du
-passage) ; celle de 50 unités, au territoire (`territory.cell`). Les positions et déplacements sont continus et les
+passage) ; celle de 50 unités, au territoire (`territory.cell`). Pour le territoire, on précalcule une fois par
+carte les passages de chaque case de 50 u vers ses 8 voisines, en lisant la grille de 20 u le long du segment
+(`shared/src/sim/passages.ts`). Les positions et déplacements sont continus et les
 trajets sont lissés.

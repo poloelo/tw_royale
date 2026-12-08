@@ -1,7 +1,7 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, T, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, T, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime } from '../ui/dom';
@@ -52,6 +52,12 @@ export class WorldRenderer {
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
+  /** Aperçu de construction : cases que le bâtiment gagnerait (même propagation que le territoire), recalculées au
+   *  plus toutes les `politics.previewEvery` s quand la souris bouge. */
+  private costs: TerritoryCosts;
+  private previewKey = '';
+  private previewAt = 0;
+  private previewLoops: { pts: number[]; hole: boolean }[] = [];
   /** Au-dessus du brouillard : flèches des grandes marches, lignes diplomatiques (Tab). */
   private overG = new Graphics();
   readonly politics = new PoliticalMap();
@@ -78,6 +84,7 @@ export class WorldRenderer {
   private navCell: number;
 
   constructor(terrain: Terrain, private cam: Camera) {
+    this.costs = territoryCosts(terrain);
     this.navW = terrain.w;
     this.navCell = terrain.cell;
     this.terrain = new TerrainMesh(terrain);
@@ -547,8 +554,20 @@ export class WorldRenderer {
     const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
-    const tr = CONFIG.territory.radius[kind] ?? 0;
-    if (tr > 0) g.circle(p.x, p.y, tr).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.5 });
+    // zone qu'il gagnerait : les cases calculées comme le territoire (le terrain et les zones voisines la limitent)
+    const t = s.view.territory;
+    if (t && territoryRadius({ kind, level: 0 }) > 0) {
+      const key = `${t.version}:${kind}:${Math.round(p.x / 5)}:${Math.round(p.y / 5)}`, now = performance.now();
+      if (key !== this.previewKey && now - this.previewAt >= CONFIG.politics.previewEvery * 1000) {
+        this.previewKey = key;
+        this.previewAt = now;
+        const won = previewCells(t, this.costs, { kind, level: 0, x: p.x, y: p.y });
+        this.previewLoops = contours(t.n, t.cell, (c) => won.has(c));
+      }
+      for (const l of this.previewLoops) if (!l.hole) g.poly(l.pts, true).fill({ color: 0xffffff, alpha: 0.07 });
+      for (const l of this.previewLoops) g.poly(l.pts, true);
+      g.stroke({ width: 2 / z, color: 0xffffff, alpha: 0.6, join: 'round' });
+    }
     if (kind === 'tower') {
       g.circle(p.x, p.y, CONFIG.buildings.tower.vision).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.6 });
       g.circle(p.x, p.y, CONFIG.tower.slowRange).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.7 });
