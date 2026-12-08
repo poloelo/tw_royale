@@ -106,7 +106,7 @@ export const CONFIG = {
     fieldGrowTime: 45,
     demolishRefund: 0.25,
     /** Or payé pour chaque soldat qui entre dans la réserve (recrutement) : sans or, la production s'arrête. */
-    recruitCost: 2,
+    recruitCost: 1.5,
     /** Entretien : or par seconde et par soldat (réserve et armées en campagne). */
     upkeep: 0.01,
     /** Trésor vide et entretien impayé : part de la réserve qui déserte chaque seconde. */
@@ -233,10 +233,11 @@ export const CONFIG = {
   },
 
   /** Prise d'un château : il passe au vainqueur avec tout ce qui en dépend (les bâtiments du perdant dont c'est le
-   *  château le plus proche : villages, champs, marchés, tours, sites). Butin : la part du château dans le revenu du
-   *  royaume perdant (sa zone comprise) × `lootMult`, prise sur son trésor ; le dernier château : tout le trésor. */
+   *  château le plus proche : villages, champs, marchés, tours, sites). Butin : le poids du château dans le royaume
+   *  perdant (sa zone comprise, même puissance que le classement : soldats au prorata de la production de soldats,
+   *  revenu en or, niveaux) × `lootMult`, prise sur son trésor (au plus tout) ; le dernier château : tout le trésor. */
   conquest: {
-    lootMult: 1,
+    lootMult: 1.5,
   },
 
   /** Butin (hors châteaux, voir `conquest`). Prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant

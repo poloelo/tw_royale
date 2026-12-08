@@ -15,7 +15,7 @@ import { addGold } from './economy';
 import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding } from './buildings';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
-import { castlesOf } from './reserve';
+import { castlesOf, villageDistanceFactor } from './reserve';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type World } from './state';
 
@@ -142,11 +142,18 @@ function buildingFalls(world: World, b: Building, a: Army) {
   removeBuilding(world, b, a.owner);
 }
 
-/** Revenu (or/s) d'un bâtiment pour le poids d'un château dans son royaume. */
-function buildingValue(world: World, b: Building): number {
+/** Revenu (or/s) d'un bâtiment. */
+function goldValue(world: World, b: Building): number {
   if (b.kind === 'castle') return isCastle(b) ? CONFIG.economy.castleIncome[b.level] : 0;
   if (b.kind === 'field') return b.raidedBy === null ? fieldIncome(b, world.tick) + fisheryIncome(b, world.tick) : 0;
   return holdingIncome(b, world.tick);
+}
+
+/** Production de soldats (par seconde) d'un bâtiment : base du château, village selon sa distance aux châteaux. */
+function soldierValue(world: World, b: Building, castles: Building[]): number {
+  if (b.kind === 'castle') return isCastle(b) ? CONFIG.reserve.castleProduction[b.level] ?? CONFIG.reserve.castleProduction[0] : 0;
+  if (b.kind === 'village') return CONFIG.villages.production * villageDistanceFactor(world, b, castles);
+  return 0;
 }
 
 /** Zones d'un royaume : chaque bâtiment (hors châteaux) dépend du château achevé le plus proche de son propriétaire. */
@@ -163,14 +170,28 @@ export function castleZone(world: World, castle: Building): Building[] {
   return out;
 }
 
-/** Poids d'un château dans son royaume : part du revenu de sa zone (lui compris) dans le revenu du royaume. */
+/**
+ * Poids d'un château dans son royaume, avec la puissance du classement (soldats + revenu + niveaux de château) :
+ * sa zone (lui compris) apporte une part du revenu en or, ses niveaux, et une part des soldats du royaume égale à sa
+ * part de la production de soldats (château et villages). Poids = puissance de la zone / puissance du royaume.
+ */
 export function castleWeight(world: World, castle: Building, zone = castleZone(world, castle)): number {
   const castles = castlesOf(world, castle.owner);
   if (castles.length <= 1) return 1;
-  let total = 0, mine = buildingValue(world, castle);
-  for (const b of world.buildings.values()) if (b.owner === castle.owner) total += buildingValue(world, b);
-  for (const b of zone) mine += buildingValue(world, b);
-  return total > 0 ? mine / total : 1 / castles.length;
+  const P = CONFIG.power, pid = castle.owner;
+  let gold = 0, prod = 0, zGold = 0, zProd = 0, levels = 0;
+  for (const b of world.buildings.values()) {
+    if (b.owner !== pid) continue;
+    gold += goldValue(world, b);
+    prod += soldierValue(world, b, castles);
+    if (isCastle(b)) levels += b.level;
+  }
+  for (const b of [castle, ...zone]) { zGold += goldValue(world, b); zProd += soldierValue(world, b, castles); }
+  let soldiers = Math.floor(world.players.get(pid)?.reserve ?? 0);
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead) soldiers += a.count;
+  const total = soldiers * P.perSoldier + gold * P.perIncome + levels * P.perCastleLevel;
+  const mine = (prod > 0 ? soldiers * (zProd / prod) : 0) * P.perSoldier + zGold * P.perIncome + castle.level * P.perCastleLevel;
+  return total > 0 ? Math.min(1, mine / total) : 1 / castles.length;
 }
 
 /**

@@ -1,0 +1,13 @@
+Conquête : graine 1, 49 bots. Avant = 31aeae1 · Étape or (recrutement 2, lootMult 1) · Maintenant (recrutement 1,5, lootMult 1,5, poids = puissance).
+
+                          avant   étape or   maintenant
+châteaux pris à 15 min         5          4            4
+châteaux pris à 25 min        21         10           11
+en vie à 15 min               45         45           46
+en vie à 25 min               37         41           39
+trésor moyen à 15 min       7041       1064         1358
+trésor moyen à 25 min      16920       2478         2894
+soldats en campagne/royaume à 25 min   236        148          175
+villages à 25 min           1347        362          408
+
+Maintenant, prolongé à 30 min : 18 châteaux pris, 34 en vie, fin au score à 30 min (gagnants bot7, bot11, bot26).

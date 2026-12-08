@@ -45,12 +45,12 @@ describe('prise de château proportionnelle', () => {
     expect(ev).toMatchObject({ owner: 'p1', by: 'p0', left: 1, buildings: 2 });
   });
 
-  it('butin = poids du château dans le revenu du royaume × lootMult ; un château sur deux ne vide pas le trésor', () => {
+  it('butin = poids du château (puissance de sa zone) × lootMult ; un château sur deux ne vide pas le trésor', () => {
     const { m, west } = twoCastles();
     const p1 = player(m, 'p1');
     const w = castleWeight(m.world, west);
     expect(w).toBeGreaterThan(0.2);
-    expect(w).toBeLessThan(0.5); // la zone ouest a 1 champ, l'autre 2 : moins de la moitié du revenu
+    expect(w).toBeLessThan(0.5); // la zone ouest a 1 champ, l'autre 2 : moins de la moitié de la puissance
     const a = spawnArmy(m.world, 'p0', 300, west.x - west.r - 40, west.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: west.x, y: west.y, target: { t: 'building', id: west.id } });
     let loot: { gold: number } | undefined, before = 0;
@@ -63,7 +63,16 @@ describe('prise de château proportionnelle', () => {
     // l'or du perdant a pu bouger d'un tick (revenu) : on compare à son or juste avant la chute
     expect(loot!.gold).toBeGreaterThan(before * w * CONFIG.conquest.lootMult * 0.8);
     expect(loot!.gold).toBeLessThan(before * w * CONFIG.conquest.lootMult * 1.25);
-    expect(p1.gold).toBeGreaterThan(before * 0.4);
+    expect(p1.gold).toBeGreaterThan(before * (1 - w * CONFIG.conquest.lootMult) * 0.8);
+    expect(p1.gold).toBeGreaterThan(0);
+  });
+
+  it('les villages et leur production de soldats pèsent dans le poids du château', () => {
+    const { m, west } = twoCastles();
+    const before = castleWeight(m.world, west);
+    for (let k = 0; k < 3; k++) createBuilding(m.world, 'p1', 'village', 2000 + k * 150, 2850);
+    m.world.players.get('p1')!.reserve = 150;
+    expect(castleWeight(m.world, west)).toBeGreaterThan(before + 0.05);
   });
 
   it('le dernier château pris : tout le trésor et tout le royaume, puis élimination', () => {

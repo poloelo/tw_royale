@@ -39,7 +39,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 2. **Villages.** Chaque village ajoute de la production (+0,4/s) et relève le plafond (+60), avec des rendements
    décroissants (chaque village vaut 85 % du précédent : `villages.decay`). Les villages n'ont pas de garnison et se
    défendent mal. Au-dessus du plafond, le surplus est gardé mais la production s'arrête (« plafond atteint »).
-   **Chaque soldat coûte de l'or** : 2 or au recrutement (à son entrée dans la réserve ; sans or, la réserve ne se
+   **Chaque soldat coûte de l'or** : 1,5 or au recrutement (à son entrée dans la réserve ; sans or, la réserve ne se
    remplit plus) et 0,01 or/s d'entretien, réserve et armées comprises ; trésor vide, 2 % de la réserve déserte chaque
    seconde (`economy.recruitCost`, `economy.upkeep`, `economy.desertPerSecond`). **Distance** : un village produit à plein à moins de 500 u du château le plus proche de son maître,
    puis de moins en moins jusqu'à 1500 u (10 % au plus loin, `villages.distance`) ; la production réelle s'affiche au
@@ -78,9 +78,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
    sur une île sans gué.
 10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
-    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours, sites). Butin : la
-    part de ce château (et de sa zone) dans le revenu du royaume perdant, × `conquest.lootMult` (1), prise sur son
-    trésor : prendre 1 château sur 4 rapporte environ un quart du trésor. Le perdant ne peut pas bâtir de château à
+    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours, sites). Butin : le
+    poids de ce château dans le royaume perdant × `conquest.lootMult` (1,5), pris sur son trésor. Le poids reprend la
+    puissance du classement : soldats (au prorata de la production de soldats de la zone, château et villages),
+    revenu en or de la zone, niveaux du château. Prendre 1 château sur 4 rapporte donc environ 35 à 40 % du trésor. Le perdant ne peut pas bâtir de château à
     moins de 800 u du château perdu pendant 3 min (`castles.rebuildBan`, disque rouge quand on place un château).
     Un joueur n'est éliminé qu'à la chute de son dernier château (achevé) : le vainqueur prend tout.
 
