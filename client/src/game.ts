@@ -206,14 +206,19 @@ export class GameClient {
           if (ev.by === this.me) this.toasts.show(`${BUILDING_DEFS[ev.kind].name} pris${ev.gold ? ` : +${ev.gold} or` : ''} !`);
           break;
         case 'castleFell': {
+          const with_ = `${ev.buildings > 0 ? ` avec ${ev.buildings} bâtiment${ev.buildings > 1 ? 's' : ''} de sa zone` : ''}${ev.gold > 0 ? ` · ${ev.gold} or de butin` : ''}`;
           const msg = ev.owner === this.me
-            ? (ev.left > 0 ? `Votre château a été détruit par ${this.nameOf(ev.by)} ! Il vous en reste ${ev.left}.` : 'Votre dernier château est tombé.')
-            : ev.by === this.me ? `Château de ${this.nameOf(ev.owner)} détruit !${ev.left === 0 ? ' Royaume éliminé.' : ''}` : `${this.nameOf(ev.by)} a détruit un château de ${this.nameOf(ev.owner)}`;
+            ? (ev.left > 0 ? `${this.nameOf(ev.by)} a pris votre château${with_} ! Il vous en reste ${ev.left}. Pas de nouveau château près de lui pendant ${Math.round(CONFIG.castles.rebuildBan.seconds / 60)} min.` : 'Votre dernier château est tombé.')
+            : ev.by === this.me ? `Château de ${this.nameOf(ev.owner)} pris${with_} !${ev.left === 0 ? ' Royaume éliminé.' : ''}` : `${this.nameOf(ev.by)} a pris un château de ${this.nameOf(ev.owner)}`;
           this.toasts.show(msg, ev.owner === this.me ? 'error big' : ev.by === this.me ? 'big' : '');
           if (ev.owner === this.me) this.centered = false;
           fx.ring(ev.x, ev.y, 20, 160, this.colorOf(ev.by), 1200);
           break;
         }
+        case 'castleBuilt':
+          fx.ring(ev.x, ev.y, 20, 120, this.colorOf(ev.owner), 1000);
+          if (ev.owner === this.me) this.toasts.show('Chantier terminé : votre nouveau château produit et peut lever des armées.', 'big', 4000, () => this.goTo(ev.x, ev.y));
+          break;
         case 'siegeAlert':
           if (ev.owner === this.me) this.alerts.siege({ kind: ev.kind, by: ev.by, x: ev.x, y: ev.y, id: ev.id, count: ev.count });
           break;
@@ -304,7 +309,7 @@ export class GameClient {
     const tool = this.ui.tool;
     const h = this.ui.hover;
     if (tool.type !== 'build' || !h) return { error: null, pos: null };
-    const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view), territory: view.territory, resources: view.resources };
+    const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view), territory: view.territory, resources: view.resources, bans: view.me.castleBans };
     if (tool.kind === 'castle' && view.phase === 'placement') {
       return { pos: h, error: buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
     }

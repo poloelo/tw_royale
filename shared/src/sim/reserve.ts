@@ -5,9 +5,22 @@ import { castleCost, CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import type { PlayerId } from '../types';
 import { orderArmy, spawnArmy } from './armies';
+import { isCastle } from './buildings';
 import type { Building, World } from './state';
 
-export const castlesOf = (world: World, pid: PlayerId): Building[] => [...world.buildings.values()].filter((b) => b.owner === pid && b.kind === 'castle');
+/** Châteaux achevés d'un joueur (sans les chantiers). */
+export function castlesOf(world: World, pid: PlayerId): Building[] {
+  const out: Building[] = [];
+  for (const b of world.buildings.values()) if (b.owner === pid && isCastle(b)) out.push(b);
+  return out;
+}
+
+/** Châteaux et chantiers d'un joueur (prix du suivant). */
+export function castlesAndWorksites(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const b of world.buildings.values()) if (b.owner === pid && b.kind === 'castle') n++;
+  return n;
+}
 
 
 /** Somme des rendements décroissants des `n` premiers villages : 1 + d + d² + … */
@@ -50,7 +63,7 @@ export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
     return r;
   };
   for (const b of world.buildings.values()) {
-    if (b.kind === 'castle') {
+    if (isCastle(b)) {
       const r = info(b.owner);
       r.castles++; r.base += R.castleProduction[b.level] ?? R.castleProduction[0]; r.cap += R.castleCap[b.level] ?? R.castleCap[0];
       let l = castles.get(b.owner);
@@ -86,13 +99,14 @@ export function campaignCount(world: World, pid: PlayerId): number {
 }
 
 /** Prix du prochain château de ce joueur. */
-export const nextCastleCost = (world: World, pid: PlayerId) => castleCost(castlesOf(world, pid).length);
+export const nextCastleCost = (world: World, pid: PlayerId) => castleCost(castlesAndWorksites(world, pid));
 
 /** Envoie une armée de `count` soldats (pris dans la réserve) depuis l'un de ses châteaux vers (x, y). */
 export function sendArmy(world: World, pid: PlayerId, b: Building | undefined, count: number, x: number, y: number, target?: TargetRef): string | null {
   const p = world.players.get(pid);
   if (!p || !b || b.owner !== pid) return 'Lieu introuvable';
   if (b.kind !== 'castle') return 'Les armées partent de vos châteaux';
+  if (!isCastle(b)) return 'Château en chantier';
   if (campaignCount(world, pid) >= CONFIG.army.maxCampaign) return `${CONFIG.army.maxCampaign} armées en campagne au plus`;
   const n = Math.min(Math.floor(count), Math.floor(p.reserve));
   if (!(n >= 1)) return 'Réserve vide';
@@ -106,15 +120,22 @@ export function sendArmy(world: World, pid: PlayerId, b: Building | undefined, c
   return null;
 }
 
-/** Production de la réserve (jusqu'au plafond ; un surplus au-dessus est gardé, sans production). */
+/** Production de la réserve (jusqu'au plafond ; un surplus au-dessus est gardé, sans production). Chaque soldat recruté
+ *  coûte `economy.recruitCost` or : sans or, la production s'arrête. */
 export function stepReserve(world: World, dt: number) {
   const infos = reserveInfos(world);
+  const cost = CONFIG.economy.recruitCost;
   for (const p of world.players.values()) {
     const r = infos.get(p.id);
     if (!p.alive || !r) continue;
     if (p.reserve >= r.cap || r.production <= 0) continue;
+    let n = Math.min(r.cap - p.reserve, r.production * dt);
+    if (cost > 0) n = Math.min(n, Math.max(0, p.gold) / cost);
+    if (n <= 0) continue;
     const before = Math.floor(p.reserve);
-    p.reserve = Math.min(r.cap, p.reserve + r.production * dt);
+    p.reserve += n;
+    p.gold -= n * cost;
+    p.stats.goldRecruit += n * cost;
     p.stats.soldiersProduced += Math.floor(p.reserve) - before;
   }
 }

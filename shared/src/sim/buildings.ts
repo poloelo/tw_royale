@@ -66,7 +66,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
     garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null,
+    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0,
   };
   if (kind === 'field') {
     b.fertility = fertilityAt(world.terrain, x, y);
@@ -84,6 +84,23 @@ export function removeBuilding(world: World, b: Building, by: PlayerId | null) {
   world.buildings.delete(b.id);
   markTerritoryDirty(world);
   world.events.push({ e: 'destroyed', x: b.x, y: b.y, kind: b.kind, owner: b.owner, by });
+}
+
+/** Château achevé (pas un chantier). */
+export const isCastle = (b: Pick<Building, 'kind' | 'buildLeft'>) => b.kind === 'castle' && !(b.buildLeft > 0);
+/** Château en chantier. */
+export const isWorksite = (b: Pick<Building, 'kind' | 'buildLeft'>) => b.kind === 'castle' && b.buildLeft > 0;
+
+/** Chantiers : les travaux avancent ; achevé, le château compte comme les autres. */
+export function stepWorksites(world: World, dt: number) {
+  for (const b of world.buildings.values()) {
+    if (!isWorksite(b)) continue;
+    b.buildLeft = Math.max(0, b.buildLeft - dt);
+    if (b.buildLeft === 0) {
+      markTerritoryDirty(world);
+      world.events.push({ e: 'castleBuilt', x: Math.round(b.x), y: Math.round(b.y), owner: b.owner, id: b.id });
+    }
+  }
 }
 
 /** Seuls les sites neutres (camps, sites) ont une garnison : il faut la battre avant de les prendre. */

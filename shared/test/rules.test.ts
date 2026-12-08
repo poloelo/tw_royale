@@ -5,7 +5,9 @@ import {
   CONFIG, Match, NEUTRAL, T, armySpeed, autoPlaceCastles, castleCost, createBuilding, generateTerrain, incomeOf, reachableAt,
   castleSiegeKills, distanceFactor, reserveInfo, spawnArmy, villageFactor, type Army,
 } from '../src';
-import { flatTerrain, playingMatch, run } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+
+freeEconomy();
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 const player = (m: Match, pid: string) => m.world.players.get(pid)!;
@@ -135,7 +137,9 @@ describe('4. châteaux supplémentaires', () => {
     expect(errors(m, 'p0')).toHaveLength(0);
     expect(p.gold).toBeCloseTo(1000 - castleCost(1), 0);
     expect([...m.world.buildings.values()].filter((b) => b.owner === 'p0' && b.kind === 'castle')).toHaveLength(2);
-    expect(m.viewFor('p0').me.nextCastle).toBe(castleCost(2));
+    expect(m.viewFor('p0').me.nextCastle).toBe(castleCost(2)); // le chantier compte déjà dans le prix
+    expect(m.viewFor('p0').me.castles).toBe(1); // mais pas encore comme château
+    run(m, CONFIG.castles.buildSeconds + 1);
     expect(m.viewFor('p0').me.castles).toBe(2);
     expect(reserveInfo(m.world, 'p0').production).toBeCloseTo(CONFIG.reserve.castleProduction[0] * 2 + CONFIG.villages.production, 5);
   });
@@ -352,18 +356,18 @@ describe('9. eau et gués', () => {
 });
 
 describe('10. élimination', () => {
-  it('perdre son dernier château élimine : villages et champs deviennent neutres', () => {
+  it('perdre son dernier château élimine : le château, ses villages et ses champs passent au vainqueur', () => {
     const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
     const village = createBuilding(m.world, 'p1', 'village', 3300, 3000);
     const field = createBuilding(m.world, 'p1', 'field', 3000, 3250);
     const c = castleOf(m, 'p1');
     const a = spawnArmy(m.world, 'p0', 400, c.x - c.r - 40, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
-    until(m, () => !m.world.buildings.has(c.id), CONFIG.siege.seconds.castle + 20);
-    expect(m.world.buildings.has(c.id)).toBe(false); // détruit, pas capturé
+    until(m, () => c.owner === 'p0', CONFIG.siege.seconds.castle + 20);
+    expect(c.owner).toBe('p0'); // capturé, pas détruit
     expect(player(m, 'p1').alive).toBe(false);
-    expect(village.owner).toBe(NEUTRAL);
-    expect(field.owner).toBe(NEUTRAL);
+    expect(village.owner).toBe('p0');
+    expect(field.owner).toBe('p0');
     expect(m.world.events.some((e) => e.e === 'eliminated' && e.player === 'p1' && e.by === 'p0')).toBe(true);
   });
 
@@ -374,7 +378,7 @@ describe('10. élimination', () => {
     const a = spawnArmy(m.world, 'p0', 400, c.x - c.r - 40, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     let fell = false;
-    until(m, () => { fell ||= m.world.events.some((e) => e.e === 'castleFell' && e.owner === 'p1' && e.left === 1); return !m.world.buildings.has(c.id); }, CONFIG.siege.seconds.castle + 20);
+    until(m, () => { fell ||= m.world.events.some((e) => e.e === 'castleFell' && e.owner === 'p1' && e.left === 1); return c.owner === 'p0'; }, CONFIG.siege.seconds.castle + 20);
     expect(fell).toBe(true);
     expect(player(m, 'p1').alive).toBe(true);
     expect(player(m, 'p1').castleId).toBe(extra.id);
@@ -390,8 +394,8 @@ describe('étape 2 ter', () => {
     const n = kills + CONFIG.siege.fullArmy.castle; // assez pour rester à pleine vitesse jusqu'au bout
     const a = spawnArmy(m.world, 'p0', n, c.x - c.r - 60, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
-    until(m, () => !m.world.buildings.has(c.id), CONFIG.siege.seconds.castle + 20);
-    expect(m.world.buildings.has(c.id)).toBe(false);
+    until(m, () => c.owner === 'p0', CONFIG.siege.seconds.castle + 20);
+    expect(c.owner).toBe('p0');
     expect(player(m, 'p1').alive).toBe(false);
     expect(a.dead).toBe(false);
     // il a perdu à peu près ce que le château tue en un siège (approche comprise)

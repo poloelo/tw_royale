@@ -4,7 +4,7 @@ import type { BuildingKind, Personality } from './types';
 export interface BuildingDef { name: string; description: string; key: string }
 
 export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
-  castle: { name: 'Château', key: 'K', description: 'Produit des soldats pour la réserve du royaume ; vos armées partent des châteaux. Tire sur les ennemis proches. Perdez tous vos châteaux et vous êtes éliminé. On peut en bâtir d’autres (prix croissant).' },
+  castle: { name: 'Château', key: 'K', description: 'Produit des soldats pour la réserve du royaume ; vos armées partent des châteaux. Tire sur les ennemis proches. Relève le plafond du trésor. Pris, il passe à l’ennemi avec les villages et champs qui en dépendent ; perdez tous vos châteaux et vous êtes éliminé. On peut en bâtir d’autres (prix croissant, 60 s de chantier).' },
   field: { name: 'Champ', key: 'C', description: 'Produit du grain selon la fertilité du sol ; des convois le livrent en or au château ou village le plus proche. Une armée ennemie dessus le pille (il ne produit plus) sans le détruire. Chaque champ coûte plus cher.' },
   market: { name: 'Marché', key: 'M', description: 'Commerce avec vos propres marchés et ceux des royaumes avec qui le commerce est ouvert des deux côtés (panneau du royaume) : des caravanes rapportent de l’or aux deux bouts. Une armée ennemie au contact les pille.' },
   tower: { name: 'Tour', key: 'T', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, ralentit les armées ennemies à portée. Ne défend presque pas. Étend la zone constructible. Vos tours doivent être espacées.' },

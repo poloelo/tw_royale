@@ -38,8 +38,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    soldat/s selon son niveau, plafond 100 / 140 / 180). Pas de garnison : les lieux des joueurs ne gardent personne.
 2. **Villages.** Chaque village ajoute de la production (+0,4/s) et relève le plafond (+60), avec des rendements
    décroissants (chaque village vaut 85 % du précédent : `villages.decay`). Les villages n'ont pas de garnison et se
-   défendent mal. Au-dessus du plafond, le surplus est gardé mais la production s'arrête (« plafond atteint »). Pas
-   d'entretien. **Distance** : un village produit à plein à moins de 500 u du château le plus proche de son maître,
+   défendent mal. Au-dessus du plafond, le surplus est gardé mais la production s'arrête (« plafond atteint »).
+   **Chaque soldat coûte de l'or** : 2 or au recrutement (à son entrée dans la réserve ; sans or, la réserve ne se
+   remplit plus) et 0,01 or/s d'entretien, réserve et armées comprises ; trésor vide, 2 % de la réserve déserte chaque
+   seconde (`economy.recruitCost`, `economy.upkeep`, `economy.desertPerSecond`). **Distance** : un village produit à plein à moins de 500 u du château le plus proche de son maître,
    puis de moins en moins jusqu'à 1500 u (10 % au plus loin, `villages.distance`) ; la production réelle s'affiche au
    survol. Le plafond ne dépend pas de la distance.
 3. **Envoyer une armée.** Clic sur un de vos châteaux, puis **clic droit** sur la cible : une armée de **X % de la
@@ -47,8 +49,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    ou `Maj` + molette. Les armées partent seulement des châteaux, sans minimum. Les hommes sortent en file du château
    (effet visuel seulement). 6 armées en campagne au plus (« Armées : n/6 »).
 4. **Châteaux supplémentaires.** On peut bâtir d'autres châteaux (`K` ou barre du bas), dans sa zone et à 500 u au
-   moins de ses autres châteaux. Prix 450 or, puis ×1,8 à chaque château (`castles.growth`) ; le prix du prochain
-   est affiché sur le bouton et dans « Mon royaume ».
+   moins de ses autres châteaux. Prix 450 or, puis ×1,8 à chaque château (`castles.growth`, chantiers compris) ; le prix du prochain
+   est affiché sur le bouton et dans « Mon royaume ». Un château acheté est d'abord un **chantier** de 60 s
+   (`castles.buildSeconds`) : visible, échafaudage et compte à rebours, il ne produit rien, ne tire pas, n'envoie pas
+   d'armée et tombe en 15 s de siège (il est alors détruit).
 5. **Prise d'un village.** Un village (ou un site) pris produit **tout de suite** pour son nouveau maître. Pas de
    période de protection : ce qui freine les reprises en boucle, c'est le siège proportionnel (une petite troupe met
    longtemps) et la production qui baisse loin du château (un village pris loin de chez soi rapporte peu).
@@ -73,15 +77,21 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 9. **Eau.** Les armées ne traversent pas l'eau. La génération de la carte place des **gués** (pierres de passage) aux
    passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
    sur une île sans gué.
-10. **Élimination.** Un château pris est **détruit**. Un joueur qui perd tous ses châteaux est éliminé ; ses villages
-    et ses champs deviennent neutres (à reprendre), son vainqueur reçoit une part de son or.
+10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
+    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours, sites). Butin : la
+    part de ce château (et de sa zone) dans le revenu du royaume perdant, × `conquest.lootMult` (1), prise sur son
+    trésor : prendre 1 château sur 4 rapporte environ un quart du trésor. Le perdant ne peut pas bâtir de château à
+    moins de 800 u du château perdu pendant 3 min (`castles.rebuildBan`, disque rouge quand on place un château).
+    Un joueur n'est éliminé qu'à la chute de son dernier château (achevé) : le vainqueur prend tout.
 
 ### Le reste, en bref
 
-- **Or** : château, champs (après 45 s de pousse ; chaque champ coûte 25 % de plus), sites neutres, pêcheries,
-  commerce. Survolez l'or pour le détail.
+- **Or** : château, champs (0,5 or/s × fertilité, après 45 s de pousse ; chaque champ coûte 25 % de plus), sites
+  neutres, pêcheries, commerce. Dépenses : soldats (recrutement, entretien), bâtiments. **Trésor plafonné** : 1000 or
+  par château (1600 au niveau 2, 2400 au niveau 3 : `economy.treasuryPerCastle`) ; l'or gagné au-delà est perdu
+  (« plein » en rouge en haut, total perdu dans « Mon royaume »). Survolez l'or pour le détail.
 - **Butin** : prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
-  (château 30 %, village 10 %, autres 5 % : `loot.share`) ; gagner une bataille rapporte 0,5 or par soldat ennemi tué
+  (village 10 %, autres 5 % : `loot.share` ; château : voir la règle 10) ; gagner une bataille rapporte 0,5 or par soldat ennemi tué
   (`loot.perKill`). Texte flottant « +N or » à l'endroit du gain.
 - **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables ; camps et sites neutres non.
 - **Fusion** : deux de vos armées qui vont au même endroit fusionnent (petit éclat blanc). Une armée qui rentre

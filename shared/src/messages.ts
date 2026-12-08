@@ -37,7 +37,8 @@ export type GameEvent =
   | { e: 'raided'; x: number; y: number; owner: PlayerId; by: PlayerId; gold: number }
   | { e: 'neutralTaken'; x: number; y: number; kind: BuildingKind; by: PlayerId; gold: number }
   /** Château détruit ; `left` : châteaux qui restent à son propriétaire (0 : éliminé). */
-  | { e: 'castleFell'; x: number; y: number; owner: PlayerId; by: PlayerId; left: number }
+  | { e: 'castleFell'; x: number; y: number; owner: PlayerId; by: PlayerId; left: number; gold: number; buildings: number }
+  | { e: 'castleBuilt'; x: number; y: number; owner: PlayerId; id: EntityId }
   /** Siège d'un de ses bâtiments (au début, puis régulièrement) : alerte cliquable du propriétaire. */
   | { e: 'loot'; to: PlayerId; from: PlayerId | null; gold: number; x: number; y: number }
   | { e: 'siegeAlert'; owner: PlayerId; by: PlayerId; id: EntityId; kind: BuildingKind; x: number; y: number; count: number }
@@ -85,6 +86,8 @@ export interface BuildingView {
   supplied?: boolean;
   /** Château hors de vue (toujours visible) : état inconnu. */
   stale?: boolean;
+  /** Château en chantier : secondes de travaux restantes. */
+  build?: number;
   /** Siège en cours : par qui, avancement (0..1). */
   /** p : progression 0–1 ; left : secondes restantes estimées à l'effectif actuel (null : siège arrêté). */
   siege?: { by: PlayerId; p: number; left: number | null };
@@ -202,12 +205,20 @@ export interface IncomeView {
   holdings: number;
   /** Revenu moyen du commerce (or apporté par les caravanes). */
   trade: number;
+  /** Dépenses par seconde : entretien des soldats, recrutement (tant que la réserve se remplit). */
+  upkeep: number;
+  recruit: number;
 }
 
 export interface MeView {
   id: PlayerId;
   gold: number;
-  /** Revenu net par seconde et son détail. */
+  /** Plafond du trésor (selon les châteaux) ; or perdu au-delà depuis le début de la partie. */
+  goldCap: number;
+  goldLost: number;
+  /** Châteaux perdus récemment : pas de nouveau château à moins de `castles.rebuildBan.radius` (secondes restantes). */
+  castleBans: { x: number; y: number; left: number }[];
+  /** Revenu net par seconde (dépenses déduites) et son détail. */
   income: number;
   breakdown: IncomeView;
   /** Prix du prochain champ. */

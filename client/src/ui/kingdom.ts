@@ -28,6 +28,8 @@ export class KingdomPanel {
       <div class="r sub"><span>soldats en campagne</span><span>${me.inArmies}</span></div>
       <div class="r"><span>Châteaux</span><b>${me.castles}</b></div>
       <div class="r sub"><span>prochain château</span><span class="${me.gold >= me.nextCastle ? 'ok' : ''}">${me.nextCastle} or</span></div>
+      <div class="r"><span>Trésor</span><b class="${me.gold >= me.goldCap - 1 ? 'neg' : ''}">${me.gold} <span class="muted">/ ${me.goldCap}</span></b></div>
+      ${me.goldLost > 0 ? `<div class="r sub"><span>or perdu (trésor plein)</span><span class="warn">${me.goldLost}</span></div>` : ''}
       <div class="r"><span>Revenu net</span><b class="${me.income < 0 ? 'neg' : ''}">${me.income >= 0 ? '+' : ''}${me.income.toFixed(2)}/s</b></div>
       <div class="r" title="Bouton ⚖ dans la liste des royaumes : les caravanes ne circulent qu’entre deux royaumes qui ont ouvert le commerce tous les deux."><span>Commerce ouvert</span><b>${both} <span class="muted">/ ${me.tradeOpen.length}</span></b></div>
       <div class="r" title="Une alliance (pacte) qui rassemble cette part des joueurs en vie l’emporte."><span>Mon alliance</span><b>${alliance} / ${view.domination.needed}</b></div>`;

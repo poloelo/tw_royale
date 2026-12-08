@@ -2,7 +2,8 @@
 // sur place. Barre de progression visible de tous. Tant qu'une armée ennemie est dessus, la progression ne fait que
 // monter ; sans assiégeant, elle redescend lentement et reprend où elle en est si une armée revient. Butin : une part
 // de l'or du propriétaire passe à l'attaquant. Village, site, champ neutre : capturés (puis
-// productifs aussitôt pour leur nouveau maître). Château : détruit ; le joueur qui perd son dernier château est éliminé. Camps
+// productifs aussitôt pour leur nouveau maître). Château : capturé avec tout ce qui en dépend, butin proportionnel à son
+// poids dans le royaume ; le joueur qui perd son dernier château est éliminé. Chantier de château : détruit. Camps
 // et sites neutres : il faut d'abord battre leur garnison.
 // Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
@@ -11,7 +12,7 @@ import { markTerritoryDirty, territoryRadius } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
-import { hasGarrison, removeBuilding } from './buildings';
+import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding } from './buildings';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
 import { castlesOf } from './reserve';
@@ -36,10 +37,14 @@ export function siegeSpeed(kind: string, n: number): number {
 /** Durée d'un siège complet mené par `n` soldats (effectif constant). */
 export const siegeDuration = (kind: string, n: number) => siegeSeconds(kind) / Math.max(1e-6, siegeSpeed(kind, n));
 
+/** Type de siège d'un bâtiment : un chantier de château tombe comme un bâtiment ordinaire. */
+export const siegeKind = (b: Pick<Building, 'kind' | 'buildLeft'>) => (isWorksite(b) ? 'other' : b.kind);
+
 /** Secondes restantes estimées à l'effectif actuel ; null si plus personne n'assiège. */
 export function siegeLeft(b: Building): number | null {
   if (!b.siege || b.siege.idle > 0 || b.siege.n <= 0) return null;
-  return Math.ceil(Math.max(0, siegeSeconds(b.kind) - b.siege.t) / siegeSpeed(b.kind, b.siege.n));
+  const k = siegeKind(b);
+  return Math.ceil(Math.max(0, siegeSeconds(k) - b.siege.t) / siegeSpeed(k, b.siege.n));
 }
 
 /** Soldats qu'un château tue pendant un siège complet à pleine vitesse (tir continu sur l'assiégeant). */
@@ -93,14 +98,14 @@ export function stepSieges(world: World, dt: number) {
       b.siege.n = 0;
       b.siege.idle += dt;
       if (b.siege.idle <= CONFIG.siege.decayGrace) continue;
-      b.siege.t -= CONFIG.siege.decayPerSecond * siegeSeconds(b.kind) * dt;
-      if (b.siege.t <= 0) { if (b.kind === 'castle') world.stats.castleSiegesLost++; b.siege = null; }
+      b.siege.t -= CONFIG.siege.decayPerSecond * siegeSeconds(siegeKind(b)) * dt;
+      if (b.siege.t <= 0) { if (isCastle(b)) world.stats.castleSiegesLost++; b.siege = null; }
       continue;
     }
     const a = list.reduce((m, x) => (x.count > m.count ? x : m));
     if (!b.siege || !allied(world, b.siege.by, a.owner)) {
       world.stats.sieges++;
-      if (b.kind === 'castle') { if (b.siege) world.stats.castleSiegesLost++; world.stats.castleSieges++; }
+      if (isCastle(b)) { if (b.siege) world.stats.castleSiegesLost++; world.stats.castleSieges++; }
       b.siege = { by: a.owner, t: 0, idle: 0, n: 0 };
       b.siegeAlertAt = -1e9;
     }
@@ -108,15 +113,16 @@ export function stepSieges(world: World, dt: number) {
     for (const o of list) if (allied(world, o.owner, b.siege.by)) n += o.count;
     b.siege.n = n;
     b.siege.idle = 0;
-    b.siege.t += dt * siegeSpeed(b.kind, n);
+    const kind = siegeKind(b);
+    b.siege.t += dt * siegeSpeed(kind, n);
     if (b.owner !== NEUTRAL && world.tick - b.siegeAlertAt >= CONFIG.siege.alertEvery * CONFIG.tickRate) {
       b.siegeAlertAt = world.tick;
       world.events.push({ e: 'siegeAlert', owner: b.owner, by: a.owner, id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), count: n });
     }
-    if (b.siege.t >= siegeSeconds(b.kind)) {
+    if (b.siege.t >= siegeSeconds(kind)) {
       b.siege = null;
-      if (b.kind === 'castle') world.stats.castleSiegesWon++;
-      lootBuilding(world, b, a.owner);
+      if (isCastle(b)) world.stats.castleSiegesWon++;
+      if (b.kind !== 'castle') lootBuilding(world, b, a.owner);
       buildingFalls(world, b, a);
       for (const o of list) if (o.target?.t === 'building' && o.target.id === b.id) holdArmy(o); else o.sieging = null;
     }
@@ -136,23 +142,77 @@ function buildingFalls(world: World, b: Building, a: Army) {
   removeBuilding(world, b, a.owner);
 }
 
-/** Château détruit. Le joueur qui perd son dernier château est éliminé (ses villages et champs deviennent neutres). */
+/** Revenu (or/s) d'un bâtiment pour le poids d'un château dans son royaume. */
+function buildingValue(world: World, b: Building): number {
+  if (b.kind === 'castle') return isCastle(b) ? CONFIG.economy.castleIncome[b.level] : 0;
+  if (b.kind === 'field') return b.raidedBy === null ? fieldIncome(b, world.tick) + fisheryIncome(b, world.tick) : 0;
+  return holdingIncome(b, world.tick);
+}
+
+/** Zones d'un royaume : chaque bâtiment (hors châteaux) dépend du château achevé le plus proche de son propriétaire. */
+export function castleZone(world: World, castle: Building): Building[] {
+  const castles = castlesOf(world, castle.owner);
+  if (!castles.includes(castle)) castles.push(castle);
+  const out: Building[] = [];
+  for (const b of world.buildings.values()) {
+    if (b.owner !== castle.owner || b === castle || isCastle(b)) continue;
+    let best: Building | null = null, bd = Infinity;
+    for (const c of castles) { const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = c; } }
+    if (best === castle) out.push(b);
+  }
+  return out;
+}
+
+/** Poids d'un château dans son royaume : part du revenu de sa zone (lui compris) dans le revenu du royaume. */
+export function castleWeight(world: World, castle: Building, zone = castleZone(world, castle)): number {
+  const castles = castlesOf(world, castle.owner);
+  if (castles.length <= 1) return 1;
+  let total = 0, mine = buildingValue(world, castle);
+  for (const b of world.buildings.values()) if (b.owner === castle.owner) total += buildingValue(world, b);
+  for (const b of zone) mine += buildingValue(world, b);
+  return total > 0 ? mine / total : 1 / castles.length;
+}
+
+/**
+ * Prise d'un château : il passe au vainqueur avec sa zone (villages, champs, marchés, tours, sites ; les chantiers de la
+ * zone sont détruits). Butin : poids du château × `conquest.lootMult` du trésor du perdant. Pas de nouveau château du
+ * perdant près de là pendant un délai. Dernier château : le perdant est éliminé. Un chantier pris est détruit.
+ */
 export function castleFalls(world: World, castle: Building, a: Army) {
+  if (isWorksite(castle)) { removeBuilding(world, castle, a.owner); return; }
   const loserId = castle.owner;
   const loser = world.players.get(loserId);
   const winner = world.players.get(a.owner);
-  removeBuilding(world, castle, a.owner);
-  if (!loser) return;
+  if (!loser) { removeBuilding(world, castle, a.owner); return; }
+  const zone = castleZone(world, castle);
+  const weight = castleWeight(world, castle, zone);
+  const gold = Math.floor(Math.max(0, loser.gold) * Math.min(1, weight * CONFIG.conquest.lootMult));
+  if (gold > 0) {
+    loser.gold -= gold;
+    addGold(world, a.owner, gold);
+    world.stats.lootTransferred += gold;
+    world.events.push({ e: 'loot', to: a.owner, from: loserId, gold, x: Math.round(castle.x), y: Math.round(castle.y) });
+  }
+  let taken = 0;
+  for (const b of zone) {
+    if (isWorksite(b)) { removeBuilding(world, b, a.owner); continue; }
+    b.owner = a.owner; b.siege = null; b.raidedBy = null; b.garrison = 0;
+    taken++;
+  }
+  castle.owner = a.owner;
+  castle.siege = null;
+  castle.shotAcc = 0;
+  markTerritoryDirty(world);
   const left = castlesOf(world, loserId);
   if (loser.castleId === castle.id) loser.castleId = left[0]?.id ?? null;
+  const B = CONFIG.castles.rebuildBan;
+  loser.castleBans = loser.castleBans.filter((z) => z.until > world.tick);
+  loser.castleBans.push({ x: Math.round(castle.x), y: Math.round(castle.y), until: world.tick + Math.round(B.seconds * CONFIG.tickRate) });
   if (winner) winner.stats.castlesTaken++;
   if (loser.stats.firstFallTick === null) loser.stats.firstFallTick = world.tick;
-  world.events.push({ e: 'castleFell', x: Math.round(castle.x), y: Math.round(castle.y), owner: loserId, by: a.owner, left: left.length });
+  world.events.push({ e: 'castleFell', x: Math.round(castle.x), y: Math.round(castle.y), owner: loserId, by: a.owner, left: left.length, gold, buildings: taken });
   if (left.length > 0) return;
-  const gold = loser.gold * CONFIG.conquest.goldShare;
-  loser.gold -= gold;
-  addGold(world, a.owner, gold);
-  eliminate(world, loserId, a.owner, `Dernier château détruit par ${winner?.name ?? 'un ennemi'}`);
+  eliminate(world, loserId, a.owner, `Dernier château pris par ${winner?.name ?? 'un ennemi'}`);
 }
 
 /** Le lieu change de camp (et produit aussitôt pour son nouveau maître) ; les bâtiments qu'il était seul à couvrir passent au capteur. */
@@ -189,7 +249,7 @@ export function stepCastleFire(world: World, dt: number) {
   const D = CONFIG.castleDefense;
   let hash: SpatialHash<Army> | null = null;
   for (const c of world.buildings.values()) {
-    if (c.kind !== 'castle' || c.owner === NEUTRAL) continue;
+    if (!isCastle(c) || c.owner === NEUTRAL) continue;
     if (!hash) { hash = new SpatialHash<Army>(250); for (const a of world.armies.values()) if (!a.dead) hash.insert(a, a.x, a.y, a.r); }
     let best: Army | null = null, bestD = Infinity;
     for (const a of hash.query(c.x, c.y, D.range + 40)) {

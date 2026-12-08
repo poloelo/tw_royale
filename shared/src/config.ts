@@ -101,10 +101,18 @@ export const CONFIG = {
     /** Chaque champ possédé augmente le prix du suivant (+25 %). */
     fieldCostGrowth: 0.25,
     /** Grain produit par seconde par un champ de fertilité 1 (multiplié par la fertilité du sol). */
-    fieldIncome: 1.0,
+    fieldIncome: 0.5,
     /** Un champ neuf ne produit qu'après ce délai. */
     fieldGrowTime: 45,
     demolishRefund: 0.25,
+    /** Or payé pour chaque soldat qui entre dans la réserve (recrutement) : sans or, la production s'arrête. */
+    recruitCost: 2,
+    /** Entretien : or par seconde et par soldat (réserve et armées en campagne). */
+    upkeep: 0.01,
+    /** Trésor vide et entretien impayé : part de la réserve qui déserte chaque seconde. */
+    desertPerSecond: 0.02,
+    /** Trésor plafonné : chaque château (selon son niveau) relève le plafond ; l'or gagné au-delà est perdu. */
+    treasuryPerCastle: [1000, 1600, 2400],
   },
 
   castle: {
@@ -114,7 +122,7 @@ export const CONFIG = {
   },
 
   /** Réserve unique du royaume (hors carte) : chaque château produit une petite base de soldats par seconde et relève
-   *  le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête. Pas d'entretien. */
+   *  le plafond. Au-dessus du plafond, le surplus est gardé mais la production s'arrête. Recrutement et entretien en or : voir `economy`. */
   reserve: {
     /** Réserve à la pose du premier château. */
     start: 40,
@@ -140,6 +148,11 @@ export const CONFIG = {
     growth: 1.8,
     /** Distance minimale entre deux de ses châteaux. */
     minDistance: 500,
+    /** Un château acheté est d'abord un chantier (visible, attaquable, ne produit rien) pendant N s. Un chantier
+     *  assiégé tombe comme un bâtiment ordinaire (durée de siège `siege.seconds.other`) et il est détruit. */
+    buildSeconds: 60,
+    /** Après la perte d'un château : pas de nouveau château à moins de `radius` de lui pendant `seconds` s. */
+    rebuildBan: { seconds: 180, radius: 800 },
   },
 
   /** Siège : détruire ou capturer un bâtiment prend du temps, l'armée doit rester sur place (barre de progression
@@ -219,16 +232,18 @@ export const CONFIG = {
     richSite: { garrison: 110, income: 4.5, defense: 1.4, radius: 38, hp: 170 },
   },
 
-  /** Élimination (dernier château détruit) : part de l'or du vaincu prise par le vainqueur. */
+  /** Prise d'un château : il passe au vainqueur avec tout ce qui en dépend (les bâtiments du perdant dont c'est le
+   *  château le plus proche : villages, champs, marchés, tours, sites). Butin : la part du château dans le revenu du
+   *  royaume perdant (sa zone comprise) × `lootMult`, prise sur son trésor ; le dernier château : tout le trésor. */
   conquest: {
-    goldShare: 0.6,
+    lootMult: 1,
   },
 
-  /** Butin. Prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
+  /** Butin (hors châteaux, voir `conquest`). Prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
    *  (transfert : l'or n'est pas créé). Gagner une bataille rapporte `perKill` or par soldat ennemi tué (créé,
    *  volontairement faible). */
   loot: {
-    share: { castle: 0.3, village: 0.1, other: 0.05 } as Record<string, number>,
+    share: { village: 0.1, other: 0.05 } as Record<string, number>,
     perKill: 0.5,
   },
 

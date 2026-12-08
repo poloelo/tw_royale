@@ -25,18 +25,22 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   switch (cmd.t) {
     case 'build': {
       if (!BUILDABLE_KINDS.includes(cmd.kind)) return 'Bâtiment inconnu';
-      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources }, pid, cmd.kind, cmd.x, cmd.y);
+      const bans = p.castleBans.filter((z) => z.until > world.tick);
+      const err = buildCheck({ terrain: world.terrain, buildings: world.buildings.values(), territory: territory(world), resources: world.resources, bans }, pid, cmd.kind, cmd.x, cmd.y);
       if (err) return err;
       const cost = cmd.kind === 'castle' ? nextCastleCost(world, pid) : buildCost(cmd.kind, countOwned(world, pid, cmd.kind));
       if (cmd.kind === 'castle' && castlesOf(world, pid).length === 0) return 'Château introuvable';
       if (p.gold < cost) return 'Pas assez d’or';
       p.gold -= cost;
-      createBuilding(world, pid, cmd.kind, cmd.x, cmd.y);
+      const b = createBuilding(world, pid, cmd.kind, cmd.x, cmd.y);
+      // un nouveau château est d'abord un chantier (attaquable, ne produit rien)
+      if (b.kind === 'castle') b.buildLeft = CONFIG.castles.buildSeconds;
       return null;
     }
     case 'upgrade': {
       const b = world.buildings.get(cmd.id);
       if (!b || b.owner !== pid || b.kind !== 'castle') return 'Seuls les châteaux s’améliorent';
+      if (b.buildLeft > 0) return 'Château en chantier';
       if (b.level >= 2) return 'Niveau maximum';
       const cost = CONFIG.castle.upgradeCost[b.level];
       if (p.gold < cost) return 'Pas assez d’or';

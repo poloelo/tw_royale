@@ -142,7 +142,16 @@ export class WorldRenderer {
     for (const b of view.buildings) {
       // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
       if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-      drawBuilding(g, b, s.colorOf(b.owner), 1, now / 100);
+      drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100);
+      if (b.build) {
+        // chantier : échafaudage (anneau en pointillés) et avancement des travaux
+        const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
+        for (let k = 0; k < 12; k++) {
+          const a0 = (k / 12) * Math.PI * 2;
+          g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 12).stroke({ width: 2.5 / z, color: 0x6b4a2a, alpha: 0.9 });
+        }
+        g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
+      }
       if (b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
       const selected = sel?.t === 'building' && sel.id === b.id;
       if (selected) {
@@ -437,8 +446,16 @@ export class WorldRenderer {
         if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
         if (b.owner === NEUTRAL) g.circle(b.x, b.y, CONFIG.placement.neutralClearance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
       }
-      return;
-    }
+      // châteaux perdus récemment : pas de nouveau château dans ce disque pendant le délai
+      for (const ban of s.view.me.castleBans) g.circle(ban.x, ban.y, CONFIG.castles.rebuildBan.radius).fill({ color: 0xa03020, alpha: 0.12 }).stroke({ width: 2 / this.cam.zoom, color: 0xff7050, alpha: 0.7 });
+      if (s.view.phase !== 'play') return;
+    } else return this.drawOwnZoneTools(s, ui);
+    this.ownZone.visible = true;
+  }
+
+  private drawOwnZoneTools(s: Scene, ui: UiState) {
+    const g = this.zone;
+    if (ui.tool.type !== 'build') return;
     // sa zone constructible : son propre territoire (contour clair)
     this.ownZone.visible = true;
     // tours : distance minimale entre deux de ses tours
@@ -554,6 +571,7 @@ export class WorldRenderer {
       // seules les garnisons neutres existent encore (camps, sites)
       if (neutral && b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
       // siège : visible des deux camps (barre + pourcentage)
+      if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       if (b.siege) {
         const involved = b.owner === s.me || b.siege.by === s.me;
         if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);

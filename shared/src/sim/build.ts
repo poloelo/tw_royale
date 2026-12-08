@@ -21,6 +21,8 @@ export interface BuildCtx {
   territory?: TerritoryGrid;
   /** Ressources spéciales : seul un champ peut s'y poser. */
   resources?: readonly { x: number; y: number }[];
+  /** Châteaux perdus récemment par ce joueur : pas de nouveau château à moins de `castles.rebuildBan.radius`. */
+  bans?: readonly { x: number; y: number }[];
 }
 
 const GAP = 4;
@@ -80,6 +82,7 @@ export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKin
     if (own.length > 0) {
       if (!inBuildZone(ctx, owner, x, y)) return 'Hors de votre zone constructible';
       if (own.some((b) => Math.hypot(b.x - x, b.y - y) < CONFIG.castles.minDistance)) return 'Trop près de votre château';
+      if (context.bans?.some((z) => Math.hypot(z.x - x, z.y - y) < CONFIG.castles.rebuildBan.radius)) return 'Trop près d’un château perdu récemment';
     }
     for (const b of ctx.buildings) {
       if (b.kind === 'castle' && b.owner !== owner && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.minCastleDistance) return 'Trop près d’un autre château';

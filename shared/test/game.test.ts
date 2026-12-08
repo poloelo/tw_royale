@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, PassiveBot, computeVision, generateTerrain, spawnArmy, T } from '../src';
-import { flatTerrain, playingMatch } from './helpers';
+import { flatTerrain, playingMatch, freeEconomy } from './helpers';
+
+freeEconomy();
 
 describe('garnisons, économie, visibilité', () => {
   it('un spectateur (hors partie) voit toute la carte sans être un joueur', () => {

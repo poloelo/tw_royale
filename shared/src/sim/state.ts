@@ -20,6 +20,12 @@ export interface PlayerStats {
   lootGold: number;
   /** Or livré par les charrettes de grain. */
   grainGold: number;
+  /** Or payé pour recruter (soldats entrés dans la réserve) et pour l'entretien ; or perdu au-delà du plafond du
+   *  trésor ; soldats désertés faute d'entretien. */
+  goldRecruit: number;
+  goldUpkeep: number;
+  goldOverflow: number;
+  soldiersDeserted: number;
 }
 
 export interface Player {
@@ -40,6 +46,10 @@ export interface Player {
   tradeOpen: Set<PlayerId>;
   /** Réserve du royaume : soldats hors carte, envoyés depuis ses châteaux. */
   reserve: number;
+  /** Plafond du trésor (selon ses châteaux achevés, mis à jour à chaque tick) : l'or gagné au-delà est perdu. */
+  goldCap: number;
+  /** Châteaux perdus récemment : pas de nouveau château à moins de `castles.rebuildBan.radius` avant `until` (tick). */
+  castleBans: { x: number; y: number; until: number }[];
   /** Dernière alerte « champs pillés » (tick). */
   raidAlertAt: number;
   /** Motif de la zone politique (0 = uni), attribué avec la couleur. */
@@ -80,6 +90,9 @@ export interface Building {
   cartReady: number;
   /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
   reward: number;
+  /** Château en chantier : secondes de travaux restantes (0 : achevé). Un chantier ne produit rien, ne tire pas et
+   *  ne compte pas comme château (ni pour l'élimination, ni pour envoyer des armées). */
+  buildLeft: number;
   /** Siège en cours : par qui, secondes accumulées (redescend lentement sans assiégeant actif). */
   /** t : progression en secondes à pleine vitesse (0 → durée de base) ; idle : secondes sans assiégeant ; n : effectif
    *  des assiégeants au dernier tick. */

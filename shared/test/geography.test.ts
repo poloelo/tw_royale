@@ -3,7 +3,9 @@ import { NEUTRAL,
   igniteAt, CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
-import { flatTerrain, playingMatch, run } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+
+freeEconomy();
 
 const ctxOf = (m: ReturnType<typeof playingMatch>) => ({ terrain: m.world.terrain, buildings: m.world.buildings.values(), territory: territory(m.world), resources: m.world.resources });
 

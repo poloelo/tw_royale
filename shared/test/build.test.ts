@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { T, buildCheck } from '../src';
-import { flatTerrain, playingMatch } from './helpers';
+import { flatTerrain, playingMatch, freeEconomy } from './helpers';
+
+freeEconomy();
 
 describe('construction et collisions', () => {
   it('refuse l’eau, le chevauchement et hors de la zone constructible', () => {

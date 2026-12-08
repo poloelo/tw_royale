@@ -18,6 +18,7 @@ const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2);
 
 export class Hud {
   private gold = el('b', 'gold');
+  private goldCap = el('span', 'gold-cap');
   private income = el('span', 'income');
   private incomeTip = el('div', 'income-tip hidden');
   private reserve = el('b', 'reserve-n');
@@ -38,7 +39,7 @@ export class Hud {
   constructor(private cb: HudCallbacks, seed: number, spectate = false) {
     const top = document.getElementById('topbar')!;
     const goldBox = el('span', 'stat gold-box', '<span class="label">Or</span> ');
-    goldBox.append(this.gold, ' ', this.income, this.incomeTip);
+    goldBox.append(this.gold, this.goldCap, ' ', this.income, this.incomeTip);
     goldBox.onmouseenter = () => this.incomeTip.classList.remove('hidden');
     goldBox.onmouseleave = () => this.incomeTip.classList.add('hidden');
     const solBox = el('span', 'stat reserve-box', '<span class="label">Réserve</span> ');
@@ -85,7 +86,11 @@ export class Hud {
     this.income.classList.toggle('neg', me.income < 0);
     const b = me.breakdown;
     const row = (label: string, v: number, sign = 1) => v ? `<div class="r"><span>${label}</span><b class="${sign < 0 ? 'neg' : ''}">${sign < 0 ? '−' : '+'}${f2(v)}</b></div>` : '';
-    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par convois)', b.fields)}${row('Sites, pêcheries', b.holdings)}${row('Commerce (moyenne des caravanes)', b.trade)}<div class="r tot"><span>Net</span><b>${f2(me.income)}</b></div>`;
+    const treasuryFull = me.gold >= me.goldCap - 1;
+    setText(this.goldCap, treasuryFull ? ` / ${me.goldCap} plein` : ` / ${me.goldCap}`);
+    this.goldCap.classList.toggle('full', treasuryFull);
+    const lost = me.goldLost > 0 ? `<div class="${treasuryFull ? 'warn' : 'muted'}">${treasuryFull ? 'Trésor plein : l’or gagné en plus est perdu. Dépensez-le (soldats, bâtiments) ou prenez des châteaux pour relever le plafond.' : 'Plafond du trésor : chaque château (et son niveau) le relève.'}<br>Or perdu depuis le début : ${me.goldLost}</div>` : `<div class="muted">Plafond du trésor : ${me.goldCap} (chaque château et son niveau le relèvent ; au-delà, l’or est perdu).</div>`;
+    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par convois)', b.fields)}${row('Sites, pêcheries', b.holdings)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien des ${me.soldiers} soldats`, b.upkeep, -1)}${row('Recrutement (réserve qui se remplit)', b.recruit, -1)}<div class="r tot"><span>Net</span><b class="${me.income < 0 ? 'neg' : ''}">${f2(me.income)}</b></div>${lost}`;
     if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
     setText(this.reserve, String(me.reserve));
     setText(this.reserveSub, `/ ${me.reserveCap} · ${me.reserve >= me.reserveCap ? 'plafond atteint' : `+${me.production.toFixed(1)}/s`}`);

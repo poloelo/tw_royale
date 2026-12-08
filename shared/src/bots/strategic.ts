@@ -250,8 +250,8 @@ export class StrategicBot implements Bot {
     let gold = v.me.gold;
     const threatened = this.threat(castle) > 0;
     const targetFields = Math.round(p.fieldsEarly + (p.fieldsLate - p.fieldsEarly) * Math.min(1, m / 12));
-    // les attaquants gardent de l'or pour l'entretien
-    const reserve = this.personality === 'rusher' && m < p.attackFrom + 3 ? 30 : 10;
+    // de l'or de côté pour l'entretien des soldats (20 s), un peu plus pour les attaquants
+    const reserve = Math.max(this.personality === 'rusher' && m < p.attackFrom + 3 ? 30 : 10, Math.round(v.me.breakdown.upkeep * 20));
 
     const tryBuild = (kind: BuildableKind, near?: { x: number; y: number }) => {
       const cost0 = kind === 'castle' ? v.me.nextCastle : kind === 'field' ? v.me.fieldCost : CONFIG.buildings[kind].cost;
@@ -266,7 +266,7 @@ export class StrategicBot implements Bot {
     };
 
     // un château de plus quand on en a les moyens (point de départ et production supplémentaires)
-    if (m >= 5 && v.me.castles < 1 + Math.floor(m / 7) && count('village') >= 1 && gold >= v.me.nextCastle + 150 && tryBuild('castle')) this.note('chateau_construit');
+    if (m >= 5 && count('castle') < 1 + Math.floor(m / 7) && count('village') >= 1 && gold >= v.me.nextCastle + 150 && tryBuild('castle')) this.note('chateau_construit');
     if (castle.level < 2 && m >= p.upgradeFrom && gold >= CONFIG.castle.upgradeCost[castle.level] + reserve && (castle.level === 0 || m >= p.upgradeFrom + 4 || gold > 900)) {
       cmds.push({ t: 'upgrade', id: castle.id });
       gold -= CONFIG.castle.upgradeCost[castle.level];
@@ -294,7 +294,7 @@ export class StrategicBot implements Bot {
   private findSpot(kind: BuildableKind, castle: BuildingView, toward?: { x: number; y: number }): { x: number; y: number } | null {
     const v = this.view;
     const zones = v.buildings.filter((b) => b.owner === this.id && territoryRadius(b) > 0);
-    const ctx = { terrain: this.terrain, buildings: v.buildings, territory: v.territory, resources: v.resources };
+    const ctx = { terrain: this.terrain, buildings: v.buildings, territory: v.territory, resources: v.resources, bans: v.me.castleBans };
     const myFields = v.buildings.filter((b) => b.owner === this.id && b.kind === 'field');
     const depots = v.buildings.filter((b) => b.owner === this.id && (b.kind === 'castle' || b.kind === 'village'));
     const size = this.terrain.size;
@@ -412,7 +412,7 @@ export class StrategicBot implements Bot {
     const m = this.minute;
     const threat = this.threat(castle);
     const myArmies = v.armies.filter((a) => a.owner === this.id);
-    this.castles = v.buildings.filter((b) => b.owner === this.id && b.kind === 'castle');
+    this.castles = v.buildings.filter((b) => b.owner === this.id && b.kind === 'castle' && !b.build); // pas les chantiers
     this.slots = CONFIG.army.maxCampaign - v.me.campaign;
     const homeReserve = Math.min(p.reserveMax, p.reserveBase + p.reservePerMin * m);
     this.sources = [];

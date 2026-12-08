@@ -1,4 +1,16 @@
+import { afterEach, beforeEach } from 'vitest';
 import { CONFIG, Match, T, generateTerrain, type Terrain } from '../src';
+
+/**
+ * Pour les tests de règles qui ne portent pas sur l'or : pas d'entretien ni de recrutement payant, trésor sans plafond
+ * (les joueurs de test ont 10 000 or). À appeler en tête de fichier ; les réglages sont rétablis après chaque test.
+ */
+export function freeEconomy() {
+  const E = CONFIG.economy;
+  const saved = { upkeep: E.upkeep, recruitCost: E.recruitCost, treasuryPerCastle: E.treasuryPerCastle };
+  beforeEach(() => { E.upkeep = 0; E.recruitCost = 0; E.treasuryPerCastle = [1e9, 1e9, 1e9]; });
+  afterEach(() => { Object.assign(E, saved); });
+}
 
 /** Terrain entièrement en plaine, éventuellement modifié par `paint(i, j)`. */
 export function flatTerrain(paint?: (i: number, j: number) => number | undefined): Terrain {

@@ -2,7 +2,9 @@
 // à l'effectif, butin.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, createBuilding, sendArmy, siegeDuration, spawnArmy, type Match } from '../src';
-import { playingMatch } from './helpers';
+import { playingMatch, freeEconomy } from './helpers';
+
+freeEconomy();
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 
@@ -19,7 +21,7 @@ describe('étape 2 ter bis : siège', () => {
     const a = spawnArmy(m.world, 'p0', 200, c.x - c.r - 60, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     let prev = 0, sorties = 0, inBattle = 0;
-    for (let i = 0; i < 80 * CONFIG.tickRate && m.world.buildings.has(c.id); i++) {
+    for (let i = 0; i < 80 * CONFIG.tickRate && c.owner === 'p1'; i++) {
       // le défenseur envoie 3 hommes sur l'assiégeant toutes les 4 s (ils sortent au contact)
       if (c.siege && i % (4 * CONFIG.tickRate) === 0 && p1.reserve >= 3 && !sendArmy(m.world, 'p1', c, 3, a.x, a.y, { t: 'army', id: a.id })) sorties++;
       m.step();
@@ -32,7 +34,7 @@ describe('étape 2 ter bis : siège', () => {
     }
     expect(sorties).toBeGreaterThan(3);
     expect(inBattle).toBeGreaterThan(0);
-    expect(m.world.buildings.has(c.id)).toBe(false);
+    expect(c.owner).toBe('p0');
     expect(m.world.stats.castleSiegesWon).toBe(1);
   });
 
@@ -91,21 +93,6 @@ describe('étape 2 ter bis : butin', () => {
     expect(ev.gold).toBe(Math.floor(before * CONFIG.loot.share.village));
     expect(after).toBeLessThan(before - ev.gold + 1); // transféré, pas créé
     expect(p0.gold).toBeGreaterThanOrEqual(g0 + ev.gold);
-  });
-
-  it('prendre un château transfère 30 % de l’or de son propriétaire', () => {
-    const m = playingMatch();
-    const p1 = m.world.players.get('p1')!;
-    const second = createBuilding(m.world, 'p1', 'castle', 2300, 3000); // le premier reste : pas d'élimination
-    p1.gold = 2000;
-    const a = spawnArmy(m.world, 'p0', 200, second.x - second.r - 60, second.y);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: second.x, y: second.y, target: { t: 'building', id: second.id } });
-    const { ev, before, after } = lootOf(m, 'p1');
-    expect(m.world.buildings.has(second.id)).toBe(false);
-    expect(p1.alive).toBe(true);
-    expect(ev.gold).toBe(Math.floor(before * CONFIG.loot.share.castle));
-    expect(after).toBeLessThan(before - ev.gold + 1);
-    expect(m.world.stats.lootTransferred).toBe(ev.gold);
   });
 
   it('gagner une bataille rapporte un petit butin par soldat ennemi tué', () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, allied, armySpeed, createBuilding, fieldCost, incomeOf, kingdomPowers, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeGold } from '../src';
-import { flatTerrain, playingMatch, run } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+
+freeEconomy();
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 

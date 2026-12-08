@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, createBuilding, defenseMult, fight, orderArmy, spawnArmy } from '../src';
-import { flatTerrain, playingMatch, run } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+
+freeEconomy();
 
 describe('combat par soustraction', () => {
   it('40 contre 25 → il reste 15', () => {

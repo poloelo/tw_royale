@@ -5,7 +5,7 @@ import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
 import { campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
-import { siegeLeft, siegeSeconds } from './siege';
+import { siegeKind, siegeLeft, siegeSeconds } from './siege';
 import { territory } from './territory';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
@@ -25,8 +25,9 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
     income: mine && b.kind === 'field' ? Math.round(fieldIncome(b, tick) * 100) / 100 : 0,
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
   };
-  if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(b.kind)) * 100) / 100), left: siegeLeft(b) };
+  if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(siegeKind(b))) * 100) / 100), left: siegeLeft(b) };
   if (b.raidedBy !== null) v.raided = true;
+  if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
   if (b.kind === 'village' && b.owner !== NEUTRAL) {
     const f = villageDistanceFactor(world, b);
     v.distanceFactor = Math.round(f * 100) / 100;
@@ -74,6 +75,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'raided': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'neutralTaken': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'captured': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'castleBuilt': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'destroyed': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'combat': return e.a.owner === pid || e.b.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'shot': return allied(world, e.owner, pid) || !vision || vision.sees(e.tx, e.ty);
@@ -121,7 +123,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
   const res = reserveInfo(world, pid);
   const incomes = cachedIncomes(world);
   const pow = cachedPowers(world);
-  const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, trade: 0, net: 0 };
+  const inc = incomes.get(pid) ?? { castle: 0, fields: 0, holdings: 0, trade: 0, upkeep: 0, recruit: 0, net: 0 };
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return {
     tick: world.tick,
@@ -129,8 +131,10 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     spectator,
     placementLeft: Math.max(0, world.placementEnds - world.tick),
     me: {
-      id: pid, gold: Math.floor(p.gold), income: r2(inc.net),
-      breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), trade: r2(inc.trade) },
+      id: pid, gold: Math.floor(p.gold), goldCap: Math.round(p.goldCap), goldLost: Math.floor(p.stats.goldOverflow),
+      castleBans: p.castleBans.filter((z) => z.until > world.tick).map((z) => ({ x: z.x, y: z.y, left: Math.ceil((z.until - world.tick) / CONFIG.tickRate) })),
+      income: r2(inc.net),
+      breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), trade: r2(inc.trade), upkeep: r2(inc.upkeep), recruit: r2(inc.recruit) },
       fieldCost: fieldCost(fieldsOwned(world, pid)), alive: p.alive,
       castleId: p.castleId, soldiers: Math.floor(p.reserve) + inArmies, inArmies,
       reserve: Math.floor(p.reserve), reserveCap: res.cap, production: p.reserve >= res.cap ? 0 : r2(res.production),
@@ -172,8 +176,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
 function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-    rank: null, allies: new Set(), tradeOpen: new Set(), reserve: 0, raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
-    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0 },
+    rank: null, allies: new Set(), tradeOpen: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
+    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0 },
   };
 }
 
