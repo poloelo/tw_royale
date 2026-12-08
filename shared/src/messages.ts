@@ -110,6 +110,8 @@ export interface BuildingView {
   siege?: { by: PlayerId; p: number; left: number | null };
   /** Château assiégé : aucune armée ne peut en sortir (`siege.blocksSending`). */
   blocked?: boolean;
+  /** Bâtiment d'un joueur (hors château achevé) : château dont il dépend, avec qui il part s'il tombe (territory.ts). */
+  home?: EntityId;
   /** Village : soldats/s qu'il apporterait à la réserve de son propriétaire hors rendements décroissants (distance au
    *  château le plus proche comprise), et part de la production pleine (1 = près d'un château). */
   production?: number;

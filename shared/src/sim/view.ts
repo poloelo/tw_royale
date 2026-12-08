@@ -6,7 +6,7 @@ import { fieldIncome, fieldsOwned, fieldSupplied, sendingBlocked } from './build
 import { armyLimit, campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
-import { territory } from './territory';
+import { homeCastles, territory } from './territory';
 import { maturity } from './trade';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
@@ -27,6 +27,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
   };
   if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(siegeKind(b))) * 100) / 100), left: siegeLeft(b) };
   if (sendingBlocked(b)) v.blocked = true;
+  const home = b.owner !== NEUTRAL ? homeCastles(world).get(b.id) : undefined;
+  if (home !== undefined) v.home = home;
   if (b.raidedBy !== null) v.raided = true;
   if (b.town) v.town = b.town;
   if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);

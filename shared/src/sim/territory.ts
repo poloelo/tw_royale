@@ -2,8 +2,9 @@
 // On ne construit que dans sa zone, on y voit tout ; la carte politique dessine ces zones.
 // Une seule définition de zone : chaque village, tour ou chantier est rattaché au château achevé de son propriétaire
 // dont l'influence est la plus forte à son emplacement ; la sous-zone d'un château, ce sont les cases gagnées par lui
-// ou par un bâtiment qui lui est rattaché. C'est elle qui part avec le château, et les cases gagnées par un village
-// partent avec le village (siege.ts).
+// ou par un bâtiment qui lui est rattaché. Un champ ou un marché dépend du château de la sous-zone de sa case ; posé sur
+// une case qui n'est pas à son maître (orphelin), du château le plus influent, comme un village. Ce qui dépend d'un
+// château part avec lui, et les bâtiments posés sur les cases gagnées par un village partent avec le village (siege.ts).
 import { CONFIG } from '../config';
 import { NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
 import type { World } from './state';
@@ -118,7 +119,34 @@ export function zoneCastleOfCell(t: TerritoryGrid, c: number): EntityId | null {
 /** Château dont la sous-zone couvre le point (x, y) (null : personne). */
 export const zoneCastleAt = (t: TerritoryGrid, x: number, y: number) => zoneCastleOfCell(t, territoryCell(t, x, y));
 
+/**
+ * Château dont dépend chaque bâtiment d'un joueur (hors châteaux achevés), c'est-à-dire celui avec qui il part :
+ * village, tour, chantier → le château achevé de son maître le plus influent chez lui (`attachCastle`) ; champ, marché
+ * → celui de la sous-zone de sa case, ou, si la case n'est pas à son maître (orphelin : zone d'un autre ou de
+ * personne), le plus influent, comme un village. Fonction pure (grille et bâtiments donnés).
+ */
+export function computeHomes(t: TerritoryGrid, buildings: Iterable<TerritoryShape & { id: EntityId }>): Map<EntityId, EntityId> {
+  const list = [...buildings];
+  const castles = new Map<PlayerId, (TerritoryShape & { id: EntityId })[]>();
+  for (const b of list) if (b.owner !== NEUTRAL && doneCastle(b)) (castles.get(b.owner) ?? castles.set(b.owner, []).get(b.owner)!).push(b);
+  const homes = new Map<EntityId, EntityId>();
+  for (const b of list) {
+    const cs = castles.get(b.owner);
+    if (!cs || doneCastle(b)) continue;
+    let home: EntityId | null = null;
+    if (territoryRadius(b) <= 0) {
+      // champ, marché (pas de zone à eux) : la sous-zone de leur case, si elle est à leur maître
+      const c = territoryCell(t, b.x, b.y), o = c < 0 ? -1 : t.owner[c];
+      if (o >= 0 && t.ids[o] === b.owner) home = zoneCastleOfCell(t, c);
+    }
+    home ??= attachCastle(b, cs)?.id ?? null;
+    if (home !== null) homes.set(b.id, home);
+  }
+  return homes;
+}
+
 const cache = new WeakMap<World, { grid: TerritoryGrid; dirty: boolean }>();
+const homesCache = new WeakMap<TerritoryGrid, Map<EntityId, EntityId>>();
 
 /** Le territoire change (construction, destruction, prise) : recalcul au prochain accès. */
 export function markTerritoryDirty(world: World) {
@@ -134,4 +162,13 @@ export function territory(world: World): TerritoryGrid {
   const grid = computeTerritory(world.buildings.values(), (p) => !!world.players.get(p)?.alive, (c?.grid.version ?? 0) + 1);
   cache.set(world, { grid, dirty: false });
   return grid;
+}
+
+/** Rattachements courants (`computeHomes`), calculés une fois par version du territoire : tout ce qui les change
+ *  (construction, destruction, prise, niveau de château, chantier achevé) change aussi le territoire. */
+export function homeCastles(world: World): Map<EntityId, EntityId> {
+  const t = territory(world);
+  let h = homesCache.get(t);
+  if (!h) homesCache.set(t, (h = computeHomes(t, world.buildings.values())));
+  return h;
 }

@@ -9,7 +9,7 @@
 // Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';
-import { markTerritoryDirty, sourceAt, territory, zoneCastleAt } from './territory';
+import { homeCastles, markTerritoryDirty, sourceAt, territory } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
@@ -185,14 +185,14 @@ function soldierValue(world: World, b: Building, castles: Building[]): number {
   return 0;
 }
 
-/** Sous-zone d'un château : les bâtiments de son propriétaire (hors autres châteaux achevés) posés sur une case gagnée
- *  par lui ou par un bâtiment qui lui est rattaché (territory.ts). Les chantiers en font partie. */
+/** Sous-zone d'un château : les bâtiments de son propriétaire (hors autres châteaux achevés) qui dépendent de lui
+ *  (`homeCastles`, territory.ts : posés sur ses cases, ou orphelins dont il est le plus influent). Les chantiers en font partie. */
 export function castleSubZone(world: World, castle: Building): Building[] {
-  const t = territory(world);
+  const homes = homeCastles(world);
   const out: Building[] = [];
   for (const b of world.buildings.values()) {
     if (b.owner !== castle.owner || b === castle || isCastle(b)) continue;
-    if (zoneCastleAt(t, b.x, b.y) === castle.id) out.push(b);
+    if (homes.get(b.id) === castle.id) out.push(b);
   }
   return out;
 }

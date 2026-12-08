@@ -205,3 +205,42 @@ Par personnalité (en vie / sans alliance / châteaux pris / total) :
   Marchand      2 / 1 / 4 / 2
   Pillard       1 / 1 / 0 / 2
   Tortue        1 / 1 / 0 / 2
+
+
+=============================== suite : bâtiments orphelins ===============================
+
+Décision de Paul après le point d'arrêt 1 : un bâtiment posé sur une case qui n'est pas à son maître (zone d'un autre
+royaume ou de personne) est rattaché, comme un village, au château achevé de son maître le plus influent chez lui ;
+il part avec ce château. Avant cette suite, il n'appartenait à aucune sous-zone et ne partait avec aucun château.
+Le relevé « séparés de leur château » compte désormais ces orphelins (ils l'étaient tous par définition : leur case
+n'est pas au royaume) ; avant, ils étaient ignorés faute de château.
+
+Orphelins pendant la partie (relevé toutes les 2 min, script hors dépôt) :
+
+  archipel
+    map=archipel : min 2 : 0 orphelins / 42 · min 4 : 1 orphelins / 75 · min 6 : 0 orphelins / 93 · min 8 : 0 orphelins / 103 · min 10 : 0 orphelins / 117 · min 12 : 0 orphelins / 131 · min 14 : 0 orphelins / 137 · min 16 : 0 orphelins / 142 · min 18 : 3 orphelins / 148 · min 20 : 3 orphelins / 148 · min 22 : 3 orphelins / 152
+    moyenne : 0.9 orphelins par relevé sur 117 bâtiments (0.8 %)
+
+  fleuve
+    map=fleuve : min 2 : 0 orphelins / 46 · min 4 : 0 orphelins / 76 · min 6 : 2 orphelins / 98 · min 8 : 3 orphelins / 113 · min 10 : 6 orphelins / 128 · min 12 : 8 orphelins / 149 · min 14 : 10 orphelins / 177
+    moyenne : 4.1 orphelins par relevé sur 112 bâtiments (3.7 %)
+
+  npm run sim -- bots=14 seed=1 map=archipel
+    châteaux tombés 9 (minutes 9.5, 10.0, 11.1, 12.7, 13.8, 16.1, 18.5, 19.1, 20.9)
+    éliminations 8 (Daria 9.5, Sancha 10.0, Mathilde 11.1, Tancrède 12.7, Odile 13.8, Jorund 18.5, Nerys 19.1, Thibault 20.9)
+    prises : 9 châteaux (78 bâtiments emportés avec eux), 76 villages (6 bâtiments emportés avec eux)
+    territoire : computeTerritory 0.902 ms en moyenne (pire relevé 1.659 ms, 20 appels par minute de jeu) ; 279 recalculs dans la partie (12.7 par minute)
+    zones à 10 min : 3 / 117 bâtiments séparés de leur château, 1578 cases d'eau possédées sur 6025
+    zones à la fin (22 min) : 9 / 152 bâtiments séparés de leur château, 1989 cases d'eau possédées sur 6647
+    Durée : 22.0 min de jeu (10.8 s de calcul)
+    Partie terminée (score).
+
+  npm run sim -- bots=14 seed=1 map=fleuve
+    châteaux tombés 6 (minutes 7.0, 7.7, 10.4, 12.9, 15.3, 15.5)
+    éliminations 5 (Mathilde 7.0, Perrine 7.7, Odile 10.4, Brunhild 12.9, Daria 15.5)
+    prises : 6 châteaux (30 bâtiments emportés avec eux), 66 villages (15 bâtiments emportés avec eux)
+    territoire : computeTerritory 0.914 ms en moyenne (pire relevé 1.383 ms, 20 appels par minute de jeu) ; 302 recalculs dans la partie (19.5 par minute)
+    zones à 10 min : 11 / 128 bâtiments séparés de leur château, 326 cases d'eau possédées sur 4906
+    zones à la fin (15 min) : 20 / 184 bâtiments séparés de leur château, 352 cases d'eau possédées sur 5086
+    Durée : 15.5 min de jeu (8.1 s de calcul)
+    Partie terminée (domination).

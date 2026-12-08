@@ -120,7 +120,8 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
     bâtiments du perdant posés sur sa **sous-zone** (villages, champs, marchés, tours ; pas les autres châteaux).
     Chaque village, tour ou chantier est rattaché au château de son maître dont l'influence est la plus forte chez
     lui ; la sous-zone d'un château, ce sont les cases gagnées par lui ou par un bâtiment rattaché (pointillé fin
-    sur la carte, et éclairée au survol du château). Un village pris emporte les bâtiments posés sur ses cases. Butin : le
+    sur la carte, et éclairée au survol du château). Un bâtiment posé sur la zone d'un autre royaume suit le château le
+    plus influent chez lui, comme un village. Un village pris emporte les bâtiments posés sur ses cases. Butin : le
     poids de ce château dans le royaume perdant × `conquest.lootMult` (1), pris sur son trésor. Le poids reprend la
     puissance du classement : soldats (au prorata de la production de soldats de la zone, château et villages),
     revenu en or de la zone, niveaux du château. Prendre 1 château sur 4 rapporte donc environ 35 à 40 % du trésor. Le perdant ne peut pas bâtir de château à

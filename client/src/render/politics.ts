@@ -17,15 +17,16 @@ export interface KingdomArea {
 export interface Takeaway { inside: (c: number) => boolean; buildings: BuildingView[] }
 
 /**
- * Survol d'un château achevé ou d'un village d'un joueur : un château emporte sa sous-zone (bâtiments hors autres
- * châteaux, chantiers détruits), un village les cases qu'il gagne (bâtiments hors châteaux). Mêmes règles que siege.ts.
+ * Survol d'un château achevé ou d'un village d'un joueur : un château emporte sa sous-zone et les bâtiments qui
+ * dépendent de lui (`home`, calculé par la simulation : orphelins compris ; chantiers détruits), un village les
+ * bâtiments posés sur ses cases (hors châteaux). Mêmes règles que siege.ts.
  */
 export function takeaway(map: PoliticalMap, t: TerritoryGrid, b: BuildingView, buildings: readonly BuildingView[]): Takeaway | null {
   if (b.owner === NEUTRAL) return null;
   const castle = b.kind === 'castle' && !b.build;
   if (!castle && b.kind !== 'village') return null;
   const inside = map.cellsOf(t, castle ? { castle: b.id } : { source: b.id });
-  const list = buildings.filter((o) => o.owner === b.owner && o.id !== b.id && (castle ? !(o.kind === 'castle' && !o.build) : o.kind !== 'castle') && inside(territoryCell(t, o.x, o.y)));
+  const list = buildings.filter((o) => o.owner === b.owner && o.id !== b.id && (castle ? o.home === b.id : o.kind !== 'castle' && inside(territoryCell(t, o.x, o.y))));
   return { inside, buildings: list };
 }
 
