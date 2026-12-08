@@ -34,7 +34,7 @@ const match = new Match(seed, specs, terrain);
 const w = match.world;
 const bots = makeBots(specs, terrain, seed);
 const runner = new BotRunner(match, bots); // seulement pour son intervalle ; la boucle est rejouée ici
-const interval = Math.max(1, Math.round(CONFIG.bots.thinkInterval * CONFIG.tickRate));
+const interval = Math.max(1, Math.round(CONFIG.bots.perceiveInterval * CONFIG.tickRate));
 const buffers: GameEvent[][] = bots.map(() => []);
 void runner;
 

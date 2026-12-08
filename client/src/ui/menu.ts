@@ -63,20 +63,21 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
 
   let timer = 0, drawn = '';
   const refresh = () => {
-    $('m-players-out').textContent = `${s.players} · carte ${worldSizeFor(s.players)} u`;
+    const type = resolveMapType(s.map, s.seed);
+    const size = worldSizeFor(s.players, type);
+    $('m-players-out').textContent = `${s.players} · carte ${size} u`;
     $('m-map-desc').textContent = MAP_DESC[s.map];
     $<HTMLButtonElement>('m-start').textContent = s.mode === 'watch' ? 'Regarder la partie' : 'Lancer la partie';
-    const type = resolveMapType(s.map, s.seed);
-    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} joueurs${s.mode === 'play' ? ' dont vous' : ''}, carte ${worldSizeFor(s.players)} × ${worldSizeFor(s.players)}</span>`;
+    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} joueurs${s.mode === 'play' ? ' dont vous' : ''}, carte ${size} × ${size}</span>`;
     // aperçu : régénéré un peu après le dernier changement (graine, type, taille)
-    const key = `${s.seed}|${type}|${worldSizeFor(s.players)}`;
+    const key = `${s.seed}|${type}|${size}`;
     if (key === drawn) return;
     $('m-wait').classList.remove('hidden');
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       drawn = key;
       const keep = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
-      scaleWorld(s.players);
+      scaleWorld(s.players, type);
       const t = generateTerrain(s.seed, type);
       Object.assign(CONFIG.world, { size: keep.size }); Object.assign(CONFIG.neutrals, { camps: keep.camps, sites: keep.sites });
       const img = renderTerrain(t, 260, 160);

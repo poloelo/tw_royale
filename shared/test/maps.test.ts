@@ -7,7 +7,7 @@ const saved = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CO
 afterAll(() => { CONFIG.world.size = saved.size; CONFIG.neutrals.camps = saved.camps; CONFIG.neutrals.sites = saved.sites; });
 
 function start(type: (typeof MAP_TYPES)[number], n: number, seed: number) {
-  scaleWorld(n);
+  scaleWorld(n, type);
   const terrain = generateTerrain(seed, type);
   const specs = botSpecs(n, seed);
   const m = new Match(seed, specs, terrain);

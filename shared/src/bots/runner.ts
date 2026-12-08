@@ -6,7 +6,7 @@ import type { Match } from '../sim/match';
 import type { Bot } from './bot';
 
 export class BotRunner {
-  private interval = Math.max(1, Math.round(CONFIG.bots.thinkInterval * CONFIG.tickRate));
+  private interval = Math.max(1, Math.round(CONFIG.bots.perceiveInterval * CONFIG.tickRate));
   /** Événements depuis la dernière réflexion de chaque bot (filtrés par sa vision au moment de réfléchir). */
   private buffer: GameEvent[][] = [];
 

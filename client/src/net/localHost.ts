@@ -23,7 +23,7 @@ export class LocalHost implements GameHost {
     opts: { difficulty?: Difficulty; map?: MapType; name?: string } = {}) {
     const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
     // la carte (taille, neutres) suit le nombre de joueurs
-    scaleWorld(n + (spectate ? 0 : 1));
+    scaleWorld(n + (spectate ? 0 : 1), opts.map ?? 'continent');
     this.terrain = generateTerrain(seed, opts.map ?? 'continent');
     const specs = botSpecs(n, seed);
     this.me = spectate ? SPECTATOR : ME;

@@ -3,6 +3,7 @@
 import { CONFIG, type BotProfile, type Difficulty } from '../config';
 import type { BuildingView, Command, TargetRef, WorldView } from '../messages';
 import { Rng } from '../rng';
+import { HumanLayer } from './human';
 import { buildCheck } from '../sim/build';
 import { distanceFactor } from '../sim/reserve';
 import { siegeFullArmy } from '../sim/siege';
@@ -27,7 +28,8 @@ interface Known {
 export class StrategicBot implements Bot {
   private rng: Rng;
   readonly profile: BotProfile;
-  private placed = false;
+  private placeTry = -1e9;
+  private placeTries = 0;
   private memory = new Map<EntityId, Known>();
   /** Pertes récentes observées par joueur (pour l'opportuniste). */
   private weakness = new Map<PlayerId, number>();
@@ -58,21 +60,61 @@ export class StrategicBot implements Bot {
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
 
   private quality: number;
+  /** Limites humaines : attention, temps de réaction, rythme des ordres, engagement (voir human.ts). */
+  readonly human: HumanLayer;
+  private lastDecide = -1e9;
 
   constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
     const d = CONFIG.bots.difficulty[difficulty];
     const base = CONFIG.bots.profiles[personality];
     this.quality = d.quality;
-    this.profile = { ...base, attackRatio: base.attackRatio * d.attackRatio, attackFrom: Math.max(1.5, base.attackFrom + d.attackDelay) };
+    this.human = new HumanLayer(id, new Rng(seed ^ 0x4a11), difficulty, (p) => this.friendly(p));
+    // imprécision sur le bon moment : le début des attaques varie d'un bot à l'autre
+    const late = 1 + (this.rng.next() * 2 - 1) * this.human.limits.timingError;
+    this.profile = { ...base, attackRatio: base.attackRatio * d.attackRatio, attackFrom: Math.max(1.5, (base.attackFrom + d.attackDelay) * late) };
   }
 
-  think(view: WorldView): Command[] {
+  /** Erreur d'estimation des forces (par chose observée, revue toutes les 30 s) : ± `strengthError` en moyenne. */
+  private errs = new Map<string, { f: number; t: number }>();
+  private misjudge(key: string, x: number): number {
+    let e = this.errs.get(key);
+    if (!e || this.tickSec - e.t > 30) {
+      const g = (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 2; // ~ loi normale centrée réduite
+      e = { f: Math.max(0.3, 1 + g * this.human.limits.strengthError), t: this.tickSec };
+      this.errs.set(key, e);
+    }
+    return x * e.f;
+  }
+
+  /** Appelé toutes les `perceiveInterval` s : le bot regarde (perception limitée), décide parfois, agit au plus une fois. */
+  think(raw: WorldView): Command[] {
+    if (raw.phase !== 'play') {
+      this.human.learn(raw);
+      return this.decide(raw);
+    }
+    if (!raw.me.alive) return [];
+    const now = raw.tick / CONFIG.tickRate;
+    const view = this.human.perceive(raw);
+    if ((this.human.urgent || (!this.human.busy && now - this.lastDecide >= CONFIG.bots.thinkInterval))) {
+      this.lastDecide = now;
+      this.human.plan(this.decide(view), view);
+    }
+    return this.human.release(view, now);
+  }
+
+  private decide(view: WorldView): Command[] {
     this.view = view;
     this.refreshCamps();
     if (!view.me.alive || view.phase === 'over') return [];
     this.remember(view);
-    if (view.phase === 'placement') return this.placed ? [] : this.chooseCastle(view);
+    if (view.phase === 'placement') {
+      // un emplacement pris au même instant par un autre est refusé : on réessaie tant qu'on n'a pas de château
+      if (view.me.castleId !== null || view.tick - this.placeTry < 3 * CONFIG.tickRate) return [];
+      this.placeTry = view.tick;
+      this.placeTries++;
+      return this.chooseCastle(view);
+    }
     const dt = (view.tick - this.lastThink) / CONFIG.tickRate;
     this.lastThink = view.tick;
     this.tickSec = view.tick / CONFIG.tickRate;
@@ -192,7 +234,7 @@ export class StrategicBot implements Bot {
   /** Garnison estimée d'un site neutre connu (erreur selon la qualité) ; les lieux des joueurs n'en ont pas. */
   private estimate(k: Known): number {
     if (k.owner !== NEUTRAL) return 0;
-    return k.garrison * (1 + (this.rng.next() - 0.5) * 0.6 * (1 - this.quality));
+    return this.misjudge(`b${k.id}`, k.garrison);
   }
 
   private defenseOf(k: Known): number {
@@ -226,7 +268,7 @@ export class StrategicBot implements Bot {
 
   /** Soldats d'un joueur estimés (sa puissance affichée, surtout faite de soldats). */
   private strengthOf(pid: PlayerId): number {
-    return (this.view.players.find((o) => o.id === pid)?.power ?? 0) * 0.7;
+    return this.misjudge(`p${pid}`, (this.view.players.find((o) => o.id === pid)?.power ?? 0) * 0.7);
   }
 
   // ---------------------------------------------------------------- placement
@@ -235,7 +277,8 @@ export class StrategicBot implements Bot {
     const size = this.terrain.size;
     const castles = view.buildings.filter((b) => b.kind === 'castle' && b.owner !== this.id);
     let best: { x: number; y: number; s: number } | null = null;
-    for (let i = 0; i < 400; i++) {
+    // carte bondée : on cherche plus largement à chaque nouvel essai
+    for (let i = 0, n = 400 * Math.min(8, this.placeTries); i < n; i++) {
       const x = 150 + this.rng.next() * (size - 300), y = 150 + this.rng.next() * (size - 300);
       if (buildCheck({ terrain: this.terrain, buildings: view.buildings, resources: view.resources }, this.id, 'castle', x, y)) continue;
       const center = Math.hypot(x - size / 2, y - size / 2) / (size / 2); // 0 au centre, ~1.4 aux coins
@@ -256,7 +299,6 @@ export class StrategicBot implements Bot {
       if (!best || s > best.s) best = { x, y, s };
     }
     if (!best) return [];
-    this.placed = true;
     return [{ t: 'placeCastle', x: Math.round(best.x), y: Math.round(best.y) }];
   }
 
@@ -391,7 +433,7 @@ export class StrategicBot implements Bot {
       // une armée immobile chez le voisin n'est pas une menace ; une armée qui approche, si
       const prev = this.seenArmies.get(a.id);
       const approaching = prev !== undefined && d < prev - 5;
-      if (d < 300 || (d < 700 && approaching && !a.holding)) n += a.count;
+      if (d < 300 || (d < 700 && approaching && !a.holding)) n += this.misjudge(`a${a.id}`, a.count);
     }
     return n;
   }
@@ -514,7 +556,9 @@ export class StrategicBot implements Bot {
         const d = Math.hypot(from.x - target.x, from.y - target.y) || 1;
         const off = Math.min(CONFIG.bots.gatherDistance, d * 0.6);
         const rx = Math.round(target.x + ((from.x - target.x) / d) * off), ry = Math.round(target.y + ((from.y - target.y) / d) * off);
-        this.campaign = { id: target.id, kind: target.kind, x: target.x, y: target.y, rx, ry, need: this.lastNeed, since: this.tickSec };
+        const te = this.human.limits.timingError;
+        this.campaign = { id: target.id, kind: target.kind, x: target.x, y: target.y, rx, ry, need: this.lastNeed, since: this.tickSec,
+          wait: CONFIG.bots.gatherWait * (1 + (this.rng.next() * 2 - 1) * te), nerve: 1 + (this.rng.next() * 2 - 1) * te * 0.5 };
         this.send(cmds, Math.min(force, this.lastNeed * 1.25), rx, ry);
         return;
       }
@@ -545,7 +589,7 @@ export class StrategicBot implements Bot {
       let enemy: { id: EntityId; x: number; y: number } | null = null, n = 0, best = 0;
       for (const a of v.armies) {
         if (this.friendly(a.owner) || Math.hypot(a.x - sp.x, a.y - sp.y) > 320) continue;
-        n += a.count;
+        n += this.misjudge(`a${a.id}`, a.count);
         if (a.count > best) { best = a.count; enemy = a; }
       }
       if (!enemy) continue;
@@ -627,7 +671,7 @@ export class StrategicBot implements Bot {
   }
 
   /** Campagne en cours : cible, point de ralliement, force jugée nécessaire, début (s). */
-  private campaign: { id: EntityId; kind: BuildingKind; x: number; y: number; rx: number; ry: number; need: number; since: number } | null = null;
+  private campaign: { id: EntityId; kind: BuildingKind; x: number; y: number; rx: number; ry: number; need: number; since: number; wait: number; nerve: number } | null = null;
 
   /** Points où nos troupes doivent attendre (ralliement de notre campagne). */
   private keepPoints(): { x: number; y: number }[] {
@@ -664,7 +708,7 @@ export class StrategicBot implements Bot {
     // la force nécessaire est réévaluée (la cible a pu être vue entre-temps)
     const need = Math.max(c.need * 0.8, this.estimate(k) * this.defenseOf(k) * p.attackRatio + 5);
     const waited = this.tickSec - c.since;
-    if (r.mine > 0 && (total >= need * (1 - p.risk) || (waited > B.gatherWait && total >= need * 0.7))) {
+    if (r.mine > 0 && (total >= need * (1 - p.risk) * c.nerve || (waited > c.wait && total >= need * 0.7 * c.nerve))) {
       const ref = { t: 'building' as const, id: c.id };
       for (const id of r.here) cmds.push({ t: 'move', army: id, x: c.x, y: c.y, target: ref });
       this.campaign = null;
@@ -879,7 +923,7 @@ export class StrategicBot implements Bot {
       // à court d'or, l'armée coûte sans rien rapporter : on tente plus volontiers sa chance
       const broke = this.view.me.gold < 20 && this.view.me.income < 0 ? 0.85 : 1;
       // armées ennemies visibles aux abords et tours qui tireront pendant l'approche
-      const guards = this.view.armies.filter((a) => !this.friendly(a.owner) && a.owner === k.owner && Math.hypot(a.x - k.x, a.y - k.y) < 400).reduce((s, a) => s + a.count, 0);
+      const guards = this.view.armies.filter((a) => !this.friendly(a.owner) && a.owner === k.owner && Math.hypot(a.x - k.x, a.y - k.y) < 400).reduce((s, a) => s + this.misjudge(`a${a.id}`, a.count), 0);
       const need = (this.castleNeed(k) + guards) * p.attackRatio * (picky ? 1.6 : 1) * broke + 5;
       if (picky && this.minute < 15) { reject(k, d, 'opportuniste_difficile'); continue; }
       // part de risque selon la personnalité (l'estimation sous brouillard est de toute façon approximative)

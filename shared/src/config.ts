@@ -79,7 +79,8 @@ export const CONFIG = {
    *  continent = la carte de base. */
   maps: {
     continent: {},
-    archipel: { terrain: { lakeShare: 0.4, mountainShare: 0.07, peakShare: 0.02, elevationScale: 800, rivers: 1 }, water: { minRegion: 40 } },
+    /** archipel : carte agrandie (worldScale) pour garder la même surface de terre par joueur malgré la mer. */
+    archipel: { worldScale: 1.2, terrain: { lakeShare: 0.4, mountainShare: 0.07, peakShare: 0.02, elevationScale: 800, rivers: 1 }, water: { minRegion: 40 } },
     fleuve: { terrain: { lakeShare: 0.07, mountainShare: 0.1, peakShare: 0.03, rivers: 2 }, fertility: { waterRange: 480, max: 2.3 },
       /** Le grand fleuve : demi-largeur (u), amplitude des méandres (part de la carte), un gué pour `fordEvery` u de fleuve. */
       river: { halfWidth: 75, meander: 0.12, fordEvery: 1000 } },
@@ -553,6 +554,29 @@ export const CONFIG = {
       normal: { quality: 0.75, attackRatio: 1, attackDelay: 0 },
       hard: { quality: 0.95, attackRatio: 0.92, attackDelay: -1 },
     } as Record<Difficulty, { quality: number; attackRatio: number; attackDelay: number }>,
+    /** Limites humaines, par difficulté (le bot ne voit et n'agit que comme un joueur derrière son écran) :
+     *  - reaction : délai (s, tiré entre min et max) entre la perception d'un événement et la réaction ;
+     *  - focusZones / focusRadius : zones surveillées activement à la fois (la « caméra »), et leur rayon ;
+     *  - glance : durée (s) avant de déplacer son attention ailleurs ;
+     *  - discovery : hors de ces zones, délai (s) avant de remarquer un événement (mini-carte, coup d'œil) ;
+     *    une alerte qui le concerne (siège, pillage…) est remarquée plus vite (× alertNotice) ;
+     *  - actionGap : au plus un ordre toutes les N s ; outbox : ordres prévus au plus (le reste est redécidé) ;
+     *  - commit : un plan (armée en marche) est tenu N s avant d'être remis en cause, sauf menace grave ;
+     *  - strengthError : erreur relative typique sur les forces adverses estimées ;
+     *  - timingError : erreur relative sur le bon moment (début des attaques, attente au ralliement). */
+    human: {
+      easy: { reaction: [6, 12], focusZones: 1, focusRadius: 600, glance: [10, 18], discovery: [15, 40], alertNotice: 0.4, actionGap: 5, outbox: 3, commit: 60, strengthError: 0.3, timingError: 0.35 },
+      normal: { reaction: [3, 8], focusZones: 2, focusRadius: 650, glance: [7, 14], discovery: [8, 25], alertNotice: 0.3, actionGap: 3, outbox: 4, commit: 40, strengthError: 0.15, timingError: 0.2 },
+      hard: { reaction: [1.5, 4], focusZones: 2, focusRadius: 750, glance: [5, 10], discovery: [4, 12], alertNotice: 0.25, actionGap: 2, outbox: 5, commit: 25, strengthError: 0.07, timingError: 0.1 },
+    } as Record<Difficulty, HumanLimits>,
+    /** Menace grave (lève l'engagement) : au moins N ennemis perçus à moins de `graveRange` d'un de nos châteaux,
+     *  ou une alerte de siège sur un de nos châteaux depuis moins de `graveAlert` s. */
+    graveCount: 12,
+    graveRange: 400,
+    graveAlert: 30,
+    /** Fréquence de la perception (s) : le bot regarde son écran ; il décide au plus toutes les `thinkInterval` s,
+     *  ou dès qu'un événement perçu appelle une réaction. */
+    perceiveInterval: 1,
     /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL) : 20 joueurs avec vous. */
     defaultCount: 19,
     maxCount: 49,
@@ -611,6 +635,11 @@ export const CONFIG = {
 export type GameConfig = typeof CONFIG;
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
+/** Limites humaines d'un bot (voir `bots.human`). */
+export interface HumanLimits {
+  reaction: [number, number]; focusZones: number; focusRadius: number; glance: [number, number]; discovery: [number, number];
+  alertNotice: number; actionGap: number; outbox: number; commit: number; strengthError: number; timingError: number;
+}
 
 export type MapType = 'continent' | 'archipel' | 'fleuve' | 'montagnes' | 'plaines';
 export const MAP_TYPES: MapType[] = ['continent', 'archipel', 'fleuve', 'montagnes', 'plaines'];
@@ -626,14 +655,16 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 const WORLD_REF = { players: 20, size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
 
 /** Taille de carte pour `players` joueurs : même densité de royaumes (distance moyenne entre voisins ≈ taille / √joueurs). */
-export function worldSizeFor(players: number): number {
-  return Math.round((WORLD_REF.size * Math.sqrt(Math.max(2, players) / WORLD_REF.players)) / 100) * 100;
+export function worldSizeFor(players: number, map: MapType | 'random' = 'continent'): number {
+  // une carte où l'eau prend plus de place est agrandie d'autant (même surface de terre par joueur)
+  const scale = map === 'random' ? 1 : ((CONFIG.maps[map] as { worldScale?: number }).worldScale ?? 1);
+  return Math.round((WORLD_REF.size * scale * Math.sqrt(Math.max(2, players) / WORLD_REF.players)) / 100) * 100;
 }
 
 /** Adapte la carte (taille, camps et sites neutres) au nombre de joueurs. À appeler avant de générer le terrain. */
-export function scaleWorld(players: number) {
+export function scaleWorld(players: number, map: MapType = 'continent') {
   const k = Math.max(2, players) / WORLD_REF.players;
-  CONFIG.world.size = worldSizeFor(players);
+  CONFIG.world.size = worldSizeFor(players, map);
   CONFIG.neutrals.camps = Math.max(2, Math.round(WORLD_REF.camps * k));
   CONFIG.neutrals.sites = Math.max(1, Math.round(WORLD_REF.sites * k));
 }

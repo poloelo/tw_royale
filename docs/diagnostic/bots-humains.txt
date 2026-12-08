@@ -1,0 +1,32 @@
+Limites humaines des bots — mesure : 20 joueurs (bots), graine 1, carte Continent, 15 min de jeu par niveau.
+Script : npx tsx server/src/apm.ts diff=<easy|normal|hard> minutes=15
+
+Actions = ordres envoyés au jeu (envoyer une armée, la déplacer, bâtir, répondre à une offre…).
+
+                                   Avant      Facile     Normal     Difficile
+Ordres par minute (moyenne)         7,6        6,8        7,7        8,0
+  9 bots sur 10 en dessous de      13,3       10,3       13,9       15,9
+Pire minute d'un bot (ordres)       53         13         19         27
+Plafond (1 ordre toutes les…)       aucun      5 s (12)   3 s (20)   2 s (30)
+
+Temps de réaction (s, de l'apparition d'un événement à la réaction possible)
+  menace près d'un château, médiane  ~0–2*      12,9       6,7        3,0
+  menace près d'un château, moyenne  ~1*        17,2       8,4        3,8
+  tout événement, médiane            ~1*        19,1       7,7        3,6
+  tout événement, moyenne            ~1*        21,1       10,7       5,0
+
+Défense observée (menace ≥ 8 soldats à < 600 u d'un château → premier envoi de troupes vers lui), médiane :
+                                     16,5 s     19,8 s     16,4 s     16,0 s
+  (comprend le temps de décision et de rassemblement ; beaucoup de menaces restent sans réponse car le bot
+   s'estime trop faible ou l'armée ne fait que passer)
+
+* Avant : le bot voyait tout ce qui entrait dans sa vision à sa réflexion suivante (toutes les 2 s, plus 10 à 25 %
+  d'hésitation), soit 0 à 2 s, et pouvait donner une dizaine d'ordres dans le même instant.
+
+Comparaison humaine : 10 à 30 actions/min dans ce genre de jeu, en comptant tous les clics (sélection, glisser le
+curseur d'envoi, choisir la cible, déplacer la caméra). Un ordre de bot correspond à 2 ou 3 clics humains : 7 à 8
+ordres/min ≈ 15 à 25 actions/min, dans la fourchette. Temps de réaction humain à un événement à l'écran : 1 à 3 s
+pour un joueur attentif, bien plus s'il regarde ailleurs ; Difficile ≈ joueur concentré, Facile ≈ joueur distrait.
+
+Partie de contrôle (Normal, 20 joueurs, graine 1) : fin au score à 22 min (avant : 22 min), 18 châteaux pris
+(avant : 19), 8 royaumes en vie, 7 pactes, aucun débordement de trésor.

@@ -19,7 +19,7 @@ Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède 
 |---|---|
 | Nom | votre nom en partie (prérempli « Seigneur ») |
 | Joueurs | 4 à 30, bots compris (défaut 20) ; la carte s'adapte : 3000 u à 20 joueurs, ∝ √joueurs (`worldSizeFor`) |
-| Bots | Facile / Normal / Difficile (`bots.difficulty` : qualité des décisions, seuil et heure des attaques). Facile au premier lancement, puis le dernier choix |
+| Bots | Facile / Normal / Difficile (`bots.difficulty` : qualité des décisions, seuil et heure des attaques ; `bots.human` : réaction, attention, rythme, engagement, imprécision). Facile au premier lancement, puis le dernier choix |
 | Carte | Aléatoire, Continent, Archipel, Grand fleuve, Montagnes, Plaines (`maps`), avec un aperçu de la carte générée |
 | Graine | vide = aléatoire ; « Nouvelle carte » en tire une autre ; la graine de la dernière partie est rappelée pour la rejouer |
 | Mode | Jouer / Regarder (spectateur) |
@@ -163,6 +163,22 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   envoient des armées depuis leurs châteaux selon leur réserve, prennent des villages, bâtissent un deuxième château
   quand ils en ont les moyens et défendent sur alerte de siège, avec la même vue filtrée et les mêmes commandes
   qu'un humain.
+- **Limites humaines des bots** (`bots.human`, par difficulté ; code : `shared/src/bots/human.ts`) :
+
+  | | Facile | Normal | Difficile |
+  |---|---|---|---|
+  | Temps de réaction (s) | 6–12 | 3–8 | 1,5–4 |
+  | Zones surveillées (« caméra ») | 1 | 2 | 2 |
+  | Hors caméra, remarqué après (s) | 15–40 | 8–25 | 4–12 |
+  | Au plus un ordre toutes les | 5 s | 3 s | 2 s |
+  | Plan tenu au moins | 60 s | 40 s | 25 s |
+  | Erreur sur les forces adverses | ±30 % | ±15 % | ±7 % |
+  | Erreur sur le bon moment | ±35 % | ±20 % | ±10 % |
+
+  Une armée ennemie, un bâtiment découvert ou un événement n'existent pour le bot qu'une fois remarqués (dans sa
+  zone d'attention, ou plus tard ailleurs ; une alerte qui le concerne est vue plus vite) puis le temps de réaction
+  écoulé. Ses ordres passent un par un, les plus urgents d'abord. Une armée en marche garde son ordre le temps de
+  l'engagement, sauf menace grave (`graveCount` ennemis près d'un château, ou alerte de siège).
 
 ### Commandes
 
