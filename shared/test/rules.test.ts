@@ -68,7 +68,7 @@ describe('1-2. réserve unique et villages', () => {
 });
 
 describe('3. envoi d’une armée', () => {
-  it('X % de la réserve part d’un château ; jamais d’un village ; au plus 6 armées, mercenaires à part', () => {
+  it('X % de la réserve part d’un château ; jamais d’un village ; une armée par château, renforts hors limite', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     const c = castleOf(m, 'p0');
@@ -81,24 +81,38 @@ describe('3. envoi d’une armée', () => {
     expect(mine()[0].count).toBe(30);
     expect(Math.floor(p.reserve)).toBe(70);
     expect(m.world.events.some((e) => e.e === 'levied' && e.owner === 'p0' && e.count === 30)).toBe(true);
-    // pas de minimum : 1 homme suffit
+    // un seul château : une seule armée en campagne
+    expect(m.viewFor('p0').me.maxArmies).toBe(1);
     m.queueCommand('p0', { t: 'send', from: c.id, count: 1, x: 600, y: 1200 });
     m.step();
+    expect(mine()).toHaveLength(1);
+    expect(errors(m, 'p0').some((e) => e.e === 'error' && /1\/1 armées/.test(e.msg))).toBe(true);
+    // envoyer vers sa propre armée la renforce : hors limite, et le renfort s'y fond
+    const main = mine()[0];
+    for (let i = 0; i < 60; i++) m.step(); // elle s'éloigne du château
+    m.queueCommand('p0', { t: 'send', from: c.id, count: 10, x: Math.round(main.x), y: Math.round(main.y), target: { t: 'army', id: main.id } });
+    m.step();
     expect(mine()).toHaveLength(2);
+    expect(m.viewFor('p0').me.campaign).toBe(1);
+    m.queueCommand('p0', { t: 'hold', army: main.id });
+    for (let i = 0; i < 400 && mine().length > 1; i++) m.step();
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0].count).toBe(40);
     // jamais d'un village
     const v = createBuilding(m.world, 'p0', 'village', 950, 600);
     m.queueCommand('p0', { t: 'send', from: v.id, count: 10, x: 1200, y: 900 });
     m.step();
     expect(errors(m, 'p0').some((e) => e.e === 'error' && /châteaux/.test(e.msg))).toBe(true);
-    // limite de 6 armées
+    // chaque château achevé ajoute une armée, jusqu'à army.maxCampaign
+    for (let k = 0; k < 6; k++) createBuilding(m.world, 'p0', 'castle', 400 + k * 300, 2200);
+    expect(m.viewFor('p0').me.maxArmies).toBe(CONFIG.army.maxCampaign);
+    p.reserve = 100;
     for (let k = 0; k < 6; k++) {
       m.queueCommand('p0', { t: 'send', from: c.id, count: 2, x: 300 + k * 150, y: 1400 });
       m.step();
     }
     expect(mine()).toHaveLength(CONFIG.army.maxCampaign);
-    expect(errors(m, 'p0').some((e) => e.e === 'error' && /armées en campagne/.test(e.msg))).toBe(true);
-    const me = m.viewFor('p0').me;
-    expect(me.campaign).toBe(CONFIG.army.maxCampaign);
+    expect(m.viewFor('p0').me.campaign).toBe(CONFIG.army.maxCampaign);
   });
 
   it('fusion seulement entre deux armées du même joueur allant au même endroit', () => {

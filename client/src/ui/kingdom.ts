@@ -1,6 +1,6 @@
-// Panneau « Mon royaume » : réserve (plafond, production), armées n/6, châteaux et prix du prochain, revenu net,
+// Panneau « Mon royaume » : réserve (plafond, production), armées n/m, châteaux et prix du prochain, revenu net,
 // commerce ouvert, place au classement.
-import { CONFIG, type WorldView } from '@tdr/shared';
+import { type WorldView } from '@tdr/shared';
 import { kingdomRanking } from './players';
 
 export class KingdomPanel {
@@ -24,7 +24,7 @@ export class KingdomPanel {
       <div class="r"><span>Classement</span><b>${rank} / ${ranking.length}</b></div>
       <div class="r big"><span>Réserve</span><b>${me.reserve} <span class="muted">/ ${me.reserveCap}</span></b></div>
       <div class="r sub"><span>production</span><span>${me.reserve >= me.reserveCap ? '<span class="warn">arrêtée (plafond)</span>' : `+${me.production.toFixed(2)}/s`}</span></div>
-      <div class="r"><span>Armées</span><b class="${me.campaign >= CONFIG.army.maxCampaign ? 'neg' : ''}">${me.campaign} / ${CONFIG.army.maxCampaign}</b></div>
+      <div class="r"><span>Armées</span><b class="${me.campaign >= me.maxArmies ? 'neg' : ''}">${me.campaign} / ${me.maxArmies}</b></div>
       <div class="r sub"><span>soldats en campagne</span><span>${me.inArmies}</span></div>
       <div class="r"><span>Châteaux</span><b>${me.castles}</b></div>
       <div class="r sub"><span>prochain château</span><span class="${me.gold >= me.nextCastle ? 'ok' : ''}">${me.nextCastle} or</span></div>

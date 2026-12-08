@@ -11,7 +11,7 @@ import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, fireAcc: 0, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false };
   world.armies.set(a.id, a);
   return a;
 }
@@ -100,7 +100,7 @@ export function moveArmies(world: World, dt: number) {
     if (a.dead || a.sieging !== null || a.battle !== null) continue;
     if (a.target?.t === 'army' && world.tick >= a.repathAt) {
       const t = world.armies.get(a.target.id);
-      if (!t || t.dead) holdArmy(a);
+      if (!t || t.dead) { holdArmy(a); a.reinforce = false; }
       else orderArmy(world, a, t.x, t.y, { t: 'army', id: t.id });
     }
     let budget = armySpeed(world, a.x, a.y, a.count) * dt;

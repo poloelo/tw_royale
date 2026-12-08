@@ -88,6 +88,8 @@ export interface BuildingView {
   stale?: boolean;
   /** Château en chantier : secondes de travaux restantes. */
   build?: number;
+  /** Lieu conquis récemment : secondes de consolidation restantes (il rapporte moins). */
+  consolid?: number;
   /** Siège en cours : par qui, avancement (0..1). */
   /** p : progression 0–1 ; left : secondes restantes estimées à l'effectif actuel (null : siège arrêté). */
   siege?: { by: PlayerId; p: number; left: number | null };
@@ -232,7 +234,8 @@ export interface MeView {
   reserve: number;
   reserveCap: number;
   production: number;
-  /** Armées en campagne (limite army.maxCampaign). */
+  /** Armées en campagne et limite (`army.perCastle` par château, `army.maxCampaign` au plus). */
+  maxArmies: number;
   campaign: number;
   inArmies: number;
   /** Châteaux possédés et prix du prochain. */

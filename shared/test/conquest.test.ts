@@ -173,14 +173,14 @@ describe('or : recrutement, entretien, trésor plafonné', () => {
     expect(p.reserve).toBeLessThanOrEqual(r0);
   });
 
-  it('entretien : chaque soldat (réserve et armées) coûte de l’or par seconde ; impayé, la réserve déserte', () => {
+  it('entretien : chaque soldat coûte de l’or par seconde, ×armyUpkeepMult en campagne ; impayé, la réserve déserte', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     p.reserve = 200; // au-dessus du plafond : pas de recrutement
     spawnArmy(m.world, 'p0', 100, 1500, 600);
     m.step();
     const inc = incomeOf(m.world, 'p0');
-    expect(inc.upkeep).toBeCloseTo(300 * CONFIG.economy.upkeep, 3);
+    expect(inc.upkeep).toBeCloseTo((200 + 100 * CONFIG.economy.armyUpkeepMult) * CONFIG.economy.upkeep, 3);
     expect(m.viewFor('p0').me.income).toBeCloseTo(inc.castle - inc.upkeep - inc.recruit, 1);
     const saved = CONFIG.economy.castleIncome;
     CONFIG.economy.castleIncome = [0, 0, 0];
@@ -200,7 +200,7 @@ describe('or : recrutement, entretien, trésor plafonné', () => {
     p.gold = p.goldCap - 10;
     const camp = createBuilding(m.world, 'neutral', 'camp', 1200, 600);
     camp.reward = 100;
-    const a = spawnArmy(m.world, 'p0', 100, 1150, 600);
+    const a = spawnArmy(m.world, 'p0', 20, 1150, 600);
     m.queueCommand('p0', { t: 'move', army: a.id, x: camp.x, y: camp.y, target: { t: 'building', id: camp.id } });
     until(m, () => !m.world.buildings.has(camp.id), 60);
     expect(p.gold).toBeLessThanOrEqual(p.goldCap);

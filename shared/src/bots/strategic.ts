@@ -334,7 +334,7 @@ export class StrategicBot implements Bot {
         // loin de nos autres châteaux, vers le centre pour ceux qui le veulent
         s = v.buildings.filter((b) => b.owner === this.id && b.kind === 'castle').reduce((mm, b) => Math.min(mm, Math.hypot(b.x - x, b.y - y)), 1e9);
         if (this.profile.wantsCenter) s -= Math.hypot(x - size / 2, y - size / 2) * 0.5;
-      } else if (kind === 'tower') s = -Math.abs(Math.hypot(x - castle.x, y - castle.y) - 180);
+      } else if (kind === 'tower') s = -Math.abs(Math.hypot(x - castle.x, y - castle.y) - 400); // en bord de zone : elle l'étend
       else if (kind === 'market') {
         // loin de nos autres marchés (une route entre eux doit valoir quelque chose)
         const others = v.buildings.filter((b) => b.owner === this.id && b.kind === 'market');
@@ -406,14 +406,23 @@ export class StrategicBot implements Bot {
 
   // ---------------------------------------------------------------- armée
 
+  /** Après sa décision : toute armée désœuvrée qu'aucun ordre n'a employée rentre à la réserve (l'entretien en
+   *  campagne coûte `armyUpkeepMult` fois plus cher). */
   private military(cmds: Command[], castle: BuildingView) {
+    this.militaryCore(cmds, castle);
+    const ordered = new Set<EntityId>();
+    for (const c of cmds) if ('army' in c) ordered.add(c.army);
+    for (const s of this.sources) if (s.army !== undefined && s.n > 0 && !ordered.has(s.army) && !this.campaign) cmds.push({ t: 'recall', army: s.army });
+  }
+
+  private militaryCore(cmds: Command[], castle: BuildingView) {
     const v = this.view;
     const p = this.profile;
     const m = this.minute;
     const threat = this.threat(castle);
     const myArmies = v.armies.filter((a) => a.owner === this.id);
     this.castles = v.buildings.filter((b) => b.owner === this.id && b.kind === 'castle' && !b.build); // pas les chantiers
-    this.slots = CONFIG.army.maxCampaign - v.me.campaign;
+    this.slots = v.me.maxArmies - v.me.campaign;
     const homeReserve = Math.min(p.reserveMax, p.reserveBase + p.reservePerMin * m);
     this.sources = [];
     const pool = Math.floor(v.me.reserve - homeReserve);
@@ -440,7 +449,7 @@ export class StrategicBot implements Bot {
 
     // éclaireurs : au début autour de soi, puis régulièrement vers les zones les moins connues
     const early = this.scouted < (p.raidSize > 0 ? 3 : 1);
-    if (v.me.reserve >= 8 && this.slots > 0 && ((early && m > 0.6 + this.scouted * 2) || (!early && m > 6 && this.tickSec - this.lastScout > 75))) {
+    if (v.me.reserve >= 8 && (this.slots > 1 || (early && this.slots > 0)) && ((early && m > 0.6 + this.scouted * 2) || (!early && m > 6 && this.tickSec - this.lastScout > 75))) {
       const size = this.terrain.size;
       let best = { x: size / 2, y: size / 2, s: -Infinity };
       for (let i = 0; i < 24; i++) {
@@ -465,7 +474,7 @@ export class StrategicBot implements Bot {
     // attaque d'un château (ou d'un village ennemi) : cible et point de ralliement
     if (m < p.attackFrom) this.note('trop_tot');
     else if (force <= 5) this.note('pas_de_troupes');
-    if (m >= p.attackFrom && force > 5 && this.slots > 1) {
+    if (m >= p.attackFrom && force > 5 && (this.slots >= 1 || this.sources.some((x) => x.army !== undefined))) {
       const target = this.castleTarget(castle, force);
       if (target) {
         this.note('attaque');
@@ -480,7 +489,7 @@ export class StrategicBot implements Bot {
     }
     // raids sur les champs isolés
     const pooled = this.sources.find((x) => x.reserve)?.n ?? 0;
-    if (p.raidSize > 0 && pooled >= p.raidSize && myArmies.length < 3) {
+    if (p.raidSize > 0 && pooled >= p.raidSize && this.slots > 1) {
       const f = this.raidTarget(castle);
       if (f) this.send(cmds, p.raidSize, f.x, f.y, { t: 'building', id: f.id });
     }
@@ -541,10 +550,11 @@ export class StrategicBot implements Bot {
   /** Lève `n` hommes de la réserve depuis le château le plus proche de (x, y). */
   private sendReserve(cmds: Command[], n: number, x: number, y: number, target?: TargetRef): number {
     const k = Math.floor(Math.min(n, this.view.me.reserve));
-    if (k < 1 || this.slots <= 0 || this.castles.length === 0) return 0;
+    const joins = target?.t === 'army' && this.view.armies.some((a) => a.id === target.id && a.owner === this.id);
+    if (k < 1 || (!joins && this.slots <= 0) || this.castles.length === 0) return 0;
     const c = this.nearestCastleTo({ x, y });
     cmds.push({ t: 'send', from: c.id, count: k, x, y, target });
-    this.slots--;
+    if (!joins) this.slots--;
     return k;
   }
 
@@ -631,7 +641,12 @@ export class StrategicBot implements Bot {
     }
     if (waited > B.gatherAbort) { this.campaign = null; this.note('campagne_abandonnee'); return false; }
     const have = r.mine + r.allies + r.enroute;
-    if (have < need * 1.25) this.send(cmds, need * 1.25 - have, c.rx, c.ry);
+    if (have < need * 1.25) {
+      // une seule armée principale : les renforts rejoignent celle qui attend au ralliement
+      const main = r.here.length ? this.view.armies.find((a) => a.id === r.here[0]) : undefined;
+      if (main) this.send(cmds, need * 1.25 - have, Math.round(main.x), Math.round(main.y), { t: 'army', id: main.id });
+      else this.send(cmds, need * 1.25 - have, c.rx, c.ry);
+    }
     this.note('rassemblement');
     return true;
   }
@@ -732,7 +747,7 @@ export class StrategicBot implements Bot {
     }
     if (!best) return;
     const n = Math.min(20, Math.floor(v.me.reserve - this.profile.reserveBase));
-    if (n < 8 || v.me.campaign >= CONFIG.army.maxCampaign) return;
+    if (n < 8 || v.me.campaign >= v.me.maxArmies - 1) return;
     this.lastHunt = this.tickSec;
     this.hunt = { x: Math.round(best.x), y: Math.round(best.y), until: this.tickSec + 120 };
     cmds.push({ t: 'send', from: castle.id, count: n, x: this.hunt.x, y: this.hunt.y });
@@ -748,7 +763,7 @@ export class StrategicBot implements Bot {
     const v = this.view, fc = CONFIG.fire.cell, n = Math.ceil(this.terrain.size / fc);
     const center = (k: number) => ({ x: ((k % n) + 0.5) * fc, y: (Math.floor(k / n) + 0.5) * fc });
     // éteindre un feu qui menace nos bâtiments
-    if (this.tickSec - this.lastDouse > 15 && v.me.reserve > 20 && v.me.campaign < CONFIG.army.maxCampaign) {
+    if (this.tickSec - this.lastDouse > 15 && v.me.reserve > 20 && v.me.campaign < v.me.maxArmies - 1) {
       const mineB = v.buildings.filter((b) => b.owner === this.id);
       for (const k of v.fire.burning) {
         const p = center(k);

@@ -4,6 +4,7 @@ import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, T, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
+import { formatTime } from '../ui/dom';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
@@ -572,6 +573,8 @@ export class WorldRenderer {
       if (neutral && b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
+      // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)
+      if (b.consolid && !b.siege && (castle || (!mid && !far))) L.add(castle ? `⏳ Consolidation · ${formatTime(b.consolid, 1)}` : '⏳', p.x, p.y + b.r * z + (castle ? 26 : 12), 0xe8d8a8, castle ? 12 : 11, castle ? (mine ? 74 : 52) : 20, 0x2a2418);
       if (b.siege) {
         const involved = b.owner === s.me || b.siege.by === s.me;
         if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);

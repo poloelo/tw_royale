@@ -12,7 +12,7 @@ import { markTerritoryDirty, territoryRadius } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
-import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding } from './buildings';
+import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding, startConsolidation } from './buildings';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
 import { castlesOf, villageDistanceFactor } from './reserve';
@@ -218,11 +218,13 @@ export function castleFalls(world: World, castle: Building, a: Army) {
   for (const b of zone) {
     if (isWorksite(b)) { removeBuilding(world, b, a.owner); continue; }
     b.owner = a.owner; b.siege = null; b.raidedBy = null; b.garrison = 0;
+    startConsolidation(world, b);
     taken++;
   }
   castle.owner = a.owner;
   castle.siege = null;
   castle.shotAcc = 0;
+  startConsolidation(world, castle);
   markTerritoryDirty(world);
   const left = castlesOf(world, loserId);
   if (loser.castleId === castle.id) loser.castleId = left[0]?.id ?? null;
@@ -244,6 +246,7 @@ export function capture(world: World, v: Building, a: Army) {
   v.garrison = 0;
   v.prodAcc = 0;
   v.raidedBy = null;
+  if (from !== NEUTRAL) startConsolidation(world, v);
   if (from === NEUTRAL) {
     world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: 0 });
     return;
@@ -261,7 +264,7 @@ export function capture(world: World, v: Building, a: Army) {
   };
   for (const o of world.buildings.values()) {
     if (o.owner !== from || o.kind === 'castle' || Math.hypot(o.x - v.x, o.y - v.y) > radius) continue;
-    if (!covered(o)) o.owner = a.owner;
+    if (!covered(o)) { o.owner = a.owner; startConsolidation(world, o); }
   }
 }
 

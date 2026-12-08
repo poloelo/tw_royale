@@ -53,8 +53,10 @@ export interface BotProfile {
 export const CONFIG = {
   tickRate: 10,
 
+  /** Carte pour 20 joueurs : même densité de royaumes qu'avant à 49 (distance moyenne entre voisins ≈ taille / √joueurs :
+   *  3000 / √20 ≈ 671 contre 4800 / √49 ≈ 686). Neutres et ressources réduits en proportion. */
   world: {
-    size: 4800,
+    size: 3000,
     /** Taille des cellules de la grille interne invisible (terrain, pathfinding). */
     navCell: 20,
   },
@@ -106,9 +108,11 @@ export const CONFIG = {
     fieldGrowTime: 45,
     demolishRefund: 0.25,
     /** Or payé pour chaque soldat qui entre dans la réserve (recrutement) : sans or, la production s'arrête. */
-    recruitCost: 1.5,
-    /** Entretien : or par seconde et par soldat (réserve et armées en campagne). */
+    recruitCost: 2,
+    /** Entretien : or par seconde et par soldat de la réserve ; un soldat en campagne (armée sur la carte) coûte
+     *  `armyUpkeepMult` fois plus : on ne sort une armée que pour agir, et on la ramène ensuite. */
     upkeep: 0.01,
+    armyUpkeepMult: 4,
     /** Trésor vide et entretien impayé : part de la réserve qui déserte chaque seconde. */
     desertPerSecond: 0.02,
     /** Trésor plafonné : chaque château (selon son niveau) relève le plafond ; l'or gagné au-delà est perdu. */
@@ -185,7 +189,8 @@ export const CONFIG = {
     perSecond: 1.5,
   },
 
-  /** Tours de guet : un bâtiment d'information. Grande vision (`buildings.tower.vision`), alerte quand une troupe
+  /** Tours de guet : étendent la zone (`territory.radius.tower`, on peut bâtir au-delà) et voient loin
+   *  (`buildings.tower.vision`) ; alerte quand une troupe
    *  ennemie passe, et ralentit les armées ennemies dans `slowRange` (une seule fois, même sous plusieurs tours).
    *  Dégâts presque nuls : jamais en dessous de `spare` soldats. */
   tower: {
@@ -209,7 +214,7 @@ export const CONFIG = {
     castle: { cost: 0, radius: 44, hp: 60, vision: 460 },
     field: { cost: 50, radius: 30, hp: 40, vision: 150 },
     market: { cost: 120, radius: 26, hp: 80, vision: 180 },
-    tower: { cost: 90, radius: 17, hp: 100, vision: 420 },
+    tower: { cost: 90, radius: 17, hp: 100, vision: 560 },
     village: { cost: 200, radius: 28, hp: 80, vision: 320 },
     camp: { cost: 0, radius: 24, hp: 60, vision: 150 },
     site: { cost: 0, radius: 26, hp: 80, vision: 200 },
@@ -217,8 +222,8 @@ export const CONFIG = {
 
   /** Sites neutres, deux sortes seulement : le camp (prime en or, puis détruit) et le site (revenu continu). */
   neutrals: {
-    camps: 16,
-    sites: 12,
+    camps: 7,
+    sites: 5,
     minSpacing: 320,
     /** Bonus défensif des garnisons neutres. */
     defense: 1.2,
@@ -227,8 +232,8 @@ export const CONFIG = {
     startCamps: { perPlayer: 2, minDistance: 280, maxDistance: 520, garrison: [5, 10], reward: 60 },
     site: { garrison: [8, 16], income: 0.8, defense: 1.1 },
     /** Sites riches (même règle, plus gros) : N, placés autour du centre. */
-    centerSpread: 450,
-    richSites: 2,
+    centerSpread: 300,
+    richSites: 1,
     richSite: { garrison: 110, income: 4.5, defense: 1.4, radius: 38, hp: 170 },
   },
 
@@ -237,7 +242,10 @@ export const CONFIG = {
    *  perdant (sa zone comprise, même puissance que le classement : soldats au prorata de la production de soldats,
    *  revenu en or, niveaux) × `lootMult`, prise sur son trésor (au plus tout) ; le dernier château : tout le trésor. */
   conquest: {
-    lootMult: 1.5,
+    lootMult: 1,
+    /** Consolidation : un lieu pris (château et sa zone, village, site) ne rapporte que `share` (or et soldats) pendant
+     *  `seconds` s. */
+    consolidation: { seconds: 180, share: 0.5 },
   },
 
   /** Butin (hors châteaux, voir `conquest`). Prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
@@ -292,8 +300,11 @@ export const CONFIG = {
     radiusPerSqrt: 2.0,
     /** Vitesse selon l'effectif : [effectif, multiplicateur], interpolé linéairement. */
     speedBySize: [[1, 1.7], [10, 1.5], [25, 1.2], [50, 1.0], [100, 0.72], [200, 0.55], [400, 0.45]] as [number, number][],
-    /** Armées en campagne au plus par joueur ; deux armées du même joueur qui vont au même endroit fusionnent au contact. */
-    maxCampaign: 6,
+    /** Armées en campagne : `perCastle` par château achevé, `maxCampaign` au plus (et au moins 1). Deux armées du même
+     *  joueur qui vont au même endroit fusionnent au contact. Envoyer des soldats vers une de ses armées la renforce :
+     *  ce renfort ne compte pas dans la limite et se fond dans l'armée à son arrivée. */
+    perCastle: 1,
+    maxCampaign: 4,
     /** Deux destinations (points) plus proches que N comptent comme la même (fusion). */
     mergeDistance: 100,
     vision: 220,
@@ -360,7 +371,7 @@ export const CONFIG = {
   /** Territoire : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
    *  Sa propre zone : on y construit et on y voit tout. */
   territory: {
-    radius: { castle: 520, village: 320, tower: 260, site: 260 } as Record<string, number>,
+    radius: { castle: 520, village: 320, tower: 420, site: 260 } as Record<string, number>,
     /** Rayon de territoire d'un site riche. */
     richSiteRadius: 340,
     /** Le rayon du château grandit de N par niveau (×). */
@@ -498,8 +509,8 @@ export const CONFIG = {
     unseenCastleGuess: 0.6,
     /** Qualité des décisions, 0 (brouillon) à 1 (précis) : échantillonnage, estimation des forces. */
     quality: 0.75,
-    /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL). */
-    defaultCount: 15,
+    /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL) : 20 joueurs avec vous. */
+    defaultCount: 19,
     maxCount: 49,
     /** Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). */
     debugLabels: false,

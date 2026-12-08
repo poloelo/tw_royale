@@ -43,13 +43,23 @@ export function fieldGrown(b: Building, tick: number): boolean {
   return tick - b.builtTick >= CONFIG.economy.fieldGrowTime * CONFIG.tickRate;
 }
 
+/** Part de ce qu'un lieu rapporte (or et soldats) : réduite pendant la consolidation qui suit sa conquête. */
+export function consolidation(b: Pick<Building, 'consolidUntil'>, tick: number): number {
+  return tick < b.consolidUntil ? CONFIG.conquest.consolidation.share : 1;
+}
+
+/** Le lieu vient d'être conquis : il rapporte moins pendant `conquest.consolidation.seconds`. */
+export function startConsolidation(world: World, b: Building) {
+  b.consolidUntil = world.tick + Math.round(CONFIG.conquest.consolidation.seconds * CONFIG.tickRate);
+}
+
 export function fieldIncome(b: Building, tick: number): number {
-  return fieldGrown(b, tick) ? fieldYield(b) : 0;
+  return fieldGrown(b, tick) ? fieldYield(b) * consolidation(b, tick) : 0;
 }
 
 /** Revenu continu d'une pêcherie mûre. */
 export function fisheryIncome(b: Building, tick: number): number {
-  return b.resource === 'fish' && fieldGrown(b, tick) ? CONFIG.resources.fish.income : 0;
+  return b.resource === 'fish' && fieldGrown(b, tick) ? CONFIG.resources.fish.income * consolidation(b, tick) : 0;
 }
 
 /** Nombre de bâtiments d'un type possédés (prix croissant des champs et des tours). */
@@ -66,7 +76,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
     garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
-    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0,
+    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0,
   };
   if (kind === 'field') {
     b.fertility = fertilityAt(world.terrain, x, y);
@@ -119,5 +129,5 @@ export function garrisonDefense(b: Building): number {
 export function holdingIncome(b: Building, tick = 0): number {
   if (b.owner === NEUTRAL) return 0;
   const n = CONFIG.neutrals;
-  return b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0;
+  return (b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0) * consolidation(b, tick);
 }

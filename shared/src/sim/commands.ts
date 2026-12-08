@@ -6,7 +6,7 @@ import { holdArmy, nearestCastle, orderArmy, setCount, spawnArmy } from './armie
 import { buildCheck, buildCost } from './build';
 import { countOwned, createBuilding, removeBuilding } from './buildings';
 import { placeCastle } from './lifecycle';
-import { campaignCount, castlesOf, nextCastleCost, sendArmy } from './reserve';
+import { armyLimit, armyLimitMessage, campaignCount, castlesOf, nextCastleCost, sendArmy } from './reserve';
 import { setTrade } from './diplomacy';
 import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
@@ -80,13 +80,21 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
         if (a.dead) return null;
         a.sieging = null;
       }
-      if (cmd.t === 'move') return orderArmy(world, a, cmd.x, cmd.y, cmd.target);
+      if (cmd.t === 'move') {
+        // un renfort reste hors limite tant qu'il rejoint une de nos armées ; envoyé ailleurs, il compte de nouveau
+        const ally = cmd.target?.t === 'army' ? world.armies.get(cmd.target.id) : undefined;
+        const joins = !!ally && !ally.dead && ally.owner === pid && ally.id !== a.id;
+        if (a.reinforce && !joins && campaignCount(world, pid) >= armyLimit(world, pid)) return armyLimitMessage(armyLimit(world, pid));
+        const err = orderArmy(world, a, cmd.x, cmd.y, cmd.target);
+        if (!err && !joins) a.reinforce = false;
+        return err;
+      }
       if (cmd.t === 'recall') {
         const g = nearestCastle(world, a);
         return g ? orderArmy(world, a, g.x, g.y, { t: 'building', id: g.id }) : 'Aucun château';
       }
       if (a.count < 2) return 'Armée trop petite';
-      if (campaignCount(world, pid) >= CONFIG.army.maxCampaign) return `${CONFIG.army.maxCampaign} armées en campagne au plus`;
+      if (campaignCount(world, pid) >= armyLimit(world, pid)) return armyLimitMessage(armyLimit(world, pid));
       const half = Math.floor(a.count / 2);
       setCount(a, a.count - half);
       const ang = a.path.length ? Math.atan2(a.path[0].y - a.y, a.path[0].x - a.x) + Math.PI / 2 : 0;

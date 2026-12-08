@@ -2,6 +2,9 @@
 import { BUILDING_DEFS, CONFIG, NEUTRAL, type Command, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 
+/** « 12 or/s » : une ou deux décimales sous 10. */
+export const upkeepText = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(v >= 1 ? 1 : 2)} or/s`;
+
 /** Effectif envoyé : X % de la réserve du royaume (au moins 1 homme s'il y en a). */
 export const sendCount = (reserve: number, pct: number) => Math.min(Math.floor(reserve), Math.max(1, Math.round((reserve * pct) / 100)));
 
@@ -58,10 +61,14 @@ export class SelectionPanel {
     if (b.kind === 'village') body += `<div class="hint">Un village augmente la production et le plafond de la réserve (chacun un peu moins que le précédent). Pas de garnison : il se défend mal, gardez une armée près de lui.</div>`;
     if (mine && b.kind === 'castle') {
       const n = sendCount(view.me.reserve, this.ui.sendPercent);
-      const full = view.me.campaign >= CONFIG.army.maxCampaign;
+      const full = view.me.campaign >= view.me.maxArmies;
+      const upkeep = n * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult;
       body += `<div class="send">
         <div class="row"><span>Envoyer ${this.ui.sendPercent} % de la réserve</span><b>${n} hommes</b></div>
-        <div class="hint">${full ? `<span class="err">${CONFIG.army.maxCampaign} armées en campagne : fusionnez ou rappelez-en une.</span>` : '<b>Clic droit</b> sur la destination pour envoyer l’armée.'}
+        <div class="row"><span>Entretien en campagne</span><b class="neg">${upkeepText(upkeep)}</b></div>
+        <div class="row ${full ? 'err' : ''}"><span>Armées</span><b>${view.me.campaign}/${view.me.maxArmies} armées</b></div>
+        <div class="hint">${full ? `<span class="err">Limite atteinte (${CONFIG.army.perCastle} par château, ${CONFIG.army.maxCampaign} au plus) : rappelez une armée, ou faites clic droit sur une de vos armées pour la renforcer.</span>` : '<b>Clic droit</b> sur la destination pour envoyer l’armée, sur une de vos armées pour la renforcer.'}
+        En réserve, un soldat coûte ${CONFIG.economy.armyUpkeepMult} fois moins.
         Pourcentage : curseur en bas, <b>1</b>–<b>9</b> (10–90 %), <b>0</b> (100 %) ou Maj + molette.</div></div>`;
       const cost = CONFIG.castle.upgradeCost[b.level];
       body += `<div class="actions"><button data-action="upgrade" data-id="${b.id}" ${cost === undefined || view.me.gold < cost ? 'disabled' : ''}>

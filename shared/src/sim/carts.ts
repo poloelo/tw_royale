@@ -4,7 +4,7 @@
 // ennemie au contact vole la cargaison. Un champ occupé par une armée ennemie ne produit plus.
 import { CONFIG } from '../config';
 import { cellIndex, terrainSpeed, typeAt } from '../world/terrain';
-import { fieldGrown, fieldSupplied, fieldYield } from './buildings';
+import { consolidation, fieldGrown, fieldSupplied, fieldYield } from './buildings';
 import { addGold, earn } from './economy';
 import { SpatialHash } from './spatial';
 import type { Army, Building, Cart, World } from './state';
@@ -74,7 +74,7 @@ export function stepCarts(world: World, dt: number) {
     if (f.kind !== 'field') continue;
     const y = fieldYield(f);
     if (y <= 0 || f.raidedBy !== null || !fieldGrown(f, tick) || !fieldSupplied(world, f)) continue;
-    f.grain = Math.min(grainCap(f), f.grain + y * dt);
+    f.grain = Math.min(grainCap(f), f.grain + y * consolidation(f, tick) * dt);
     const dest = depotFor(world, f);
     if (!dest || busy.has(dest.id)) continue;
     let g = groups.get(dest.id);

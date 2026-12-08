@@ -93,6 +93,8 @@ export interface Building {
   /** Château en chantier : secondes de travaux restantes (0 : achevé). Un chantier ne produit rien, ne tire pas et
    *  ne compte pas comme château (ni pour l'élimination, ni pour envoyer des armées). */
   buildLeft: number;
+  /** Lieu conquis récemment : ne rapporte que `conquest.consolidation.share` jusqu'à ce tick. */
+  consolidUntil: number;
   /** Siège en cours : par qui, secondes accumulées (redescend lentement sans assiégeant actif). */
   /** t : progression en secondes à pleine vitesse (0 → durée de base) ; idle : secondes sans assiégeant ; n : effectif
    *  des assiégeants au dernier tick. */
@@ -129,6 +131,8 @@ export interface Army {
   retreatUntil: number;
   repathAt: number;
   dead: boolean;
+  /** Renfort en route vers une de ses armées : hors limite d'armées, il s'y fond au contact. */
+  reinforce: boolean;
 }
 
 export interface World {

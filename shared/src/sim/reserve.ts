@@ -5,7 +5,7 @@ import { castleCost, CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import type { PlayerId } from '../types';
 import { orderArmy, spawnArmy } from './armies';
-import { isCastle } from './buildings';
+import { consolidation, isCastle } from './buildings';
 import type { Building, World } from './state';
 
 /** Châteaux achevés d'un joueur (sans les chantiers). */
@@ -65,7 +65,7 @@ export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
   for (const b of world.buildings.values()) {
     if (isCastle(b)) {
       const r = info(b.owner);
-      r.castles++; r.base += R.castleProduction[b.level] ?? R.castleProduction[0]; r.cap += R.castleCap[b.level] ?? R.castleCap[0];
+      r.castles++; r.base += (R.castleProduction[b.level] ?? R.castleProduction[0]) * consolidation(b, world.tick); r.cap += R.castleCap[b.level] ?? R.castleCap[0];
       let l = castles.get(b.owner);
       if (!l) castles.set(b.owner, (l = []));
       l.push(b);
@@ -75,7 +75,7 @@ export function reserveInfos(world: World): Map<PlayerId, ReserveInfo> {
     const r = info(v.owner);
     r.villages++;
     r.productive++;
-    r.factors.push(villageDistanceFactor(world, v, castles.get(v.owner) ?? []));
+    r.factors.push(villageDistanceFactor(world, v, castles.get(v.owner) ?? []) * consolidation(v, world.tick));
   }
   for (const r of out.values()) {
     r.factors.sort((a, b) => b - a);
@@ -91,12 +91,20 @@ export const reserveInfo = (world: World, pid: PlayerId): ReserveInfo => reserve
 
 export const reserveCap = (world: World, pid: PlayerId) => reserveInfo(world, pid).cap;
 
-/** Armées en campagne d'un joueur. */
+/** Armées en campagne d'un joueur (les renforts en route vers une de ses armées ne comptent pas). */
 export function campaignCount(world: World, pid: PlayerId): number {
   let n = 0;
-  for (const a of world.armies.values()) if (a.owner === pid && !a.dead) n++;
+  for (const a of world.armies.values()) if (a.owner === pid && !a.dead && !a.reinforce) n++;
   return n;
 }
+
+/** Armées en campagne permises : `army.perCastle` par château achevé, entre 1 et `army.maxCampaign`. */
+export function armyLimit(world: World, pid: PlayerId): number {
+  const A = CONFIG.army;
+  return Math.max(1, Math.min(A.maxCampaign, Math.round(castlesOf(world, pid).length * A.perCastle)));
+}
+
+export const armyLimitMessage = (n: number) => `${n}/${n} armées en campagne : rappelez-en une, ou envoyez des renforts sur une de vos armées`;
 
 /** Prix du prochain château de ce joueur. */
 export const nextCastleCost = (world: World, pid: PlayerId) => castleCost(castlesAndWorksites(world, pid));
@@ -107,12 +115,17 @@ export function sendArmy(world: World, pid: PlayerId, b: Building | undefined, c
   if (!p || !b || b.owner !== pid) return 'Lieu introuvable';
   if (b.kind !== 'castle') return 'Les armées partent de vos châteaux';
   if (!isCastle(b)) return 'Château en chantier';
-  if (campaignCount(world, pid) >= CONFIG.army.maxCampaign) return `${CONFIG.army.maxCampaign} armées en campagne au plus`;
+  // vers une de ses armées : un renfort, hors limite, qui la rejoint
+  const ally = target?.t === 'army' ? world.armies.get(target.id) : undefined;
+  const reinforce = !!ally && !ally.dead && ally.owner === pid;
+  const limit = armyLimit(world, pid);
+  if (!reinforce && campaignCount(world, pid) >= limit) return armyLimitMessage(limit);
   const n = Math.min(Math.floor(count), Math.floor(p.reserve));
   if (!(n >= 1)) return 'Réserve vide';
   const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy) || 1;
   const off = Math.min(b.r + 6, d);
   const a = spawnArmy(world, pid, n, b.x + (dx / d) * off, b.y + (dy / d) * off);
+  a.reinforce = reinforce;
   const err = orderArmy(world, a, x, y, target);
   if (err) { a.dead = true; world.armies.delete(a.id); return err; }
   p.reserve -= n;

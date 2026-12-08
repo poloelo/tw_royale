@@ -12,6 +12,9 @@ export function freeEconomy() {
   afterEach(() => { Object.assign(E, saved); });
 }
 
+// Les tests de règles gardent la grande carte (4800) : leurs scénarios sont posés à des coordonnées fixes.
+CONFIG.world.size = 4800;
+
 /** Terrain entièrement en plaine, éventuellement modifié par `paint(i, j)`. */
 export function flatTerrain(paint?: (i: number, j: number) => number | undefined): Terrain {
   const t = generateTerrain(1);

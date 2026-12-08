@@ -3,7 +3,7 @@ import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEve
 import { NEUTRAL, type PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
 import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
-import { campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
+import { armyLimit, campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
 import { territory } from './territory';
@@ -28,6 +28,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
   if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(siegeKind(b))) * 100) / 100), left: siegeLeft(b) };
   if (b.raidedBy !== null) v.raided = true;
   if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
+  if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (b.kind === 'village' && b.owner !== NEUTRAL) {
     const f = villageDistanceFactor(world, b);
     v.distanceFactor = Math.round(f * 100) / 100;
@@ -138,7 +139,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       fieldCost: fieldCost(fieldsOwned(world, pid)), alive: p.alive,
       castleId: p.castleId, soldiers: Math.floor(p.reserve) + inArmies, inArmies,
       reserve: Math.floor(p.reserve), reserveCap: res.cap, production: p.reserve >= res.cap ? 0 : r2(res.production),
-      campaign: spectator ? 0 : campaignCount(world, pid),
+      campaign: spectator ? 0 : campaignCount(world, pid), maxArmies: spectator ? 0 : armyLimit(world, pid),
       castles: spectator ? 0 : castlesOf(world, pid).length, nextCastle: spectator ? 0 : nextCastleCost(world, pid),
       rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,

@@ -3,6 +3,7 @@ import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, type BuildableKind, type Buildi
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
 import { kingdomRanking } from './players';
+import { upkeepText } from './panel';
 
 export interface HudCallbacks {
   selectTool(tool: Tool): void;
@@ -95,12 +96,13 @@ export class Hud {
     setText(this.reserve, String(me.reserve));
     setText(this.reserveSub, `/ ${me.reserveCap} · ${me.reserve >= me.reserveCap ? 'plafond atteint' : `+${me.production.toFixed(1)}/s`}`);
     this.reserveSub.classList.toggle('full', me.reserve >= me.reserveCap);
-    const full = me.campaign >= CONFIG.army.maxCampaign;
-    setText(this.armies, `Armées : ${me.campaign}/${CONFIG.army.maxCampaign}`);
+    const full = me.campaign >= me.maxArmies;
+    setText(this.armies, `Armées : ${me.campaign}/${me.maxArmies}`);
     this.armies.classList.toggle('urgent', full);
-    this.armies.title = `Au plus ${CONFIG.army.maxCampaign} armées en campagne. Rappelez une armée [R] ou envoyez-en deux au même endroit pour qu’elles fusionnent.`;
+    this.armies.title = `${CONFIG.army.perCastle} armée en campagne par château (${CONFIG.army.maxCampaign} au plus). Rappelez une armée [R], ou faites clic droit sur une de vos armées pour la renforcer : le renfort ne compte pas. Une armée en campagne coûte ${CONFIG.economy.armyUpkeepMult} fois plus d’entretien qu’en réserve.`;
     if (this.pct.value !== String(ui.sendPercent) && document.activeElement !== this.pct) this.pct.value = String(ui.sendPercent);
-    setText(this.pctOut, `${ui.sendPercent} %${me.reserve > 0 ? ` (${Math.min(me.reserve, Math.max(1, Math.round(me.reserve * ui.sendPercent / 100)))})` : ''}`);
+    const sendN = me.reserve > 0 ? Math.min(me.reserve, Math.max(1, Math.round(me.reserve * ui.sendPercent / 100))) : 0;
+    setText(this.pctOut, `${ui.sendPercent} %${sendN > 0 ? ` (${sendN}) · Entretien : ${upkeepText(sendN * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult)}` : ''}`);
     const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
     setText(this.phase, view.phase === 'placement'
       ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)

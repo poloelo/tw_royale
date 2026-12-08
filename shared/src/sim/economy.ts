@@ -2,7 +2,7 @@
 // recrutement (dans reserve.ts). Trésor plafonné selon les châteaux : l'or gagné au-delà est perdu.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
-import { fieldIncome, fieldSupplied, fisheryIncome, holdingIncome, isCastle } from './buildings';
+import { consolidation, fieldIncome, fieldSupplied, fisheryIncome, holdingIncome, isCastle } from './buildings';
 import { reserveInfos } from './reserve';
 import type { World } from './state';
 
@@ -50,7 +50,7 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
   for (const b of world.buildings.values()) {
     const r = out.get(b.owner);
     if (!r) continue;
-    if (b.kind === 'castle') { if (isCastle(b)) r.castle += E.castleIncome[b.level]; }
+    if (b.kind === 'castle') { if (isCastle(b)) r.castle += E.castleIncome[b.level] * consolidation(b, world.tick); }
     else if (b.kind === 'field') {
       if (b.raidedBy === null && fieldSupplied(world, b)) { r.fields += fieldIncome(b, world.tick); r.holdings += fisheryIncome(b, world.tick); }
     } else r.holdings += holdingIncome(b, world.tick);
@@ -59,8 +59,8 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
     const oa = world.buildings.get(route.a)?.owner, ob = world.buildings.get(route.b)?.owner;
     for (const o of new Set([oa, ob])) { const r = o !== undefined ? out.get(o) : undefined; if (r) r.trade += route.gold / CONFIG.trade.caravanEvery; }
   }
-  // dépenses : entretien de tous les soldats, recrutement tant que la réserve n'est pas pleine
-  for (const a of world.armies.values()) { const r = out.get(a.owner); if (r && !a.dead) r.upkeep += a.count * E.upkeep; }
+  // dépenses : entretien de tous les soldats (bien plus cher en campagne), recrutement tant que la réserve n'est pas pleine
+  for (const a of world.armies.values()) { const r = out.get(a.owner); if (r && !a.dead) r.upkeep += a.count * E.upkeep * E.armyUpkeepMult; }
   const infos = reserveInfos(world);
   for (const p of world.players.values()) {
     const r = out.get(p.id)!;
