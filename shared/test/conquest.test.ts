@@ -1,7 +1,7 @@
 // Prise de château proportionnelle (zone et butin), chantiers, interdiction de reconstruire, or : recrutement,
 // entretien, trésor plafonné. Économie réelle (pas de freeEconomy) : chaque test fixe l'or dont il a besoin.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, castleWeight, castleZone, createBuilding, incomeOf, sendArmy, spawnArmy, type Match } from '../src';
+import { CONFIG, addGold, castleWeight, castleZone, createBuilding, incomeOf, sendArmy, spawnArmy, type Match } from '../src';
 import { playingMatch, run } from './helpers';
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -198,11 +198,8 @@ describe('or : recrutement, entretien, trésor plafonné', () => {
     m.step();
     expect(p.goldCap).toBe(CONFIG.economy.treasuryPerCastle[0]);
     p.gold = p.goldCap - 10;
-    const camp = createBuilding(m.world, 'neutral', 'camp', 1200, 600);
-    camp.reward = 100;
-    const a = spawnArmy(m.world, 'p0', 20, 1150, 600);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: camp.x, y: camp.y, target: { t: 'building', id: camp.id } });
-    until(m, () => !m.world.buildings.has(camp.id), 60);
+    addGold(m.world, 'p0', 100); // une prise, un butin… au-delà du plafond
+    m.step();
     expect(p.gold).toBeLessThanOrEqual(p.goldCap);
     expect(p.stats.goldOverflow).toBeGreaterThan(50);
     expect(m.viewFor('p0').me.goldLost).toBe(Math.floor(p.stats.goldOverflow));

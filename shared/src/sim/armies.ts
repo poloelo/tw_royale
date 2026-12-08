@@ -8,6 +8,7 @@ import { noteMove } from './roads';
 import { engage, reinforce } from './battles';
 import { truceLeft, truceProtects } from './endgame';
 import { SpatialHash } from './spatial';
+import { townBlocked } from './buildings';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { trespassing } from './diplomacy';
 
@@ -40,6 +41,8 @@ export function orderArmy(world: World, a: Army, x: number, y: number, ref?: Tar
     const tb = world.buildings.get(target.id)!;
     const hostile = !allied(world, tb.owner, a.owner);
     if (truceProtects(world, tb) && hostile) return `Trêve : les châteaux sont inattaquables encore ${truceLeft(world)} s`;
+    const full = townBlocked(world, a.owner, tb);
+    if (full) return full;
   }
   const dest = targetPos(world, target) ?? { x, y };
   const path = world.nav.findPath(a, dest);

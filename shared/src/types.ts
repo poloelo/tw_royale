@@ -1,15 +1,20 @@
-export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'camp', 'site'] as const;
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'town'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
 /** Bâtiments que le joueur peut poser depuis la barre (le premier château se pose au placement, les suivants s'achètent). */
 export const BUILDABLE_KINDS = ['castle', 'field', 'market', 'tower', 'village'] as const;
 export type BuildableKind = (typeof BUILDABLE_KINDS)[number];
 
-/** Sites neutres répartis sur la carte. */
-export const NEUTRAL_KINDS = ['camp', 'site'] as const;
+/** Lieux neutres répartis sur la carte : les villes libres. */
+export const NEUTRAL_KINDS = ['town'] as const;
 export type NeutralKind = (typeof NEUTRAL_KINDS)[number];
 
-/** Propriétaire des sites neutres non conquis. */
+/** Sortes de villes libres : bourg (faible, petit revenu), ville fertile (grain), ville de passage (gué ou col),
+ *  ville riche (or, très défendue, rare). Prise, une ville devient un village du joueur (un château pour la riche). */
+export const TOWN_KINDS = ['bourg', 'fertile', 'passage', 'riche'] as const;
+export type TownKind = (typeof TOWN_KINDS)[number];
+
+/** Propriétaire des lieux neutres non conquis. */
 export const NEUTRAL = 'neutral';
 
 export const PERSONALITIES = ['seigneur', 'tortue', 'pillard', 'rusher', 'avide', 'opportuniste', 'diplomate', 'marchand'] as const;

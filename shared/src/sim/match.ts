@@ -14,7 +14,7 @@ import { stepBattles } from './battles';
 import { assignColors } from './colors';
 import { checkScoreVictory } from './endgame';
 import { stepFire } from './fire';
-import { autoPlaceCastles, checkVictory, placeCastle, placeStartCamps, generateNeutrals, generateResources, placementTicks } from './lifecycle';
+import { autoPlaceCastles, checkVictory, placeCastle, placeStartTowns, generateTowns, generateResources, stepTowns, placementTicks } from './lifecycle';
 import { startSpots, type Spot } from '../world/spots';
 import { stepCastleFire, stepSieges, stepTowers } from './siege';
 import { stepReserve } from './reserve';
@@ -29,6 +29,7 @@ export class Match {
   readonly world: World;
   private pending: { pid: PlayerId; cmd: Command }[] = [];
   private neutrals: boolean;
+  private freePlacement: boolean;
 
   /** `spots` : emplacements de départ des châteaux, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
    *  l'aperçu du menu ; `false` : chacun choisit pendant le placement). */
@@ -37,11 +38,16 @@ export class Match {
     this.world.placementEnds = placementTicks();
     this.world.truceEnds = this.world.placementEnds + CONFIG.truce.seconds * CONFIG.tickRate;
     this.neutrals = opts.neutrals !== false;
+    this.freePlacement = opts.spots === false;
     players.forEach((p) => this.addPlayer(p));
     const spots = opts.spots === false ? [] : opts.spots ?? startSpots(this.world.terrain, players.length, seed);
-    players.forEach((p, i) => { if (spots[i]) placeCastle(this.world, p.id, spots[i].x, spots[i].y); });
-    // les neutres et les ressources s'écartent des châteaux déjà posés
-    if (this.neutrals) generateNeutrals(this.world);
+    players.forEach((p, i) => {
+      if (!spots[i]) return;
+      placeCastle(this.world, p.id, spots[i].x, spots[i].y);
+      this.world.players.get(p.id)!.home = { x: spots[i].x, y: spots[i].y };
+    });
+    // villes libres d'après les emplacements de départ ; les ressources s'écartent des châteaux et des villes
+    if (this.neutrals) generateTowns(this.world, spots);
     generateResources(this.world, players.length);
   }
 
@@ -53,8 +59,8 @@ export class Match {
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null,
-      stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
+      rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null, home: null,
+      stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, townsTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
     });
   }
 
@@ -76,7 +82,7 @@ export class Match {
     if (w.phase === 'placement') {
       if (w.tick < w.placementEnds) return;
       autoPlaceCastles(w);
-      if (this.neutrals) placeStartCamps(w);
+      if (this.neutrals && this.freePlacement) placeStartTowns(w);
       assignColors(w);
       w.phase = 'play';
     }
@@ -91,6 +97,7 @@ export class Match {
     stepCarts(w, dt);
     stepRoads(w);
     stepWorksites(w, dt);
+    stepTowns(w, dt);
     stepEconomy(w, dt);
     stepReserve(w, dt);
     stepFire(w);

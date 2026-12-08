@@ -4,7 +4,7 @@ import type { Command } from '../messages';
 import { BUILDABLE_KINDS, type PlayerId } from '../types';
 import { holdArmy, nearestCastle, orderArmy, setCount, spawnArmy } from './armies';
 import { buildCheck, buildCost } from './build';
-import { countOwned, createBuilding, removeBuilding } from './buildings';
+import { countOwned, createBuilding, removeBuilding, villageLimitMessage, villageRoom } from './buildings';
 import { placeCastle } from './lifecycle';
 import { armyLimit, armyLimitMessage, campaignCount, castlesOf, nextCastleCost, sendArmy } from './reserve';
 import { answerOffer, makeOffer, setPassage, setTrade } from './diplomacy';
@@ -30,6 +30,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (err) return err;
       const cost = cmd.kind === 'castle' ? nextCastleCost(world, pid) : buildCost(cmd.kind, countOwned(world, pid, cmd.kind));
       if (cmd.kind === 'castle' && castlesOf(world, pid).length === 0) return 'Château introuvable';
+      if (cmd.kind === 'village') { const r = villageRoom(world, pid); if (r.villages >= r.max) return villageLimitMessage(r.villages, r.max); }
       if (p.gold < cost) return 'Pas assez d’or';
       p.gold -= cost;
       const b = createBuilding(world, pid, cmd.kind, cmd.x, cmd.y);

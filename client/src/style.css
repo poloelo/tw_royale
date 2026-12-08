@@ -239,3 +239,7 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #menu .start { display: block; margin: 18px auto 0; width: 100%; max-width: 420px; padding: 14px 20px; font: inherit; font-size: 22px; font-weight: 700; letter-spacing: .04em; color: #fff6dc; background: linear-gradient(#9a7440, #6e5029); border: 1px solid #f0d890; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 #menu .start:hover { background: linear-gradient(#ab8450, #7c5b30); }
 @media (max-width: 760px) { #menu .menu-body { grid-template-columns: 1fr; } }
+
+/* menu : pastilles de couleur des villes libres (aperçu) */
+.tdot { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); margin: 0 3px 1px 2px; border: 1px solid #1c160f; }
+.placement-legend .lg-move { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #8fb8ff; background: rgba(47,111,224,.15); vertical-align: -2px; }

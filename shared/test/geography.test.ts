@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { NEUTRAL,
+import {
   igniteAt, CONFIG, generateResources, buildCheck, cartLoad, createBuilding, fieldGroup, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
-import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy, testTown } from './helpers';
 
 freeEconomy();
 
@@ -159,8 +159,7 @@ describe('batailles progressives', () => {
 
   it('une garnison neutre se combat progressivement avant le siège', () => {
     const m = playingMatch();
-    const c = createBuilding(m.world, NEUTRAL, 'site', 1500, 1500);
-    c.garrison = 30;
+    const c = testTown(m, 'bourg', 1500, 1500, 30);
     const a = spawnArmy(m.world, 'p0', 80, c.x - 70, c.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     run(m, 2);

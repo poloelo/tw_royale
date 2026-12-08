@@ -1,7 +1,7 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
 import type { GameEvent, VictoryKind } from '../messages';
 import { Rng } from '../rng';
-import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from '../types';
+import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
 import { CONFIG } from '../config';
 import { T, generateTerrain, type Terrain } from '../world/terrain';
@@ -15,6 +15,8 @@ export interface PlayerStats {
   firstFallTick: number | null;
   goldEarned: number;
   castlesTaken: number;
+  /** Villes libres prises. */
+  townsTaken: number;
   /** Or rapporté par les caravanes arrivées, et volé aux caravanes des autres. */
   tradeGold: number;
   lootGold: number;
@@ -65,6 +67,9 @@ export interface Player {
   /** Dernière annonce de grande armée en marche. */
   lastMarch: number;
   personality: Personality | null;
+  /** Emplacement de départ (aperçu du menu) : pendant le placement, le château se déplace à moins de
+   *  `placement.moveRadius` de lui (null : placement libre). */
+  home: Vec | null;
   stats: PlayerStats;
 }
 
@@ -92,8 +97,10 @@ export interface Building {
   builtTick: number;
   grain: number;
   cartReady: number;
-  /** Camp neutre : or rapporté par sa prise (0 : valeur par défaut). */
-  reward: number;
+  /** Ville libre (et ce qu'elle devient une fois prise : village, ou château pour une ville riche) : sa sorte, qui
+   *  fixe son revenu ; garnison de départ (la garnison d'une ville non prise grossit lentement, voir `towns.growth`). */
+  town: TownKind | null;
+  garrison0: number;
   /** Château en chantier : secondes de travaux restantes (0 : achevé). Un chantier ne produit rien, ne tire pas et
    *  ne compte pas comme château (ni pour l'élimination, ni pour envoyer des armées). */
   buildLeft: number;

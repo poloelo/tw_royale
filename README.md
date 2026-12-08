@@ -19,10 +19,10 @@ Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède 
 |---|---|
 | Nom | votre nom en partie (prérempli « Seigneur ») |
 | Joueurs | 4 à 30, bots compris (défaut 14) |
-| Taille | curseur continu, de Petite à Très grande (`mapSize`) ; « Équilibrer » ajuste la taille au nombre de joueurs (2 × marge + √joueurs × 581 u : 2600 u à 14 joueurs, 3000 u à 20). En dessous d'un minimum, les châteaux ne tiennent plus |
+| Taille | curseur continu, de Petite à Très grande (`mapSize`) ; « Équilibrer » ajuste la taille au nombre de joueurs (2 × marge + √joueurs × 900 u : 3800 u à 14 joueurs, 4400 u à 20 ; un peu plus sur l'archipel), pour laisser de la place aux villes libres. Petite < 2400 u ≤ Moyenne < 4200 u ≤ Grande < 5600 u ≤ Très grande. En dessous d'un minimum, les châteaux ne tiennent plus |
 | Bots | Facile / Normal / Difficile (`bots.difficulty` : qualité des décisions, seuil et heure des attaques ; `bots.human` : réaction, attention, rythme, engagement, imprécision). Facile au premier lancement, puis le dernier choix |
 | Carte | Aléatoire, Continent, Archipel, Grand fleuve, Montagnes, Plaines (`maps`) |
-| Aperçu | en direct : la carte générée et l'emplacement de départ de chaque château (le vôtre cerclé de blanc), avec la densité : distance moyenne entre voisins, « Serré / Équilibré / Espacé ». La partie part exactement de cette carte et de ces emplacements (`startSpots`) ; pendant les 20 s de placement, vous pouvez encore déplacer votre château |
+| Aperçu | en direct : la carte générée et l'emplacement de départ de chaque château (le vôtre cerclé de blanc), avec la densité : distance moyenne entre voisins, « Serré / Équilibré / Espacé », et les **villes libres** (losanges de couleur par sorte, nombre par sorte sous la densité). La partie part exactement de cette carte, de ces emplacements (`startSpots`) et de ces villes (`townSites`) ; pendant les 30 s de placement, vous pouvez encore déplacer votre château dans un rayon de 400 u autour de votre emplacement (cercle bleu, `placement`) |
 | Graine | vide = aléatoire ; « Nouvelle carte » en tire une autre ; la graine de la dernière partie est rappelée pour la rejouer |
 | Mode | Jouer / Regarder (spectateur) |
 | Plus d'options | vitesse de départ, compteur d'images/s, bandeau « Premiers pas » |
@@ -86,7 +86,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    est affiché sur le bouton et dans « Mon royaume ». Un château acheté est d'abord un **chantier** de 60 s
    (`castles.buildSeconds`) : visible, échafaudage et compte à rebours, il ne produit rien, ne tire pas, n'envoie pas
    d'armée et tombe en 15 s de siège (il est alors détruit).
-5. **Prise d'un village.** Un village (ou un site) pris produit **tout de suite** pour son nouveau maître. Pas de
+5. **Prise d'un village.** Un village (ou une ville libre) pris produit **tout de suite** pour son nouveau maître. Pas de
    période de protection : ce qui freine les reprises en boucle, c'est le siège proportionnel (une petite troupe met
    longtemps) et la production qui baisse loin du château (un village pris loin de chez soi rapporte peu).
 6. **Siège et pillage.** Prendre un lieu demande de rester dessus : village 20 s (avec 100 hommes ou plus), château 40 s (80 hommes ou
@@ -96,7 +96,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    barre circulaire et un pourcentage sont visibles des deux camps. Tant qu'une armée
    ennemie reste dessus, la progression **ne fait que monter**, même si l'armée est attaquée. Si plus aucune armée
    n'assiège (partie ou morte), elle **redescend lentement** (2 %/s, `siege.decayPerSecond`) et reprend où elle en
-   était si une armée revient. Un camp ou site neutre garde sa garnison, à battre d'abord. Les **champs** ne sont jamais détruits :
+   était si une armée revient. Une ville libre garde sa garnison, à battre d'abord. Les **champs** ne sont jamais détruits :
    une armée ennemie posée dessus les **pille** (grain volé, plus de production, croix rouge) tant qu'elle y reste.
    Alertes cliquables qui centrent la caméra : « Ton village est assiégé », « Tes champs sont pillés ». Les alertes
    proches dans le temps (8 s) sont regroupées (« Ton château et 2 villages sont assiégés par… ») ; un siège mené par
@@ -111,7 +111,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    passages étroits pour relier toutes les terres ; armées, convois et bots passent par là. Aucun château ne démarre
    sur une île sans gué.
 10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
-    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours, sites). Butin : le
+    bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours). Butin : le
     poids de ce château dans le royaume perdant × `conquest.lootMult` (1,5), pris sur son trésor. Le poids reprend la
     puissance du classement : soldats (au prorata de la production de soldats de la zone, château et villages),
     revenu en or de la zone, niveaux du château. Prendre 1 château sur 4 rapporte donc environ 35 à 40 % du trésor. Le perdant ne peut pas bâtir de château à
@@ -120,14 +120,14 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 
 ### Le reste, en bref
 
-- **Or** : château, champs (0,5 or/s × fertilité, après 45 s de pousse ; chaque champ coûte 25 % de plus), sites
-  neutres, pêcheries, commerce. Dépenses : soldats (recrutement, entretien), bâtiments. **Trésor plafonné** : 1000 or
+- **Or** : château, champs (0,5 or/s × fertilité, après 45 s de pousse ; chaque champ coûte 25 % de plus), villes
+  libres prises, pêcheries, commerce. Dépenses : soldats (recrutement, entretien), bâtiments. **Trésor plafonné** : 1000 or
   par château (1600 au niveau 2, 2400 au niveau 3 : `economy.treasuryPerCastle`) ; l'or gagné au-delà est perdu
   (« plein » en rouge en haut, total perdu dans « Mon royaume »). Survolez l'or pour le détail.
 - **Butin** : prendre ou détruire un bâtiment ennemi transfère une part de l'or de son propriétaire à l'attaquant
   (village 10 %, autres 5 % : `loot.share` ; château : voir la règle 10) ; gagner une bataille rapporte 0,5 or par soldat ennemi tué
   (`loot.perKill`). Texte flottant « +N or » à l'endroit du gain.
-- **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables ; camps et sites neutres non.
+- **Trêve** : pendant les 2 premières minutes, les châteaux sont inattaquables ; les villes libres non.
 - **Fusion** : deux de vos armées qui vont au même endroit fusionnent (petit éclat blanc). Une armée qui rentre
   dans votre château retourne dans la réserve.
 - **Convois de grain** : les champs stockent leur grain ; un convoi (petite caisse de bois, blé doré) l'emporte au
@@ -157,12 +157,22 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 - **Tours de guet** : bâtiment d'information. Grande vision, alerte quand une troupe ennemie passe, et **ralentit les
   ennemis** à 220 u (−30 %, non cumulable entre tours). Presque aucune défense : 1 homme toutes les 6 s, jamais
   sous 15 hommes (une tour seule ne détruit jamais une armée de 20). Rayons de vision et de ralentissement au survol.
-- **Neutres** : **camps** (prime en or, puis détruits ; deux petits autour de chaque château) et **sites** (revenu
-  continu ; deux sites riches au centre).
+- **Villes libres** (`towns`) : le monde neutre sur lequel chacun s'étend avant de se battre. Quatre sortes :
+  **bourg** (garnison 18–38, +0,4 or/s), **ville fertile** (55–100, +1,5 or/s, sur de bonnes terres), **ville de
+  passage** (70–130, +1 or/s, à un gué ou un col, zone élargie à 400 u), **ville riche** (170–250, +3 or/s, rare).
+  Deux bourgs à 300–500 u de chaque emplacement de départ ; les autres (2 par joueur, `towns.mix`) **entre** deux
+  royaumes, à distance presque égale des deux : ce sont les points de conflit. Défense affichée arrondie (~30, ~200),
+  exacte au survol avec une armée sélectionnée. Prise : elle devient un **village** du joueur (une ville riche devient
+  un **château**), avec sa zone et son revenu ; petit butin (15 à 60 or). Une ville prise ne reprend jamais de
+  garnison ; une ville non prise grossit de 4 %/min jusqu'à ×1,6 (`towns.growth`).
+- **Limite de villages** : 5 villages par château achevé (`villages.perCastle`), villes prises comprises ; au-delà, il
+  faut un château de plus (la ville riche, qui devient un château, n'est pas limitée).
 - **Lisibilité** : châteaux toujours visibles ; hors vision, effectifs arrondis (~20, ~50…) ; grandes marches
   signalées à tous ; classement des royaumes en haut à gauche, « Mon royaume » en bas à droite (réserve, armées n/6,
   châteaux et prix du prochain) ; `Tab` : lignes d'alliance.
 - **Bots** : huit personnalités (Seigneur, Tortue, Pillard, Rusher, Avide, Opportuniste, Diplomate, Marchand). Ils
+  placent leur château vers les villes libres pendant le placement, s'étendent d'abord sur les villes libres proches
+  (valeur, défense, distance ; les villes riches et de passage entre deux royaumes se disputent) avant la guerre,
   envoient des armées depuis leurs châteaux selon leur réserve, prennent des villages, bâtissent un deuxième château
   quand ils en ont les moyens et défendent sur alerte de siège, avec la même vue filtrée et les mêmes commandes
   qu'un humain.
@@ -245,7 +255,7 @@ niveau du château, soldats produits/tués, châteaux pris) · `event` (combats,
 
 Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
 vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, siège, butin, défense du château, routes, eau, ressources, batailles, bonus défensifs,
-combat, tours, sites neutres, conquête, commerce, vitesse selon l'effectif, bots (temps de réaction,
+combat, tours, villes libres, conquête, commerce, vitesse selon l'effectif, bots (temps de réaction,
 qualité des décisions, profil de chaque personnalité). Les noms et descriptions sont dans `shared/src/defs.ts`.
 
 ## Architecture

@@ -2,7 +2,7 @@
 //  Jeu de châteaux — TOUS les chiffres d'équilibrage sont ici.
 //  Unités : distances en unités monde, temps en secondes, vitesses en unités/s.
 // ============================================================================
-import type { BuildingKind, Personality } from './types';
+import type { BuildingKind, Personality, TownKind } from './types';
 
 export interface BuildingStats {
   cost: number;
@@ -27,7 +27,7 @@ export interface BotProfile {
   attackRatio: number;
   /** Part de ses soldats envoyée dans une attaque. */
   attackShare: number;
-  /** Minute à partir de laquelle il prend les sites neutres (Infinity = jamais). */
+  /** Minute à partir de laquelle il prend les villages neutres ou ennemis mal tenus (les villes libres : dès le début). */
   neutralsFrom: number;
   /** Taille des raids contre les champs (0 = pas de raids). */
   raidSize: number;
@@ -58,13 +58,15 @@ export const CONFIG = {
   /** Taille de la carte (menu) : de `min` à `max` u. Équilibrée : 2 × marge + √joueurs × `balancedSpacing` ; au plus
    *  serré, `minSpacing` (sous lui, les châteaux ne tiennent plus). Densité affichée d'après la distance moyenne de
    *  chaque château à son plus proche voisin : « Serré » sous `tight`, « Espacé » au-delà de `loose`. */
+  /** Cartes agrandies pour laisser la place aux villes libres entre les royaumes (espacement 900 contre 581 avant :
+   *  3800 u à 14 joueurs sur un continent, contre 2600). */
   mapSize: {
     min: 1200,
-    max: 6000,
+    max: 8000,
     margin: 200,
-    balancedSpacing: 581,
-    minSpacing: 520,
-    density: { tight: 545, loose: 700 },
+    balancedSpacing: 900,
+    minSpacing: 600,
+    density: { tight: 740, loose: 1000 },
     /** Emplacements de départ : candidats tirés pour chaque château (le plus éloigné des autres l'emporte). */
     spotCandidates: 80,
   },
@@ -110,15 +112,18 @@ export const CONFIG = {
     ford: 0.55,
   },
 
-  /** Trêve du début : les châteaux des joueurs sont inattaquables pendant N s de jeu (camps et sites neutres, oui). */
+  /** Trêve du début : les châteaux des joueurs sont inattaquables pendant N s de jeu (les villes libres, oui). */
   truce: {
     seconds: 120,
   },
+  /** Placement : les villes libres sont visibles ; chacun peut déplacer son château à moins de `moveRadius` de son
+   *  emplacement de départ (celui de l'aperçu du menu) pour se rapprocher des villes qu'il vise. */
   placement: {
-    duration: 20,
+    duration: 30,
     minCastleDistance: 450,
-    /** Distance minimale entre un château et un site neutre. */
+    /** Distance minimale entre un château et une ville libre. */
     neutralClearance: 260,
+    moveRadius: 400,
   },
 
   economy: {
@@ -170,6 +175,10 @@ export const CONFIG = {
     /** Production selon la distance au château le plus proche du propriétaire : pleine jusqu'à `full`, puis baisse
      *  linéaire jusqu'à `min` (part) à `far` et au-delà. Le plafond, lui, ne dépend pas de la distance. */
     distance: { full: 500, far: 1500, min: 0.1 },
+    /** Villages au plus par château achevé (villes libres prises comprises ; une ville riche prise est un château) :
+     *  au-delà, il faut un château de plus pour bâtir un village ou prendre une ville libre. Les villages pris à un
+     *  autre joueur ne sont pas limités. */
+    perCastle: 5,
   },
 
   /** Châteaux supplémentaires (dans sa zone) : prix du 2e château, multiplié par `growth` à chaque château de plus. */
@@ -242,25 +251,43 @@ export const CONFIG = {
     market: { cost: 120, radius: 26, hp: 80, vision: 180 },
     tower: { cost: 90, radius: 17, hp: 100, vision: 560 },
     village: { cost: 200, radius: 28, hp: 80, vision: 320 },
-    camp: { cost: 0, radius: 24, hp: 60, vision: 150 },
-    site: { cost: 0, radius: 26, hp: 80, vision: 200 },
+    town: { cost: 0, radius: 30, hp: 80, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
-  /** Sites neutres, deux sortes seulement : le camp (prime en or, puis détruit) et le site (revenu continu). */
-  neutrals: {
-    camps: 7,
-    sites: 5,
-    minSpacing: 320,
-    /** Bonus défensif des garnisons neutres. */
-    defense: 1.2,
-    camp: { garrison: [10, 24], reward: 110 },
-    /** Camps de départ : quelques petits camps autour de chaque château, posés à la fin du placement (action dès la 1re minute). */
-    startCamps: { perPlayer: 2, minDistance: 280, maxDistance: 520, garrison: [5, 10], reward: 60 },
-    site: { garrison: [8, 16], income: 0.8, defense: 1.1 },
-    /** Sites riches (même règle, plus gros) : N, placés autour du centre. */
-    centerSpread: 300,
-    richSites: 1,
-    richSite: { garrison: 110, income: 4.5, defense: 1.4, radius: 38, hp: 170 },
+  /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
+   *  village du joueur avec sa zone (une ville riche devient un château) et rapporte `income` or/s en plus de ce que
+   *  rapporte un village ; petit butin (`loot`) seulement. Garnison tirée dans `garrison`, bonus défensif `defense`.
+   *  - bourg : faible, petit revenu ; `start.perPlayer` bourgs autour de chaque emplacement de départ ;
+   *  - fertile : posée sur les meilleures terres à portée (fertilité ≥ `minFertility` alentour), bon revenu en grain ;
+   *  - passage : tient un gué ou un col (à moins de `reach` de lui), zone plus large (`zone`) qui couvre le passage ;
+   *  - riche : beaucoup d'or, forte défense, rare.
+   *  Les villes « entre » sont placées entre les royaumes (deux châteaux de départ presque à égale distance, rapport
+   *  des distances ≥ `betweenRatio`, le second à moins de `betweenMax`), `perPlayer` par joueur au total, réparties
+   *  selon `mix` : de vrais choix d'expansion, et des villes disputées avec ses voisins.
+   *  Une ville non prise voit sa garnison grossir de `growth.perMinute` × la garnison de départ par minute, jusqu'à
+   *  `growth.max` × celle-ci (l'expansion précoce paie) ; prise, elle n'a plus de garnison. */
+  towns: {
+    kinds: {
+      bourg: { garrison: [18, 38], defense: 1.1, income: 0.4, loot: 15 },
+      fertile: { garrison: [55, 100], defense: 1.2, income: 1.5, loot: 25 },
+      passage: { garrison: [70, 130], defense: 1.35, income: 1.0, loot: 25 },
+      riche: { garrison: [170, 250], defense: 1.4, income: 3.0, loot: 60 },
+    } as Record<TownKind, { garrison: [number, number]; defense: number; income: number; loot: number }>,
+    start: { perPlayer: 2, distance: [300, 500] as [number, number] },
+    perPlayer: 2,
+    mix: { bourg: 0.3, fertile: 0.35, passage: 0.2, riche: 0.15 } as Record<TownKind, number>,
+    betweenRatio: 0.72,
+    betweenMax: 1800,
+    /** Distance minimale d'une ville « entre » à un emplacement de départ, et entre deux villes. */
+    fromCastle: 420,
+    spacing: 260,
+    minFertility: 1.0,
+    passage: { reach: 130, zone: 400 },
+    /** Rayon (collision, dessin) d'une ville riche ; zone d'une ville riche prise : celle d'un château. */
+    richRadius: 38,
+    growth: { perMinute: 0.04, max: 1.6 },
+    /** Candidats tirés pour chaque ville placée. */
+    candidates: 400,
   },
 
   /** Prise d'un château : il passe au vainqueur avec tout ce qui en dépend (les bâtiments du perdant dont c'est le
@@ -422,9 +449,7 @@ export const CONFIG = {
   /** Territoire : chaque case appartient au bâtiment le plus influent (1 − distance / rayon).
    *  Sa propre zone : on y construit et on y voit tout. */
   territory: {
-    radius: { castle: 520, village: 320, tower: 420, site: 260 } as Record<string, number>,
-    /** Rayon de territoire d'un site riche. */
-    richSiteRadius: 340,
+    radius: { castle: 520, village: 320, tower: 420 } as Record<string, number>,
     /** Le rayon du château grandit de N par niveau (×). */
     castleLevelGrowth: 0.15,
     /** Taille des cases (unités) ; recalcul au plus toutes les N s (et à chaque construction ou destruction). */
@@ -626,6 +651,11 @@ export const CONFIG = {
     /** Commerce : réflexion sur les routes toutes les N s, cible de pillage de caravanes dans ce rayon (pillards). */
     tradeEvery: 15,
     caravanHuntRange: 900,
+    /** Placement : poids des villes libres autour d'un emplacement (voir `expandRange`), gain d'intérêt minimal pour
+     *  déplacer son château, et moment (s après le début du placement, tiré entre les bornes) où il y réfléchit. */
+    placeTownWeight: 1,
+    placeMoveGain: 60,
+    placeThink: [5, 18] as [number, number],
     /** Placement : poids d'une ressource spéciale à moins de N du château. */
     resourceRange: 450,
     /** Champs : éviter d'en avoir plus de N à portée de propagation du feu. */
@@ -637,6 +667,24 @@ export const CONFIG = {
     siegeMinShare: 0.35,
     /** Marge sur la force jugée nécessaire pour prendre un château (tir pendant le siège compris). */
     castleMargin: 1.3,
+    /** Expansion sur les villes libres (avant la guerre) : villes à moins de `expandRange` d'un de nos châteaux ; score =
+     *  valeur / (force nécessaire + 20) × 100 − distance × `expandDistCost` − royaumes tiers traversés × `crossCost`.
+     *  Valeur : revenu de la ville sur 5 min, production du village, `richCastleValue` pour une ville riche (un
+     *  château), `passageValue` pour une ville de passage. Une ville dont un château étranger est plus proche que
+     *  `townYield` × notre distance lui revient (sauf riche ou de passage : disputées). Au-delà de `townCampaign`
+     *  soldats, rassemblement puis assaut en un bloc. Tant qu'une ville libre intéressante reste à portée, pas
+     *  d'attaque de château avant `attackFrom` + `expandGrace` min. */
+    expandRange: 1300,
+    expandDistCost: 1,
+    richCastleValue: 1500,
+    passageValue: 200,
+    townYield: 0.7,
+    townCampaign: 70,
+    expandGrace: 4,
+    /** Ville libre déjà visée et toujours libre (armée perdue en route) : chaque nouvel essai dans les `townRetryWindow`
+     *  s envoie (1 + essais) fois plus ; après `townRetryMax` essais, on la laisse jusqu'à la fin de la fenêtre. */
+    townRetryWindow: 300,
+    townRetryMax: 3,
     /** Cohérence géographique du choix de cible. Voisins : royaumes dont un château connu est à moins de
      *  max(neighborMin, neighborFactor × distance du royaume étranger le plus proche) de l'un des nôtres. */
     neighborMin: 900,
@@ -656,14 +704,14 @@ export const CONFIG = {
     farWeakMin: 30,
     exposedShare: 0.5,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: true, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 6, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 1, raidSize: 12, wantsCenter: false, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 0, farTrade: false, caravanHunter: true, pacts: 'never' },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 7, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 , routes: 0, farTrade: false, caravanHunter: false, pacts: 'never' },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 4, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 2, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 3, raidSize: 0, wantsCenter: false, opportunist: true, risk: 0.3, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: true, pacts: 'never' },
-      diplomate: { fieldsEarly: 4, fieldsLate: 7, villages: 3, towers: 1, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.1, attackShare: 0.8, neutralsFrom: 2, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 2, farTrade: false, caravanHunter: false, pacts: 'seek' },
-      marchand: { fieldsEarly: 3, fieldsLate: 6, villages: 2, towers: 1, upgradeFrom: 4, attackFrom: 6, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 2, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 5, farTrade: true, caravanHunter: false, pacts: 'seek' },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: true, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 0, raidSize: 12, wantsCenter: false, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 0, farTrade: false, caravanHunter: true, pacts: 'never' },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 , routes: 0, farTrade: false, caravanHunter: false, pacts: 'never' },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 2, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: true, risk: 0.3, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: true, pacts: 'never' },
+      diplomate: { fieldsEarly: 4, fieldsLate: 7, villages: 3, towers: 1, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.1, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 2, farTrade: false, caravanHunter: false, pacts: 'seek' },
+      marchand: { fieldsEarly: 3, fieldsLate: 6, villages: 2, towers: 1, upgradeFrom: 4, attackFrom: 6, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 5, farTrade: true, caravanHunter: false, pacts: 'seek' },
     } as Record<Personality, BotProfile>,
   },
 };
@@ -688,7 +736,6 @@ export function resolveMapType(type: MapType | 'random', seed: number): MapType 
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 
 /** Réglages de référence (20 joueurs) : la carte et les neutres s'y ramènent en proportion. */
-const WORLD_REF = { players: 20, size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
 
 /** Taille de carte « équilibrée » pour `players` joueurs : marge aux bords + √joueurs × espacement
  *  (`mapSize.balancedSpacing`), 3000 u à 20 joueurs. Une carte où l'eau prend plus de place est agrandie d'autant. */
@@ -719,14 +766,16 @@ export function densityLabel(nearest: number, map: MapType | 'random' = 'contine
   return n < D.tight ? 'Serré' : n > D.loose ? 'Espacé' : 'Équilibré';
 }
 
-/** Adapte la carte (taille, camps et sites neutres) : taille donnée, sinon équilibrée pour `players`. Neutres en
- *  proportion de la surface. À appeler avant de générer le terrain. */
+/** Adapte la taille de la carte : taille donnée, sinon équilibrée pour `players` (les villes libres se comptent par
+ *  joueur). À appeler avant de générer le terrain. */
 export function scaleWorld(players: number, map: MapType = 'continent', size?: number) {
-  const s = Math.max(minWorldSize(players, map), Math.min(CONFIG.mapSize.max, size ?? worldSizeFor(players, map)));
-  const k = (s / WORLD_REF.size) ** 2;
-  CONFIG.world.size = s;
-  CONFIG.neutrals.camps = Math.max(2, Math.round(WORLD_REF.camps * k));
-  CONFIG.neutrals.sites = Math.max(1, Math.round(WORLD_REF.sites * k));
+  CONFIG.world.size = Math.max(minWorldSize(players, map), Math.min(CONFIG.mapSize.max, size ?? worldSizeFor(players, map)));
+}
+
+/** Garnison affichée de loin : ~30, ~200 (arrondie à 10 sous 100, à 50 au-delà). */
+export function approxGarrison(n: number): number {
+  if (n <= 0) return 0;
+  return n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50;
 }
 
 export function secToTicks(seconds: number): number {

@@ -5,7 +5,7 @@
 // Réseau : vue d'un joueur puis JSON.stringify à chaque tick, comme le ferait un serveur pour un client.
 import {
   BotRunner, CONFIG, Match, NEUTRAL, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, botSpecs, checkDomination, checkScoreVictory,
-  checkVictory, generateTerrain, makeBots, moveArmies, placeStartCamps, resolveContacts, stepBattles, stepCarts, stepCastleFire,
+  checkVictory, generateTerrain, makeBots, moveArmies, stepTowns, resolveContacts, stepBattles, stepCarts, stepCastleFire,
   stepDiplomacy, stepEconomy, stepFire, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
@@ -169,7 +169,7 @@ while (w.tick < endTick && w.phase !== 'over') {
     let skip = false;
     if (w.phase === 'placement') {
       if (w.tick < w.placementEnds) skip = true;
-      else timed('placement', () => { autoPlaceCastles(w); placeStartCamps(w); assignColors(w); w.phase = 'play'; });
+      else timed('placement', () => { autoPlaceCastles(w); assignColors(w); w.phase = 'play'; });
     }
     if (!skip) {
       const dt = 1 / CONFIG.tickRate;
@@ -177,7 +177,7 @@ while (w.tick < endTick && w.phase !== 'over') {
       timed('combats', () => { resolveContacts(w); stepSieges(w, dt); stepBattles(w, dt); stepCastleFire(w, dt); stepTowers(w, dt); });
       timed('convois', () => { stepTrade(w, dt); stepCarts(w, dt); });
       timed('routes', () => stepRoads(w));
-      timed('économie', () => { stepEconomy(w, dt); stepReserve(w, dt); });
+      timed('économie', () => { stepEconomy(w, dt); stepReserve(w, dt); stepTowns(w, dt); });
       timed('divers (feu, diplomatie, victoire)', () => {
         stepFire(w); stepDiplomacy(w);
         for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);

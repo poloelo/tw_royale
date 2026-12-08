@@ -1,5 +1,5 @@
 // Messages échangés entre la simulation (serveur / hôte local) et les clients.
-import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, Vec } from './types';
+import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from './types';
 import type { TerritoryGrid } from './sim/territory';
 
 // ---- Commandes (client → serveur) -----------------------------------------
@@ -43,7 +43,7 @@ export type GameEvent =
   | { e: 'captured'; x: number; y: number; id: EntityId; from: PlayerId; by: PlayerId }
   | { e: 'shot'; x: number; y: number; tx: number; ty: number; owner: PlayerId }
   | { e: 'raided'; x: number; y: number; owner: PlayerId; by: PlayerId; gold: number }
-  | { e: 'neutralTaken'; x: number; y: number; kind: BuildingKind; by: PlayerId; gold: number }
+  | { e: 'neutralTaken'; x: number; y: number; kind: BuildingKind; by: PlayerId; gold: number; town?: TownKind; id?: EntityId }
   /** Château détruit ; `left` : châteaux qui restent à son propriétaire (0 : éliminé). */
   | { e: 'castleFell'; x: number; y: number; owner: PlayerId; by: PlayerId; left: number; gold: number; buildings: number }
   | { e: 'castleBuilt'; x: number; y: number; owner: PlayerId; id: EntityId }
@@ -101,6 +101,9 @@ export interface BuildingView {
   supplied?: boolean;
   /** Château hors de vue (toujours visible) : état inconnu. */
   stale?: boolean;
+  /** Ville libre (ou ce qu'elle est devenue une fois prise) : sa sorte. Une ville libre non prise est toujours visible,
+   *  sa garnison exacte aussi (les gens du pays la connaissent) ; l'interface l'arrondit de loin. */
+  town?: TownKind;
   /** Château en chantier : secondes de travaux restantes. */
   build?: number;
   /** Lieu conquis récemment : secondes de consolidation restantes (il rapporte moins). */
@@ -249,6 +252,8 @@ export interface MeView {
   alive: boolean;
   /** Premier château (le seul au début). */
   castleId: EntityId | null;
+  /** Emplacement de départ : pendant le placement, le château se déplace à moins de `placement.moveRadius` de lui. */
+  home?: Vec;
   /** Soldats en tout : réserve et armées. */
   soldiers: number;
   /** Réserve (hors carte), plafond et production (soldats/s, 0 au-dessus du plafond). */

@@ -104,5 +104,5 @@ export function lastGame(): { seed: number; map: MapType } | null {
 
 /** Nom de la taille de carte (menu, bandeau). */
 export function sizeName(size: number): string {
-  return size < 2000 ? 'Petite' : size < 3200 ? 'Moyenne' : size < 4400 ? 'Grande' : 'Très grande';
+  return size < 2400 ? 'Petite' : size < 4200 ? 'Moyenne' : size < 5600 ? 'Grande' : 'Très grande';
 }

@@ -7,7 +7,8 @@ import { HumanLayer } from './human';
 import { buildCheck } from '../sim/build';
 import { distanceFactor } from '../sim/reserve';
 import { siegeFullArmy } from '../sim/siege';
-import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Personality, type PlayerId } from '../types';
+import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Personality, type PlayerId, type TownKind } from '../types';
+import { TOWN_DEFS } from '../defs';
 import { T, fertilityAt, typeAt, type Terrain } from '../world/terrain';
 import { territoryAt, territoryRadius } from '../sim/territory';
 import { fieldNeighbors } from '../sim/fire';
@@ -23,6 +24,8 @@ interface Known {
   level: number;
   garrison: number;
   seen: number;
+  /** Ville libre (ou ce qu'elle est devenue) : sa sorte. */
+  town?: TownKind;
 }
 
 export class StrategicBot implements Bot {
@@ -80,6 +83,8 @@ export class StrategicBot implements Bot {
     // imprécision sur le bon moment : le début des attaques varie d'un bot à l'autre
     const late = 1 + (this.rng.next() * 2 - 1) * this.human.limits.timingError;
     this.profile = { ...base, attackRatio: base.attackRatio * d.attackRatio, attackFrom: Math.max(1.5, (base.attackFrom + d.attackDelay) * late) };
+    const [a, b] = CONFIG.bots.placeThink;
+    this.relocateAt = Math.round((a + this.rng.next() * (b - a)) * CONFIG.tickRate);
   }
 
   /** Erreur d'estimation des forces (par chose observée, revue toutes les 30 s) : ± `strengthError` en moyenne. */
@@ -116,8 +121,15 @@ export class StrategicBot implements Bot {
     if (!view.me.alive || view.phase === 'over') return [];
     this.remember(view);
     if (view.phase === 'placement') {
+      // château déjà posé à son emplacement de départ : on le déplace (une fois, après un temps de réflexion) vers
+      // les villes libres qu'on vise
+      if (view.me.castleId !== null) {
+        if (this.relocated || view.tick < this.relocateAt) return [];
+        this.relocated = true;
+        return this.relocate(view);
+      }
       // un emplacement pris au même instant par un autre est refusé : on réessaie tant qu'on n'a pas de château
-      if (view.me.castleId !== null || view.tick - this.placeTry < 3 * CONFIG.tickRate) return [];
+      if (view.tick - this.placeTry < 3 * CONFIG.tickRate) return [];
       this.placeTry = view.tick;
       this.placeTries++;
       return this.chooseCastle(view);
@@ -133,6 +145,7 @@ export class StrategicBot implements Bot {
     if (!castle) return [];
     this.diplomacy(cmds, castle);
     this.fireplay(cmds, castle);
+    this.castles = view.buildings.filter((b) => b.owner === this.id && b.kind === 'castle' && !b.build);
     this.economy(cmds, castle);
     this.huntCaravans(cmds, castle);
     this.military(cmds, castle);
@@ -191,7 +204,7 @@ export class StrategicBot implements Bot {
         else this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: 0, seen: view.tick });
         continue;
       }
-      this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: b.garrison, seen: view.tick });
+      this.memory.set(b.id, { id: b.id, kind: b.kind, owner: b.owner, x: b.x, y: b.y, r: b.r, level: b.level, garrison: b.garrison, seen: view.tick, town: b.town });
     }
     for (const e of view.events) {
       if (e.e === 'destroyed') {
@@ -220,7 +233,11 @@ export class StrategicBot implements Bot {
       } else if (e.e === 'trespass' && e.owner === this.id) {
         this.suspect.set(e.by, this.tickSec); // entré sans droit de passage : on se méfie
       } else if (e.e === 'neutralTaken' || e.e === 'captured') {
-        for (const k of this.memory.values()) if (Math.abs(k.x - e.x) < 1 && Math.abs(k.y - e.y) < 1) k.owner = e.by;
+        for (const k of this.memory.values()) {
+          if (Math.abs(k.x - e.x) >= 1 || Math.abs(k.y - e.y) >= 1) continue;
+          k.owner = e.by;
+          if (k.kind === 'town') { k.kind = k.town === 'riche' ? 'castle' : 'village'; k.garrison = 0; }
+        }
       }
     }
     if (view.phase !== 'play') return;
@@ -250,7 +267,7 @@ export class StrategicBot implements Bot {
 
   private defenseOf(k: Known): number {
     if (k.owner !== NEUTRAL) return 1;
-    let d = k.kind === 'site' ? (k.level > 0 ? CONFIG.neutrals.richSite.defense : CONFIG.neutrals.site.defense) : CONFIG.neutrals.defense;
+    let d = k.town ? CONFIG.towns.kinds[k.town].defense : 1;
     if (typeAt(this.terrain, k.x, k.y) === T.mountain) d *= CONFIG.defense.mountain;
     return Math.min(d, CONFIG.defense.cap);
   }
@@ -284,6 +301,63 @@ export class StrategicBot implements Bot {
 
   // ---------------------------------------------------------------- placement
 
+  private relocated = false;
+  /** Moment (tick) où il regarde la carte pour déplacer son château : réflexion humaine, décalée selon le bot. */
+  private relocateAt = 0;
+
+  /** Intérêt d'un emplacement de château pour les villes libres autour : les plus proches comptent le plus (bourgs à
+   *  prendre tout de suite, villes riches et fertiles à portée), les villes plus proches d'un autre château moins. */
+  private townScore(view: WorldView, x: number, y: number): number {
+    const B = CONFIG.bots, W = CONFIG.towns;
+    const castles = view.buildings.filter((b) => b.kind === 'castle' && b.owner !== this.id);
+    let s = 0;
+    for (const t of view.buildings) {
+      if (t.kind !== 'town' || !t.town) continue;
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d > B.expandRange) continue;
+      const k = W.kinds[t.town];
+      const value = k.income * 300 + (t.town === 'riche' ? B.richCastleValue : 480) + (t.town === 'passage' ? B.passageValue : 0);
+      let w = value / (t.garrison * k.defense * 1.25 + 40) * 100 - d * B.expandDistCost;
+      const rival = castles.reduce((m, c) => Math.min(m, Math.hypot(c.x - t.x, c.y - t.y)), Infinity);
+      if (rival < d) w *= 0.5;
+      if (w > 0) s += w;
+    }
+    return s * B.placeTownWeight;
+  }
+
+  /** Déplacement du château pendant le placement, à moins de `placement.moveRadius` de l'emplacement de départ. */
+  private relocate(view: WorldView): Command[] {
+    const me = view.buildings.find((b) => b.id === view.me.castleId);
+    if (!me) return [];
+    const home = view.me.home ?? { x: me.x, y: me.y };
+    const others = view.buildings.filter((b) => b.id !== me.id);
+    const R = CONFIG.placement.moveRadius;
+    const here = this.siteScore(view, me.x, me.y);
+    let best = { x: me.x, y: me.y, s: here };
+    for (let i = 0; i < 160; i++) {
+      const a = this.rng.next() * Math.PI * 2, d = Math.sqrt(this.rng.next()) * R;
+      const x = Math.round(home.x + Math.cos(a) * d), y = Math.round(home.y + Math.sin(a) * d);
+      if (buildCheck({ terrain: this.terrain, buildings: others, resources: view.resources }, this.id, 'castle', x, y)) continue;
+      const s = this.siteScore(view, x, y);
+      if (s > best.s) best = { x, y, s };
+    }
+    if (best.s < here + CONFIG.bots.placeMoveGain) return [];
+    this.log(`déplace son château de ${Math.round(Math.hypot(best.x - me.x, best.y - me.y))} u vers les villes libres (intérêt ${Math.round(here)} → ${Math.round(best.s)})`);
+    return [{ t: 'placeCastle', x: best.x, y: best.y }];
+  }
+
+  /** Intérêt d'un emplacement : villes libres, sol fertile, ressources (et préférences de personnalité). */
+  private siteScore(view: WorldView, x: number, y: number): number {
+    let fert = 0;
+    for (let k = 0; k < 8; k++) fert += fertilityAt(this.terrain, x + Math.cos(k * 0.785) * 220, y + Math.sin(k * 0.785) * 220);
+    let s = fert / 8 * 180 + this.townScore(view, x, y);
+    for (const r of view.resources) {
+      const d = Math.hypot(r.x - x, r.y - y);
+      if (d < CONFIG.bots.resourceRange && d > 120) s += (r.kind === 'gold' ? 260 : 180) * (1 - d / CONFIG.bots.resourceRange / 1.5);
+    }
+    return s;
+  }
+
   private chooseCastle(view: WorldView): Command[] {
     const size = this.terrain.size;
     const castles = view.buildings.filter((b) => b.kind === 'castle' && b.owner !== this.id);
@@ -302,6 +376,7 @@ export class StrategicBot implements Bot {
         const d = Math.hypot(r.x - x, r.y - y);
         if (d < CONFIG.bots.resourceRange && d > 120) s += (r.kind === 'gold' ? 260 : 180) * (1 - d / CONFIG.bots.resourceRange / 1.5);
       }
+      s += this.townScore(view, x, y);
       if (this.profile.wantsCenter) s -= center * 500;
       if (this.personality === 'tortue') s += nearest * 0.3 + (typeAt(this.terrain, x, y) === T.mountain ? 80 : 0);
       if (this.personality === 'rusher') s -= Math.abs(nearest - 700) * 0.4;
@@ -343,7 +418,9 @@ export class StrategicBot implements Bot {
     // un château de plus = une armée de plus en campagne : on en bâtit dès qu'on a l'or
     // trésor presque plein : l'or dort, on le dépense (châteaux, améliorations de tous les châteaux)
     const rich = gold > v.me.goldCap * 0.6;
-    if (m >= 4 && (count('castle') < 1 + Math.floor(m / 4) || rich) && gold >= v.me.nextCastle + 100 && tryBuild('castle')) this.note('chateau_construit');
+    // limite de villages atteinte et des villes libres à prendre : un château de plus relève la limite
+    const blocked = !this.villageRoomLeft() && this.freeTownsNear() > 0;
+    if ((m >= 4 || blocked) && (count('castle') < 1 + Math.floor(m / 4) || rich || blocked) && gold >= v.me.nextCastle + 100 && tryBuild('castle')) { this.note('chateau_construit'); if (blocked) this.log('bâtit un château pour prendre plus de villes libres'); }
     if (rich) for (const c of mine) {
       if (c.kind !== 'castle' || c.build || c.id === castle.id || c.level >= 2) continue;
       const cost = CONFIG.castle.upgradeCost[c.level];
@@ -369,9 +446,11 @@ export class StrategicBot implements Bot {
     const markets = p.routes <= 0 ? 0 : Math.min(3, (p.routes >= 3 ? 2 : 1) + (m > 8 ? 1 : 0));
     if (count('market') < markets && m >= 1.5) tryBuild('market');
     if (count('tower') < Math.min(p.towers, 1 + Math.floor(m / 3))) tryBuild('tower', this.nearestEnemyCastle(castle) ?? undefined);
-    if (count('village') < Math.min(p.villages, Math.floor(m / 2.5)) && m > 2) tryBuild('village');
+    // villages bâtis : seulement s'il n'y a plus de ville libre à prendre (elles occupent les mêmes places)
+    const build = this.villageRoomLeft() && this.freeTownsNear() === 0;
+    if (build && count('village') < Math.min(p.villages, Math.floor(m / 2.5)) && m > 2) tryBuild('village');
     // or qui dort : plus de villages (soldiers) et de champs
-    if (gold > 450 && count('village') < p.villages + Math.floor(gold / 500)) tryBuild('village');
+    if (build && gold > 450 && count('village') < p.villages + Math.floor(gold / 500)) tryBuild('village');
     if (gold > 450 && count('field') < p.fieldsLate + 4) tryBuild('field');
     if (gold > 900 && count('tower') < p.towers + 3) tryBuild('tower', this.nearestEnemyCastle(castle) ?? undefined);
   }
@@ -405,9 +484,9 @@ export class StrategicBot implements Bot {
         if (CONFIG.fire.enabled && nb > CONFIG.bots.fieldCluster) s -= (nb - CONFIG.bots.fieldCluster) * 120;
         // loin des voisins : un champ est pillé par la première armée ennemie qui le touche
         for (const k of this.memory.values()) {
-          if (this.friendly(k.owner) || k.owner === NEUTRAL && k.kind !== 'camp') continue;
+          if (this.friendly(k.owner) || k.owner === NEUTRAL) continue;
           const dd = Math.hypot(k.x - x, k.y - y);
-          if (dd < 550) s -= (550 - dd) * (k.kind === 'castle' || k.kind === 'camp' ? 1.5 : 0.6);
+          if (dd < 550) s -= (550 - dd) * (k.kind === 'castle' ? 1.5 : 0.6);
         }
       }
       else if (kind === 'village') {
@@ -556,22 +635,29 @@ export class StrategicBot implements Bot {
     // campagne en cours : rassemblement près de la cible, puis assaut en un bloc
     if (this.runCampaign(cmds)) return;
 
+    // expansion : les villes libres proches d'abord (distance, valeur, défense), avant la guerre avec les voisins
+    const free = this.slots >= 1 || this.sources.some((x) => x.army !== undefined);
+    const exp = free && force > 5 ? this.expansion(force) : null;
+    if (exp) {
+      const tr = this.townTries.get(exp.k.id);
+      this.townTries.set(exp.k.id, { n: tr && this.tickSec - tr.at < CONFIG.bots.townRetryWindow ? tr.n + 1 : 1, at: this.tickSec });
+      this.log(`prend ${exp.why}`);
+      if (exp.need >= CONFIG.bots.townCampaign) this.startCampaign(cmds, exp.k, exp.need, force);
+      else this.send(cmds, exp.need, exp.k.x, exp.k.y, { t: 'building', id: exp.k.id });
+      return;
+    }
+    // des villes libres restent à portée : pas de guerre avant `expandGrace` min après la date d'attaque habituelle
+    const patient = this.expandPending && m < p.attackFrom + CONFIG.bots.expandGrace;
+    if (patient) this.note('expansion_attente');
     // attaque d'un château (ou d'un village ennemi) : cible et point de ralliement
     if (m < p.attackFrom) this.note('trop_tot');
     else if (force <= 5) this.note('pas_de_troupes');
-    if (m >= p.attackFrom && force > 5 && (this.slots >= 1 || this.sources.some((x) => x.army !== undefined))) {
+    if (!patient && m >= p.attackFrom && force > 5 && free) {
       const target = this.castleTarget(castle, force);
       if (target) {
         this.note('attaque');
         this.log(`attaque le ${this.lastWhy}`);
-        const from = this.nearestCastleTo(target);
-        const d = Math.hypot(from.x - target.x, from.y - target.y) || 1;
-        const off = Math.min(CONFIG.bots.gatherDistance, d * 0.6);
-        const rx = Math.round(target.x + ((from.x - target.x) / d) * off), ry = Math.round(target.y + ((from.y - target.y) / d) * off);
-        const te = this.human.limits.timingError;
-        this.campaign = { id: target.id, kind: target.kind, x: target.x, y: target.y, rx, ry, need: this.lastNeed, since: this.tickSec,
-          wait: CONFIG.bots.gatherWait * (1 + (this.rng.next() * 2 - 1) * te), nerve: 1 + (this.rng.next() * 2 - 1) * te * 0.5 };
-        this.send(cmds, Math.min(force, this.lastNeed * 1.25), rx, ry);
+        this.startCampaign(cmds, target, this.lastNeed, force);
         return;
       }
     }
@@ -587,6 +673,18 @@ export class StrategicBot implements Bot {
       const t = this.neutralTarget(castle, this.sources.reduce((s, x) => s + x.n, 0));
       if (t) this.send(cmds, t.need, t.k.x, t.k.y, { t: 'building', id: t.k.id });
     }
+  }
+
+  /** Campagne : point de ralliement à `gatherDistance` de la cible, côté attaquant, puis assaut en un bloc. */
+  private startCampaign(cmds: Command[], target: Known, need: number, force: number) {
+    const from = this.nearestCastleTo(target);
+    const d = Math.hypot(from.x - target.x, from.y - target.y) || 1;
+    const off = Math.min(CONFIG.bots.gatherDistance, d * 0.6);
+    const rx = Math.round(target.x + ((from.x - target.x) / d) * off), ry = Math.round(target.y + ((from.y - target.y) / d) * off);
+    const te = this.human.limits.timingError;
+    this.campaign = { id: target.id, kind: target.kind, x: target.x, y: target.y, rx, ry, need, since: this.tickSec,
+      wait: CONFIG.bots.gatherWait * (1 + (this.rng.next() * 2 - 1) * te), nerve: 1 + (this.rng.next() * 2 - 1) * te * 0.5 };
+    this.send(cmds, Math.min(force, need * 1.25), rx, ry);
   }
 
   /** Défense : renforts vers une alerte de siège ou contre une armée ennemie près de nos châteaux. */
@@ -714,7 +812,7 @@ export class StrategicBot implements Bot {
     if (!c) return false;
     const B = CONFIG.bots, p = this.profile;
     const k = this.memory.get(c.id);
-    if (!k || k.kind !== c.kind || this.friendly(k.owner) || k.owner === NEUTRAL) { this.campaign = null; this.note('campagne_annulee'); return false; }
+    if (!k || k.kind !== c.kind || this.friendly(k.owner) || (k.owner === NEUTRAL && k.kind !== 'town')) { this.campaign = null; this.note('campagne_annulee'); return false; }
     const r = this.atRally(c.rx, c.ry);
     const total = r.mine + r.allies;
     // la force nécessaire est réévaluée (la cible a pu être vue entre-temps)
@@ -1098,11 +1196,95 @@ export class StrategicBot implements Bot {
     return best;
   }
 
+  /** Reste-t-il de la place pour un village (limite par château) ? */
+  private villageRoomLeft(): boolean {
+    const mine = this.view.buildings.filter((b) => b.owner === this.id);
+    const castles = mine.filter((b) => b.kind === 'castle' && !b.build).length;
+    return mine.filter((b) => b.kind === 'village').length < castles * CONFIG.villages.perCastle;
+  }
+
+  /** Villes libres (hors riches) à portée d'expansion de nos châteaux. */
+  private freeTownsNear(): number {
+    let n = 0;
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'town' || k.owner !== NEUTRAL || k.town === 'riche') continue;
+      if (this.castles.some((c) => Math.hypot(c.x - k.x, c.y - k.y) <= CONFIG.bots.expandRange)) n++;
+    }
+    return n;
+  }
+
+  /** Une ville libre intéressante reste à portée (même si on n'a pas encore les troupes pour la prendre). */
+  private expandPending = false;
+  /** Essais récents par ville libre (un nouvel essai sur une ville encore libre = l'armée précédente a échoué). */
+  private townTries = new Map<EntityId, { n: number; at: number }>();
+
+  /**
+   * Prochaine ville libre à prendre : la meilleure valeur (revenu de sa sorte, production du village, château pour
+   * une ville riche, passage tenu) pour la force qu'elle demande, avec une forte pénalité de distance à nos châteaux
+   * et à la traversée des terres d'un tiers. Une ville bien plus proche d'un autre royaume lui revient, sauf les
+   * villes riches et de passage : elles se disputent.
+   */
+  private expansion(available: number): { k: Known; need: number; why: string } | null {
+    const B = CONFIG.bots, W = CONFIG.towns;
+    const room = this.villageRoomLeft();
+    let best: { k: Known; need: number; why: string; s: number } | null = null;
+    this.expandPending = false;
+    for (const k of this.memory.values()) {
+      if (k.kind !== 'town' || k.owner !== NEUTRAL || !k.town) continue;
+      if (!room && k.town !== 'riche') continue;
+      if (this.committed(k) > 0 || this.campaign?.id === k.id) continue;
+      const from = this.nearestCastleTo(k);
+      if (!from) continue;
+      const d = Math.hypot(from.x - k.x, from.y - k.y);
+      if (d > B.expandRange) continue;
+      // château étranger plus proche : la ville est à lui, sauf si elle vaut d'être disputée
+      let rival: Known | null = null, rd = Infinity;
+      for (const o of this.memory.values()) {
+        if (o.kind !== 'castle' || o.owner === NEUTRAL || o.owner === this.id) continue;
+        const od = Math.hypot(o.x - k.x, o.y - k.y);
+        if (od < rd) { rd = od; rival = o; }
+      }
+      const disputed = k.town === 'riche' || k.town === 'passage';
+      if (rival && rd < d * B.townYield && !disputed) continue;
+      const cross = this.crossing(from, k);
+      const garrison = this.estimate(k) * this.defenseOf(k);
+      const tries = this.townTries.get(k.id);
+      const retry = tries && this.tickSec - tries.at < B.townRetryWindow ? tries.n : 0;
+      if (retry >= B.townRetryMax) continue;
+      const need = Math.ceil((garrison * 1.25 + this.siegeMin('town') + cross.cost * B.crossNeed) * (1 + retry));
+      const kind = W.kinds[k.town];
+      // valeur : revenu (or/s) sur ~5 min, production de soldats du village (selon la distance), un château pour la
+      // ville riche, la zone d'une ville de passage
+      let value = kind.income * 300 + (k.town === 'riche' ? B.richCastleValue : CONFIG.villages.production * distanceFactor(d) * 300 * 4);
+      if (k.town === 'passage') value += B.passageValue;
+      // disputée avec un voisin : la prendre avant lui
+      const contested = rival && rd < d * 1.4 && disputed;
+      if (contested) value *= 1.2;
+      const s = value / (need + 20) * 100 - d * B.expandDistCost - cross.cost * B.crossCost;
+      if (need > available) {
+        if (need <= Math.max(available, this.view.me.reserveCap) + 40) this.expandPending = true;
+        continue;
+      }
+      if (!best || s > best.s) {
+        const parts = [`${d < 700 ? 'proche' : 'à'} ${Math.round(d)} u`, `défense ≈ ${Math.round(garrison)}`, `revenu ${kind.income} or/s`];
+        if (k.town === 'riche') parts.push('deviendra un château');
+        if (k.town === 'passage') parts.push('tient un passage');
+        if (contested && rival) parts.push(`disputée avec ${this.nameOf(rival.owner)} (${Math.round(rd)} u de lui)`);
+        if (cross.who.length) parts.push(`traverse ${cross.who.map((w) => this.nameOf(w)).join(', ')}`);
+        if (retry) parts.push(`essai ${retry + 1} (armée précédente perdue)`);
+        best = { k, need, s, why: `${TOWN_DEFS[k.town].name.toLowerCase()} (${parts.join(', ')}) ; envoie ≈ ${need}` };
+      }
+    }
+    if (best) this.expandPending = true;
+    return best;
+  }
+
   private neutralTarget(castle: BuildingView, available: number): { k: Known; need: number } | null {
     let best: { k: Known; need: number } | null = null, bs = -Infinity;
     for (const k of this.memory.values()) {
-      const villageLike = k.kind === 'village' || k.kind === 'camp' || k.kind === 'site' || k.kind === 'field';
+      const villageLike = k.kind === 'village' || k.kind === 'field';
       if (!villageLike || this.friendly(k.owner)) continue;
+      if (k.kind === 'village' && k.owner === NEUTRAL && !this.villageRoomLeft()) continue;
       if (k.owner !== NEUTRAL && k.kind !== 'village') continue; // champs ennemis : pillés par les raids
       if (this.committed(k) > 0) continue;
       // village trop loin de nos châteaux : il ne rapporterait presque rien
@@ -1114,8 +1296,8 @@ export class StrategicBot implements Bot {
       const need = Math.max(Math.ceil((garrison + backup) * 1.25 + 6), Math.ceil(garrison) + this.siegeMin(k.kind));
       if (need > available) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
-      if (d > 2000 && !(this.profile.wantsCenter && (k.kind === 'site' && k.level > 0))) continue;
-      const value = k.kind === 'camp' ? CONFIG.neutrals.camp.reward : k.kind === 'village' ? 500 * worth : k.kind === 'field' ? 120 : k.level > 0 ? 900 : 260;
+      if (d > 2000) continue;
+      const value = k.kind === 'village' ? 500 * worth + (k.town ? CONFIG.towns.kinds[k.town].income * 200 : 0) : 120;
       const s = value / (need + 10) - d / 400;
       if (s > bs) { bs = s; best = { k, need }; }
     }

@@ -331,7 +331,9 @@ export class GameClient {
     if (tool.type !== 'build' || !h) return { error: null, pos: null };
     const ctx = { terrain: this.terrain, buildings: this.knownBuildings(view), territory: view.territory, resources: view.resources, bans: view.me.castleBans };
     if (tool.kind === 'castle' && view.phase === 'placement') {
-      return { pos: h, error: buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
+      const home = view.me.home;
+      const far = home && Math.hypot(home.x - h.x, home.y - h.y) > CONFIG.placement.moveRadius ? `Trop loin de votre emplacement de départ (${CONFIG.placement.moveRadius} u au plus)` : null;
+      return { pos: h, error: far ?? buildCheck({ ...ctx, buildings: ctx.buildings.filter((b) => b.id !== view.me.castleId) }, this.me, 'castle', h.x, h.y) };
     }
     const pos = tool.kind === 'field' ? this.snapResource(view, h) : h;
     const err = buildCheck(ctx, this.me, tool.kind, pos.x, pos.y);
@@ -370,6 +372,11 @@ export class GameClient {
     if (!s || !w) return this.tooltip.hide();
     const tool = this.ui.tool;
     if (tool.type === 'build') {
+      // au placement, survoler une ville libre la décrit (sorte, défense, valeur) : c'est elle qu'on vise
+      if (view.phase === 'placement') {
+        const t = view.buildings.find((b) => b.kind === 'town' && Math.hypot(b.x - w.x, b.y - w.y) <= b.r + 12 / this.cam.zoom);
+        if (t) return this.tooltip.show(s.x, s.y, this.tooltip.building(t, false, this.me, 0) + (view.me.home ? `<br><span class="muted">À ${Math.round(Math.hypot(t.x - view.me.home.x, t.y - view.me.home.y))} u de votre emplacement de départ</span>` : ''));
+      }
       let html = previewError ? `<span class="err">${previewError}</span>` : `<b>${BUILDING_DEFS[tool.kind].name}</b> : clic pour poser`;
       if (tool.kind === 'field') html += ` · coût ${view.me.fieldCost}<br>${this.fieldPreview(view, this.snapResource(view, w))}`;
       else if (tool.kind === 'village' || tool.kind === 'market') html += ` · coût ${CONFIG.buildings[tool.kind].cost}`;

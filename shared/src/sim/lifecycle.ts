@@ -1,16 +1,19 @@
-// Placement initial, sites neutres, élimination, victoire.
+// Placement initial, villes libres, élimination, victoire.
 import { CONFIG } from '../config';
-import { NEUTRAL, RESOURCE_KINDS, type BuildingKind, type PlayerId, type ResourceKind } from '../types';
+import { NEUTRAL, RESOURCE_KINDS, type PlayerId, type ResourceKind } from '../types';
 import { Rng } from '../rng';
 import { T, typeAt } from '../world/terrain';
 import { buildCheck, siteCheck } from './build';
+import { townSites, type TownSite } from '../world/towns';
+import type { Spot } from '../world/spots';
 import { createBuilding, removeBuilding } from './buildings';
 import { leavePacts } from './pacts';
-import { allied, type World } from './state';
+import { allied, type Building, type World } from './state';
 import { markTerritoryDirty } from './territory';
 
 export function placeCastle(world: World, pid: PlayerId, x: number, y: number): string | null {
   const p = world.players.get(pid)!;
+  if (p.home && Math.hypot(p.home.x - x, p.home.y - y) > CONFIG.placement.moveRadius) return `Trop loin de votre emplacement de départ (${CONFIG.placement.moveRadius} u au plus)`;
   const others = [...world.buildings.values()].filter((b) => b.id !== p.castleId);
   const err = buildCheck({ terrain: world.terrain, buildings: others, resources: world.resources }, pid, 'castle', x, y);
   if (err) return err;
@@ -40,67 +43,47 @@ export function autoPlaceCastles(world: World) {
   }
 }
 
-/** Camps de départ : quelques petits camps autour de chaque château, pour agir dès la première minute. */
-export function placeStartCamps(world: World) {
-  const S = CONFIG.neutrals.startCamps, size = world.terrain.size, rng = world.rng;
-  const castles = [...world.buildings.values()].filter((b) => b.kind === 'castle');
-  for (const c of castles) {
-    let placed = 0;
-    for (let i = 0; i < 60 && placed < S.perPlayer; i++) {
-      const a = rng.next() * Math.PI * 2, d = S.minDistance + rng.next() * (S.maxDistance - S.minDistance);
-      const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
-      if (x < 100 || y < 100 || x > size - 100 || y > size - 100) continue;
-      // assez loin des autres châteaux pour rester « le sien », sans chevaucher ni coller un autre site
-      if (castles.some((o) => o !== c && Math.hypot(o.x - x, o.y - y) < d)) continue;
-      if ([...world.buildings.values()].some((b) => b.kind !== 'field' && Math.hypot(b.x - x, b.y - y) < b.r + 90)) continue;
-      if (world.resources.some((r) => Math.hypot(r.x - x, r.y - y) < 150)) continue;
-      if (siteCheck({ terrain: world.terrain, buildings: [...world.buildings.values()] }, 'camp', x, y)) continue;
-      const b = createBuilding(world, NEUTRAL, 'camp', x, y);
-      b.garrison = Math.round(S.garrison[0] + rng.next() * (S.garrison[1] - S.garrison[0]));
-      b.reward = S.reward;
-      placed++;
-    }
+/** Villes libres d'après les emplacements de départ (les mêmes que l'aperçu du menu). Sans emplacements (placement
+ *  libre), les villes « entre » sont réparties sur la carte et les bourgs de départ posés à la fin du placement. */
+export function generateTowns(world: World, spots: Spot[]) {
+  const sites = townSites(world.terrain, spots, world.seed);
+  for (const t of sites) {
+    if (spots.length === 0 && t.kind === 'bourg') continue;
+    addTown(world, t);
   }
 }
 
-/** Sites neutres : camps de bandits et hameaux dispersés, mine d'or et ville libre au centre. */
-export function generateNeutrals(world: World) {
-  const n = CONFIG.neutrals;
-  const size = world.terrain.size;
-  const rng = world.rng;
-  const ctx = () => ({ terrain: world.terrain, buildings: [...world.buildings.values()] });
-  const spaced = (x: number, y: number) => {
-    for (const b of world.buildings.values()) if (Math.hypot(b.x - x, b.y - y) < n.minSpacing) return false;
-    return true;
-  };
-  const place = (kind: BuildingKind, garrison: number, pick: () => { x: number; y: number }, tries = 400) => {
-    for (let i = 0; i < tries; i++) {
-      const { x, y } = pick();
-      if (x < 150 || y < 150 || x > size - 150 || y > size - 150) continue;
-      if (!spaced(x, y) || siteCheck(ctx(), kind, x, y)) continue;
-      const b = createBuilding(world, NEUTRAL, kind, x, y);
-      b.garrison = garrison;
-      return b;
-    }
-    return null;
-  };
-  // sites riches répartis autour du centre
-  const ang = rng.next() * Math.PI * 2;
-  for (let s = 0; s < n.richSites; s++) {
-    const a = ang + (s * Math.PI * 2) / n.richSites;
-    let spread = n.centerSpread * 0.5;
-    const b = place('site', n.richSite.garrison, () => {
-      spread = Math.min(n.centerSpread * 1.5, spread + 3);
-      const r = spread * (0.6 + rng.next() * 0.4);
-      const aa = a + (rng.next() - 0.5) * 0.8;
-      return { x: size / 2 + Math.cos(aa) * r, y: size / 2 + Math.sin(aa) * r };
-    });
-    if (b) { b.level = 1; b.r = n.richSite.radius; b.hp = b.maxHp = n.richSite.hp; }
+/** Bourgs de départ autour des châteaux posés pendant un placement libre (sans emplacements de départ). */
+export function placeStartTowns(world: World) {
+  const castles = [...world.buildings.values()].filter((b) => b.kind === 'castle').map((b) => ({ x: b.x, y: b.y }));
+  const sites = townSites(world.terrain, castles, world.seed ^ 0x51);
+  for (const t of sites) {
+    if (t.kind !== 'bourg') continue;
+    if ([...world.buildings.values()].some((b) => b.kind !== 'field' && Math.hypot(b.x - t.x, b.y - t.y) < b.r + t.r + 40)) continue;
+    // seulement les bourgs de départ (près d'un château)
+    if (!castles.some((c) => Math.hypot(c.x - t.x, c.y - t.y) <= CONFIG.towns.start.distance[1] + 1)) continue;
+    addTown(world, t);
   }
-  const anywhere = () => ({ x: rng.next() * size, y: rng.next() * size });
-  const between = (r: number[]) => Math.round(r[0] + rng.next() * (r[1] - r[0]));
-  for (let i = 0; i < n.camps; i++) place('camp', between(n.camp.garrison), anywhere);
-  for (let i = 0; i < n.sites; i++) place('site', between(n.site.garrison), anywhere);
+}
+
+export function addTown(world: World, t: TownSite): Building {
+  const b = createBuilding(world, NEUTRAL, 'town', t.x, t.y);
+  b.town = t.kind;
+  b.r = t.r;
+  b.garrison = b.garrison0 = t.garrison;
+  return b;
+}
+
+/** Une ville libre non prise voit sa garnison grossir lentement (jusqu'à `towns.growth.max` × la garnison de départ),
+ *  sauf pendant qu'on l'attaque. */
+export function stepTowns(world: World, dt: number) {
+  const G = CONFIG.towns.growth;
+  const attacked = new Set<number>();
+  for (const a of world.armies.values()) if (!a.dead && a.sieging !== null) attacked.add(a.sieging);
+  for (const b of world.buildings.values()) {
+    if (b.kind !== 'town' || b.owner !== NEUTRAL || attacked.has(b.id)) continue;
+    b.garrison = Math.min(b.garrison0 * G.max, b.garrison + b.garrison0 * G.perMinute * dt / 60);
+  }
 }
 
 /**
@@ -156,10 +139,10 @@ export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, caus
   p.killedBy = by;
   p.castleId = null;
   leavePacts(world, pid);
-  // ses villages, sites et champs deviennent neutres (à prendre) ; le reste est détruit
+  // ses villages et champs deviennent neutres (à prendre, sans garnison) ; le reste est détruit
   for (const b of [...world.buildings.values()]) {
     if (b.owner !== pid) continue;
-    if (b.kind === 'village' || b.kind === 'site' || b.kind === 'field') {
+    if (b.kind === 'village' || b.kind === 'field') {
       b.owner = NEUTRAL; b.garrison = 0; b.siege = null; b.raidedBy = null; b.grain = 0;
       markTerritoryDirty(world);
     } else removeBuilding(world, b, by);

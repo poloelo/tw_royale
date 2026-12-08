@@ -1,5 +1,5 @@
 import { afterEach, beforeEach } from 'vitest';
-import { CONFIG, Match, T, generateTerrain, type Terrain } from '../src';
+import { CONFIG, Match, T, addTown, generateTerrain, townRadius, type Terrain, type TownKind } from '../src';
 
 /**
  * Pour les tests de règles qui ne portent pas sur l'or : pas d'entretien ni de recrutement payant, trésor sans plafond
@@ -38,6 +38,11 @@ export function playingMatch(terrain = flatTerrain(), castles: [number, number][
   for (const p of m.world.players.values()) p.gold = 10000;
   m.world.truceEnds = 0; // pas de trêve dans les tests (un test dédié la vérifie)
   return m;
+}
+
+/** Ville libre de test (garnison donnée). */
+export function testTown(m: Match, kind: TownKind, x: number, y: number, garrison: number) {
+  return addTown(m.world, { x, y, kind, garrison, r: townRadius(kind) });
 }
 
 export const run = (m: Match, seconds: number) => {

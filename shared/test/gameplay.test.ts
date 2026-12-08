@@ -92,34 +92,15 @@ describe('armées et sites neutres', () => {
     expect(v2.me.soldiers).toBe(v2.me.inArmies + v2.me.reserve);
   });
 
-  it('prendre un camp de bandits rapporte de l’or ; un site rapporte un revenu', () => {
-    const m = playingMatch();
-    const camp = createBuilding(m.world, NEUTRAL, 'camp', 1200, 600);
-    camp.garrison = 10;
-    const hamlet = createBuilding(m.world, NEUTRAL, 'site', 600, 1200);
-    hamlet.garrison = 8;
-    const p0 = m.world.players.get('p0')!;
-    const g0 = p0.gold;
-    const a = spawnArmy(m.world, 'p0', 40, 1100, 600);
-    m.queueCommand('p0', { t: 'move', army: a.id, x: camp.x, y: camp.y, target: { t: 'building', id: camp.id } });
-    const b = spawnArmy(m.world, 'p0', 40, 600, 1100);
-    m.queueCommand('p0', { t: 'move', army: b.id, x: hamlet.x, y: hamlet.y, target: { t: 'building', id: hamlet.id } });
-    run(m, 60); // 30 soldats après la garnison : siège plus lent qu'à pleine armée
-    expect(m.world.buildings.has(camp.id)).toBe(false);
-    expect(hamlet.owner).toBe('p0');
-    expect(p0.gold).toBeGreaterThan(g0 + CONFIG.neutrals.camp.reward - 1);
-    expect(incomeOf(m.world, 'p0').holdings).toBeCloseTo(CONFIG.neutrals.site.income, 5);
-  });
-
-  it('la partie génère des sites neutres, dont la mine et la ville au centre', () => {
-    const m = new (playingMatch().constructor as typeof Match)(11, [{ id: 'a', name: 'A', isBot: true }]);
-    const kinds = [...m.world.buildings.values()].filter((b) => b.kind !== 'castle').map((b) => b.kind); // + château de départ
-    const rich = [...m.world.buildings.values()].filter((b) => b.kind === 'site' && b.level > 0);
-    expect(rich.length).toBe(CONFIG.neutrals.richSites);
-    expect(new Set(kinds)).toEqual(new Set(['camp', 'site']));
-    expect(kinds.filter((k) => k === 'camp').length).toBeGreaterThan(CONFIG.neutrals.camps / 2);
-    for (const b of rich) {
-      expect(Math.hypot(b.x - 2400, b.y - 2400)).toBeLessThan(CONFIG.neutrals.centerSpread * 1.6);
+  it('la partie génère des villes libres des quatre sortes, deux bourgs près de chaque emplacement de départ', () => {
+    const m = new (playingMatch().constructor as typeof Match)(11, [{ id: 'a', name: 'A', isBot: true }, { id: 'b', name: 'B', isBot: true }, { id: 'c', name: 'C', isBot: true }, { id: 'd', name: 'D', isBot: true }]);
+    const towns = [...m.world.buildings.values()].filter((b) => b.kind === 'town');
+    expect(towns.every((t) => t.owner === NEUTRAL && t.garrison >= 1)).toBe(true);
+    expect(new Set(towns.map((t) => t.town))).toEqual(new Set(['bourg', 'fertile', 'passage', 'riche']));
+    for (const p of m.world.players.values()) {
+      const c = m.world.buildings.get(p.castleId!)!;
+      const near = towns.filter((t) => t.town === 'bourg' && Math.hypot(t.x - c.x, t.y - c.y) <= CONFIG.towns.start.distance[1] + 1);
+      expect(near.length).toBeGreaterThanOrEqual(CONFIG.towns.start.perPlayer);
     }
   });
 });
@@ -127,16 +108,16 @@ describe('armées et sites neutres', () => {
 describe('fin de partie garantie', () => {
   const at = (m: Match, minutes: number) => { m.world.tick = m.world.placementEnds + Math.round(minutes * 60 * CONFIG.tickRate); };
 
-  it('pas de tour offerte au départ, mais des petits camps neutres autour de chaque château', () => {
+  it('pas de tour offerte au départ, mais des bourgs faiblement défendus autour de chaque château', () => {
     const m = new Match(4, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
     run(m, CONFIG.placement.duration + 1);
-    const S = CONFIG.neutrals.startCamps;
+    const S = CONFIG.towns.start;
     for (const pid of ['a', 'b']) {
       const c = m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
       expect([...m.world.buildings.values()].some((b) => b.owner === pid && b.kind === 'tower')).toBe(false);
-      const near = [...m.world.buildings.values()].filter((b) => b.kind === 'camp' && b.reward === S.reward && Math.hypot(b.x - c.x, b.y - c.y) <= S.maxDistance + 1);
+      const near = [...m.world.buildings.values()].filter((b) => b.town === 'bourg' && Math.hypot(b.x - c.x, b.y - c.y) <= S.distance[1] + 1);
       expect(near.length).toBe(S.perPlayer);
-      for (const b of near) expect(b.garrison).toBeLessThanOrEqual(S.garrison[1]);
+      for (const b of near) expect(b.garrison).toBeLessThanOrEqual(CONFIG.towns.kinds.bourg.garrison[1] * 1.05);
     }
   });
 

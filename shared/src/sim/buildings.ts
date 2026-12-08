@@ -75,7 +75,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const hp = maxHpOf(kind, 0);
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
-    garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, reward: 0, lastHitBy: null, lastHitCount: 0,
+    garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, town: null, garrison0: 0, lastHitBy: null, lastHitCount: 0,
     builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0,
   };
   if (kind === 'field') {
@@ -113,21 +113,38 @@ export function stepWorksites(world: World, dt: number) {
   }
 }
 
-/** Seuls les sites neutres (camps, sites) ont une garnison : il faut la battre avant de les prendre. */
-export const hasGarrison = (b: Pick<Building, 'kind' | 'owner'>) => b.owner === NEUTRAL && (b.kind === 'camp' || b.kind === 'site');
+/** Seules les villes libres (non prises) ont une garnison : il faut la battre avant de les prendre. */
+export const hasGarrison = (b: Pick<Building, 'kind' | 'owner'>) => b.owner === NEUTRAL && b.kind === 'town';
 /** Les armées partent seulement des châteaux. */
 export const canSendFrom = (kind: BuildingKind) => kind === 'castle';
 
-/** Bonus défensif d'une garnison neutre. */
-export function garrisonDefense(b: Building): number {
-  const n = CONFIG.neutrals;
-  if (b.kind === 'site') return b.level > 0 ? n.richSite.defense : n.site.defense;
-  return n.defense;
+/** Bonus défensif d'une garnison de ville libre (selon sa sorte). */
+export function garrisonDefense(b: Pick<Building, 'town'>): number {
+  return b.town ? CONFIG.towns.kinds[b.town].defense : 1;
 }
 
-/** Revenu continu d'un site neutre conquis. */
-export function holdingIncome(b: Building, tick = 0): number {
-  if (b.owner === NEUTRAL) return 0;
-  const n = CONFIG.neutrals;
-  return (b.kind === 'site' ? (b.level > 0 ? n.richSite.income : n.site.income) : 0) * consolidation(b, tick);
+/** Revenu continu (or/s) d'une ville libre prise (devenue village ou château), en plus de ce que rapporte le lieu. */
+export function holdingIncome(b: Pick<Building, 'owner' | 'town' | 'consolidUntil'>, tick = 0): number {
+  if (b.owner === NEUTRAL || !b.town) return 0;
+  return CONFIG.towns.kinds[b.town].income * consolidation(b, tick);
+}
+
+/** Villages d'un joueur (villes libres prises comprises) et limite permise (`villages.perCastle` par château achevé). */
+export function villageRoom(world: World, pid: PlayerId): { villages: number; max: number } {
+  let villages = 0, castles = 0;
+  for (const b of world.buildings.values()) {
+    if (b.owner !== pid) continue;
+    if (b.kind === 'village') villages++;
+    else if (isCastle(b)) castles++;
+  }
+  return { villages, max: castles * CONFIG.villages.perCastle };
+}
+
+export const villageLimitMessage = (n: number, max: number) => `${n}/${max} villages : il faut un château de plus pour en avoir davantage`;
+
+/** Peut-il prendre cette ville libre (une ville riche devient un château : pas de limite) ? null si oui. */
+export function townBlocked(world: World, pid: PlayerId, b: Pick<Building, 'kind' | 'owner' | 'town'>): string | null {
+  if (b.kind !== 'town' || b.owner !== NEUTRAL || b.town === 'riche') return null;
+  const r = villageRoom(world, pid);
+  return r.villages >= r.max ? villageLimitMessage(r.villages, r.max) : null;
 }

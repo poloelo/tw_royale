@@ -1,7 +1,7 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, T, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, T, type BuildingView, type PlayerId, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime } from '../ui/dom';
@@ -30,6 +30,8 @@ export interface Scene {
   showFertility: boolean;
 }
 
+/** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
+const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
 const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8, pasture: 0x7cc457 } as const;
 export const RES_NAMES = { gold: 'Filon d’or', fish: 'Pêcherie' } as const;
 
@@ -280,6 +282,13 @@ export class WorldRenderer {
       else if (r.kind === 'fish') g.ellipse(r.x - 2, r.y, q * 1.1, q * 0.6).fill({ color: 0xbfe0ff }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 }).poly([r.x + q * 0.8, r.y, r.x + q * 1.6, r.y - q * 0.6, r.x + q * 1.6, r.y + q * 0.6]).fill({ color: 0xbfe0ff }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
       else g.ellipse(r.x, r.y, q * 1.1, q * 0.75).fill({ color: 0xf4f1e6 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 }).circle(r.x + q * 1.05, r.y - q * 0.25, q * 0.42).fill({ color: 0x3a3028 });
     }
+    // villes libres : losange de la couleur de leur sorte (lisible de loin, comme dans l'aperçu du menu)
+    for (const b of s.view.buildings) {
+      if (b.kind !== 'town' || !b.town || b.owner !== NEUTRAL) continue;
+      if (z > 0.3) continue; // de près, le dessin de la ville suffit
+      const q = (b.town === 'riche' ? 7 : b.town === 'bourg' ? 4.5 : 6) / z, y = b.y;
+      g.poly([b.x, y - q, b.x + q, y, b.x, y + q, b.x - q, y]).fill({ color: TOWN_COLORS[b.town], alpha: 0.95 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.85 });
+    }
   }
 
   /** Batailles en cours : nuage de poussière, soldats qui tombent, barre d'équilibre et compteurs. */
@@ -367,7 +376,7 @@ export class WorldRenderer {
     if (!this.labels.showAll) return;
     // lignes diplomatiques : alliances (pointillés clairs)
     const seat = new Map<PlayerId, BuildingView>();
-    for (const b of [...s.view.buildings, ...s.ghosts]) if (b.kind === 'castle' || (b.kind === 'camp' && !seat.has(b.owner))) seat.set(b.owner, b);
+    for (const b of [...s.view.buildings, ...s.ghosts]) if (b.kind === 'castle') seat.set(b.owner, b);
     const done = new Set<string>();
     for (const p of s.view.players) {
       if (!p.alive) continue;
@@ -451,13 +460,19 @@ export class WorldRenderer {
     this.fertility.visible = s.showFertility || (ui.tool.type === 'build' && ui.tool.kind === 'field');
     if (ui.tool.type !== 'build') return;
     if (ui.tool.kind === 'castle') {
-      // pendant le placement : les zones interdites autour des autres châteaux
+      // pendant le placement : les zones interdites autour des autres châteaux (seulement près de notre cercle de
+      // déplacement : ailleurs elles cacheraient la carte)
+      const near = s.view.phase === 'placement' && s.view.me.home ? s.view.me.home : null;
       for (const b of s.view.buildings) {
+        if (near && Math.hypot(b.x - near.x, b.y - near.y) > CONFIG.placement.moveRadius + CONFIG.placement.minCastleDistance) continue;
         // disques neutres (gris, légende en bas d'écran) : on ne les confond ni avec un royaume ni avec une alerte
         const z = this.cam.zoom;
         if (b.kind === 'castle' && b.owner !== s.me) g.circle(b.x, b.y, CONFIG.placement.minCastleDistance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
         if (b.owner === NEUTRAL) g.circle(b.x, b.y, CONFIG.placement.neutralClearance).fill({ color: 0x3c3c46, alpha: 0.2 }).stroke({ width: 1.5 / z, color: 0xe8e8f0, alpha: 0.55 });
       }
+      // placement : le château se déplace dans ce cercle autour de l'emplacement de départ
+      const home = s.view.phase === 'placement' ? s.view.me.home : undefined;
+      if (home) g.circle(home.x, home.y, CONFIG.placement.moveRadius).fill({ color: 0x2f6fe0, alpha: 0.08 }).stroke({ width: 2.5 / this.cam.zoom, color: 0x8fb8ff, alpha: 0.9 });
       // châteaux perdus récemment : pas de nouveau château dans ce disque pendant le délai
       for (const ban of s.view.me.castleBans) g.circle(ban.x, ban.y, CONFIG.castles.rebuildBan.radius).fill({ color: 0xa03020, alpha: 0.12 }).stroke({ width: 2 / this.cam.zoom, color: 0xff7050, alpha: 0.7 });
       if (s.view.phase !== 'play') return;
@@ -566,22 +581,25 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, sites riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'camp', 'site']);
+    const garrisoned = new Set(['castle', 'village', 'town']);
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
       const neutral = b.owner === NEUTRAL;
       const mine = b.owner === s.me;
       const castle = b.kind === 'castle';
-      const rich = b.kind === 'site' && b.level > 0;
-      if (!focus && far && !castle && !rich) continue;
-      if (!focus && mid && !castle && !rich) continue;
+      // villes riches et de passage : repères visibles de plus loin
+      const rich = b.kind === 'town' && (b.town === 'riche' || b.town === 'passage');
+      const plan = s.view.phase === 'placement' && b.kind === 'town'; // au placement : toutes les villes, pour choisir
+      if (!focus && !plan && far && !castle && !rich) continue;
+      if (!focus && !plan && mid && !castle && !rich) continue;
       const p = cam.toScreen(b.x, b.y);
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
       const badge = neutral ? 0x6d5a45 : darken(s.colorOf(b.owner), 0.8);
-      // seules les garnisons neutres existent encore (camps, sites)
-      if (neutral && b.garrison >= 0 && !b.stale) L.add(String(b.garrison), p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
+      // seules les villes libres ont une garnison : arrondie (~30, ~200), exacte au survol avec une armée sélectionnée
+      const armed = sel?.t === 'army' || (sel?.t === 'building' && sel.id !== b.id);
+      if (neutral && b.garrison >= 0 && !b.stale) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge);
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)
@@ -590,14 +608,14 @@ export class WorldRenderer {
         const involved = b.owner === s.me || b.siege.by === s.me;
         if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
       }
-      if (far && !focus) continue;
+      if (far && !focus && !plan) continue;
       if (castle) {
         const o = players.get(b.owner);
         L.add(s.nameOf(b.owner), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
         if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - 30, 0xe0605a, 12, focus ? 98 : 58);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
-      } else if (neutral && (!mid || focus)) {
-        L.add(BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);
+      } else if (neutral && (!mid || focus || plan)) {
+        L.add(b.town ? TOWN_DEFS[b.town].name : BUILDING_DEFS[b.kind].name, p.x, p.y - b.r * z - 14, 0xf0e2c0, 12, focus ? 99 : 20);
       }
     }
     for (const a of s.armies) {

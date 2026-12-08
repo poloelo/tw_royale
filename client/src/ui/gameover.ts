@@ -28,8 +28,8 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   const causes: [number, string][] = [];
   if (j.raided >= 3) causes.push([j.raided * 15, `${j.raided} pillages de vos champs (${j.raidGold} or volés) : chassez les armées posées dessus, elles bloquent la production.`]);
   if (j.convoysLost >= 3) causes.push([j.convoysLost * 10, `${j.convoysLost} de vos convois ont été pillés : une armée ennemie, même petite, prend tout ce qu’elle croise.`]);
-  if (!won && j.neutrals === 0) causes.push([60, 'Vous n’avez pris aucun camp ni site : c’est l’or et le revenu les plus faciles du début.']);
-  else if (!won && j.firstNeutralTick !== null && j.firstNeutralTick - CONFIG.placement.duration * CONFIG.tickRate > 4 * 60 * CONFIG.tickRate) causes.push([30, 'Votre premier camp ou site n’a été pris qu’après 4 min : les voisins ont grandi plus vite.']);
+  if (!won && j.neutrals === 0) causes.push([60, 'Vous n’avez pris aucune ville libre : c’est l’expansion la plus facile du début (les bourgs près de chez vous).']);
+  else if (!won && j.firstNeutralTick !== null && j.firstNeutralTick - CONFIG.placement.duration * CONFIG.tickRate > 4 * 60 * CONFIG.tickRate) causes.push([30, 'Votre première ville libre n’a été prise qu’après 4 min : les voisins ont grandi plus vite.']);
   if (!won && fall && fall.attacker > fall.garrison * 2) causes.push([50, `L’assaut était plus de deux fois plus nombreux que votre réserve : prenez des villages pour la faire grandir, et répondez aux alertes de siège en envoyant une armée.`]);
   causes.sort((a, b) => b[0] - a[0]);
   for (const [, c] of causes.slice(0, out.length ? 2 : 3)) out.push(c);

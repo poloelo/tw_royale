@@ -1,5 +1,5 @@
 // Écran d'accueil : une seule page, les réglages de la partie et un aperçu de la carte.
-import { CONFIG, MAP_NAMES, MAP_TYPES, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, MAP_TYPES, TOWN_DEFS, TOWN_KINDS, townSites, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
 import { renderTerrain } from '../render/terrainImage';
 import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
 
@@ -8,6 +8,8 @@ export function effectiveSize(s: GameSettings, type: MapType): number {
   if (s.size === null) return worldSizeFor(s.players, type);
   return Math.max(minWorldSize(s.players, type), Math.min(CONFIG.mapSize.max, s.size));
 }
+
+const TOWN_COLORS: Record<string, string> = { bourg: '#c8bca8', fertile: '#8fd06a', passage: '#b07a48', riche: '#f2c84a' };
 
 const MAP_DESC: Record<MapType | 'random', string> = {
   random: 'Un type tiré au hasard (affiché sous l’aperçu).',
@@ -75,14 +77,24 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     if (key === drawn) return;
     drawn = key;
     // même carte et mêmes emplacements que la partie (graine, type, taille, nombre de joueurs)
-    const keep = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
+    const keep = CONFIG.world.size;
     scaleWorld(s.players, type, size);
     const t = generateTerrain(s.seed, type);
     const spots = startSpots(t, s.players, s.seed);
-    Object.assign(CONFIG.world, { size: keep.size }); Object.assign(CONFIG.neutrals, { camps: keep.camps, sites: keep.sites });
+    const towns = townSites(t, spots, s.seed);
+    CONFIG.world.size = keep;
     const ctx = $<HTMLCanvasElement>('m-canvas').getContext('2d')!;
     ctx.drawImage(renderTerrain(t, 260, 130), 0, 0, 260, 260);
     const k = 260 / size;
+    // villes libres : petits losanges (bourgs gris, fertiles verts, passages bruns, riches dorés)
+    for (const w of towns) {
+      const r = w.kind === 'riche' ? 3.6 : w.kind === 'bourg' ? 2 : 2.8;
+      ctx.beginPath();
+      ctx.moveTo(w.x * k, w.y * k - r); ctx.lineTo(w.x * k + r, w.y * k); ctx.lineTo(w.x * k, w.y * k + r); ctx.lineTo(w.x * k - r, w.y * k); ctx.closePath();
+      ctx.fillStyle = TOWN_COLORS[w.kind];
+      ctx.fill();
+      ctx.lineWidth = 0.8; ctx.strokeStyle = '#1c160f'; ctx.stroke();
+    }
     spots.forEach((p, i) => {
       const mine = i === 0 && s.mode === 'play';
       ctx.beginPath();
@@ -98,7 +110,9 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     const pos = Math.max(0, Math.min(1, (landNearest(nn, type) - (D.tight - 120)) / (D.loose + 120 - (D.tight - 120))));
     $('m-dmark').style.left = `${(pos * 100).toFixed(1)}%`;
     const placed = spots.length < s.players ? ` · <b class="warn">${spots.length}/${s.players} châteaux placés</b>` : '';
-    $('m-dtext').innerHTML = `Distance moyenne entre voisins : <b>${Math.round(nn)} u</b> · <b>${densityLabel(nn, type)}</b>${placed}`;
+    const count = (kind: string) => towns.filter((w) => w.kind === kind).length;
+    $('m-dtext').innerHTML = `Distance moyenne entre voisins : <b>${Math.round(nn)} u</b> · <b>${densityLabel(nn, type)}</b>${placed}`
+      + `<br>Villes libres : <b>${towns.length}</b> <span class="muted">(${TOWN_KINDS.map((kd) => `<i class="tdot" style="background:${TOWN_COLORS[kd]}"></i>${count(kd)} ${TOWN_DEFS[kd].name.toLowerCase()}${count(kd) > 1 && kd === 'bourg' ? 's' : ''}`).join(' · ')})</span>`;
     $('m-wait').classList.add('hidden');
   };
   const refresh = () => {

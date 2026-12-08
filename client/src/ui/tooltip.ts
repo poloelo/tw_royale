@@ -1,6 +1,6 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, T, TERRAIN_NAMES, fertilityAt, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
+  BUILDING_DEFS, CONFIG, NEUTRAL, T, TOWN_DEFS, approxGarrison, TERRAIN_NAMES, fertilityAt, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
 } from '@tdr/shared';
 
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
@@ -26,14 +26,16 @@ export class Tooltip {
   /** `broke` : le joueur n'a plus d'or (production arrêtée). */
   building(b: BuildingView, ghost: boolean, me: string, reserve = 0): string {
     const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? '(neutre)' : `de ${this.nameOf(b.owner)}`;
-    let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
-    if (b.owner === NEUTRAL && (b.kind === 'camp' || b.kind === 'site')) s += b.stale || b.garrison < 0 ? '<br><span class="muted">Hors de vue : garnison inconnue</span>' : `<br>Garnison : ${b.garrison}`;
+    const title = b.kind === 'town' && b.town ? `${TOWN_DEFS[b.town].name}</b> <span class="muted">ville libre</span><b>` : BUILDING_DEFS[b.kind].name;
+    let s = `<b>${title}</b> ${owner}${ghost ? ' <i>(vu plus tôt)</i>' : ''}`;
+    if (b.kind === 'town' && b.town) s += this.townLines(b);
+    else if (b.town && b.owner !== NEUTRAL) s += `<br>Ancienne ville libre (${TOWN_DEFS[b.town].name.toLowerCase()}) : <b>+${CONFIG.towns.kinds[b.town].income} or/s</b>`;
     if (b.siege) s += `<br><span class="err">⚔ Assiégé par ${this.nameOf(b.siege.by)} : ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ≈ ${b.siege.left} s` : ' · arrêté, redescend'}</span>`;
     if (b.raided) s += '<br><span class="err">🔥 Pillé : bloqué tant qu’une armée ennemie est dessus</span>';
     if (b.kind === 'castle' && b.owner === me) s += `<br>Réserve du royaume : <b>${reserve}</b> · clic puis clic droit pour envoyer une armée`;
     if (b.kind === 'castle' && b.owner !== NEUTRAL) s += `<br><span class="muted">Tire sur les armées ennemies à ${CONFIG.castleDefense.range} u : ${CONFIG.castleDefense.perSecond} hommes/s</span>`;
     s += this.defenseLine(b);
-    if (b.owner === NEUTRAL) s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
+    if (b.owner === NEUTRAL && b.kind !== 'town') s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;
     if (b.kind === 'field' && b.growth < 1) s += `<br>Pousse : ${Math.round(b.growth * 100)} %`;
     if (b.kind === 'field') {
       const R = CONFIG.resources;
@@ -54,13 +56,21 @@ export class Tooltip {
     return s;
   }
 
-  /** Bonus défensif de base d'une garnison neutre (camp, site), 0 sinon. */
+  /** Ville libre : défense (arrondie, exacte avec une armée sélectionnée), valeur, ce qu'elle devient une fois prise. */
+  private townLines(b: BuildingView): string {
+    const k = CONFIG.towns.kinds[b.town!], G = CONFIG.towns.growth;
+    let s = `<br>Défense : <b>~${approxGarrison(b.garrison)}</b> soldats <span class="muted">(chiffre exact au survol avec une armée sélectionnée)</span>`;
+    s += `<br>Valeur : <b>+${k.income} or/s</b>${b.town === 'fertile' ? ' de grain' : ''} · butin ${k.loot} or`;
+    s += b.town === 'riche' ? ' · devient un <b>château</b>' : ` · devient un village (+${CONFIG.villages.production} soldat/s)`;
+    if (b.town === 'passage') s += `<br>Tient le passage : zone de ${CONFIG.towns.passage.zone} u`;
+    s += `<br><span class="muted">${TOWN_DEFS[b.town!].description} Sa garnison grossit de ${Math.round(G.perMinute * 100)} % par minute tant que personne ne la prend (×${G.max} au plus). ${b.town === 'riche' ? '' : `Compte dans la limite de ${CONFIG.villages.perCastle} villages par château.`}</span>`;
+    return s;
+  }
+
+  /** Bonus défensif de base d'une garnison neutre (ville libre), 0 sinon. */
   private defenseBase(b: BuildingView): number {
-    const N = CONFIG.neutrals;
-    if (b.owner !== NEUTRAL) return 0;
-    if (b.kind === 'camp') return N.defense;
-    if (b.kind === 'site') return b.level > 0 ? N.richSite.defense : N.site.defense;
-    return 0;
+    if (b.owner !== NEUTRAL || b.kind !== 'town' || !b.town) return 0;
+    return CONFIG.towns.kinds[b.town].defense;
   }
 
   /** Bonus défensif complet (base, montagne, plafond). */
@@ -87,7 +97,7 @@ export class Tooltip {
     if (m && b.garrison >= 0) {
       const def = Math.round(b.garrison * m);
       const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
-      s += `<br>Garnison neutre ≈ <b>${def}</b> (${b.garrison} × ${m.toFixed(2).replace('.', ',')}) à battre d’abord → ${v}`;
+      s += `<br>Défense exacte : <b>${b.garrison}</b> soldats × ${m.toFixed(2).replace('.', ',')} = force <b>${def}</b> à battre d’abord → ${v}`;
     }
     return s;
   }

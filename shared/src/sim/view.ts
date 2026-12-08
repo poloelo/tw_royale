@@ -28,6 +28,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
   };
   if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(siegeKind(b))) * 100) / 100), left: siegeLeft(b) };
   if (b.raidedBy !== null) v.raided = true;
+  if (b.town) v.town = b.town;
   if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
   if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (b.kind === 'village' && b.owner !== NEUTRAL) {
@@ -107,6 +108,10 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     if (mine || !vision || vision.sees(b.x, b.y, b.r)) {
       const bv = buildingView(world, b, b.owner === pid, world.tick);
       buildings.push(bv);
+    } else if (b.kind === 'town') {
+      // ville libre : toujours visible, avec sa garnison (connue de tous)
+      const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);
+      buildings.push(bv);
     } else if (b.kind === 'castle') {
       // les châteaux de tous les joueurs restent visibles (couleur, niveau), sans leur état
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);
@@ -147,7 +152,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       income: r2(inc.net),
       breakdown: { castle: r2(inc.castle), fields: r2(inc.fields), holdings: r2(inc.holdings), trade: r2(inc.trade), upkeep: r2(inc.upkeep), recruit: r2(inc.recruit) },
       fieldCost: fieldCost(fieldsOwned(world, pid)), alive: p.alive,
-      castleId: p.castleId, soldiers: Math.floor(p.reserve) + inArmies, inArmies,
+      castleId: p.castleId, home: p.home ?? undefined, soldiers: Math.floor(p.reserve) + inArmies, inArmies,
       reserve: Math.floor(p.reserve), reserveCap: res.cap, production: p.reserve >= res.cap ? 0 : r2(res.production),
       campaign: spectator ? 0 : campaignCount(world, pid), maxArmies: spectator ? 0 : armyLimit(world, pid),
       castles: spectator ? 0 : castlesOf(world, pid).length, nextCastle: spectator ? 0 : nextCastleCost(world, pid),
@@ -194,8 +199,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
 function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-    rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: null,
-    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
+    rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, home: null, personality: null,
+    stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, townsTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
   };
 }
 

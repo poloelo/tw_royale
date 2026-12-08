@@ -1,10 +1,10 @@
 // Sièges : détruire ou capturer un bâtiment prend du temps (durée selon le type et l'effectif), l'armée doit rester
 // sur place. Barre de progression visible de tous. Tant qu'une armée ennemie est dessus, la progression ne fait que
 // monter ; sans assiégeant, elle redescend lentement et reprend où elle en est si une armée revient. Butin : une part
-// de l'or du propriétaire passe à l'attaquant. Village, site, champ neutre : capturés (puis
+// de l'or du propriétaire passe à l'attaquant. Village, champ neutre : capturés (puis
 // productifs aussitôt pour leur nouveau maître). Château : capturé avec tout ce qui en dépend, butin proportionnel à son
-// poids dans le royaume ; le joueur qui perd son dernier château est éliminé. Chantier de château : détruit. Camps
-// et sites neutres : il faut d'abord battre leur garnison.
+// poids dans le royaume ; le joueur qui perd son dernier château est éliminé. Chantier de château : détruit. Villes
+// libres : il faut d'abord battre leur garnison ; prises, elles deviennent des villages (château pour une ville riche).
 // Défense : chaque château tire sur les armées ennemies à portée (dégâts fixes et faibles) ; les tours ralentissent.
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';
@@ -12,7 +12,7 @@ import { markTerritoryDirty, territoryRadius } from './territory';
 import { holdArmy, creditKills, setCount } from './armies';
 import { engageGarrison } from './battles';
 import { addGold } from './economy';
-import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding, startConsolidation } from './buildings';
+import { fieldIncome, fisheryIncome, hasGarrison, holdingIncome, isCastle, isWorksite, removeBuilding, startConsolidation, townBlocked } from './buildings';
 import { truceProtects } from './endgame';
 import { eliminate } from './lifecycle';
 import { castlesOf, villageDistanceFactor } from './reserve';
@@ -87,6 +87,15 @@ export function stepSieges(world: World, dt: number) {
   }
   for (const b of world.buildings.values()) {
     const list = besiegers.get(b.id);
+    // ville libre au-delà de la limite de villages : on ne la prend pas (l'ordre est refusé au départ ; ceci couvre
+    // une limite atteinte en route)
+    if (list && b.kind === 'town') {
+      const err = townBlocked(world, list[0].owner, b);
+      if (err) {
+        for (const o of list) { world.events.push({ e: 'error', player: o.owner, msg: err }); holdArmy(o); o.sieging = null; o.target = null; }
+        continue;
+      }
+    }
     // garnison neutre : il faut d'abord la battre (bataille), le siège ne commence qu'après
     if (list && hasGarrison(b) && b.garrison >= 1) {
       for (const a of list) engageGarrison(world, a, b);
@@ -133,15 +142,35 @@ export function stepSieges(world: World, dt: number) {
 
 function buildingFalls(world: World, b: Building, a: Army) {
   if (b.kind === 'castle') return castleFalls(world, b, a);
-  if (b.kind === 'camp') {
-    const reward = b.reward || CONFIG.neutrals.camp.reward;
-    addGold(world, a.owner, reward);
-    world.events.push({ e: 'neutralTaken', x: b.x, y: b.y, kind: b.kind, by: a.owner, gold: reward });
-    removeBuilding(world, b, a.owner);
-    return;
-  }
-  if (b.kind === 'village' || b.kind === 'site' || b.kind === 'field') return capture(world, b, a);
+  if (b.kind === 'town') return takeTown(world, b, a);
+  if (b.kind === 'village' || b.kind === 'field') return capture(world, b, a);
   removeBuilding(world, b, a.owner);
+}
+
+/** Ville libre prise : elle devient un village du joueur avec sa zone (une ville riche, un château), sans garnison ;
+ *  petit butin. Sa sorte reste (revenu, zone d'une ville de passage). */
+export function takeTown(world: World, b: Building, a: Army) {
+  const kind = b.town ?? 'bourg';
+  const gold = CONFIG.towns.kinds[kind].loot;
+  if (gold > 0) addGold(world, a.owner, gold);
+  b.owner = a.owner;
+  b.garrison = 0;
+  b.prodAcc = 0;
+  b.siege = null;
+  if (kind === 'riche') {
+    b.kind = 'castle';
+    b.level = 0;
+    b.hp = b.maxHp = CONFIG.castle.hp[0];
+    b.buildLeft = 0;
+    b.shotAcc = 0;
+  } else {
+    b.kind = 'village';
+    b.hp = b.maxHp = CONFIG.buildings.village.hp;
+  }
+  markTerritoryDirty(world);
+  const p = world.players.get(a.owner);
+  if (p) p.stats.townsTaken = (p.stats.townsTaken ?? 0) + 1;
+  world.events.push({ e: 'neutralTaken', x: Math.round(b.x), y: Math.round(b.y), kind: 'town', town: kind, by: a.owner, gold, id: b.id });
 }
 
 /** Revenu (or/s) d'un bâtiment. */
@@ -250,7 +279,7 @@ export function capture(world: World, v: Building, a: Army) {
   v.raidedBy = null;
   if (from !== NEUTRAL) startConsolidation(world, v);
   if (from === NEUTRAL) {
-    world.events.push({ e: 'neutralTaken', x: v.x, y: v.y, kind: v.kind, by: a.owner, gold: 0 });
+    world.events.push({ e: 'neutralTaken', x: Math.round(v.x), y: Math.round(v.y), kind: v.kind, town: v.town ?? undefined, by: a.owner, gold: 0, id: v.id });
     return;
   }
   world.events.push({ e: 'captured', x: v.x, y: v.y, id: v.id, from, by: a.owner });

@@ -1,5 +1,5 @@
 // Définitions descriptives (noms, descriptions). Les chiffres sont dans config.ts.
-import type { BuildingKind, Personality } from './types';
+import type { BuildingKind, Personality, TownKind } from './types';
 
 export interface BuildingDef { name: string; description: string; key: string }
 
@@ -9,8 +9,15 @@ export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
   market: { name: 'Marché', key: 'M', description: 'Commerce avec vos propres marchés et ceux des royaumes avec qui le commerce est ouvert des deux côtés (panneau du royaume) : des caravanes rapportent de l’or aux deux bouts. Une armée ennemie au contact les pille.' },
   tower: { name: 'Tour', key: 'T', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, ralentit les armées ennemies à portée. Ne défend presque pas. Étend la zone constructible. Vos tours doivent être espacées.' },
   village: { name: 'Village', key: 'V', description: 'Augmente la production et le plafond de votre réserve (chaque village un peu moins que le précédent ; un village loin de vos châteaux produit moins), étend votre territoire, reçoit le grain. Sans garnison : il se prend en 20 s de siège avec une grosse armée (bien plus long avec une petite).' },
-  camp: { name: 'Camp de bandits', key: '', description: 'Neutre. Le prendre rapporte de l’or immédiatement (il est détruit).' },
-  site: { name: 'Site', key: '', description: 'Neutre. Le tenir rapporte un revenu continu (les sites riches du centre : gros revenu, très défendus).' },
+  town: { name: 'Ville libre', key: '', description: 'Neutre et défendue. Battez sa garnison puis assiégez-la : elle devient un de vos villages, avec sa zone et un revenu selon sa sorte (une ville riche devient un château). Elle compte dans la limite de villages par château. Sa garnison grossit lentement tant que personne ne la prend.' },
+};
+
+/** Sortes de villes libres : nom et rôle. */
+export const TOWN_DEFS: Record<TownKind, { name: string; description: string }> = {
+  bourg: { name: 'Bourg', description: 'Faiblement défendu, petit revenu : la première expansion.' },
+  fertile: { name: 'Ville fertile', description: 'Entourée de bonnes terres : bon revenu en grain, et des champs qui produisent beaucoup autour.' },
+  passage: { name: 'Ville de passage', description: 'Tient un gué ou un col : sa zone couvre le passage (les armées étrangères y entrent sur vos terres).' },
+  riche: { name: 'Ville riche', description: 'Beaucoup d’or, très défendue, rare. Prise, elle devient un château (armée, production, plafond).' },
 };
 
 export const PERSONALITY_NAMES: Record<Personality, string> = {

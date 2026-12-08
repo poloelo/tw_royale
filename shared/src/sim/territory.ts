@@ -1,7 +1,7 @@
 // Territoire : chaque case de la carte appartient au bâtiment le plus influent (influence = 1 − distance / rayon).
 // On ne construit que dans sa zone, on y voit tout ; la carte politique dessine ces zones.
 import { CONFIG } from '../config';
-import { NEUTRAL, type BuildingKind, type PlayerId } from '../types';
+import { NEUTRAL, type BuildingKind, type PlayerId, type TownKind } from '../types';
 import type { World } from './state';
 
 /** Grille du territoire, partagée telle quelle par toutes les vues (ne pas modifier). */
@@ -15,13 +15,14 @@ export interface TerritoryGrid {
 }
 
 /** Rayon d'influence d'un bâtiment (0 : aucun). */
-export function territoryRadius(b: { kind: BuildingKind; level: number }): number {
+export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null }): number {
   const R = CONFIG.territory.radius[b.kind] ?? 0;
-  if (b.kind === 'site' && b.level > 0) return CONFIG.territory.richSiteRadius;
+  // ville de passage prise : sa zone couvre le gué ou le col qu'elle tient
+  if (b.kind === 'village' && b.town === 'passage') return CONFIG.towns.passage.zone;
   return b.kind === 'castle' ? R * (1 + CONFIG.territory.castleLevelGrowth * b.level) : R;
 }
 
-interface Shape { owner: PlayerId; kind: BuildingKind; x: number; y: number; level: number }
+interface Shape { owner: PlayerId; kind: BuildingKind; x: number; y: number; level: number; town?: TownKind | null }
 
 /** Calcule une grille de territoire à partir de bâtiments (le client et les bots s'en servent aussi pour un aperçu). */
 export function computeTerritory(buildings: Iterable<Shape>, alive: (p: PlayerId) => boolean, version = 0): TerritoryGrid {

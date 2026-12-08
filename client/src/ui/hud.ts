@@ -34,7 +34,7 @@ export class Hud {
   private alive = el('span', 'muted');
   private endgame = el('span', 'crown hidden');
   private dom = el('span', 'stat dom');
-  private legend = el('div', 'placement-legend hidden', '<span class="lg-forbid"></span> trop près d’un autre château ou d’un camp neutre · <span class="lg-res"></span> ressource (filon, poisson) : un champ posé dessus produit plus');
+  private legend = el('div', 'placement-legend hidden', '<span class="lg-forbid"></span> trop près d’un autre château ou d’une ville libre · <span class="lg-move"></span> zone où déplacer votre château · <span class="lg-res"></span> ressource (filon, poisson) : un champ posé dessus produit plus');
   private offers = el('div', 'offers hidden');
   private offersKey = '';
   private buttons = new Map<BuildingKind, HTMLButtonElement>();
@@ -108,7 +108,7 @@ export class Hud {
     setText(this.pctOut, `${ui.sendPercent} %${sendN > 0 ? ` (${sendN}) · Entretien : ${upkeepText(sendN * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult)}` : ''}`);
     const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
     setText(this.phase, view.phase === 'placement'
-      ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)
+      ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : view.me.home ? `Placement — ${sec} s (déplacez votre château dans le cercle bleu)` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)
       : view.phase === 'over' ? 'Partie terminée' : '');
     this.phase.classList.toggle('urgent', view.phase === 'placement');
     this.legend.classList.toggle('hidden', view.phase !== 'placement');

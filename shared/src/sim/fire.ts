@@ -6,7 +6,7 @@ import { removeBuilding } from './buildings';
 import { creditKills, setCount } from './armies';
 import { allied, type Building, type World } from './state';
 
-const GARRISONED = new Set(['castle', 'village', 'hamlet', 'mine', 'city', 'camp']);
+const GARRISONED = new Set(['castle', 'village', 'hamlet', 'mine', 'city', 'town']);
 
 /** La case de ce point brûle-t-elle ? */
 export const burningAt = (world: World, x: number, y: number) => world.fire.burning[cellOf(world, x, y)] >= 0;

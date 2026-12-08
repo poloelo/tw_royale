@@ -14,7 +14,11 @@ export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: 
   const out: (PlayerSpec & { personality: Personality })[] = [];
   let pool: Personality[] = [];
   for (let i = 0; i < n; i++) {
-    if (pool.length === 0) pool = [...PERSONALITIES].sort(() => rng.next() - 0.5);
+    if (pool.length === 0) {
+      // mélange de Fisher-Yates : le même ordre partout (un tri au comparateur aléatoire dépend du moteur JS)
+      pool = [...PERSONALITIES];
+      for (let j = pool.length - 1; j > 0; j--) { const k = Math.floor(rng.next() * (j + 1)); [pool[j], pool[k]] = [pool[k], pool[j]]; }
+    }
     const personality = pool.pop()!;
     const name = names.splice(Math.floor(rng.next() * names.length), 1)[0] ?? `Bot ${i + 1}`;
     out.push({ id: `bot${i + 1}`, name, isBot: true, personality });

@@ -2,10 +2,10 @@
 // routes émergentes, eau, élimination) et des corrections de l'étape 2 ter.
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, T, armySpeed, autoPlaceCastles, castleCost, createBuilding, generateTerrain, incomeOf, reachableAt,
+  CONFIG, Match, T, armySpeed, autoPlaceCastles, castleCost, createBuilding, generateTerrain, incomeOf, reachableAt,
   castleSiegeKills, distanceFactor, reserveInfo, spawnArmy, villageFactor, type Army,
 } from '../src';
-import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+import { flatTerrain, playingMatch, run, freeEconomy, testTown } from './helpers';
 
 freeEconomy();
 
@@ -117,8 +117,7 @@ describe('3. envoi d’une armée', () => {
 
   it('fusion seulement entre deux armées du même joueur allant au même endroit', () => {
     const m = playingMatch();
-    const target = createBuilding(m.world, NEUTRAL, 'camp', 1500, 1500);
-    target.garrison = 500;
+    const target = testTown(m, 'riche', 1500, 1500, 500);
     const a = spawnArmy(m.world, 'p0', 20, 1100, 1100);
     const b = spawnArmy(m.world, 'p0', 20, 1110, 1105);
     const other = spawnArmy(m.world, 'p0', 20, 1105, 1095);

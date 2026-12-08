@@ -38,7 +38,7 @@ describe('garnisons, économie, visibilité', () => {
     m.queueCommand('b', { t: 'placeCastle', ...spot });
     m.step();
     expect(m.viewFor('a').buildings.filter((b) => b.kind === 'castle')).toHaveLength(1);
-    expect(m.viewFor('a').buildings.some((b) => b.kind === 'site' && b.level > 0)).toBe(true);
+    expect(m.viewFor('a').buildings.some((b) => b.kind === 'town')).toBe(true);
   });
 
   it('même graine ⇒ même partie (avec un bot)', () => {

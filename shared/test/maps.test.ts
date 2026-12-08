@@ -3,8 +3,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, MAP_TYPES, Match, T, botSpecs, generateTerrain, makeBots, resolveMapType, scaleWorld, worldSizeFor } from '../src';
 
-const saved = { size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
-afterAll(() => { CONFIG.world.size = saved.size; CONFIG.neutrals.camps = saved.camps; CONFIG.neutrals.sites = saved.sites; });
+const saved = { size: CONFIG.world.size };
+afterAll(() => { CONFIG.world.size = saved.size; });
 
 function start(type: (typeof MAP_TYPES)[number], n: number, seed: number) {
   scaleWorld(n, type);
@@ -18,8 +18,9 @@ function start(type: (typeof MAP_TYPES)[number], n: number, seed: number) {
 
 describe('types de carte', () => {
   it('la taille de la carte suit le nombre de joueurs (même densité)', () => {
-    expect(worldSizeFor(20)).toBe(3000);
-    expect(worldSizeFor(30) / Math.sqrt(30)).toBeCloseTo(3000 / Math.sqrt(20), -2);
+    expect(worldSizeFor(14)).toBe(3800); // 14 joueurs, carte équilibrée : place pour les villes libres entre les royaumes
+    expect(worldSizeFor(20)).toBe(4400);
+    expect(worldSizeFor(30) / Math.sqrt(30)).toBeCloseTo(4400 / Math.sqrt(20), -2);
     expect(worldSizeFor(4)).toBeLessThan(worldSizeFor(20));
   });
 
@@ -64,8 +65,9 @@ describe('types de carte', () => {
       const { m, r } = start(type, 12, 5);
       let levied = 0;
       for (let i = 0; i < 2 * 60 * CONFIG.tickRate; i++) { r.tick(); m.step(); levied += m.world.events.filter((e) => e.e === 'levied').length; }
-      const taken = [...m.world.buildings.values()].filter((b) => (b.kind === 'camp' || b.kind === 'site') && b.owner !== 'neutral').length;
+      const taken = [...m.world.buildings.values()].filter((b) => b.town && b.owner !== 'neutral').length;
       expect(levied, `${type} : aucune armée levée`).toBeGreaterThan(5);
+      expect(taken, `${type} : aucune ville libre prise`).toBeGreaterThan(3);
       expect(taken + [...m.world.buildings.values()].filter((b) => b.kind === 'field').length, type).toBeGreaterThan(12);
     }
   });

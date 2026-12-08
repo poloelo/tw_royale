@@ -50,7 +50,7 @@ export function incomeBreakdowns(world: World): Map<PlayerId, IncomeBreakdown> {
   for (const b of world.buildings.values()) {
     const r = out.get(b.owner);
     if (!r) continue;
-    if (b.kind === 'castle') { if (isCastle(b)) r.castle += E.castleIncome[b.level] * consolidation(b, world.tick); }
+    if (b.kind === 'castle') { if (isCastle(b)) { r.castle += E.castleIncome[b.level] * consolidation(b, world.tick); r.holdings += holdingIncome(b, world.tick); } }
     else if (b.kind === 'field') {
       if (b.raidedBy === null && fieldSupplied(world, b)) { r.fields += fieldIncome(b, world.tick); r.holdings += fisheryIncome(b, world.tick); }
     } else r.holdings += holdingIncome(b, world.tick);
