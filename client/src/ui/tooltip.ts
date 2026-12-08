@@ -1,10 +1,13 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, T, TOWN_DEFS, approxGarrison, TERRAIN_NAMES, fertilityAt, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type ResourceKind, type Terrain,
+  BUILDING_DEFS, CONFIG, NEUTRAL, T, TOWN_DEFS, approxGarrison, TERRAIN_NAMES, fertilityAt, positionMods, positionMult, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type PositionMod, type ResourceKind, type Terrain,
 } from '@tdr/shared';
+import { modLabel } from './dom';
 
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
-const TERRAIN_HINTS = ['', 'ralentit, cache les armées', `lente, ${pct(CONFIG.defense.mountain)} en défense`, 'infranchissable', 'franchissable aux gués', 'passage de la rivière', 'infranchissable'];
+/** Verdict d'une attaque : force effective contre force effective. */
+const verdict = (eff: number, def: number) => (eff >= def * 1.3 ? '<span class="ok">favorable</span>' : eff > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>');
+const TERRAIN_HINTS = ['', 'ralentit, cache les armées', `lente, ${pct(CONFIG.defense.mountain)} en défense`, 'infranchissable', 'franchissable aux gués', `passage de la rivière ; on s’y bat moins bien (×${String(CONFIG.battle.fordMult).replace('.', ',')})`, 'infranchissable'];
 
 /** Légende du « ~ » (effectifs arrondis). */
 const APPROX_LEGEND = '<br><span class="muted"><b>~</b> = effectif arrondi (~20, ~50, ~100…) : l’armée est hors de votre vision, repérée de loin. Approchez une armée, une tour ou un bâtiment pour voir le chiffre exact.</span>';
@@ -85,7 +88,7 @@ export class Tooltip {
   }
 
   /** Cible face à une armée sélectionnée (ou à un envoi) : durée du siège, feu du château, garnison neutre. */
-  attackLine(b: BuildingView, force: number, mine: boolean): string {
+  attackLine(b: BuildingView, force: number, mine: boolean, mods: PositionMod[] = []): string {
     const secs = Math.round(siegeDuration(b.kind, force));
     const who = mine ? 'Votre armée' : 'Envoi';
     if (b.kind === 'field' && b.owner !== NEUTRAL) return `<hr>${who} : ${force} hommes → <b>pillage</b> : le champ ne produit plus tant qu’elle reste dessus.`;
@@ -95,13 +98,28 @@ export class Tooltip {
       const v = force >= fire * 1.5 ? '<span class="ok">tient le siège</span>' : force > fire ? '<span class="warn">juste</span>' : '<span class="err">fondra sous le feu</span>';
       s += `<br>Feu du château : ≈ <b>${Math.round(fire)}</b> hommes perdus pendant le siège → ${who.toLowerCase()} de ${force} : ${v}<br><span class="muted">Sans compter les armées que le défenseur enverra.</span>`;
     }
+    // effets de position de l'attaquant là où il arrivera (montagne, gué)
+    const eff = Math.round(force * positionMult(1, mods));
+    if (mods.length) s += `<br>${who} arrivera ${mods.map((q) => `${q.kind === 'ford' ? 'sur un gué' : 'en montagne'} (${modLabel(q)})`).join(', ')} : force <b>${eff}</b> au lieu de ${force}`;
     const m = this.defenseMult(b);
     if (m && b.garrison >= 0) {
       const def = Math.round(b.garrison * m);
-      const v = force >= def * 1.3 ? '<span class="ok">favorable</span>' : force > def ? '<span class="warn">risquée</span>' : '<span class="err">perdue d’avance</span>';
-      s += `<br>Défense exacte : <b>${b.garrison}</b> soldats × ${m.toFixed(2).replace('.', ',')} = force <b>${def}</b> à battre d’abord → ${v}`;
+      const v = verdict(eff, def);
+      const here = positionMods(this.terrain, b.x, b.y);
+      s += `<br>Défense exacte : <b>${b.garrison}</b> soldats × ${m.toFixed(2).replace('.', ',')}${here.length ? ` (dont ${here.map(modLabel).join(', ')})` : ''} = force <b>${def}</b> à battre d’abord → ${v}`;
     }
     return s;
+  }
+
+  /** Armée ennemie face à une armée sélectionnée (ou à un envoi) : effets de position de la bataille probable
+   *  (montagne, gué), seulement quand il y en a. */
+  armyAttackLine(t: ArmyView, force: number, mine: boolean, myMods: PositionMod[], theirMods: PositionMod[]): string {
+    if (!myMods.length && !theirMods.length) return '';
+    const who = mine ? 'Votre armée' : 'Envoi';
+    const eff = Math.round(force * positionMult(1, myMods)), theirs = Math.round(t.count * positionMult(1, theirMods));
+    const where = [...myMods, ...theirMods].some((q) => q.kind === 'ford') ? 'sur un gué' : 'en montagne';
+    const part = (mods: PositionMod[]) => (mods.length ? mods.map(modLabel).join(', ') : 'aucun effet');
+    return `<hr>Bataille probable ${where} : ${who.toLowerCase()} ${part(myMods)}, elle ${part(theirMods)}<br>Force <b>${eff}</b> contre <b>${t.approx ? '~' : ''}${theirs}</b> → ${verdict(eff, theirs)}<br><span class="muted">Effets pris à l’entrée en bataille : sur un gué, on se bat moins bien (×${String(CONFIG.battle.fordMult).replace('.', ',')}) ; en montagne, mieux (×${String(CONFIG.defense.mountain).replace('.', ',')}) ; plafond ×${String(CONFIG.defense.cap).replace('.', ',')}.</span>`;
   }
 
   /** Bonus défensif d'une garnison : base du bâtiment, terrain (affichés pour comprendre un siège). */

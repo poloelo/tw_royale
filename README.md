@@ -165,7 +165,9 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   **Fertilité** : touche `F`.
 - **Ressources spéciales** : filon d'or, pêcherie — un champ posé dessus.
 - **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent ; résultat = soustraction. Un ordre de
-  marche à une armée engagée est une retraite (−15 %).
+  marche à une armée engagée est une retraite (−15 %). Effets de position, pris à l'entrée en bataille : en montagne
+  on se bat mieux (×1,3), sur un gué moins bien (×0,75, `battle.fordMult`) ; ils se multiplient, plafond ×1,6. Ils
+  s'affichent à côté du compteur de chaque camp (« ⛰ ×1,3 », « ≈ ×0,75 ») et dans l'estimation d'attaque.
 - **Pactes** (🤝, 3 royaumes au plus) : pas d'attaque entre alliés, vision partagée ; rompre vaut l'étiquette
   « Traître » 5 min. La puissance d'une alliance s'additionne pour la **domination** : dès 12 min, un camp qui pèse 50 % de la puissance de tous gagne (`domination.powerShare`) ; sinon victoire au score à 22 min (`score.at`).
 - **Tours de guet** : bâtiment d'information. Grande vision, alerte quand une troupe ennemie passe, et **ralentit les

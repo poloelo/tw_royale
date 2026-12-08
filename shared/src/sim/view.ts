@@ -2,7 +2,8 @@
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
-import { fieldIncome, fieldsOwned, fieldSupplied, sendingBlocked } from './buildings';
+import { fieldIncome, fieldsOwned, fieldSupplied, garrisonDefense, sendingBlocked } from './buildings';
+import { positionMods, positionMult, type PositionMod } from './combat';
 import { armyLimit, campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
@@ -243,10 +244,31 @@ function battlesView(world: World, vision: Vision | null, pid: PlayerId): Battle
       if (s.garrison !== null) n += Math.floor(world.buildings.get(s.garrison)?.garrison ?? 0);
       return n;
     };
+    // effets de position actifs dans chaque camp : ceux des armées à leur entrée, ceux de la garnison (valeur après
+    // plafond : une garnison a déjà son bonus propre)
+    const mods = (k: 0 | 1): PositionMod[] => {
+      const s = bt.sides[k], out: PositionMod[] = [];
+      const put = (q: PositionMod) => {
+        const i = out.findIndex((o) => o.kind === q.kind);
+        if (i < 0) out.push(q);
+        else if (q.mult > out[i].mult) out[i] = q;
+      };
+      for (const id of s.armies) {
+        const a = world.armies.get(id);
+        if (!a || a.dead) continue;
+        for (const kind of s.mods[id] ?? []) put({ kind, mult: kind === 'ford' ? CONFIG.battle.fordMult : CONFIG.defense.mountain });
+      }
+      const g = s.garrison !== null ? world.buildings.get(s.garrison) : undefined;
+      if (g && g.garrison >= 1) {
+        const base = garrisonDefense(g), ms = positionMods(world.terrain, g.x, g.y);
+        for (const q of ms) put({ kind: q.kind, mult: Math.round((positionMult(base, [q]) / positionMult(base, [])) * 100) / 100 });
+      }
+      return out;
+    };
     out.push({
       id: bt.id, x: Math.round(bt.x), y: Math.round(bt.y), since: Math.round((world.tick - bt.start) / CONFIG.tickRate * 10) / 10,
-      a: { owner: s0.owner, count: count(0), engaged: s0.engaged },
-      b: { owner: s1.owner, count: count(1), engaged: s1.engaged },
+      a: { owner: s0.owner, count: count(0), engaged: s0.engaged, mods: mods(0) },
+      b: { owner: s1.owner, count: count(1), engaged: s1.engaged, mods: mods(1) },
     });
   }
   return out;

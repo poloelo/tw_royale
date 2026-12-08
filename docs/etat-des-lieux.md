@@ -207,6 +207,8 @@ Les valeurs entre parenthèses viennent de `shared/src/config.ts`. Unités :
 - **Bataille** *(code)* : deux armées ennemies au contact s'accrochent. Chaque camp perd la même force effective par seconde, (plus petite force / 5 s), au moins 2/s.
   - Résultat = **soustraction** des forces effectives (effectif × bonus défensif).
   - Bonus : montagne ×1,3 ; garnison de ville libre ×1,1 à ×1,4 ; plafond ×1,6.
+  - **Gué** : une armée qui entre en bataille sur un gué (case de terrain de gué, passages de liaison compris) s'y bat moins bien : force ×0,75 (`battle.fordMult`), soit ≈ ×1,33 pour celui qui tient la rive. Même mécanisme que la montagne : pris à l'entrée en bataille, multiplié avec les autres bonus, sous le plafond ×1,6. Si les deux armées sont sur un gué, l'effet s'annule.
+  - **Affichage** : à côté du compteur de chaque camp, au-dessus de la barre d'équilibre, une étiquette par effet actif (« ⛰ ×1,3 » en vert pâle, « ≈ ×0,75 » en rouge pâle) ; pour une garnison qui a déjà son bonus, la valeur affichée est celle qui reste sous le plafond (par exemple ⛰ ×1,19). Le survol d'une armée engagée les reprend. Dans l'estimation d'attaque (armée ou garnison sélectionnée, survol d'une cible), les effets de l'attaquant là où il touchera la cible (sur le trajet prévu, à distance de contact) et ceux de la cible, avec la force qui en résulte.
   - Les renforts rejoignent leur camp.
 - **Siège** *(code)* : l'armée doit rester sur le bâtiment.
   - Durées de base :

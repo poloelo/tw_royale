@@ -84,10 +84,16 @@ export class ZoneStats {
   private owners = new Map<number, PlayerId>();
   /** Prises (le lieu visé) et bâtiments emportés avec elles, par chute de château et par prise de village. */
   readonly transfers = { castle: { falls: 0, with: 0 }, village: { falls: 0, with: 0 }, other: 0 };
+  /** Batailles en cours : position (celle du bilan « combat »), camps, et si un camp a eu une armée entrée sur un gué. */
+  private battles = new Map<number, { x: number; y: number; owners: [PlayerId, PlayerId]; ford: [boolean, boolean] }>();
+  /** Batailles finies : toutes ; sur un gué (un seul camp : gagnées par la rive, par le gué, sans vainqueur ; les deux
+   *  camps) ; perdues par le camp du gué alors qu'il avait engagé plus de soldats (le gué a pu les faire basculer). */
+  readonly fords = { battles: 0, one: 0, bank: 0, ford: 0, none: 0, both: 0, flipped: 0, soldiers: 0 };
   constructor(private world: World, private repeat = 20) {}
 
   /** À chaque tick : bâtiments passés d'un joueur à un autre, rangés selon la prise qui les emporte. */
   tick() {
+    this.tickBattles();
     const w = this.world;
     const fell = w.events.filter((e) => e.e === 'castleFell');
     const caught = w.events.filter((e) => e.e === 'captured');
@@ -102,6 +108,32 @@ export class ZoneStats {
       if (fell.some((e) => e.e === 'castleFell' && e.owner === prev && e.by === b.owner)) this.transfers.castle.with++;
       else if (caught.some((e) => e.e === 'captured' && e.from === prev && e.by === b.owner)) this.transfers.village.with++;
       else this.transfers.other++;
+    }
+  }
+
+  /** Batailles sur un gué : relevées pendant qu'elles durent (effets notés à l'entrée de chaque armée), issue lue
+   *  dans le bilan « combat » de leur fin. */
+  private tickBattles() {
+    const w = this.world, F = this.fords;
+    for (const bt of w.battles.values()) {
+      let r = this.battles.get(bt.id);
+      if (!r) this.battles.set(bt.id, (r = { x: bt.x, y: bt.y, owners: [bt.sides[0].owner, bt.sides[1].owner], ford: [false, false] }));
+      for (const k of [0, 1] as const) if (Object.values(bt.sides[k].mods).some((m) => m.includes('ford'))) r.ford[k] = true;
+    }
+    for (const [id, r] of this.battles) {
+      if (w.battles.has(id)) continue;
+      this.battles.delete(id);
+      const ev = w.events.find((e) => e.e === 'combat' && e.x === r.x && e.y === r.y);
+      if (!ev || ev.e !== 'combat') continue;
+      F.battles++;
+      if (!r.ford[0] && !r.ford[1]) continue;
+      F.soldiers += ev.a.count + ev.b.count;
+      if (r.ford[0] && r.ford[1]) { F.both++; continue; }
+      F.one++;
+      const f = r.ford[0] ? 0 : 1, engaged = [ev.a.count, ev.b.count];
+      if (ev.winner === r.owners[f]) F.ford++;
+      else if (ev.winner === r.owners[1 - f]) { F.bank++; if (engaged[f] > engaged[1 - f]) F.flipped++; }
+      else F.none++;
     }
   }
 
@@ -127,7 +159,9 @@ export class ZoneStats {
     const line = (s: ZoneSample | undefined) => s ? `${s.separated} / ${s.checked} bâtiments séparés de leur château (${s.byWater} par l'eau, ${s.separated - s.byWater} par une terre étrangère), ${s.waterOwned} cases d'eau possédées sur ${s.ownedCells} (${s.centerOnWater} cases possédées dont le centre est sur l'eau : cases de gué)` : '—';
     const T2 = this.transfers;
     const surf = last ? [...last.cells].sort((a, b) => b[1] - a[1]).map(([p, c]) => `${this.world.players.get(p)?.name ?? p} ${c}`).join(', ') : '—';
+    const F = this.fords;
     return [
+      `batailles sur un gué : ${F.one + F.both} sur ${F.battles} (${F.soldiers} soldats engagés) ; un seul camp sur le gué : ${F.one} (gagnées par la rive ${F.bank}, par le camp du gué ${F.ford}, sans vainqueur ${F.none} ; perdues par le camp du gué avec plus de soldats engagés : ${F.flipped}) ; les deux camps : ${F.both}`,
       `prises : ${T2.castle.falls} châteaux (${T2.castle.with} bâtiments emportés avec eux), ${T2.village.falls} villages (${T2.village.with} bâtiments emportés avec eux)${T2.other ? `, ${T2.other} autres changements de main` : ''}`,
       `surfaces à la fin (cases de ${this.samples.length ? 'territoire' : '—'}, par royaume) : ${surf}`,
       `territoire : computeTerritory ${avg.toFixed(3)} ms en moyenne par recalcul (pire relevé ${max.toFixed(3)} ms, propagations déjà faites reprises) ; calcul complet ${cAvg.toFixed(3)} ms (pire ${cMax.toFixed(3)} ms) ; ${recomputes} recalculs dans la partie (${(recomputes / Math.max(1, minutes)).toFixed(1)} par minute)`,

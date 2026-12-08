@@ -6,13 +6,13 @@
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';
 import { creditKills, setCount } from './armies';
-import { defenseMult } from './combat';
+import { positionMods, positionMult } from './combat';
 import { garrisonMult } from './endgame';
 import { addGold } from './economy';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
 import { resetMaturity } from './trade';
 
-const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, garrison: null, garrisonAcc: 0, engaged: 0, killed: 0 });
+const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, mods: {}, garrison: null, garrisonAcc: 0, engaged: 0, killed: 0 });
 
 function armiesOf(world: World, s: BattleSide): Army[] {
   const out: Army[] = [];
@@ -45,7 +45,10 @@ function resetRate(world: World, b: Battle) {
 function addArmy(world: World, b: Battle, k: 0 | 1, a: Army) {
   const s = b.sides[k];
   s.armies.push(a.id);
-  s.mult[a.id] = defenseMult(world, a.owner, a.x, a.y);
+  // effets de position au moment de l'entrée (montagne, gué), gardés pour toute la bataille
+  const mods = positionMods(world.terrain, a.x, a.y);
+  s.mult[a.id] = positionMult(1, mods);
+  s.mods[a.id] = mods.map((q) => q.kind);
   s.engaged += a.count;
   a.battle = b.id;
   a.lossAcc = 0;

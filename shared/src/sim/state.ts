@@ -4,6 +4,7 @@ import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
 import { generateTerrain, type Terrain } from '../world/terrain';
+import type { PositionModKind } from './combat';
 
 export interface PlayerStats {
   built: Record<string, number>;
@@ -198,6 +199,8 @@ export interface BattleSide {
   owner: PlayerId;
   armies: EntityId[];
   mult: Record<number, number>;
+  /** Effets de position de chaque armée à son entrée en bataille (montagne, gué) : affichés sur la barre d'équilibre. */
+  mods: Record<number, PositionModKind[]>;
   garrison: EntityId | null;
   garrisonAcc: number;
   /** Soldats engagés en tout (bilan). */

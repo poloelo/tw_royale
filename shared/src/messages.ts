@@ -1,6 +1,7 @@
 // Messages échangés entre la simulation (serveur / hôte local) et les clients.
 import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from './types';
 import type { TerritoryGrid } from './sim/territory';
+import type { PositionMod } from './sim/combat';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
@@ -148,12 +149,16 @@ export interface CartView {
 }
 
 /** Bataille en cours : effectifs actuels et engagés de chaque camp. */
+/** Un camp d'une bataille vu par le client. `mods` : effets de position actifs dans ce camp (montagne, gué), chacun
+ *  avec sa valeur effective (après plafond, pour une garnison qui a déjà un bonus propre). */
+export interface BattleSideView { owner: PlayerId; count: number; engaged: number; mods: PositionMod[] }
+
 export interface BattleView {
   id: EntityId;
   x: number;
   y: number;
-  a: { owner: PlayerId; count: number; engaged: number };
-  b: { owner: PlayerId; count: number; engaged: number };
+  a: BattleSideView;
+  b: BattleSideView;
   /** Secondes écoulées. */
   since: number;
 }

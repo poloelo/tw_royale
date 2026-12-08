@@ -518,6 +518,9 @@ export const CONFIG = {
     retreatLoss: 0.15,
     /** Bilan affiché au-dessus du lieu (s). */
     summarySeconds: 4,
+    /** Une armée qui entre en bataille sur un gué s'y bat mal : sa force effective × fordMult (≈ ×1,33 pour celui qui
+     *  tient la rive). Se combine avec la montagne (`defense`), sous le même plafond. */
+    fordMult: 0.75,
   },
 
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */

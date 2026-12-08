@@ -1,8 +1,8 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, SENDING_BLOCKED_MSG, buildCheck, territoryAt, canSendFrom, fertilityAt, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
-  type TargetRef, type Terrain, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, SENDING_BLOCKED_MSG, armyRadius, buildCheck, territoryAt, canSendFrom, fertilityAt, positionMods, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
+  type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
 import type { GameHost } from './net/host';
@@ -19,6 +19,7 @@ import { takeaway } from './render/politics';
 import { showGameOver } from './ui/gameover';
 import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
+import { modLabel } from './ui/dom';
 import { Onboarding } from './ui/onboarding';
 import { Hud, type HudCallbacks } from './ui/hud';
 import { bindInput } from './ui/input';
@@ -380,7 +381,7 @@ export class GameClient {
       return this.tooltip.show(s.x, s.y, html);
     }
     const pick = this.pick(view, armies, w);
-    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + this.battleLine(view, pick.a));
+    if (pick?.t === 'army') return this.tooltip.show(s.x, s.y, this.tooltip.army(pick.a, this.me) + this.battleLine(view, pick.a) + (pick.a.battle === undefined ? this.armyEstimate(view, pick.a) : ''));
     const z = this.cam.zoom;
     const march = view.marches.find((m) => !armies.some((a) => a.id === m.id) && Math.hypot(m.x - w.x, m.y - w.y) <= 30 / z);
     if (march) return this.tooltip.show(s.x, s.y, this.tooltip.march(march));
@@ -416,18 +417,49 @@ export class GameClient {
     if (b.kind === 'castle' && view.truce > 0) return `<hr><span class="warn">🕊 Trêve : château inattaquable encore ${view.truce} s</span>`;
     if (sel.t === 'army') {
       const a = view.armies.find((o) => o.id === sel.id && o.owner === this.me);
-      return a ? this.tooltip.attackLine(b, a.count, true) : '';
+      return a ? this.tooltip.attackLine(b, a.count, true, this.meetMods(a, b, a.count)) : '';
     }
     const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me);
     if (!from || !canSendFrom(from.kind) || view.me.reserve < 1) return '';
     if (from.blocked) return `<hr><span class="err">🔒 ${SENDING_BLOCKED_MSG}</span>`;
-    return this.tooltip.attackLine(b, sendCount(view.me.reserve, this.ui.sendPercent), false);
+    const n = sendCount(view.me.reserve, this.ui.sendPercent);
+    return this.tooltip.attackLine(b, n, false, this.meetMods(from, b, n));
+  }
+
+  /** Survol d'une armée ennemie avec une de vos armées (ou garnisons) sélectionnée : effets de position (montagne, gué)
+   *  de la bataille probable, là où les deux armées se toucheront. */
+  private armyEstimate(view: WorldView, t: ArmyView): string {
+    const sel = this.ui.selected;
+    if (!sel || t.owner === this.me || view.players.find((p) => p.id === this.me)?.allies.includes(t.owner)) return '';
+    const theirs = positionMods(this.terrain, t.x, t.y);
+    if (sel.t === 'army') {
+      const a = view.armies.find((o) => o.id === sel.id && o.owner === this.me);
+      return a ? this.tooltip.armyAttackLine(t, a.count, true, this.meetMods(a, t, a.count), theirs) : '';
+    }
+    const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me);
+    if (!from || !canSendFrom(from.kind) || from.blocked || view.me.reserve < 1) return '';
+    const n = sendCount(view.me.reserve, this.ui.sendPercent);
+    return this.tooltip.armyAttackLine(t, n, false, this.meetMods(from, t, n), theirs);
+  }
+
+  /** Effets de position (montagne, gué) de l'armée envoyée là où elle touchera la cible : sur le trajet prévu, à
+   *  distance de contact (rayons des deux) de sa fin ; en ligne droite si le trajet n'est pas encore calculé. */
+  private meetMods(from: Vec, target: { x: number; y: number; r: number }, force: number): PositionMod[] {
+    const pts = [{ x: from.x, y: from.y }, ...(this.ui.plannedPath ?? []), { x: target.x, y: target.y }];
+    let left = armyRadius(force) + target.r;
+    for (let i = pts.length - 1; i > 0; i--) {
+      const a = pts[i - 1], b = pts[i], d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d >= left && d > 0) return positionMods(this.terrain, b.x + ((a.x - b.x) * left) / d, b.y + ((a.y - b.y) * left) / d);
+      left -= d;
+    }
+    return positionMods(this.terrain, from.x, from.y);
   }
 
   private battleLine(view: WorldView, a: ArmyView): string {
     const b = a.battle !== undefined ? view.battles.find((o) => o.id === a.battle) : undefined;
     if (!b) return '';
-    return `<br><b>Bataille</b> : ${b.a.count} (${this.nameOf(b.a.owner)}) ⚔ ${b.b.count} (${this.nameOf(b.b.owner)}) · ${b.since.toFixed(0)} s<br><span class="muted">Engagée : un ordre de marche est une retraite (−${Math.round(CONFIG.battle.retreatLoss * 100)} % de soldats). Des renforts peuvent la faire basculer.</span>`;
+    const mods = (m: PositionMod[]) => (m.length ? ` ${m.map(modLabel).join(' ')}` : '');
+    return `<br><b>Bataille</b> : ${b.a.count} (${this.nameOf(b.a.owner)}${mods(b.a.mods)}) ⚔ ${b.b.count} (${this.nameOf(b.b.owner)}${mods(b.b.mods)}) · ${b.since.toFixed(0)} s<br><span class="muted">Engagée : un ordre de marche est une retraite (−${Math.round(CONFIG.battle.retreatLoss * 100)} % de soldats). Des renforts peuvent la faire basculer.</span>`;
   }
 
   /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des convois. */

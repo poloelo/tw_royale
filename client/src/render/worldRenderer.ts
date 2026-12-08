@@ -4,7 +4,7 @@ import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, T, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
-import { formatTime } from '../ui/dom';
+import { formatTime, modColor, modLabel } from '../ui/dom';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
@@ -644,8 +644,18 @@ export class WorldRenderer {
     for (const b of s.view.battles) {
       if (!inView(b.x, b.y)) continue;
       const total = Math.max(1, b.a.count + b.b.count), R = 26 + Math.sqrt(total) * 2.2;
-      const p = cam.toScreen(b.x, b.y - R);
-      L.add(`${b.a.count} ⚔ ${b.b.count}`, p.x, p.y - 40, 0xfff1c8, 15, 105);
+      const p = cam.toScreen(b.x, b.y - R), counter = `${b.a.count} ⚔ ${b.b.count}`;
+      L.add(counter, p.x, p.y - 40, 0xfff1c8, 15, 105);
+      // effets de position de chaque camp (montagne, gué), à côté de son compteur : à gauche pour le premier camp
+      const half = (counter.length * 15 * 0.58 + 4) / 2;
+      for (const [mods, dir] of [[b.a.mods, -1], [b.b.mods, 1]] as const) {
+        let x = p.x + dir * (half + 4);
+        for (const q of mods) {
+          const t = modLabel(q), w = t.length * 12 * 0.58 + 4;
+          L.add(t, x + (dir * w) / 2, p.y - 40, modColor(q), 12, 104);
+          x += dir * (w + 6);
+        }
+      }
     }
     // grandes marches hors de vue : effectif arrondi au départ de la flèche
     const shown = new Set(s.armies.map((a) => a.id));
