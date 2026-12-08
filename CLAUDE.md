@@ -1,0 +1,54 @@
+# CLAUDE.md — mémoire permanente du projet « Châteaux (.io) »
+
+Ce fichier est la référence pour toute décision. Lis-le au début de chaque session. Les règles détaillées du jeu tel qu'il est sont dans `docs/etat-des-lieux.md` ; les valeurs, dans `shared/src/config.ts`.
+
+## Le jeu
+
+Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScript : `shared/` (logique, simulation déterministe, bots), `client/` (Vite + PixiJS), `server/` (WebSocket, scripts de mesure). Pour l'instant, la partie tourne en local contre des bots ; le multijoueur réseau n'est pas branché.
+
+**Phrase de référence** : « Pose ton château, mets tes champs sur les bonnes terres, relie-les par des routes, envoie tes armées, allie-toi ou soumets les autres. »
+
+## La vision (critère de toute décision)
+
+- **Parties de 20 à 30 min**, 14 à 20 joueurs (bots compris).
+- **Monde libre et organique** : aucune case visible, déplacements libres, royaumes qui se forment d'eux-mêmes, **une carte qui change sous les yeux**. C'est le plaisir principal, y compris en spectateur.
+- **Accessible mais profond** : la profondeur vient de l'interaction de quelques règles, pas de leur nombre. **Test pour toute nouvelle mécanique : un débutant peut-il l'ignorer sans être puni, et un expert peut-il s'en servir pour gagner ?**
+- **La position compte autant que le nombre** : où sont les soldats, champs, routes et châteaux doit décider des parties.
+- **Économie contre armée** : accumuler les soldats ou miser sur l'or et le commerce sont deux grandes stratégies qui s'affrontent.
+- **Diplomatie et commerce créent de vrais liens** (pactes, routes commerciales qui mûrissent) ; la trahison a un coût.
+- **Ambiance d'intrigue façon CK3 sans en être un** : pas de personnages, pas de menus, tout se joue et se voit sur la carte.
+- **Pas d'idées trop communes** (merveilles, mercenaires classiques, titres…).
+- Direction artistique envisagée plus tard : carte façon manuscrit / parchemin.
+
+## Décisions prises (ne pas revenir dessus sans accord explicite)
+
+- **Supprimés** : vassalité, murs, mercenaires, feu, pâturage, Couronne (tenir un lieu pour gagner), usure hors territoire, bonus cachés pour aider les bots. **Pas de condition de victoire liée à un lieu.**
+- **Pas de règles cachées** : tout effet doit être visible ou explicable en une phrase au joueur.
+- **La boule de neige se freine par le coût des armées** (entretien élevé en campagne, consolidation des zones conquises), jamais en réduisant la récompense d'une conquête.
+- **Prise de château proportionnelle** : on gagne sa zone et une part du trésor selon son poids dans le royaume ; éliminé seulement à la chute du dernier château.
+- **Peu d'armées** : environ une par château (4 au plus).
+- **Réserve unique de soldats** par royaume, hors carte ; pas de garnison chez les joueurs.
+- **Routes émergentes** : personne ne les construit, elles naissent du passage.
+- **Bots** : cohérents (voisins d'abord), avec des limites humaines (réaction, attention, rythme) et trois niveaux de difficulté. Ils voient la même vue filtrée qu'un humain et envoient les mêmes commandes.
+- **Envisagé pour plus tard, pas tout d'un coup** : édits personnels (1 bonus parmi 3), prêts avec gage, remodeler la carte (canaux, ponts).
+
+## Méthode de travail
+
+- **Réfléchir avant de coder** : au début d'une étape, dire ce qu'on va faire et ce qui existe déjà.
+- **Un seul changement à la fois**, un commit par étape, **arrêt à la fin de chaque étape** pour test par Paul.
+- **Tous les réglages dans `config.ts`.** Pas de nombre magique dans le code.
+- **Vérification légère** : tests unitaires, tests de scénario (petite situation construite à la main), captures d'écran, et au maximum une partie de contrôle. Pas de longues séries de parties.
+- `npm test` et `npm run typecheck` verts à chaque commit.
+- **Ne jamais écraser un fichier existant** (tests compris) sans l'avoir lu ; vérifier `git diff --stat` avant de commiter.
+- Si une demande contredit ce fichier, s'arrêter et le signaler au lieu de trancher.
+- Ne pas modifier d'autres valeurs d'équilibrage que celles demandées : proposer, Paul décide.
+- Garder ce fichier à jour quand une décision est prise (section « Journal des décisions »).
+
+## Mesure
+
+- `npm run sim -- bots=14 seed=1 map=archipel` : partie sans rendu, relevé de contrôle complet. **Toujours préciser `map=`** pour que les chiffres restent comparables.
+- Partie de contrôle de référence : graine 1, 14 bots, archipel 4500 u, Normal.
+
+## Journal des décisions
+
+- 2026-12-08 : `createGame` (shared) monte la partie à l'identique pour le client et les scripts de mesure.
