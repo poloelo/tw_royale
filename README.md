@@ -13,12 +13,39 @@ npm install
 npm run dev        # serveur (ws://localhost:8787) + client (http://localhost:5173)
 ```
 
-Ouvrir http://localhost:5173. Options d'URL :
+Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède la partie.
+
+| Réglage | Effet |
+|---|---|
+| Nom | votre nom en partie (prérempli « Seigneur ») |
+| Joueurs | 4 à 30, bots compris (défaut 20) ; la carte s'adapte : 3000 u à 20 joueurs, ∝ √joueurs (`worldSizeFor`) |
+| Bots | Facile / Normal / Difficile (`bots.difficulty` : qualité des décisions, seuil et heure des attaques). Facile au premier lancement, puis le dernier choix |
+| Carte | Aléatoire, Continent, Archipel, Grand fleuve, Montagnes, Plaines (`maps`), avec un aperçu de la carte générée |
+| Graine | vide = aléatoire ; « Nouvelle carte » en tire une autre ; la graine de la dernière partie est rappelée pour la rejouer |
+| Mode | Jouer / Regarder (spectateur) |
+| Plus d'options | vitesse de départ, compteur d'images/s, bandeau « Premiers pas » |
+
+Les choix sont mémorisés (localStorage). Sur l'écran de fin : **Rejouer** (mêmes réglages, même carte) et **Menu**.
+
+Types de carte :
+- **Continent** : une grande terre, quelques lacs et rivières.
+- **Archipel** : la mer gagne les bords, plusieurs îles reliées par des gués et des passages étroits.
+- **Grand fleuve** : un fleuve majeur coupe la carte, peu de gués, rives très fertiles.
+- **Montagnes** : beaucoup de reliefs et de cols, chemins obligés.
+- **Plaines** : peu d'obstacles, guerre ouverte.
+- **Aléatoire** : un des cinq, tiré d'après la graine (même graine → même type).
+
+Quelle que soit la carte, la génération garantit que chaque château est relié à tous les autres (gués et cols
+ajoutés au besoin, îlots trop petits interdits à la construction) : `shared/test/maps.test.ts`.
+
+Options d'URL (elles passent le menu et lancent directement la partie) :
 
 | Option | Effet |
 |---|---|
 | `?seed=123` | rejoue la même carte et la même partie |
 | `?bots=N` | nombre de bots (défaut 19 : 20 joueurs ; max 49) |
+| `?map=archipel` | type de carte : `continent`, `archipel`, `fleuve`, `montagnes`, `plaines`, `random` |
+| `?difficulty=hard` | difficulté des bots : `easy`, `normal`, `hard` (ou `facile`, `normal`, `difficile` ; défaut Normal) |
 | `?spectate=1` | spectateur : aucun royaume, carte entière visible, clic sur un royaume de la liste pour centrer la carte, vitesses ×1 à ×8 (combinable avec `seed` et `bots`) |
 | `?fps=1` | compteur d'images par seconde (et pire image) en bas à droite |
 | `?debug=1` | affiche l'étiquette de personnalité des bots (masquée par défaut) |

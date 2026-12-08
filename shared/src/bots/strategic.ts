@@ -1,6 +1,6 @@
 // Bot stratégique à personnalité. Il ne voit que sa vue filtrée (brouillard compris), garde en mémoire
 // ce qu'il a déjà aperçu (comme un humain) et joue avec les commandes ordinaires.
-import { CONFIG, type BotProfile } from '../config';
+import { CONFIG, type BotProfile, type Difficulty } from '../config';
 import type { BuildingView, Command, TargetRef, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { buildCheck } from '../sim/build';
@@ -57,9 +57,14 @@ export class StrategicBot implements Bot {
   readonly needRatios: number[] = [];
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
 
-  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, private quality = CONFIG.bots.quality) {
+  private quality: number;
+
+  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
-    this.profile = CONFIG.bots.profiles[personality];
+    const d = CONFIG.bots.difficulty[difficulty];
+    const base = CONFIG.bots.profiles[personality];
+    this.quality = d.quality;
+    this.profile = { ...base, attackRatio: base.attackRatio * d.attackRatio, attackFrom: Math.max(1.5, base.attackFrom + d.attackDelay) };
   }
 
   think(view: WorldView): Command[] {

@@ -1,3 +1,4 @@
+import type { Difficulty } from '../config';
 // Composition d'une partie avec bots : noms, personnalités (réparties équitablement), instances.
 import { BOT_NAMES } from '../defs';
 import { Rng } from '../rng';
@@ -21,6 +22,6 @@ export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: 
   return out;
 }
 
-export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number): StrategicBot[] {
-  return specs.map((s, i) => new StrategicBot(s.id, terrain, seed * 31 + i * 977, s.personality));
+export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number, difficulty: Difficulty = 'normal'): StrategicBot[] {
+  return specs.map((s, i) => new StrategicBot(s.id, terrain, seed * 31 + i * 977, s.personality, difficulty));
 }

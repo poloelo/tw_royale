@@ -37,7 +37,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   return out;
 }
 
-export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void) {
+export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void, actions: { replay?: () => void; menu?: () => void } = {}) {
   const root = document.getElementById('overlay')!;
   const won = view.winners.includes(view.me.id);
   const over = view.phase === 'over';
@@ -54,9 +54,10 @@ export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p:
       ${spect ? '' : `<div>Votre rang : <b>${view.me.rank ?? '—'}</b> / ${view.players.length} · survie ${playTime(view.me.survivedTicks)}${!won && view.me.cause ? ` · ${view.me.cause}` : ''}</div>
       <div class="why"><b>${won ? 'Pourquoi vous avez gagné' : 'Pourquoi vous avez perdu'}</b>${why.map((w) => `<p>${w}</p>`).join('')}</div>`}
       <table><tr class="muted"><td>Rang</td><td>Joueur</td><td>${over ? 'Fin' : 'État'}</td></tr>${ranking.map((p) => `<tr class="${p.id === view.me.id ? 'me' : ''}"><td>${p.rank ?? '…'}</td><td><span class="sw" style="background:${hex(p.color)}"></span>${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}</td><td>${view.winners.includes(p.id) ? 'vainqueur' : p.alive ? 'en vie' : 'éliminé'}</td></tr>`).join('')}</table>
-      <button id="restart">Rejouer</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}
+      <div class="end-actions"><button id="restart" title="Mêmes réglages, même carte">Rejouer</button> <button id="to-menu">Menu</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}</div>
     </div>`;
   root.classList.remove('hidden');
-  root.querySelector<HTMLButtonElement>('#restart')!.onclick = () => location.reload();
+  root.querySelector<HTMLButtonElement>('#restart')!.onclick = () => (actions.replay ? actions.replay() : location.reload());
+  root.querySelector<HTMLButtonElement>("#to-menu")!.onclick = () => (actions.menu ? actions.menu() : (location.href = location.pathname));
   root.querySelector<HTMLButtonElement>('#watch')!.onclick = () => { root.classList.add('hidden'); onClose(); };
 }

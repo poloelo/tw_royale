@@ -75,6 +75,18 @@ export const CONFIG = {
     fordRadius: 30,
   },
 
+  /** Types de carte (menu, ?map=) : réglages de `terrain`, `fertility` et `water` remplacés pendant la génération.
+   *  continent = la carte de base. */
+  maps: {
+    continent: {},
+    archipel: { terrain: { lakeShare: 0.4, mountainShare: 0.07, peakShare: 0.02, elevationScale: 800, rivers: 1 }, water: { minRegion: 40 } },
+    fleuve: { terrain: { lakeShare: 0.07, mountainShare: 0.1, peakShare: 0.03, rivers: 2 }, fertility: { waterRange: 480, max: 2.3 },
+      /** Le grand fleuve : demi-largeur (u), amplitude des méandres (part de la carte), un gué pour `fordEvery` u de fleuve. */
+      river: { halfWidth: 75, meander: 0.12, fordEvery: 1000 } },
+    montagnes: { terrain: { lakeShare: 0.06, mountainShare: 0.3, peakShare: 0.14, elevationScale: 750, rivers: 4 } },
+    plaines: { terrain: { lakeShare: 0.03, mountainShare: 0.03, peakShare: 0.006, forestMoisture: 0.68, rivers: 2 } },
+  } as Record<MapType, { terrain?: Partial<Record<string, number>>; fertility?: Partial<Record<string, number>>; water?: Partial<Record<string, number>>; river?: { halfWidth: number; meander: number; fordEvery: number } }>,
+
   /** Multiplicateurs de vitesse par terrain (0 = infranchissable). */
   speed: {
     base: 58,
@@ -534,6 +546,13 @@ export const CONFIG = {
     unseenCastleGuess: 0.6,
     /** Qualité des décisions, 0 (brouillon) à 1 (précis) : échantillonnage, estimation des forces. */
     quality: 0.75,
+    /** Difficulté (menu, ?difficulty=) : qualité des décisions, force exigée avant d'attaquer (× attackRatio), début des
+     *  attaques (min ajoutées à attackFrom). « Normal » est le réglage des parties de contrôle. */
+    difficulty: {
+      easy: { quality: 0.5, attackRatio: 1.2, attackDelay: 2 },
+      normal: { quality: 0.75, attackRatio: 1, attackDelay: 0 },
+      hard: { quality: 0.95, attackRatio: 0.92, attackDelay: -1 },
+    } as Record<Difficulty, { quality: number; attackRatio: number; attackDelay: number }>,
     /** Nombre de bots par défaut en partie locale (?bots=N dans l'URL) : 20 joueurs avec vous. */
     defaultCount: 19,
     maxCount: 49,
@@ -590,6 +609,34 @@ export const CONFIG = {
 };
 
 export type GameConfig = typeof CONFIG;
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export type MapType = 'continent' | 'archipel' | 'fleuve' | 'montagnes' | 'plaines';
+export const MAP_TYPES: MapType[] = ['continent', 'archipel', 'fleuve', 'montagnes', 'plaines'];
+export const MAP_NAMES: Record<MapType, string> = { continent: 'Continent', archipel: 'Archipel', fleuve: 'Grand fleuve', montagnes: 'Montagnes', plaines: 'Plaines' };
+/** « Aléatoire » : un type tiré de la graine (la même graine donne toujours le même type). */
+export function resolveMapType(type: MapType | 'random', seed: number): MapType {
+  if (type !== 'random') return type;
+  return MAP_TYPES[(Math.imul(seed | 0, 0x9e3779b1) >>> 0) % MAP_TYPES.length];
+}
+export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
+
+/** Réglages de référence (20 joueurs) : la carte et les neutres s'y ramènent en proportion. */
+const WORLD_REF = { players: 20, size: CONFIG.world.size, camps: CONFIG.neutrals.camps, sites: CONFIG.neutrals.sites };
+
+/** Taille de carte pour `players` joueurs : même densité de royaumes (distance moyenne entre voisins ≈ taille / √joueurs). */
+export function worldSizeFor(players: number): number {
+  return Math.round((WORLD_REF.size * Math.sqrt(Math.max(2, players) / WORLD_REF.players)) / 100) * 100;
+}
+
+/** Adapte la carte (taille, camps et sites neutres) au nombre de joueurs. À appeler avant de générer le terrain. */
+export function scaleWorld(players: number) {
+  const k = Math.max(2, players) / WORLD_REF.players;
+  CONFIG.world.size = worldSizeFor(players);
+  CONFIG.neutrals.camps = Math.max(2, Math.round(WORLD_REF.camps * k));
+  CONFIG.neutrals.sites = Math.max(1, Math.round(WORLD_REF.sites * k));
+}
 
 export function secToTicks(seconds: number): number {
   return Math.round(seconds * CONFIG.tickRate);

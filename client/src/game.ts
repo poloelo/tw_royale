@@ -44,6 +44,7 @@ export class GameClient {
   private players: PlayersPanel;
   private kingdom = new KingdomPanel();
   private realm!: RealmPanel;
+  private endActions: { replay?: () => void; menu?: () => void } = {};
   private lastPolitics = 0;
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
@@ -67,7 +68,8 @@ export class GameClient {
   private lastTowerToast = 0;
   private wasPlacement = true;
 
-  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean } = {}) {
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; onReplay?: () => void; onMenu?: () => void } = {}) {
+    this.endActions = { replay: opts.onReplay, menu: opts.onMenu };
     this.me = me;
     this.spectate = !!opts.spectate;
     document.body.classList.toggle('spectate', this.spectate);
@@ -89,7 +91,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), openKingdom: (p) => { this.ui.kingdom = p; }, ...extra }, seed, this.spectate);
+    this.hud = new Hud({ selectTool: (tool) => { this.ui.tool = tool; }, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), openKingdom: (p) => { this.ui.kingdom = p; }, ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.realm = new RealmPanel(this.ui, (cmd) => host.send(cmd));
     this.panKeys = bindInput(app.canvas, this.cam, {
@@ -163,7 +165,7 @@ export class GameClient {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;
       this.toasts.clear();
-      showGameOver(view, this.journal, (p) => this.nameOf(p), () => {});
+      showGameOver(view, this.journal, (p) => this.nameOf(p), () => {}, this.endActions);
     }
   }
 

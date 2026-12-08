@@ -1,4 +1,4 @@
-import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, makeBots, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, makeBots, scaleWorld, type Difficulty, type MapType, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
@@ -19,13 +19,16 @@ export class LocalHost implements GameHost {
   private me: string;
 
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
-  constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false) {
-    this.terrain = generateTerrain(seed);
+  constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
+    opts: { difficulty?: Difficulty; map?: MapType; name?: string } = {}) {
     const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(botCount)));
+    // la carte (taille, neutres) suit le nombre de joueurs
+    scaleWorld(n + (spectate ? 0 : 1));
+    this.terrain = generateTerrain(seed, opts.map ?? 'continent');
     const specs = botSpecs(n, seed);
     this.me = spectate ? SPECTATOR : ME;
-    this.match = new Match(seed, spectate ? specs : [{ id: ME, name: 'Vous', isBot: false }, ...specs], this.terrain);
-    const bots = makeBots(specs, this.terrain, seed);
+    this.match = new Match(seed, spectate ? specs : [{ id: ME, name: opts.name || 'Vous', isBot: false }, ...specs], this.terrain);
+    const bots = makeBots(specs, this.terrain, seed, opts.difficulty ?? 'normal');
     if (auto && !spectate) bots.push(new StrategicBot(ME, this.terrain, seed * 7 + 1, auto));
     this.runner = new BotRunner(this.match, bots);
   }

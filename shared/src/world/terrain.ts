@@ -1,6 +1,6 @@
 // Génération de la carte à partir d'une graine. Le monde est continu ; la grille
 // `types` n'est qu'un échantillonnage interne (jamais affiché tel quel).
-import { CONFIG } from '../config';
+import { CONFIG, type MapType } from '../config';
 import { fbm, makeNoise2D } from '../noise';
 import { Rng } from '../rng';
 import type { Vec } from '../types';
@@ -20,6 +20,8 @@ export interface Thresholds { lake: number; mountain: number; peak: number; fore
 
 export interface Terrain {
   seed: number;
+  /** Type de carte (continent, archipel, grand fleuve, montagnes, plaines). */
+  mapType: MapType;
   size: number;
   cell: number;
   w: number;
@@ -36,15 +38,66 @@ export interface Terrain {
   reach: Uint8Array;
 }
 
-export function createFields(seed: number): TerrainFields {
+export function createFields(seed: number, mapType: MapType = 'continent'): TerrainFields {
   const ne = makeNoise2D(seed);
   const nm = makeNoise2D(seed ^ 0x9e3779b9);
   const es = CONFIG.terrain.elevationScale;
   const ms = CONFIG.terrain.moistureScale;
+  const size = CONFIG.world.size;
+  const base = (x: number, y: number) => 0.5 + 0.5 * fbm(ne, x / es + 10.3, y / es + 4.7, 5);
+  const moist = (x: number, y: number) => 0.5 + 0.5 * fbm(nm, x / ms + 3.1, y / ms + 8.9, 4);
+  if (mapType === 'archipel') {
+    // la mer gagne vers les bords : des îles au milieu, aucune terre collée au cadre
+    return { moist, elev: (x, y) => {
+      const ex = Math.min(x, size - x, y, size - y) / (size * 0.18);
+      return base(x, y) - 0.25 * Math.max(0, 1 - ex);
+    } };
+  }
+  if (mapType === 'fleuve') {
+    // une vallée profonde qui traverse la carte d'un bord à l'autre (sous le niveau des lacs : c'est le fleuve)
+    const R = CONFIG.maps.fleuve.river!;
+    const ch = greatRiver(seed, size);
+    return { moist, elev: (x, y) => {
+      const d = ch.dist(x, y);
+      const e = base(x, y);
+      if (d < R.halfWidth) return -0.2 - 0.2 * (1 - d / R.halfWidth);
+      return e - 0.18 * Math.max(0, 1 - (d - R.halfWidth) / 260); // berges basses et larges
+    } };
+  }
+  return { elev: base, moist };
+}
+
+/** Tracé du grand fleuve (carte « Grand fleuve ») : ligne sinueuse d'un bord à l'autre, horizontale ou verticale. */
+export function greatRiver(seed: number, size: number): { dist: (x: number, y: number) => number; points: Vec[] } {
+  const R = CONFIG.maps.fleuve.river!;
+  const rng = new Rng(seed ^ 0x77f1e5);
+  const vertical = rng.next() < 0.5;
+  const p1 = rng.next() * Math.PI * 2, p2 = rng.next() * Math.PI * 2, off = 0.4 + rng.next() * 0.2;
+  const center = (u: number) => size * (off + R.meander * Math.sin((u / size) * Math.PI * 2 * 0.9 + p1) + R.meander * 0.45 * Math.sin((u / size) * Math.PI * 2 * 2.1 + p2));
+  const points: Vec[] = [];
+  for (let u = 0; u <= size; u += 40) points.push(vertical ? { x: center(u), y: u } : { x: u, y: center(u) });
   return {
-    elev: (x, y) => 0.5 + 0.5 * fbm(ne, x / es + 10.3, y / es + 4.7, 5),
-    moist: (x, y) => 0.5 + 0.5 * fbm(nm, x / ms + 3.1, y / ms + 8.9, 4),
+    points,
+    dist: (x, y) => {
+      // distance au tracé, approchée par la distance perpendiculaire à l'axe (méandres doux), corrigée par la pente
+      const u = vertical ? y : x, v = vertical ? x : y;
+      const c = center(u), slope = (center(u + 5) - center(u - 5)) / 10;
+      return Math.abs(v - c) / Math.sqrt(1 + slope * slope);
+    },
   };
+}
+
+/** Remplace pendant `fn` les réglages du type de carte, puis rétablit ceux d'origine. */
+export function withMapSettings<R>(mapType: MapType, fn: () => R): R {
+  const m = CONFIG.maps[mapType];
+  const groups: [Record<string, number>, Partial<Record<string, number>> | undefined][] = [
+    [CONFIG.terrain as unknown as Record<string, number>, m.terrain],
+    [CONFIG.fertility as unknown as Record<string, number>, m.fertility],
+    [CONFIG.water as unknown as Record<string, number>, m.water],
+  ];
+  const saved = groups.map(([target]) => ({ ...target }));
+  for (const [target, over] of groups) if (over) Object.assign(target, over);
+  try { return fn(); } finally { groups.forEach(([target], i) => Object.assign(target, saved[i])); }
 }
 
 /** Terrain « naturel » (sans les rivières) pour une altitude et une humidité données. */
@@ -56,11 +109,15 @@ export function classifyNatural(e: number, m: number, th: Thresholds): TerrainTy
   return T.plain;
 }
 
-export function generateTerrain(seed: number): Terrain {
+export function generateTerrain(seed: number, mapType: MapType = 'continent'): Terrain {
+  return withMapSettings(mapType, () => buildTerrain(seed, mapType));
+}
+
+function buildTerrain(seed: number, mapType: MapType): Terrain {
   const { size, navCell: cell } = CONFIG.world;
   const tc = CONFIG.terrain;
   const w = Math.ceil(size / cell), h = w;
-  const fields = createFields(seed);
+  const fields = createFields(seed, mapType);
   const elev = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) elev[j * w + i] = fields.elev((i + 0.5) * cell, (j + 0.5) * cell);
   const sorted = Float32Array.from(elev).sort();
@@ -73,11 +130,27 @@ export function generateTerrain(seed: number): Terrain {
       types[j * w + i] = classifyNatural(elev[j * w + i], fields.moist((i + 0.5) * cell, (j + 0.5) * cell), thresholds);
     }
   }
-  const terrain: Terrain = { seed, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields, fertility: new Float32Array(0), fn: 0, reach: new Uint8Array(w * h) };
+  const terrain: Terrain = { seed, mapType, size, cell, w, h, types, thresholds, rivers: [], fords: [], fields, fertility: new Float32Array(0), fn: 0, reach: new Uint8Array(w * h) };
   carveRivers(terrain, new Rng(seed ^ 0x51ed27));
+  if (mapType === 'fleuve') greatRiverFords(terrain);
   connectRegions(terrain);
   computeFertility(terrain);
   return terrain;
+}
+
+/** Gués du grand fleuve : peu nombreux (un pour `fordEvery` u), répartis le long du tracé. */
+function greatRiverFords(t: Terrain) {
+  const R = CONFIG.maps.fleuve.river!, W = CONFIG.terrain;
+  const { points } = greatRiver(t.seed, t.size);
+  const n = Math.max(2, Math.round(t.size / R.fordEvery));
+  for (let k = 0; k < n; k++) {
+    const p = points[Math.round(((k + 0.5) / n) * (points.length - 1))];
+    let made = false;
+    forCellsNearSegment(t, p.x, p.y, p.x, p.y, R.halfWidth + W.fordRadius, (idx) => {
+      if (t.types[idx] === T.lake || t.types[idx] === T.river) { t.types[idx] = T.ford; made = true; }
+    });
+    if (made) t.fords.push({ x: p.x, y: p.y });
+  }
 }
 
 /** Régions praticables (4-connexité) : étiquette de chaque cellule (-1 : infranchissable) et taille de chaque région. */
