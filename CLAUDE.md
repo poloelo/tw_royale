@@ -28,6 +28,7 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 - **Prise de château proportionnelle** : on gagne sa zone et une part du trésor selon son poids dans le royaume ; éliminé seulement à la chute du dernier château.
 - **Peu d'armées** : environ une par château (4 au plus).
 - **Réserve unique de soldats** par royaume, hors carte ; pas de garnison chez les joueurs.
+- **Château assiégé = bloqué** : tant qu'une armée ennemie l'assiège, aucune armée n'en sort (renforts compris) ; on le défend avec les armées dehors ou depuis un autre château. Une armée qui y rentre doit d'abord battre l'assiégeant (`siege.blocksSending`).
 - **Routes émergentes** : personne ne les construit, elles naissent du passage.
 - **Bots** : cohérents (voisins d'abord), avec des limites humaines (réaction, attention, rythme) et trois niveaux de difficulté. Ils voient la même vue filtrée qu'un humain et envoient les mêmes commandes.
 - **Envisagé pour plus tard, pas tout d'un coup** : édits personnels (1 bonus parmi 3), prêts avec gage, remodeler la carte (canaux, ponts).
@@ -54,3 +55,4 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 - 2026-12-08 : `createGame` (shared) monte la partie à l'identique pour le client et les scripts de mesure.
 - 2026-12-08 : domination par le nombre supprimée (elle ne pouvait jouer qu'à 5 survivants ou moins). Victoire : dernier camp debout, domination par la puissance (50 % dès 12 min), score à 22 min. Feu, PV des bâtiments et murs retirés du code. La limite de villages vaut aussi pour les villages devenus neutres.
 - 2026-12-08 : bots — après un échec (cible toujours pas à eux), ils reviennent avec un besoin ×2 puis ×3 et abandonnent après 3 essais en 5 min, pour toutes les cibles (villes libres, villages, châteaux ; `bots.retry*`).
+- 2026-12-08 : lot 1 étape 5 — un château assiégé (au moins une armée ennemie en siège dessus, siège qui avance) ne fait plus sortir d'armée, renforts compris ; une armée qui y rentre combat d'abord l'assiégeant. La réserve se remplit, le tir continue, un chantier ne change pas. Les bots lèvent depuis un château libre. Partie de contrôle (graine 1, 14 bots, archipel) : 7 châteaux tombés au lieu de 3, 5 éliminations au lieu de 3, la première à 9,4 min.

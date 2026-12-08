@@ -1,7 +1,7 @@
 // Étape 2 ter bis : bug de siège (progression qui redescendait sous les sorties du défenseur), siège proportionnel
 // à l'effectif, butin.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, createBuilding, sendArmy, siegeDuration, spawnArmy, type Match } from '../src';
+import { CONFIG, createBuilding, orderArmy, siegeDuration, spawnArmy, type Match } from '../src';
 import { playingMatch, freeEconomy } from './helpers';
 
 freeEconomy();
@@ -22,8 +22,13 @@ describe('étape 2 ter bis : siège', () => {
     m.queueCommand('p0', { t: 'move', army: a.id, x: c.x, y: c.y, target: { t: 'building', id: c.id } });
     let prev = 0, sorties = 0, inBattle = 0;
     for (let i = 0; i < 80 * CONFIG.tickRate && c.owner === 'p1'; i++) {
-      // le défenseur envoie 3 hommes sur l'assiégeant toutes les 4 s (ils sortent au contact)
-      if (c.siege && i % (4 * CONFIG.tickRate) === 0 && p1.reserve >= 3 && !sendArmy(m.world, 'p1', c, 3, a.x, a.y, { t: 'army', id: a.id })) sorties++;
+      // le défenseur lance 3 hommes sur l'assiégeant toutes les 4 s. Un château assiégé ne fait plus sortir d'armée
+      // (siege.blocksSending) : ils viennent du dehors, à côté du château
+      if (c.siege && i % (4 * CONFIG.tickRate) === 0 && p1.reserve >= 3) {
+        p1.reserve -= 3;
+        const d = spawnArmy(m.world, 'p1', 3, c.x + c.r + 20, c.y);
+        if (!orderArmy(m.world, d, a.x, a.y, { t: 'army', id: a.id })) sorties++;
+      }
       m.step();
       if (a.battle !== null) inBattle++;
       if (c.siege) {

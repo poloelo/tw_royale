@@ -210,6 +210,9 @@ export const CONFIG = {
     smallAlert: 15,
     /** Les alertes de même nature arrivées à moins de N s d'intervalle sont regroupées (« 3 villages assiégés »). */
     alertGroupSeconds: 8,
+    /** Château assiégé (au moins une armée ennemie en siège dessus) : aucune armée n'en sort (renforts compris), et
+     *  une de nos armées qui y rentre doit d'abord battre l'assiégeant. La réserve se remplit et le château tire. */
+    blocksSending: true,
   },
 
   /** Chaque château tire sur l'armée ennemie la plus proche à portée : dégâts fixes et faibles (N soldats par

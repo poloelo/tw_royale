@@ -585,7 +585,7 @@ export class StrategicBot implements Bot {
     const homeReserve = Math.min(p.reserveMax, p.reserveBase + p.reservePerMin * m);
     this.sources = [];
     const pool = Math.floor(v.me.reserve - homeReserve);
-    if (pool > 3) this.sources.push({ x: castle.x, y: castle.y, n: pool, reserve: true });
+    if (pool > 3 && this.castles.some((c) => !c.blocked)) this.sources.push({ x: castle.x, y: castle.y, n: pool, reserve: true });
 
     // défense : alerte de siège ou armée ennemie aux abords d'un château → on envoie de quoi la battre
     this.defend(cmds, threat, castle);
@@ -733,12 +733,24 @@ export class StrategicBot implements Bot {
     return best;
   }
 
-  /** Lève `n` hommes de la réserve depuis le château le plus proche de (x, y). */
+  /** Château le plus proche de (x, y) d'où une armée peut sortir (pas un château assiégé). */
+  private nearestSenderTo(p: { x: number; y: number }): BuildingView | null {
+    let best: BuildingView | null = null, bd = Infinity;
+    for (const c of this.castles) {
+      if (c.blocked) continue;
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  /** Lève `n` hommes de la réserve depuis le château libre (non assiégé) le plus proche de (x, y). */
   private sendReserve(cmds: Command[], n: number, x: number, y: number, target?: TargetRef): number {
     const k = Math.floor(Math.min(n, this.view.me.reserve));
     const joins = target?.t === 'army' && this.view.armies.some((a) => a.id === target.id && a.owner === this.id);
     if (k < 1 || (!joins && this.slots <= 0) || this.castles.length === 0) return 0;
-    const c = this.nearestCastleTo({ x, y });
+    const c = this.nearestSenderTo({ x, y });
+    if (!c) return 0;
     cmds.push({ t: 'send', from: c.id, count: k, x, y, target });
     if (!joins) this.slots--;
     return k;
@@ -754,8 +766,8 @@ export class StrategicBot implements Bot {
 
   private srcDist(src: { x: number; y: number; reserve?: boolean }, x: number, y: number) {
     if (!src.reserve || this.castles.length === 0) return Math.hypot(src.x - x, src.y - y);
-    const c = this.nearestCastleTo({ x, y });
-    return Math.hypot(c.x - x, c.y - y);
+    const c = this.nearestSenderTo({ x, y });
+    return c ? Math.hypot(c.x - x, c.y - y) : Infinity;
   }
 
   /** Soldats mobilisables à portée d'un point. */
@@ -1057,7 +1069,7 @@ export class StrategicBot implements Bot {
     }
     if (!best) return;
     const n = Math.min(20, Math.floor(v.me.reserve - this.profile.reserveBase));
-    if (n < 8 || v.me.campaign >= v.me.maxArmies - 1) return;
+    if (n < 8 || v.me.campaign >= v.me.maxArmies - 1 || castle.blocked) return;
     this.lastHunt = this.tickSec;
     this.hunt = { x: Math.round(best.x), y: Math.round(best.y), until: this.tickSec + 120 };
     cmds.push({ t: 'send', from: castle.id, count: n, x: this.hunt.x, y: this.hunt.y });

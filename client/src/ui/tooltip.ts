@@ -32,7 +32,8 @@ export class Tooltip {
     else if (b.town && b.owner !== NEUTRAL) s += `<br>Ancienne ville libre (${TOWN_DEFS[b.town].name.toLowerCase()}) : <b>+${CONFIG.towns.kinds[b.town].income} or/s</b>`;
     if (b.siege) s += `<br><span class="err">⚔ Assiégé par ${this.nameOf(b.siege.by)} : ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ≈ ${b.siege.left} s` : ' · arrêté, redescend'}</span>`;
     if (b.raided) s += '<br><span class="err">🔥 Pillé : bloqué tant qu’une armée ennemie est dessus</span>';
-    if (b.kind === 'castle' && b.owner === me) s += `<br>Réserve du royaume : <b>${reserve}</b> · clic puis clic droit pour envoyer une armée`;
+    if (b.blocked) s += `<br><span class="err">🔒 Assiégé : aucune armée ne peut en sortir${b.owner === me ? ' (défendez-le avec vos armées dehors ou depuis un autre château)' : ''}</span>`;
+    if (b.kind === 'castle' && b.owner === me) s += `<br>Réserve du royaume : <b>${reserve}</b>${b.blocked ? '' : ' · clic puis clic droit pour envoyer une armée'}`;
     if (b.kind === 'castle' && b.owner !== NEUTRAL) s += `<br><span class="muted">Tire sur les armées ennemies à ${CONFIG.castleDefense.range} u : ${CONFIG.castleDefense.perSecond} hommes/s</span>`;
     s += this.defenseLine(b);
     if (b.owner === NEUTRAL && b.kind !== 'town') s += `<br><span class="muted">${BUILDING_DEFS[b.kind].description}</span>`;

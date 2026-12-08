@@ -41,11 +41,16 @@ export class Alerts {
     const who = [...new Set(items.map((o) => this.nameOf(o.by)))].slice(0, 3).join(', ');
     const last = item;
     const go = () => this.goTo(last.x, last.y, last.id);
+    // château assiégé : rappel du blocage (plus aucune armée n'en sort)
+    const castles = byKind.get('castle') ?? 0;
+    const locked = CONFIG.siege.blocksSending && castles > 0
+      ? ` — ${castles > 1 ? 'ces châteaux ne peuvent' : many ? 'le château ne peut' : 'il ne peut'} plus faire sortir d’armée : défends avec tes armées dehors ou un autre château`
+      : '';
     if (group === 'siege') {
-      this.toasts.show(`⚠ ${cap(what)} ${many ? 'sont assiégés' : 'est assiégé'} par ${who} — cliquer pour y aller`, 'error big', 6000, go, 'alert-siege');
+      this.toasts.show(`⚠ ${cap(what)} ${many ? 'sont assiégés' : 'est assiégé'} par ${who}${locked} — cliquer pour y aller`, 'error big', 6000, go, 'alert-siege');
     } else if (group === 'smallSiege') {
       const n = items.reduce((s, o) => s + (o.count ?? 0), 0);
-      this.toasts.show(`Petite troupe (${n} soldat${n > 1 ? 's' : ''}) sur ${what} — siège lent`, 'quiet', 3500, go, 'alert-small');
+      this.toasts.show(`Petite troupe (${n} soldat${n > 1 ? 's' : ''}) sur ${what} — siège lent${locked}`, castles > 0 && locked ? 'error' : 'quiet', 3500, go, 'alert-small');
     } else {
       this.toasts.show(`⚠ ${items.length > 1 ? `${items.length} pillages de champs` : 'Tes champs sont pillés'} par ${who} — cliquer pour y aller`, 'error', 5000, go, 'alert-raid');
     }

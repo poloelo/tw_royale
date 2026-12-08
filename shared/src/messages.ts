@@ -108,6 +108,8 @@ export interface BuildingView {
   /** Siège en cours : par qui, avancement (0..1). */
   /** p : progression 0–1 ; left : secondes restantes estimées à l'effectif actuel (null : siège arrêté). */
   siege?: { by: PlayerId; p: number; left: number | null };
+  /** Château assiégé : aucune armée ne peut en sortir (`siege.blocksSending`). */
+  blocked?: boolean;
   /** Village : soldats/s qu'il apporterait à la réserve de son propriétaire hors rendements décroissants (distance au
    *  château le plus proche comprise), et part de la production pleine (1 = près d'un château). */
   production?: number;

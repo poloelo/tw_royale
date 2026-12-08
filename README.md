@@ -106,6 +106,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 7. **Défense du château.** Un château tire seul sur les armées ennemies à portée (230 u) : 1,5 homme/s, quel que soit
    son niveau. Portée affichée au survol ou à la sélection, tirs visibles. Un siège complet de 40 s coûte donc
    **60 hommes** à l'assiégeant (prévoir 60 + 80 pour rester à pleine vitesse jusqu'au bout), plus ce que le défenseur enverra : un château est prenable.
+   **Château assiégé = bloqué** (`siege.blocksSending`) : tant qu'au moins une armée ennemie l'assiège, aucune armée
+   n'en sort (renforts compris). On le défend avec les armées déjà dehors ou depuis un autre château ; une armée qui
+   rentre dans un château assiégé doit d'abord battre l'assiégeant. La réserve continue de se remplir et le château
+   tire toujours. Signe sur la carte : cadenas devant le pourcentage de siège et quatre verrous d'encre sur l'anneau.
 8. **Routes émergentes.** Personne ne construit de route : le passage des convois, armées et caravanes trace des
    chemins (ocre) là où on passe souvent. Une route sert à tout le monde, ennemis compris (×1,4). Les caravanes entre
    royaumes tracent des routes entre royaumes. Une route délaissée pâlit puis disparaît.
@@ -232,6 +236,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 npm test           # combat, pathfinding, collisions, visibilité, déterminisme, économie, pactes,
                    # et shared/test/rules.test.ts : un scénario par règle des étapes 2 bis et 2 ter
                    # et shared/test/siege2ter.test.ts : siège, siège proportionnel, butin
+                   # et shared/test/siege-block.test.ts : château assiégé = bloqué
 npm run typecheck
 npm run sim -- bots=14 seed=1 map=archipel difficulty=normal   # partie de contrôle sans affichage : relevé (chutes, sièges, villes prises, tableau par minute)
 npm run sim -- bots=14 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse

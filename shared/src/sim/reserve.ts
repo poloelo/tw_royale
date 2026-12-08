@@ -5,7 +5,7 @@ import { castleCost, CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import type { PlayerId } from '../types';
 import { orderArmy, spawnArmy } from './armies';
-import { consolidation, isCastle } from './buildings';
+import { consolidation, isCastle, SENDING_BLOCKED_MSG, sendingBlocked } from './buildings';
 import type { Building, World } from './state';
 
 /** Châteaux achevés d'un joueur (sans les chantiers). */
@@ -115,6 +115,7 @@ export function sendArmy(world: World, pid: PlayerId, b: Building | undefined, c
   if (!p || !b || b.owner !== pid) return 'Lieu introuvable';
   if (b.kind !== 'castle') return 'Les armées partent de vos châteaux';
   if (!isCastle(b)) return 'Château en chantier';
+  if (sendingBlocked(b)) return SENDING_BLOCKED_MSG;
   // vers une de ses armées : un renfort, hors limite, qui la rejoint
   const ally = target?.t === 'army' ? world.armies.get(target.id) : undefined;
   const reinforce = !!ally && !ally.dead && ally.owner === pid;

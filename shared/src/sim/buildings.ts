@@ -112,6 +112,14 @@ export const hasGarrison = (b: Pick<Building, 'kind' | 'owner'>) => b.owner === 
 /** Les armées partent seulement des châteaux. */
 export const canSendFrom = (kind: BuildingKind) => kind === 'castle';
 
+/** Château assiégé (au moins une armée ennemie dessus, siège qui avance) : avec `siege.blocksSending`, aucune armée
+ *  n'en sort. Une simple armée qui passe à côté ne bloque rien ; un siège arrêté qui redescend non plus. */
+export function sendingBlocked(b: Pick<Building, 'kind' | 'siege'>): boolean {
+  return CONFIG.siege.blocksSending && b.kind === 'castle' && !!b.siege && b.siege.n > 0 && b.siege.idle === 0;
+}
+
+export const SENDING_BLOCKED_MSG = 'Château assiégé : il ne peut plus faire sortir d’armée';
+
 /** Bonus défensif d'une garnison de ville libre (selon sa sorte). */
 export function garrisonDefense(b: Pick<Building, 'town'>): number {
   return b.town ? CONFIG.towns.kinds[b.town].defense : 1;

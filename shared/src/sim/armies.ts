@@ -8,7 +8,7 @@ import { noteMove } from './roads';
 import { engage, reinforce } from './battles';
 import { truceLeft, truceProtects } from './endgame';
 import { SpatialHash } from './spatial';
-import { townBlocked } from './buildings';
+import { sendingBlocked, townBlocked } from './buildings';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { trespassing } from './diplomacy';
 
@@ -177,11 +177,13 @@ export function resolveContacts(world: World) {
     if (!b) { holdArmy(a); continue; }
     if (Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 2) continue;
     if (allied(world, b.owner, a.owner)) {
-      // rentrée dans un de ses châteaux : l'armée retourne à la réserve (au-delà du plafond, le surplus est gardé)
+      // rentrée dans un de ses châteaux : l'armée retourne à la réserve (au-delà du plafond, le surplus est gardé) ;
+      // château assiégé : elle doit d'abord battre l'assiégeant
       const p = world.players.get(a.owner);
       if (b.owner === a.owner && b.kind === 'castle' && p) {
-        p.reserve += a.count;
-        a.dead = true;
+        const foe = sendingBlocked(b) ? besieger(world, b) : null;
+        if (foe) engage(world, a, foe);
+        else { p.reserve += a.count; a.dead = true; }
       } else holdArmy(a);
     } else if (b.kind === 'field' && b.owner !== NEUTRAL) {
       holdArmy(a); // un champ ennemi ne s'assiège pas : l'armée reste dessus et le pille
@@ -189,6 +191,16 @@ export function resolveContacts(world: World) {
       a.sieging = b.id;
     }
   }
+}
+
+/** Le plus gros assiégeant d'un bâtiment (à effectif égal, le plus petit id). */
+function besieger(world: World, b: Building): Army | null {
+  let best: Army | null = null;
+  for (const o of world.armies.values()) {
+    if (o.dead || o.sieging !== b.id || allied(world, o.owner, b.owner)) continue;
+    if (!best || o.count > best.count || (o.count === best.count && o.id < best.id)) best = o;
+  }
+  return best;
 }
 
 /** Une armée ennemie sur un champ le pille : elle emporte le grain stocké, et le champ ne produit plus tant qu'elle y

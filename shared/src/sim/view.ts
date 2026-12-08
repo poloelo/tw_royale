@@ -2,7 +2,7 @@
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type PlayerId } from '../types';
 import { CONFIG, fieldCost } from '../config';
-import { fieldIncome, fieldsOwned, fieldSupplied } from './buildings';
+import { fieldIncome, fieldsOwned, fieldSupplied, sendingBlocked } from './buildings';
 import { armyLimit, campaignCount, castlesOf, nextCastleCost, reserveInfo, villageDistanceFactor } from './reserve';
 import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
@@ -26,6 +26,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number): B
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
   };
   if (b.siege) v.siege = { by: b.siege.by, p: Math.min(1, Math.round((b.siege.t / siegeSeconds(siegeKind(b))) * 100) / 100), left: siegeLeft(b) };
+  if (sendingBlocked(b)) v.blocked = true;
   if (b.raidedBy !== null) v.raided = true;
   if (b.town) v.town = b.town;
   if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);

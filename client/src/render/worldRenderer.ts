@@ -170,6 +170,15 @@ export class WorldRenderer {
         g.circle(b.x, b.y, R).stroke({ width: 6 / z, color: INK, alpha: 0.45 });
         g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, b.siege.p) * Math.PI * 2)
           .stroke({ width: 5 / z, color: b.owner === s.me ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
+        if (b.blocked) {
+          // château bloqué (aucune armée ne sort) : quatre verrous d'encre barrent l'anneau de siège
+          const w = 8 / z;
+          for (let k = 0; k < 4; k++) {
+            const ang = Math.PI / 4 + (k * Math.PI) / 2, c = Math.cos(ang), sn = Math.sin(ang);
+            g.moveTo(b.x + c * (R - w), b.y + sn * (R - w)).lineTo(b.x + c * (R + w), b.y + sn * (R + w));
+          }
+          g.stroke({ width: 4 / z, color: INK, alpha: 0.95, cap: 'round' });
+        }
       }
       if (b.raided) {
         const k = b.r * 0.7;
@@ -556,7 +565,7 @@ export class WorldRenderer {
       if (b.consolid && !b.siege && (castle || (!mid && !far))) L.add(castle ? `⏳ Consolidation · ${formatTime(b.consolid, 1)}` : '⏳', p.x, p.y + b.r * z + (castle ? 26 : 12), 0xe8d8a8, castle ? 12 : 11, castle ? (mine ? 74 : 52) : 20, 0x2a2418);
       if (b.siege) {
         const involved = b.owner === s.me || b.siege.by === s.me;
-        if (!far || involved) L.add(`⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
+        if (!far || involved) L.add(`${b.blocked ? '🔒 ' : ''}⚔ ${Math.round(b.siege.p * 100)} %${b.siege.left !== null ? ` · ${b.siege.left} s` : ' ↓'}`, p.x, p.y + b.r * z + 26, b.owner === s.me ? 0xff7a5a : 0xffe0a0, 12, involved ? 96 : 55, 0x3a1a14);
       }
       if (far && !focus && !plan) continue;
       if (castle) {

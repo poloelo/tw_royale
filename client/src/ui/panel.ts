@@ -63,6 +63,7 @@ export class SelectionPanel {
       const n = sendCount(view.me.reserve, this.ui.sendPercent);
       const full = view.me.campaign >= view.me.maxArmies;
       const upkeep = n * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult;
+      if (b.blocked) body += `<div class="row err">🔒 Château assiégé : il ne peut plus faire sortir d’armée. Défendez-le avec vos armées dehors ou depuis un autre château.</div>`;
       body += `<div class="send">
         <div class="row"><span>Envoyer ${this.ui.sendPercent} % de la réserve</span><b>${n} hommes</b></div>
         <div class="row"><span>Entretien en campagne</span><b class="neg">${upkeepText(upkeep)}</b></div>
@@ -90,7 +91,7 @@ export class SelectionPanel {
       body += `<div class="hint">Les marchés commercent d’eux-mêmes avec les ${CONFIG.trade.partners} marchés les plus proches (à moins de ${CONFIG.trade.maxDistance} u), si le commerce est ouvert des deux côtés (bouton ⚖ dans la liste des royaumes ; toujours ouvert avec vous-même). Une caravane part toutes les ${CONFIG.trade.caravanEvery} s ; chaque arrivée paie les deux bouts. Une armée ennemie au contact la pille.</div>`;
     }
     if (mine && b.kind !== 'castle' && !b.town) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.garrison}|${b.siege ? `${Math.round(b.siege.p * 100)}/${b.siege.left}` : -1}|${b.raided}|${view.me.campaign}|${view.me.reserve}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${b.growth}|${b.income}|${b.production}`, `
+    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.garrison}|${b.siege ? `${Math.round(b.siege.p * 100)}/${b.siege.left}` : -1}|${b.raided}|${b.blocked}|${view.me.campaign}|${view.me.reserve}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${b.growth}|${b.income}|${b.production}`, `
       <h3>${b.kind === 'town' && b.town ? TOWN_DEFS[b.town].name : def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
       <div class="desc">${def.description}</div>${body}`);
   }

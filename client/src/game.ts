@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, territoryAt, canSendFrom, fertilityAt, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
+  BUILDING_DEFS, CONFIG, NEUTRAL, SENDING_BLOCKED_MSG, buildCheck, territoryAt, canSendFrom, fertilityAt, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -353,7 +353,7 @@ export class GameClient {
     if (!sel) return null;
     if (sel.t === 'army') return view.armies.find((a) => a.id === sel.id) ?? null;
     const b = view.buildings.find((o) => o.id === sel.id);
-    return b && canSendFrom(b.kind) ? b : null;
+    return b && canSendFrom(b.kind) && !b.blocked ? b : null;
   }
 
   private updatePlannedPath(view: WorldView, now: number) {
@@ -412,6 +412,7 @@ export class GameClient {
     }
     const from = view.buildings.find((o) => o.id === sel.id && o.owner === this.me);
     if (!from || !canSendFrom(from.kind) || view.me.reserve < 1) return '';
+    if (from.blocked) return `<hr><span class="err">🔒 ${SENDING_BLOCKED_MSG}</span>`;
     return this.tooltip.attackLine(b, sendCount(view.me.reserve, this.ui.sendPercent), false);
   }
 
@@ -515,6 +516,7 @@ export class GameClient {
     }
     const b = view.buildings.find((o) => o.id === sel.id);
     if (b && b.owner === this.me && canSendFrom(b.kind)) {
+      if (b.blocked) { this.toasts.show(`${SENDING_BLOCKED_MSG}. Défendez-le avec vos armées dehors ou depuis un autre château.`, 'error'); return; }
       if (view.me.reserve < 1) { this.toasts.show('Réserve vide', 'error'); return; }
       const count = sendCount(view.me.reserve, this.ui.sendPercent);
       this.host.send({ t: 'send', from: b.id, count, x, y, target });
