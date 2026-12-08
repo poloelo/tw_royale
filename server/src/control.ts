@@ -1,6 +1,7 @@
 // Relevés d'une partie de contrôle (tableau de la section 6 de docs/etat-des-lieux.md), utilisés par `npm run sim`.
 // À appeler après chaque match.step() : `tick(dtBots, dtSim)` ; `report()` rend le texte.
-import { CONFIG, MAP_NAMES, NEUTRAL, PERSONALITY_NAMES, allied, type Game, type Personality } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, NEUTRAL, PERSONALITY_NAMES, allied, territory, type Game, type Personality } from '@tdr/shared';
+import { ZoneStats } from './zones';
 
 interface Sample { min: number; alive: number; gold: number; cap: number; reserve: number; armies: number; inCampaign: number; castles: number; villages: number; towns: number }
 
@@ -18,11 +19,14 @@ export class Control {
   /** Armées qui ont visé (au départ ou après un ralliement) un village ou un château d'un royaume non allié ; chacune compte une fois par sorte. */
   readonly launches = { village: 0, castle: 0 };
   private tBots = 0; private tSim = 0; private ticks = 0; private worst = 0;
+  /** Territoire et zones : un relevé par minute (voir zones.ts). */
+  readonly zones;
 
   constructor(private g: Game) {
     this.w = g.match.world;
     this.specs = g.specs;
     this.townsAtStart = [...this.w.buildings.values()].filter((b) => b.kind === 'town').length;
+    this.zones = new ZoneStats(this.w);
   }
 
   /** Minutes de jeu (placement exclu). */
@@ -34,6 +38,7 @@ export class Control {
     if (w.phase === 'placement') return;
     this.tBots += dtBots; this.tSim += dtSim; this.ticks++; this.worst = Math.max(this.worst, dtBots + dtSim);
     const m = this.min();
+    this.zones.tick();
     for (const e of w.events) {
       if (e.e === 'castleFell') this.castleFalls.push(m);
       else if (e.e === 'eliminated') this.elims.push({ min: m, name: this.name(e.player) });
@@ -50,7 +55,7 @@ export class Control {
       this.seen.add(k);
       this.launches[b.kind]++;
     }
-    if (m >= this.nextSample) { this.sample(this.nextSample); this.nextSample++; }
+    if (m >= this.nextSample) { this.sample(this.nextSample); this.zones.sample(this.nextSample); this.nextSample++; }
   }
 
   private sample(min: number) {
@@ -84,6 +89,8 @@ export class Control {
     for (const b of this.g.bots) for (const j of b.journal) { if (j.text.startsWith('attaque le village')) dv++; else if (j.text.startsWith('attaque le château')) dc++; }
     out.push(`campagnes décidées par les bots (journal) : contre un village ${dv}, contre un château ${dc}`);
     const t = Math.max(1, this.ticks);
+    if (this.zones.samples[this.zones.samples.length - 1]?.min !== Math.floor(m)) this.zones.sample(Math.round(m * 10) / 10);
+    out.push(...this.zones.report(territory(w).version, m));
     out.push(`temps par tick : bots ${(this.tBots / t).toFixed(2)} ms + simulation ${(this.tSim / t).toFixed(2)} ms = ${((this.tBots + this.tSim) / t).toFixed(2)} ms ; pire tick ${f1(this.worst)} ms`);
     out.push('');
     out.push('| Minute | En vie | Trésor moyen / plafond | Réserve moyenne | Armées par joueur (soldats en campagne) | Châteaux achevés | Villages | Villes libres |');

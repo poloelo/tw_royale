@@ -50,9 +50,14 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 - `npm run sim -- bots=14 seed=1 map=archipel` : partie sans rendu, relevé de contrôle complet. **Toujours préciser `map=`** pour que les chiffres restent comparables.
 - Partie de contrôle de référence : graine 1, 14 bots, archipel 4500 u, Normal.
 
+## À faire avant le multijoueur
+
+- `CONFIG.world.size` et les réglages modifiés en place (`scaleWorld`, `withMapSettings`) doivent devenir propres à chaque partie : aujourd'hui, deux parties de tailles ou de cartes différentes dans le même processus se marcheraient dessus.
+
 ## Journal des décisions
 
 - 2026-12-08 : `createGame` (shared) monte la partie à l'identique pour le client et les scripts de mesure.
 - 2026-12-08 : domination par le nombre supprimée (elle ne pouvait jouer qu'à 5 survivants ou moins). Victoire : dernier camp debout, domination par la puissance (50 % dès 12 min), score à 22 min. Feu, PV des bâtiments et murs retirés du code. La limite de villages vaut aussi pour les villages devenus neutres.
 - 2026-12-08 : bots — après un échec (cible toujours pas à eux), ils reviennent avec un besoin ×2 puis ×3 et abandonnent après 3 essais en 5 min, pour toutes les cibles (villes libres, villages, châteaux ; `bots.retry*`).
 - 2026-12-08 : lot 1 étape 5 — un château assiégé (au moins une armée ennemie en siège dessus, siège qui avance) ne fait plus sortir d'armée, renforts compris ; une armée qui y rentre combat d'abord l'assiégeant. La réserve se remplit, le tir continue, un chantier ne change pas. Les bots lèvent depuis un château libre. Partie de contrôle (graine 1, 14 bots, archipel) : 7 châteaux tombés au lieu de 3, 5 éliminations au lieu de 3, la première à 9,4 min.
+- 2026-12-08 : zones, étape 0 — mesures de référence dans `docs/mesures/reference-zones.txt` (archipel et fleuve, graine 1, 14 bots) ; le relevé de `npm run sim` donne aussi le temps de `computeTerritory`, les bâtiments séparés de leur château par l'eau, les cases d'eau possédées, les prises et les surfaces par royaume (`server/src/zones.ts`).
