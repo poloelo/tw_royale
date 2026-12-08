@@ -606,7 +606,7 @@ Source : partie de contrôle **[M]** lancée pour ce document avec le script `co
 **En cours ou à moitié fini**
 
 - **Multijoueur** : le serveur WebSocket (`server/src/index.ts`, 8 lignes) répond seulement « hello ». Toute la partie tourne dans le navigateur (`LocalHost`). Le format des vues est prêt (vue filtrée par joueur) mais rien n'est branché.
-- **Scripts de mesure** : `bench.ts`, `sim.ts` et `diag.ts` n'appellent pas `scaleWorld` ni le type de carte. Ils jouent sur une carte continent de 3000 u, quelle que soit le nombre de joueurs. Leurs chiffres ne correspondent plus aux parties réelles depuis l'agrandissement des cartes. `apm.ts` est à jour.
+- **Scripts de mesure** : `bench.ts`, `sim.ts` et `diag.ts` n'appellent pas `scaleWorld` ni le type de carte. Ils jouent sur une carte continent de 3000 u, quel que soit le nombre de joueurs. Leurs chiffres ne correspondent plus aux parties réelles depuis l'agrandissement des cartes. `apm.ts` est à jour.
 - **README** : en partie périmé (voir 8.2).
 - **Non vérifié** : l'affichage de la défense exacte au survol avec une armée sélectionnée, en jeu.
 
@@ -704,8 +704,8 @@ npm run dev                  # serveur ws :8787 + client Vite http://localhost:5
 npm test                     # vitest : 126 tests
 npm run typecheck            # shared, server, client
 npm run sim -- bots=49 seed=1 minutes=60          # partie sans rendu (carte 3000 u : voir 7)
-npm run diag -- seed=1 out=logs/diag/x/1.json     # diagnostic chiffré d'une partie (même réserve)
-npx tsx server/src/bench.ts seed=1 bots=49 minutes=25   # temps par étape (même réserve)
+npm run diag -- seed=1 out=logs/diag/x/1.json     # diagnostic chiffré d’une partie (carte 3000 u : voir 7)
+npx tsx server/src/bench.ts seed=1 bots=49 minutes=25   # temps par étape (carte 3000 u : voir 7)
 ```
 
 - **Spectateur** : `http://localhost:5173/?spectate=1&bots=14&seed=1&difficulty=normal`. La vitesse se règle avec les boutons ×1 à ×8. En script Playwright : `window.__host.speed`, et `window.__host.match.world` pour lire l'état.
