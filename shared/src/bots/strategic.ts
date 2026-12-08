@@ -627,6 +627,7 @@ export class StrategicBot implements Bot {
     if (threat > 0 && this.rng.next() < 0.7) { this.note('menace'); return; }
     const force = this.sources.reduce((s, x) => s + x.n, 0);
 
+    this.pruneTries();
     // campagne en cours : rassemblement près de la cible, puis assaut en un bloc
     if (this.runCampaign(cmds)) return;
 
@@ -634,11 +635,10 @@ export class StrategicBot implements Bot {
     const free = this.slots >= 1 || this.sources.some((x) => x.army !== undefined);
     const exp = free && force > 5 ? this.expansion(force) : null;
     if (exp) {
-      const tr = this.townTries.get(exp.k.id);
-      this.townTries.set(exp.k.id, { n: tr && this.tickSec - tr.at < CONFIG.bots.townRetryWindow ? tr.n + 1 : 1, at: this.tickSec });
-      this.log(`prend ${exp.why}`);
-      if (exp.need >= CONFIG.bots.townCampaign) this.startCampaign(cmds, exp.k, exp.need, force);
-      else this.send(cmds, exp.need, exp.k.x, exp.k.y, { t: 'building', id: exp.k.id });
+      // un essai compte quand la campagne est lancée, ou quand une armée est vraiment partie
+      const campaign = exp.need >= CONFIG.bots.townCampaign;
+      if (campaign) this.startCampaign(cmds, exp.k, exp.need, force);
+      if (campaign || this.send(cmds, exp.need, exp.k.x, exp.k.y, { t: 'building', id: exp.k.id }) > 0) { this.noteTry(exp.k.id); this.log(`prend ${exp.why}`); }
       return;
     }
     // des villes libres restent à portée : pas de guerre avant `expandGrace` min après la date d'attaque habituelle
@@ -652,6 +652,7 @@ export class StrategicBot implements Bot {
       if (target) {
         this.note('attaque');
         this.log(`attaque le ${this.lastWhy}`);
+        this.noteTry(target.id);
         this.startCampaign(cmds, target, this.lastNeed, force);
         return;
       }
@@ -666,11 +667,15 @@ export class StrategicBot implements Bot {
     // villages neutres (et villages ennemis mal tenus) : la réserve grandit avec eux
     if (m >= p.neutralsFrom) {
       const t = this.neutralTarget(castle, this.sources.reduce((s, x) => s + x.n, 0));
-      if (t) this.send(cmds, t.need, t.k.x, t.k.y, { t: 'building', id: t.k.id });
+      if (t && this.send(cmds, t.need, t.k.x, t.k.y, { t: 'building', id: t.k.id }) > 0) {
+        if (t.retry) this.log(`relance sur le ${t.k.kind === 'village' ? 'village' : 'champ'}${t.k.owner === NEUTRAL ? ' neutre' : ` de ${this.nameOf(t.k.owner)}`} : essai ${t.retry + 1} (armée précédente perdue) ; envoie ≈ ${t.need}`);
+        this.noteTry(t.k.id);
+      }
     }
   }
 
-  /** Campagne : point de ralliement à `gatherDistance` de la cible, côté attaquant, puis assaut en un bloc. */
+  /** Campagne : point de ralliement à `gatherDistance` de la cible, côté attaquant, puis assaut en un bloc (les troupes
+   *  qui ne peuvent pas partir tout de suite rejoignent ensuite, voir runCampaign). */
   private startCampaign(cmds: Command[], target: Known, need: number, force: number) {
     const from = this.nearestCastleTo(target);
     const d = Math.hypot(from.x - target.x, from.y - target.y) || 1;
@@ -759,20 +764,21 @@ export class StrategicBot implements Bot {
     return this.sources.reduce((s, src) => s + (this.srcDist(src, x, y) <= reach ? src.n : 0), 0);
   }
 
-  /** Envoie environ `n` soldats vers (x, y), en puisant d'abord dans les sources les plus proches. */
-  private send(cmds: Command[], n: number, x: number, y: number, target?: TargetRef) {
-    let left = Math.floor(n);
+  /** Envoie environ `n` soldats vers (x, y), en puisant d'abord dans les sources les plus proches ; rend le nombre parti. */
+  private send(cmds: Command[], n: number, x: number, y: number, target?: TargetRef): number {
+    let left = Math.floor(n), sent = 0;
     const reach = this.reach();
     const srcs = this.sources.filter((s) => this.srcDist(s, x, y) <= reach).sort((a, b) => this.srcDist(a, x, y) - this.srcDist(b, x, y));
     for (const s of srcs) {
       if (left <= 3) break;
-      if (s.army !== undefined) { cmds.push({ t: 'move', army: s.army, x, y, target }); left -= s.n; s.n = 0; }
+      if (s.army !== undefined) { cmds.push({ t: 'move', army: s.army, x, y, target }); left -= s.n; sent += s.n; s.n = 0; }
       else if (s.reserve) {
         const k = this.sendReserve(cmds, Math.min(s.n, left), x, y, target);
-        left -= k; s.n -= k;
+        left -= k; s.n -= k; sent += k;
       }
     }
     this.sources = this.sources.filter((s) => s.n > 0);
+    return sent;
   }
 
   /** Campagne en cours : cible, point de ralliement, force jugée nécessaire, début (s). */
@@ -1132,7 +1138,10 @@ export class StrategicBot implements Bot {
       const broke = this.view.me.gold < 20 && this.view.me.income < 0 ? 0.85 : 1;
       // armées ennemies visibles aux abords et tours qui tireront pendant l'approche
       const guards = this.view.armies.filter((a) => !this.friendly(a.owner) && a.owner === k.owner && Math.hypot(a.x - k.x, a.y - k.y) < 400).reduce((s, a) => s + this.misjudge(`a${a.id}`, a.count), 0);
-      const need = (this.castleNeed(k) + guards + cross.cost * B.crossNeed) * p.attackRatio * (picky ? 1.6 : 1) * broke + 5;
+      // échecs récents sur cette cible : on revient plus nombreux, puis on la laisse
+      const retry = this.retryOf(k.id);
+      if (retry >= B.retryMax) { reject(k, d, 'abandon_apres_echecs'); continue; }
+      const need = ((this.castleNeed(k) + guards + cross.cost * B.crossNeed) * p.attackRatio * (picky ? 1.6 : 1) * broke + 5) * this.retryMult(retry);
       if (picky && this.minute < 15) { reject(k, d, 'opportuniste_difficile'); continue; }
       // part de risque selon la personnalité (l'estimation sous brouillard est de toute façon approximative)
       const near = Math.min(available, this.forceNear(k.x, k.y));
@@ -1146,7 +1155,7 @@ export class StrategicBot implements Bot {
         bs = s; best = k; this.lastNeed = need;
         const kind = k.kind === 'castle' ? 'château' : 'village';
         const why = neighbor ? `voisin direct à ${Math.round(dd)} u` : hostileNeighbors === 0 ? `lointain (${Math.round(dd)} u), aucun voisin hostile` : `lointain (${Math.round(dd)} u) mais très affaibli`;
-        this.lastWhy = `${kind} de ${this.nameOf(k.owner)} : ${why}${cross.who.length ? `, traverse ${cross.who.map((w) => this.nameOf(w)).join(', ')}` : ''}${weak >= 15 ? `, pertes récentes ${Math.round(weak)}` : ''} ; besoin ≈ ${Math.round(need)}, disponibles ${Math.round(near)}`;
+        this.lastWhy = `${kind} de ${this.nameOf(k.owner)} : ${why}${cross.who.length ? `, traverse ${cross.who.map((w) => this.nameOf(w)).join(', ')}` : ''}${weak >= 15 ? `, pertes récentes ${Math.round(weak)}` : ''}${retry ? `, essai ${retry + 1} (armée précédente perdue)` : ''} ; besoin ≈ ${Math.round(need)}, disponibles ${Math.round(near)}`;
       }
     }
     if (!best) {
@@ -1189,8 +1198,28 @@ export class StrategicBot implements Bot {
 
   /** Une ville libre intéressante reste à portée (même si on n'a pas encore les troupes pour la prendre). */
   private expandPending = false;
-  /** Essais récents par ville libre (un nouvel essai sur une ville encore libre = l'armée précédente a échoué). */
-  private townTries = new Map<EntityId, { n: number; at: number }>();
+  /** Essais récents par cible (ville libre, village, château) : un nouvel essai sur une cible qui n'est toujours pas à
+   *  nous veut dire que l'armée précédente a échoué. Effacé quand la cible passe dans notre camp. */
+  private tries = new Map<EntityId, { n: number; at: number }>();
+
+  /** Essais précédents encore comptés (fenêtre `bots.retryWindow`). */
+  private retryOf(id: EntityId): number {
+    const t = this.tries.get(id);
+    return t && this.tickSec - t.at < CONFIG.bots.retryWindow ? t.n : 0;
+  }
+
+  private noteTry(id: EntityId) { this.tries.set(id, { n: this.retryOf(id) + 1, at: this.tickSec }); }
+
+  /** Facteur sur le besoin après `retry` échecs : ×2 puis ×3 avec `retryNeedStep` = 1. */
+  private retryMult(retry: number) { return 1 + retry * CONFIG.bots.retryNeedStep; }
+
+  /** Oublie les essais sur les cibles prises (ou disparues) : un succès n'est pas un échec. */
+  private pruneTries() {
+    for (const id of [...this.tries.keys()]) {
+      const k = this.memory.get(id);
+      if (!k || this.friendly(k.owner)) this.tries.delete(id);
+    }
+  }
 
   /**
    * Prochaine ville libre à prendre : la meilleure valeur (revenu de sa sorte, production du village, château pour
@@ -1222,10 +1251,9 @@ export class StrategicBot implements Bot {
       if (rival && rd < d * B.townYield && !disputed) continue;
       const cross = this.crossing(from, k);
       const garrison = this.estimate(k) * this.defenseOf(k);
-      const tries = this.townTries.get(k.id);
-      const retry = tries && this.tickSec - tries.at < B.townRetryWindow ? tries.n : 0;
-      if (retry >= B.townRetryMax) continue;
-      const need = Math.ceil((garrison * 1.25 + this.siegeMin('town') + cross.cost * B.crossNeed) * (1 + retry));
+      const retry = this.retryOf(k.id);
+      if (retry >= B.retryMax) continue;
+      const need = Math.ceil((garrison * 1.25 + this.siegeMin('town') + cross.cost * B.crossNeed) * this.retryMult(retry));
       const kind = W.kinds[k.town];
       // valeur : revenu (or/s) sur ~5 min, production de soldats du village (selon la distance), un château pour la
       // ville riche, la zone d'une ville de passage
@@ -1253,8 +1281,8 @@ export class StrategicBot implements Bot {
     return best;
   }
 
-  private neutralTarget(castle: BuildingView, available: number): { k: Known; need: number } | null {
-    let best: { k: Known; need: number } | null = null, bs = -Infinity;
+  private neutralTarget(castle: BuildingView, available: number): { k: Known; need: number; retry: number } | null {
+    let best: { k: Known; need: number; retry: number } | null = null, bs = -Infinity;
     for (const k of this.memory.values()) {
       const villageLike = k.kind === 'village' || k.kind === 'field';
       if (!villageLike || this.friendly(k.owner)) continue;
@@ -1267,13 +1295,15 @@ export class StrategicBot implements Bot {
       // village ennemi : défendu par ce que son maître peut envoyer pendant le siège
       const backup = k.owner !== NEUTRAL ? Math.min(60, this.strengthOf(k.owner) * 0.25) : 0;
       const garrison = this.estimate(k) * this.defenseOf(k);
-      const need = Math.max(Math.ceil((garrison + backup) * 1.25 + 6), Math.ceil(garrison) + this.siegeMin(k.kind));
+      const retry = this.retryOf(k.id);
+      if (retry >= CONFIG.bots.retryMax) continue;
+      const need = Math.ceil(Math.max(Math.ceil((garrison + backup) * 1.25 + 6), Math.ceil(garrison) + this.siegeMin(k.kind)) * this.retryMult(retry));
       if (need > available) continue;
       const d = Math.hypot(k.x - castle.x, k.y - castle.y);
       if (d > 2000) continue;
       const value = k.kind === 'village' ? 500 * worth + (k.town ? CONFIG.towns.kinds[k.town].income * 200 : 0) : 120;
       const s = value / (need + 10) - d / 400;
-      if (s > bs) { bs = s; best = { k, need }; }
+      if (s > bs) { bs = s; best = { k, need, retry }; }
     }
     return best;
   }

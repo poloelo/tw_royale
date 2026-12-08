@@ -635,10 +635,12 @@ export const CONFIG = {
     townYield: 0.7,
     townCampaign: 70,
     expandGrace: 4,
-    /** Ville libre déjà visée et toujours libre (armée perdue en route) : chaque nouvel essai dans les `townRetryWindow`
-     *  s envoie (1 + essais) fois plus ; après `townRetryMax` essais, on la laisse jusqu'à la fin de la fenêtre. */
-    townRetryWindow: 300,
-    townRetryMax: 3,
+    /** Cible déjà visée et toujours pas à nous (ville libre, village ou château ; l'armée précédente a échoué) : chaque
+     *  nouvel essai dans les `retryWindow` s exige (1 + `retryNeedStep` × essais précédents) fois le besoin ; après
+     *  `retryMax` essais, on la laisse jusqu'à la fin de la fenêtre. */
+    retryWindow: 300,
+    retryMax: 3,
+    retryNeedStep: 1,
     /** Cohérence géographique du choix de cible. Voisins : royaumes dont un château connu est à moins de
      *  max(neighborMin, neighborFactor × distance du royaume étranger le plus proche) de l'un des nôtres. */
     neighborMin: 900,
