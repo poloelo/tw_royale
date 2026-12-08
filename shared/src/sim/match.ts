@@ -13,7 +13,6 @@ import { stepCarts } from './carts';
 import { stepBattles } from './battles';
 import { assignColors } from './colors';
 import { checkScoreVictory } from './endgame';
-import { stepFire } from './fire';
 import { autoPlaceCastles, checkVictory, placeCastle, placeStartTowns, generateTowns, generateResources, stepTowns, placementTicks } from './lifecycle';
 import { startSpots, type Spot } from '../world/spots';
 import { stepCastleFire, stepSieges, stepTowers } from './siege';
@@ -100,7 +99,6 @@ export class Match {
     stepTowns(w, dt);
     stepEconomy(w, dt);
     stepReserve(w, dt);
-    stepFire(w);
     stepDiplomacy(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     checkVictory(w);

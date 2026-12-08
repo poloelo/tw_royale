@@ -9,7 +9,7 @@ import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { Labels, type Box } from './labels';
-import { darken, drawArmy, drawBuilding, hpBar, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawArmy, drawBuilding, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap } from './politics';
 import { fertilitySprite } from './fertility';
@@ -52,9 +52,6 @@ export class WorldRenderer {
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
-  private ashG = new Graphics();
-  private flamesG = new Graphics();
-  private smokeG = new Graphics();
   /** Au-dessus du brouillard : flèches des grandes marches, lignes diplomatiques (Tab). */
   private overG = new Graphics();
   readonly politics = new PoliticalMap();
@@ -94,7 +91,7 @@ export class WorldRenderer {
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.ashG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.flamesG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.smokeG, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.zone, this.ownZone, this.fordsG, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -155,7 +152,6 @@ export class WorldRenderer {
         }
         g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
       }
-      if (b.hp < b.maxHp) hpBar(g, b.x, b.y - b.r - 12 / z, Math.max(b.r * 1.6, 30), b.hp / b.maxHp, z);
       const selected = sel?.t === 'building' && sel.id === b.id;
       if (selected) {
         g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
@@ -185,8 +181,6 @@ export class WorldRenderer {
     }
     this.drawRoutes(s, now, ui);
     this.drawResources(s, ui);
-
-    this.drawFire(s, now);
 
     const ag = this.armiesG;
     ag.clear();
@@ -315,45 +309,6 @@ export class WorldRenderer {
       g.rect(x0, y0, W * ka, H).fill({ color: s.colorOf(b.a.owner) });
       g.rect(x0 + W * ka, y0, W * (1 - ka), H).fill({ color: s.colorOf(b.b.owner) });
       g.moveTo(b.x, y0 - 2 / z).lineTo(b.x, y0 + H + 2 / z).stroke({ width: 1.5 / z, color: 0xffffff, alpha: 0.8 });
-    }
-  }
-
-  /** Incendies : cases brûlées (cendres), flammes animées, panaches de fumée au-dessus du brouillard. */
-  private drawFire(s: Scene, now: number) {
-    const cell = CONFIG.fire.cell, n = Math.ceil(CONFIG.world.size / cell);
-    const ash = this.ashG, fl = this.flamesG, sm = this.smokeG;
-    ash.clear(); fl.clear(); sm.clear();
-    const { burning, bare } = s.view.fire;
-    const v = this.cam.view;
-    const vis = (x: number, y: number, m: number) => x > v.x - m && y > v.y - m && x < v.x + v.w + m && y < v.y + v.h + m;
-    for (const k of bare) {
-      const x = (k % n) * cell, y = Math.floor(k / n) * cell;
-      if (vis(x, y, cell)) ash.rect(x, y, cell, cell);
-    }
-    if (bare.length) ash.fill({ color: 0x2a2420, alpha: 0.55 });
-    const t = now / 1000;
-    const wx = 0.3, wy = -0.95; // la fumée monte
-    for (const k of burning) {
-      const i = k % n, j = Math.floor(k / n);
-      const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
-      const h = ((i * 73856093) ^ (j * 19349663)) >>> 0;
-      // fumée : panache visible même sous le brouillard
-      if (vis(cx, cy, 400)) {
-        for (let q = 0; q < 3; q++) {
-          const ph = ((t * 0.35 + q / 3 + (h % 97) / 97) % 1);
-          const d = 20 + ph * 150;
-          sm.circle(cx + wx * d + Math.sin(t + q + h) * 8, cy + wy * d - ph * 40, 14 + ph * 30).fill({ color: 0x45403a, alpha: 0.5 * (1 - ph) });
-        }
-      }
-      if (!vis(cx, cy, cell)) continue;
-      ash.rect(i * cell, j * cell, cell, cell).fill({ color: 0x5a1a08, alpha: 0.5 });
-      for (let q = 0; q < 4; q++) {
-        const ox = ((h >> (q * 4)) % 30) - 15, oy = ((h >> (q * 4 + 2)) % 30) - 15;
-        const f = 0.6 + 0.4 * Math.sin(t * 9 + q * 1.7 + (h % 13));
-        const r = 7 + 5 * f;
-        fl.circle(cx + ox, cy + oy, r).fill({ color: 0xff6a14, alpha: 0.75 });
-        fl.circle(cx + ox + wx * 3, cy + oy - 3 + wy * 3, r * 0.55).fill({ color: 0xffd34d, alpha: 0.9 });
-      }
     }
   }
 
@@ -489,10 +444,6 @@ export class WorldRenderer {
     if (ui.tool.kind === 'tower') {
       for (const b of s.view.buildings) if (b.kind === 'tower' && b.owner === s.me) g.circle(b.x, b.y, CONFIG.tower.minSpacing).fill({ color: 0xc0392b, alpha: 0.1 }).stroke({ width: 2 / this.cam.zoom, color: 0xc0392b, alpha: 0.6 });
     }
-    // champs : portée de propagation du feu autour de ses champs (l'entassement se paie)
-    if (ui.tool.kind === 'field' && CONFIG.fire.enabled) {
-      for (const b of s.view.buildings) if (b.kind === 'field' && b.owner === s.me && b.resource !== 'fish') g.circle(b.x, b.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / this.cam.zoom, color: 0xff7a1a, alpha: 0.45 });
-    }
   }
 
   private updateOwnZone(s: Scene) {
@@ -552,7 +503,7 @@ export class WorldRenderer {
     const ok = s.previewError === null;
     const color = ok ? 0x5bd17a : 0xff4d4d;
     const p = s.previewPos;
-    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, hp: 1, maxHp: 1, level: 0, garrison: 0, income: 0, growth: 1 };
+    const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
     const tr = CONFIG.territory.radius[kind] ?? 0;
@@ -562,7 +513,6 @@ export class WorldRenderer {
       g.circle(p.x, p.y, CONFIG.tower.slowRange).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.7 });
       g.circle(p.x, p.y, CONFIG.tower.minSpacing).stroke({ width: 1.5 / z, color: 0xc0392b, alpha: 0.5 });
     }
-    if (kind === 'field' && CONFIG.fire.enabled) g.circle(p.x, p.y, CONFIG.fire.fieldSpread).stroke({ width: 1.5 / z, color: 0xff7a1a, alpha: 0.6 });
   }
 
   /**
@@ -578,7 +528,7 @@ export class WorldRenderer {
     const inView = (x: number, y: number) => x > v.x - 50 && y > v.y - 50 && x < v.x + v.w + 50 && y < v.y + v.h + 50;
     const players = new Map(s.view.players.map((p) => [p.id, p]));
     const sel = ui.selected;
-    // seuils de zoom : très loin (châteaux, sites riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
+    // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
     const garrisoned = new Set(['castle', 'village', 'town']);

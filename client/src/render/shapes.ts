@@ -1,5 +1,5 @@
 // Formes (coordonnées monde), style « carte dessinée » : ombre portée, trait d'encre, couleur du propriétaire
-// bien visible (toits, bannières, liserés). Les sites neutres ont une teinte sépia.
+// bien visible (toits, bannières, liserés). Les villes libres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
 import type { ArmyView, BuildingView } from '@tdr/shared';
 
@@ -157,12 +157,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       break;
     }
   }
-}
-
-export function hpBar(g: Graphics, x: number, y: number, w: number, frac: number, scale: number) {
-  const h = 5 / scale;
-  g.rect(x - w / 2, y, w, h).fill({ color: INK, alpha: 0.8 });
-  g.rect(x - w / 2, y, w * frac, h).fill(frac > 0.5 ? 0x7cc46a : frac > 0.25 ? 0xe8b23d : 0xd9493a);
 }
 
 export interface ArmyDisplay extends ArmyView {

@@ -152,7 +152,7 @@ body.spectate #topbar .spectator-tag { display: inline-block !important; color: 
 body.spectate #players { max-height: calc(100vh - 340px); }
 #players .krow[data-lord] { cursor: pointer; }
 
-/* Étape 2 bis : réserve en grand, armées n/6, curseur d'envoi */
+/* Étape 2 bis : réserve en grand, armées n/m, curseur d'envoi */
 #topbar > * { white-space: nowrap; flex-shrink: 0; }
 #topbar .dom, #topbar .phase { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 #topbar .reserve-box b.reserve-n { font-size: 24px; color: #d6e6ff; }

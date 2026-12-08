@@ -12,13 +12,6 @@ export function noteMove(world: World, x: number, y: number, step: number) {
   world.traffic[j * t.w + i] += step / t.cell;
 }
 
-/** La cellule (x, y) est-elle une route ? */
-export function roadAt(world: World, x: number, y: number): boolean {
-  const t = world.terrain;
-  const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
-  return i >= 0 && j >= 0 && i < t.w && j < t.h && world.roadOn[j * t.w + i] === 1;
-}
-
 /** Usure et naissance des routes, toutes les `roads.refresh` secondes. */
 export function stepRoads(world: World) {
   const R = CONFIG.roads;

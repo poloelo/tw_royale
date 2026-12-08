@@ -4,9 +4,6 @@ import { CONFIG } from '../config';
 import type { Vec } from '../types';
 import { cellIndex, terrainSpeed, type Terrain } from './terrain';
 
-/** Coût additionnel par cellule pour une armée donnée (murs…). Infinity = bloqué. */
-export type ExtraCost = (idx: number) => number;
-
 const SQRT2 = Math.SQRT2;
 
 export class NavGrid {
@@ -42,14 +39,13 @@ export class NavGrid {
     this.heap = new Heap(n);
   }
 
-  cost(idx: number, extra?: ExtraCost): number {
-    const c = this.base[idx] / this.road[idx];
-    return extra ? c + extra(idx) : c;
+  cost(idx: number): number {
+    return this.base[idx] / this.road[idx];
   }
 
   /** Cellule franchissable la plus proche (recherche en anneaux), ou -1. */
-  nearestPassable(idx: number, maxRing: number, extra?: ExtraCost): number {
-    if (Number.isFinite(this.cost(idx, extra))) return idx;
+  nearestPassable(idx: number, maxRing: number): number {
+    if (Number.isFinite(this.cost(idx))) return idx;
     const ci = idx % this.w, cj = Math.floor(idx / this.w);
     for (let r = 1; r <= maxRing; r++) {
       let best = -1, bestD = Infinity;
@@ -58,7 +54,7 @@ export class NavGrid {
           if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= this.w || j >= this.h) continue;
           const k = j * this.w + i;
           const d = (i - ci) ** 2 + (j - cj) ** 2;
-          if (d < bestD && Number.isFinite(this.cost(k, extra))) { bestD = d; best = k; }
+          if (d < bestD && Number.isFinite(this.cost(k))) { bestD = d; best = k; }
         }
       }
       if (best >= 0) return best;
@@ -74,22 +70,22 @@ export class NavGrid {
    * Trajet lissé de `from` à `to`, ou null si inaccessible.
    * Si la destination est infranchissable, vise le point accessible le plus proche.
    */
-  findPath(from: Vec, to: Vec, extra?: ExtraCost): Vec[] | null {
+  findPath(from: Vec, to: Vec): Vec[] | null {
     const t = this.terrain;
-    const start = this.nearestPassable(cellIndex(t, from.x, from.y), 6, extra);
+    const start = this.nearestPassable(cellIndex(t, from.x, from.y), 6);
     const goalRaw = cellIndex(t, to.x, to.y);
-    const goal = this.nearestPassable(goalRaw, 25, extra);
+    const goal = this.nearestPassable(goalRaw, 25);
     if (start < 0 || goal < 0) return null;
-    const cells = this.astar(start, goal, extra);
+    const cells = this.astar(start, goal);
     if (!cells) return null;
     const pts = cells.map((c) => this.center(c));
     pts[0] = { x: from.x, y: from.y };
     if (goal === goalRaw) pts[pts.length - 1] = { x: to.x, y: to.y };
     if (pts.length === 1) pts.push(goal === goalRaw ? { x: to.x, y: to.y } : this.center(goal));
-    return this.smooth(pts, cells, extra);
+    return this.smooth(pts, cells);
   }
 
-  private astar(start: number, goal: number, extra?: ExtraCost): number[] | null {
+  private astar(start: number, goal: number): number[] | null {
     const { w, h, g, came, stamp, closed, heap } = this;
     const id = ++this.search;
     const minCost = 1 / CONFIG.roads.speed;
@@ -116,11 +112,11 @@ export class NavGrid {
           if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
           const nk = nj * w + ni;
           if (closed[nk] === id) continue;
-          const c = this.cost(nk, extra);
+          const c = this.cost(nk);
           if (!Number.isFinite(c)) continue;
           if (di !== 0 && dj !== 0) {
             // pas de coupe de coin entre deux cellules bloquées
-            if (!Number.isFinite(this.cost(cj * w + ni, extra)) || !Number.isFinite(this.cost(nj * w + ci, extra))) continue;
+            if (!Number.isFinite(this.cost(cj * w + ni)) || !Number.isFinite(this.cost(nj * w + ci))) continue;
           }
           const ng = g[cur] + c * (di !== 0 && dj !== 0 ? SQRT2 : 1);
           if (stamp[nk] !== id || ng < g[nk]) {
@@ -139,7 +135,7 @@ export class NavGrid {
   }
 
   /** Ligne droite praticable sans traverser de cellule plus chère que `maxCost`. */
-  lineClear(a: Vec, b: Vec, maxCost: number, extra?: ExtraCost): boolean {
+  lineClear(a: Vec, b: Vec, maxCost: number): boolean {
     const t = this.terrain;
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const steps = Math.max(1, Math.ceil(len / (this.cell * 0.4)));
@@ -149,7 +145,7 @@ export class NavGrid {
       const x = a.x + ((b.x - a.x) * s) / steps;
       const y = a.y + ((b.y - a.y) * s) / steps;
       for (const o of [0, off, -off]) {
-        const c = this.cost(cellIndex(t, x + nx * o, y + ny * o), extra);
+        const c = this.cost(cellIndex(t, x + nx * o, y + ny * o));
         if (!(c <= maxCost * 1.0001)) return false;
       }
     }
@@ -157,16 +153,16 @@ export class NavGrid {
   }
 
   /** String pulling glouton : depuis chaque point, va le plus loin possible en ligne droite. */
-  smooth(pts: Vec[], cells: number[], extra?: ExtraCost): Vec[] {
+  smooth(pts: Vec[], cells: number[]): Vec[] {
     if (pts.length <= 2) return pts;
     const out: Vec[] = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
-      let maxCost = Math.max(this.cost(cells[i], extra), this.cost(cells[i + 1], extra));
+      let maxCost = Math.max(this.cost(cells[i]), this.cost(cells[i + 1]));
       let j = i + 1;
       while (j + 1 < pts.length) {
-        const m = Math.max(maxCost, this.cost(cells[j + 1], extra));
-        if (!this.lineClear(pts[i], pts[j + 1], m, extra)) break;
+        const m = Math.max(maxCost, this.cost(cells[j + 1]));
+        if (!this.lineClear(pts[i], pts[j + 1], m)) break;
         maxCost = m;
         j++;
       }

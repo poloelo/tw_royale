@@ -1,5 +1,5 @@
-// Carte politique : le territoire de chaque royaume (calculé par la simulation), fusionné par royaume (seigneur et
-// vassaux). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage léger
+// Carte politique : le territoire de chaque royaume (calculé par la simulation), fusionné par camp (joueur et
+// alliés de pacte). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage léger
 // est peint le long de ces mêmes contours. Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
 import { Texture } from 'pixi.js';
 import { CONFIG, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
@@ -151,7 +151,7 @@ export class PoliticalMap {
   readonly flatTexture: Texture;
   readonly n: number;
   areas: KingdomArea[] = [];
-  /** Frontières vectorielles (royaumes, puis limites des vassaux) ; `version` change à chaque recalcul. */
+  /** Frontières vectorielles (camps, puis limites entre alliés) ; `version` change à chaque recalcul. */
   borders: KingdomBorder[] = [];
   version = 0;
   private canvas = document.createElement('canvas');

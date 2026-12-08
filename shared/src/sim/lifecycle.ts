@@ -122,13 +122,6 @@ export function generateResources(world: World, players: number) {
   }
 }
 
-/** Armée totale d'un joueur : réserve et armées en campagne. */
-export function armyStrength(world: World, pid: PlayerId): number {
-  let n = Math.floor(world.players.get(pid)?.reserve ?? 0);
-  for (const a of world.armies.values()) if (a.owner === pid && !a.dead) n += a.count;
-  return n;
-}
-
 export function eliminate(world: World, pid: PlayerId, by: PlayerId | null, cause: string) {
   const p = world.players.get(pid);
   if (!p || !p.alive) return;

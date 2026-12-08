@@ -52,3 +52,4 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 ## Journal des décisions
 
 - 2026-12-08 : `createGame` (shared) monte la partie à l'identique pour le client et les scripts de mesure.
+- 2026-12-08 : domination par le nombre supprimée (elle ne pouvait jouer qu'à 5 survivants ou moins). Victoire : dernier camp debout, domination par la puissance (50 % dès 12 min), score à 22 min. Feu, PV des bâtiments et murs retirés du code. La limite de villages vaut aussi pour les villages devenus neutres.

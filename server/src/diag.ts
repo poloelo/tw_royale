@@ -47,7 +47,7 @@ interface Bucket {
   falls: number; eliminations: number;
   attacks: number; success: number; outcomes: Record<string, number>;
   armyAvg: number; armyMax: number; soldiersPerPlayerAvg: number;
-  defense: { level: number; n: number; garrisonAvg: number; multAvg: number; effAvg: number; hpAvg: number }[];
+  defense: { level: number; n: number; garrisonAvg: number; multAvg: number; effAvg: number}[];
   grossIncomeAvg: number; netIncomeAvg: number; upkeepAvg: number; sustainable: number;
   /** % des bots (en vie) d'une personnalité qui n'ont lancé aucune attaque de château pendant la tranche. */
   idle: Record<string, { bots: number; noAttack: number }>;
@@ -58,7 +58,7 @@ const done: Attack[] = [];
 const buckets: Bucket[] = [];
 let cur = { falls: 0, eliminations: 0 };
 let firstFall: number | null = null;
-const diplo = { fires: 0, marches: 0, dominants: 0, dominantMin: [] as number[], pacts: 0, pactOffers: 0, pactsBroken: 0, routes: 0, routeOffers: 0, routeCuts: 0, caravansLooted: 0, lootGold: 0, towerAlerts: 0, roads: 0, cartsLooted: 0, cartLootGold: 0 };
+const diplo = { marches: 0, dominants: 0, dominantMin: [] as number[], pacts: 0, pactOffers: 0, pactsBroken: 0, routes: 0, routeOffers: 0, routeCuts: 0, caravansLooted: 0, lootGold: 0, towerAlerts: 0, roads: 0, cartsLooted: 0, cartLootGold: 0 };
 const kingdomsAt: Record<number, number> = {};
 const launchedBy = new Set<string>();
 const lastLaunch = new Map<string, number>();
@@ -127,7 +127,7 @@ function snapshotBucket(from: number) {
     const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
     return {
       level: level + 1, n: cs.length, garrisonAvg: avg(cs.map((b) => b.garrison)), multAvg: avg(mults),
-      effAvg: avg(cs.map((b, i) => b.garrison * mults[i])), hpAvg: avg(cs.map((b) => b.hp)),
+      effAvg: avg(cs.map((b, i) => b.garrison * mults[i])),
     };
   });
   const inc = incomeBreakdowns(w);
@@ -185,7 +185,6 @@ while (w.tick < maxTicks) {
     else if (e.e === 'towerAlert') diplo.towerAlerts++;
     else if (e.e === 'pact') diplo.pacts++;
     else if (e.e === 'pactOffer') diplo.pactOffers++;
-    else if (e.e === 'fire') diplo.fires++;
     else if (e.e === 'march') diplo.marches++;
   }
   trackAttacks();
@@ -267,7 +266,7 @@ const result = {
     battleAvgSec: Math.round(w.stats.battleTicks / Math.max(1, w.stats.battles) / CONFIG.tickRate * 10) / 10,
   },
   trade: { routesAtEnd: w.routes.size, byPersonality: Object.fromEntries(Object.entries(tradeBy).map(([k, v]) => [k, { goldPerBot: Math.round(v.gold / v.n), lootPerBot: Math.round(v.loot / v.n) }])) },
-  diplo, fireStats: w.stats,
+  diplo, stats: w.stats,
   kingdomsAt,
   seed, bots: n, map, size: CONFIG.world.size, difficulty: opts.difficulty, endMin, over: w.phase === 'over', winners: w.winners, firstFall, buckets, travel, decisions,
   needRatios: Object.fromEntries(Object.entries(needRatios).map(([k, v]) => {

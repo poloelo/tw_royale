@@ -51,19 +51,6 @@ function pathFor(world: World, f: Building, dest: Building): PathInfo | null {
   return info;
 }
 
-/** Durée estimée d'un aller (s) entre un champ et son dépôt, sur la ligne droite (aperçu). */
-export function cartTripEstimate(world: World, f: Building): number {
-  const d = depotFor(world, f);
-  if (!d) return Infinity;
-  const L = Math.hypot(d.x - f.x, d.y - f.y), steps = Math.max(1, Math.ceil(L / 40));
-  let t = 0;
-  for (let s = 0; s < steps; s++) {
-    const k = (s + 0.5) / steps;
-    t += L / steps / cartSpeed(world, f.x + (d.x - f.x) * k, f.y + (d.y - f.y) * k);
-  }
-  return t;
-}
-
 export function stepCarts(world: World, dt: number) {
   const C = CONFIG.carts, tick = world.tick;
   // un convoi par dépôt : groupes de champs (même dépôt) déjà servis

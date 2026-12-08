@@ -5,11 +5,6 @@ import { fertilityAt } from '../world/terrain';
 import { allied, type Building, type Resource, type World } from './state';
 import { markTerritoryDirty, territory, territoryAt } from './territory';
 
-export function maxHpOf(kind: BuildingKind, level: number): number {
-  if (kind === 'castle') return CONFIG.castle.hp[level];
-  return CONFIG.buildings[kind].hp;
-}
-
 export function visionOf(b: { kind: BuildingKind; level: number }): number {
   return b.kind === 'castle' ? CONFIG.castle.vision[b.level] : CONFIG.buildings[b.kind].vision;
 }
@@ -72,9 +67,8 @@ export const fieldsOwned = (world: World, owner: PlayerId) => countOwned(world, 
 
 
 export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind, x: number, y: number): Building {
-  const hp = maxHpOf(kind, 0);
   const b: Building = {
-    id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, hp, maxHp: hp, level: 0,
+    id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, level: 0,
     garrison: 0, prodAcc: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, town: null, garrison0: 0, lastHitBy: null, lastHitCount: 0,
     builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0,
   };
@@ -142,9 +136,11 @@ export function villageRoom(world: World, pid: PlayerId): { villages: number; ma
 
 export const villageLimitMessage = (n: number, max: number) => `${n}/${max} villages : il faut un château de plus pour en avoir davantage`;
 
-/** Peut-il prendre cette ville libre (une ville riche devient un château : pas de limite) ? null si oui. */
+/** Peut-il prendre ce lieu neutre ? La limite de villages vaut pour les villes libres (sauf la ville riche, qui devient
+ *  un château) et pour les villages neutres (devenus neutres à l'élimination de leur maître). null si oui. */
 export function townBlocked(world: World, pid: PlayerId, b: Pick<Building, 'kind' | 'owner' | 'town'>): string | null {
-  if (b.kind !== 'town' || b.owner !== NEUTRAL || b.town === 'riche') return null;
+  if (b.owner !== NEUTRAL) return null;
+  if (!(b.kind === 'village' || (b.kind === 'town' && b.town !== 'riche'))) return null;
   const r = villageRoom(world, pid);
   return r.villages >= r.max ? villageLimitMessage(r.villages, r.max) : null;
 }

@@ -3,7 +3,7 @@ import { formatTime, hex } from './dom';
 import type { MatchJournal } from './journal';
 import { kingdomRanking } from './players';
 
-const HOW = { kingdom: 'Un seul royaume (ou une seule alliance) subsiste.', domination: 'Domination : une alliance rassemble assez de joueurs en vie.', score: `${CONFIG.score.at} min écoulées : victoire du royaume (ou de l’alliance) le plus puissant.` };
+const HOW = { kingdom: 'Un seul royaume (ou une seule alliance) subsiste.', domination: `Domination : un royaume (ou une alliance) pèse ${Math.round(CONFIG.domination.powerShare * 100)} % de la puissance de tous les royaumes en vie.`, score: `${CONFIG.score.at} min écoulées : victoire du royaume (ou de l’alliance) le plus puissant.` };
 
 const playTime = (tick: number) => formatTime(Math.max(0, tick - CONFIG.placement.duration * CONFIG.tickRate), CONFIG.tickRate);
 

@@ -47,9 +47,6 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
       if (p.gold < cost) return 'Pas assez d’or';
       p.gold -= cost;
       b.level++;
-      const ratio = b.hp / b.maxHp;
-      b.maxHp = CONFIG.castle.hp[b.level];
-      b.hp = b.maxHp * ratio;
       return null;
     }
     case 'demolish': {

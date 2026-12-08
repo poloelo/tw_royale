@@ -11,8 +11,7 @@ import { maturity } from './trade';
 import { cachedIncomes, cachedPowers } from './economy';
 import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
-import { truceLeft } from './endgame';
-import { dominationNeeded, kingdomSizes } from './diplomacy';
+import { kingdomPowers, truceLeft } from './endgame';
 export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
@@ -21,7 +20,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 
 function buildingView(world: World, b: Building, mine: boolean, tick: number): BuildingView {
   const v: BuildingView = {
-    id: b.id, owner: b.owner, kind: b.kind, x: r1(b.x), y: r1(b.y), r: b.r, hp: Math.ceil(b.hp), maxHp: b.maxHp,
+    id: b.id, owner: b.owner, kind: b.kind, x: r1(b.x), y: r1(b.y), r: b.r,
     level: b.level, garrison: Math.floor(b.garrison),
     income: mine && b.kind === 'field' ? Math.round(fieldIncome(b, tick) * 100) / 100 : 0,
     growth: b.kind === 'field' ? Math.min(1, Math.round(((tick - b.builtTick) / (CONFIG.economy.fieldGrowTime * CONFIG.tickRate)) * 100) / 100) : 1,
@@ -76,7 +75,7 @@ function offersFor(world: World, pid: PlayerId): { kind: OfferKind; from: Player
 function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision | null): boolean {
   switch (e.e) {
     case 'error': return e.player === pid;
-    case 'eliminated': case 'victory': case 'march': case 'fire': case 'pact': case 'pactBroken': case 'castleFell': return true;
+    case 'eliminated': case 'victory': case 'march': case 'pact': case 'pactBroken': case 'castleFell': return true;
     case 'siegeAlert': return e.owner === pid;
     case 'loot': return e.to === pid || e.from === pid || !vision || vision.sees(e.x, e.y);
     case 'levied': case 'merged': return e.owner === pid || !vision || vision.sees(e.x, e.y);
@@ -115,7 +114,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     } else if (b.kind === 'castle') {
       // les châteaux de tous les joueurs restent visibles (couleur, niveau), sans leur état
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);
-      buildings.push({ ...bv, garrison: -1, hp: b.maxHp, stale: true });
+      buildings.push({ ...bv, garrison: -1, stale: true });
     }
   }
   const armies: ArmyView[] = [];
@@ -189,8 +188,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     winners: world.winners,
     kingdoms: new Set([...world.players.values()].filter((o) => o.alive).map((o) => campOf(world, o.id))).size,
     victory: world.victory,
-    domination: dominationView(world),
-    fire: fireView(world),
+    domination: dominationView(world, pid),
     truce: truceLeft(world),
   };
 }
@@ -251,15 +249,12 @@ function battlesView(world: World, vision: Vision | null, pid: PlayerId): Battle
   return out;
 }
 
-function dominationView(world: World) {
-  const sizes = kingdomSizes(world);
-  const alive = [...sizes.values()].reduce((s, n) => s + n, 0);
-  const top = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0];
-  return { lord: top?.[0] ?? null, members: top?.[1] ?? 0, needed: dominationNeeded(alive, sizes.size) };
-}
-
-function fireView(world: World) {
-  const f = world.fire, burning: number[] = [...f.active], bare: number[] = [];
-  for (let k = 0; k < f.bareUntil.length; k++) if (f.bareUntil[k] > world.tick && f.burning[k] < 0) bare.push(k);
-  return { burning, bare };
+/** Domination par la puissance : part du camp le plus puissant et de celui du joueur (en %, arrondies). */
+function dominationView(world: World, pid: PlayerId) {
+  const powers = kingdomPowers(world);
+  const total = [...powers.values()].reduce((s, v) => s + v, 0);
+  const top = [...powers.entries()].sort((a, b) => b[1] - a[1])[0];
+  const pct = (v: number) => (total > 0 ? Math.round((100 * v) / total) : 0);
+  const me = world.players.get(pid);
+  return { lord: top?.[0] ?? null, share: pct(top?.[1] ?? 0), mine: me?.alive ? pct(powers.get(campOf(world, pid)) ?? 0) : 0 };
 }

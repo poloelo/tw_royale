@@ -55,11 +55,6 @@ function currentGold(world: World, r: Route, incomes: Map<PlayerId, number>): nu
   return routeGold(r.length, econFactor(ia, ib), maturity(world, r));
 }
 
-/** Revenu moyen (or/s) d'un lien pour un propriétaire de l'un de ses marchés. */
-export function routeIncome(length: number): number {
-  return routeGold(length) / CONFIG.trade.caravanEvery;
-}
-
 /** Trajet praticable de a à b (il suit les routes quand c'est plus rapide), avec longueurs cumulées. */
 export function pathOf(world: World, a: Vec, b: Vec): { path: Vec[]; cum: number[]; length: number } | null {
   const raw = world.nav.findPath(a, b);

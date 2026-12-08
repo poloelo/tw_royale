@@ -1,7 +1,7 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 import { Container, Texture, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, territoryAt, canSendFrom, fertilityAt, fieldGroup, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
+  BUILDING_DEFS, CONFIG, NEUTRAL, buildCheck, territoryAt, canSendFrom, fertilityAt, type ArmyView, type BuildableKind, type BuildingView, type Command, type PlayerId,
   type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
@@ -114,7 +114,7 @@ export class GameClient {
 
   private colorOf(p: PlayerId) { return p === NEUTRAL ? 0x8c8070 : this.colors.get(p) ?? 0x999999; }
   private nameOf(p: PlayerId) { return p === NEUTRAL ? 'neutre' : this.names.get(p) ?? p; }
-  /** Même camp : allié de pacte ou même royaume (seigneur et vassaux). */
+  /** Même camp : soi-même ou allié de pacte. */
   private isFriend = (p: PlayerId) => {
     if (p === this.me) return true;
     const players = this.buffer.latest?.players;
@@ -276,9 +276,6 @@ export class GameClient {
           if (ev.owner === this.me) this.toasts.show(`⚠ ${ev.count} soldats de ${this.nameOf(ev.by)} entrent sur vos terres sans droit de passage`, 'error', 3500, () => this.goTo(ev.x, ev.y));
           else if (ev.by === this.me) this.toasts.show(`Vos troupes entrent sur les terres de ${this.nameOf(ev.owner)} sans droit de passage : acte hostile, annoncé`, 'quiet', 3000);
           break;
-        case 'fire':
-          fx.ring(ev.x, ev.y, 10, 120, 0xff7a1a, 1200);
-          break;
         case 'victory':
           this.toasts.show(`${ev.how === 'domination' ? 'Domination — ' : ev.how === 'score' ? 'Au score — ' : ''}Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
           break;
@@ -395,10 +392,7 @@ export class GameClient {
     if (pick?.t === 'building') {
       const b = pick.b;
       if (b.kind === 'field') {
-        const mineF = view.buildings.filter((o) => o.kind === 'field' && o.owner === b.owner && o.resource !== 'fish');
-        const group = b.resource === 'fish' ? 1 : fieldGroup(mineF, b.x, b.y).length;
-        const risk = CONFIG.fire.enabled ? this.tooltip.fireRisk(group, b.resource === 'fish') : '';
-        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + risk + this.attackEstimate(view, b));
+        return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.attackEstimate(view, b));
       }
       const card = b.kind === 'castle' && b.owner !== NEUTRAL ? `<hr>${this.kingdomCard(view, b.owner, b.level)}` : '';
       return this.tooltip.show(s.x, s.y, this.tooltip.building(b, pick.ghost, this.me, view.me.reserve) + this.attackEstimate(view, b) + card);
@@ -427,7 +421,7 @@ export class GameClient {
     return `<br><b>Bataille</b> : ${b.a.count} (${this.nameOf(b.a.owner)}) ⚔ ${b.b.count} (${this.nameOf(b.b.owner)}) · ${b.since.toFixed(0)} s<br><span class="muted">Engagée : un ordre de marche est une retraite (−${Math.round(CONFIG.battle.retreatLoss * 100)} % de soldats). Des renforts peuvent la faire basculer.</span>`;
   }
 
-  /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des convois (et risque d'incendie si le feu est activé). */
+  /** Aperçu d'un champ : rendement (fertilité ou ressource), trajet des convois. */
   private fieldPreview(view: WorldView, p: Vec): string {
     const res = view.resources.find((r) => Math.hypot(r.x - p.x, r.y - p.y) < 1);
     const R = CONFIG.resources;
@@ -442,15 +436,10 @@ export class GameClient {
     const depots = view.buildings.filter((b) => b.owner === this.me && (b.kind === 'castle' || b.kind === 'village'));
     const d = depots.reduce((m, b) => Math.min(m, Math.hypot(b.x - p.x, b.y - p.y)), Infinity);
     if (res?.kind !== 'fish' && Number.isFinite(d)) html += `<br><span class="muted">Convoi jusqu’à la garnison la plus proche : ${Math.round(d)} u (≈ ${Math.round(d / CONFIG.carts.speed)} s ; ×${CONFIG.roads.speed} plus vite quand le passage a tracé une route)</span>`;
-    if (res?.kind !== 'fish' && CONFIG.fire.enabled) {
-      const mine = view.buildings.filter((b) => b.kind === 'field' && b.owner === this.me && b.resource !== 'fish');
-      const group = fieldGroup([...mine, p], p.x, p.y).length;
-      html += this.tooltip.fireRisk(group, false);
-    }
     return html;
   }
 
-  /** Fiche d'un joueur et de son royaume : seigneur, vassaux, alliés, puissance estimée, château, étiquettes. */
+  /** Fiche d'un joueur et de son royaume : alliés, puissance estimée, château, étiquettes. */
   private kingdomCard(view: WorldView, pid: PlayerId, castleLevel: number | null): string {
     const byId = new Map(view.players.map((p) => [p.id, p]));
     const p = byId.get(pid);

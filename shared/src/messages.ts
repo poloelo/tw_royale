@@ -72,7 +72,6 @@ export type GameEvent =
   | { e: 'trespass'; owner: PlayerId; by: PlayerId; x: number; y: number; count: number; war: boolean }
   /** Une grande armée se met en marche (visible de tous). */
   | { e: 'march'; owner: PlayerId; count: number; x: number; y: number; tx: number; ty: number }
-  | { e: 'fire'; by: PlayerId; x: number; y: number }
   /** Tour de guet : une troupe ennemie passe en vue (journal du propriétaire). */
   | { e: 'towerAlert'; owner: PlayerId; by: PlayerId; count: number; x: number; y: number; tower: EntityId }
   | { e: 'error'; player: PlayerId; msg: string };
@@ -86,8 +85,6 @@ export interface BuildingView {
   x: number;
   y: number;
   r: number;
-  hp: number;
-  maxHp: number;
   level: number;
   garrison: number;
   /** Or/s produit (champs du joueur uniquement). */
@@ -304,12 +301,11 @@ export interface WorldView {
   winners: PlayerId[];
   /** Camps restants (joueurs seuls ou alliances). */
   kingdoms: number;
-  /** Couronne : royaume qui tient le centre et depuis combien de secondes (active à partir de sa minute). */
+  /** Comment la partie a été gagnée (null tant qu'elle dure). */
   victory: VictoryKind | null;
-  /** Membres du plus grand camp (alliance) et seuil de domination ; `lord` : son représentant. */
-  domination: { lord: PlayerId | null; members: number; needed: number };
-  /** Feu, visible de tous (la fumée se voit à travers le brouillard) : indices des cases de CONFIG.fire.cell. */
-  fire: { burning: number[]; bare: number[] };
+  /** Domination par la puissance : `lord` représente le camp le plus puissant, `share` sa part de la puissance de tous
+   *  les royaumes en vie (%), `mine` celle du camp du joueur (%). Seuil et début : CONFIG.domination. */
+  domination: { lord: PlayerId | null; share: number; mine: number };
   /** Trêve du début : secondes restantes pendant lesquelles les châteaux sont inattaquables (0 : finie). */
   truce: number;
 }

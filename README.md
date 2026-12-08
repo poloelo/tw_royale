@@ -1,10 +1,12 @@
 # Châteaux (.io)
 
-Stratégie médiévale temps réel, jusqu'à 50 joueurs (humains + bots) sur une grande carte libre (sans cases).
+Stratégie médiévale temps réel, de 4 à 30 joueurs au menu (jusqu'à 50 par l'URL `?bots=`), bots compris, sur une
+grande carte libre (sans cases).
 La boucle : **prends des villages, ta réserve grandit ; plus ta réserve est grande, plus tu peux attaquer de
-châteaux ; détruis tous les châteaux d'un royaume pour l'éliminer.** Victoire par **domination** : un royaume
-(seigneur + vassaux volontaires) rassemble 60 % des joueurs en vie (`domination.share` ; `lateShare` en fin de partie),
-ou il ne reste qu'un royaume. Filet de sécurité : au score à 30 min (royaume le plus puissant).
+châteaux ; détruis tous les châteaux d'un royaume pour l'éliminer.** Victoire s'il ne reste qu'un camp (un royaume,
+ou une alliance de pacte), ou par **domination** : dès 12 min, un camp qui pèse 50 % de la puissance de tous les
+royaumes en vie gagne (`domination.powerShare`, `domination.powerFrom`). Filet de sécurité : au score à 22 min
+(`score.at`, camp le plus puissant).
 
 ## Lancer le jeu
 
@@ -69,7 +71,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 2. **Villages.** Chaque village ajoute de la production (+0,4/s) et relève le plafond (+60), avec des rendements
    décroissants (chaque village vaut 85 % du précédent : `villages.decay`). Les villages n'ont pas de garnison et se
    défendent mal. Au-dessus du plafond, le surplus est gardé mais la production s'arrête (« plafond atteint »).
-   **Chaque soldat coûte de l'or** : 1,5 or au recrutement (à son entrée dans la réserve ; sans or, la réserve ne se
+   **Chaque soldat coûte de l'or** : 2 or au recrutement (à son entrée dans la réserve ; sans or, la réserve ne se
    remplit plus) et 0,01 or/s d'entretien, réserve et armées comprises ; trésor vide, 2 % de la réserve déserte chaque
    seconde (`economy.recruitCost`, `economy.upkeep`, `economy.desertPerSecond`). **Distance** : un village produit à plein à moins de 500 u du château le plus proche de son maître,
    puis de moins en moins jusqu'à 1500 u (10 % au plus loin, `villages.distance`) ; la production réelle s'affiche au
@@ -112,7 +114,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
    sur une île sans gué.
 10. **Prise de château et élimination.** Un château pris **passe au vainqueur avec tout ce qui en dépend** : les
     bâtiments du perdant dont c'est le château le plus proche (villages, champs, marchés, tours). Butin : le
-    poids de ce château dans le royaume perdant × `conquest.lootMult` (1,5), pris sur son trésor. Le poids reprend la
+    poids de ce château dans le royaume perdant × `conquest.lootMult` (1), pris sur son trésor. Le poids reprend la
     puissance du classement : soldats (au prorata de la production de soldats de la zone, château et villages),
     revenu en or de la zone, niveaux du château. Prendre 1 château sur 4 rapporte donc environ 35 à 40 % du trésor. Le perdant ne peut pas bâtir de château à
     moins de 800 u du château perdu pendant 3 min (`castles.rebuildBan`, disque rouge quand on place un château).
@@ -153,7 +155,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 - **Batailles** (environ 5 s) : des armées ennemies au contact s'accrochent ; résultat = soustraction. Un ordre de
   marche à une armée engagée est une retraite (−15 %).
 - **Pactes** (🤝, 3 royaumes au plus) : pas d'attaque entre alliés, vision partagée ; rompre vaut l'étiquette
-  « Traître » 5 min. La **domination** compte une alliance : elle n'arrive donc qu'en fin de partie. Dès 12 min, un camp qui pèse 50 % de la puissance de tous gagne aussi (`domination.powerShare`) ; sinon victoire au score à 22 min (`score.at`).
+  « Traître » 5 min. La puissance d'une alliance s'additionne pour la **domination** : dès 12 min, un camp qui pèse 50 % de la puissance de tous gagne (`domination.powerShare`) ; sinon victoire au score à 22 min (`score.at`).
 - **Tours de guet** : bâtiment d'information. Grande vision, alerte quand une troupe ennemie passe, et **ralentit les
   ennemis** à 220 u (−30 %, non cumulable entre tours). Presque aucune défense : 1 homme toutes les 6 s, jamais
   sous 15 hommes (une tour seule ne détruit jamais une armée de 20). Rayons de vision et de ralentissement au survol.
@@ -165,10 +167,10 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
   exacte au survol avec une armée sélectionnée. Prise : elle devient un **village** du joueur (une ville riche devient
   un **château**), avec sa zone et son revenu ; petit butin (15 à 60 or). Une ville prise ne reprend jamais de
   garnison ; une ville non prise grossit de 4 %/min jusqu'à ×1,6 (`towns.growth`).
-- **Limite de villages** : 5 villages par château achevé (`villages.perCastle`), villes prises comprises ; au-delà, il
-  faut un château de plus (la ville riche, qui devient un château, n'est pas limitée).
+- **Limite de villages** : 5 villages par château achevé (`villages.perCastle`), villes prises et villages neutres pris
+  compris ; au-delà, il faut un château de plus (la ville riche, qui devient un château, n'est pas limitée).
 - **Lisibilité** : châteaux toujours visibles ; hors vision, effectifs arrondis (~20, ~50…) ; grandes marches
-  signalées à tous ; classement des royaumes en haut à gauche, « Mon royaume » en bas à droite (réserve, armées n/6,
+  signalées à tous ; classement des royaumes en haut à gauche, « Mon royaume » en bas à droite (réserve, armées n/m, 4 au plus,
   châteaux et prix du prochain) ; `Tab` : lignes d'alliance.
 - **Bots** : huit personnalités (Seigneur, Tortue, Pillard, Rusher, Avide, Opportuniste, Diplomate, Marchand). Ils
   placent leur château vers les villes libres pendant le placement, s'étendent d'abord sur les villes libres proches
@@ -209,7 +211,7 @@ Principe : une règle n'existe que si on la comprend en la voyant à l'écran. T
 
 | Action | Contrôle |
 |---|---|
-| Placer son château (20 premières secondes, carte entière visible) | clic gauche (re-cliquer pour le déplacer) |
+| Placer son château (30 premières secondes, carte entière visible, à moins de 400 u de son emplacement) | clic gauche (re-cliquer pour le déplacer) |
 | Déplacer la caméra / zoomer | glisser (clic gauche), `ZQSD`/`WASD`/flèches, molette, clic sur la minimap |
 | Construire | barre du bas ou `C` champ, `M` marché, `T` tour, `V` village, `K` château ; puis clic. Maj : enchaîner |
 | Sélectionner | clic gauche sur un château, une armée ou un bâtiment |
@@ -244,7 +246,7 @@ de la graine), `size=` (sinon taille équilibrée) et `difficulty=` (`normal` pa
 
 Le diagnostic (`server/src/diag.ts`) suit chaque attaque de château (issue : réussie, battue au siège,
 interceptée, détruite en route, rappelée…), les chutes, éliminations, la taille
-des armées, la défense effective des châteaux par niveau, les revenus, les temps de trajet, les royaumes restants, cascades, incendies, le type de victoire et,
+des armées, la défense effective des châteaux par niveau, les revenus, les temps de trajet, les royaumes restants, le type de victoire et,
 pour chaque personnalité de bot, les raisons qui bloquent ses attaques. Pour 20 parties en parallèle :
 `for s in $(seq 1 20); do npm run diag -- seed=$s out=logs/diag/x/$s.json & done`.
 
@@ -258,7 +260,7 @@ niveau du château, soldats produits/tués, châteaux pris) · `event` (combats,
 ## Modifier l'équilibrage
 
 Tous les chiffres sont dans **`shared/src/config.ts`** : taille du monde, génération du terrain,
-vitesses par terrain, coûts/PV/vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, siège, butin, défense du château, routes, eau, ressources, batailles, bonus défensifs,
+vitesses par terrain, coûts et vision des bâtiments, territoire (`territory`), fertilité, charrettes, réserve, villages, châteaux, siège, butin, défense du château, routes, eau, ressources, batailles, bonus défensifs,
 combat, tours, villes libres, conquête, commerce, vitesse selon l'effectif, bots (temps de réaction,
 qualité des décisions, profil de chaque personnalité). Les noms et descriptions sont dans `shared/src/defs.ts`.
 
@@ -270,8 +272,8 @@ shared/src/sim/     logique pure et déterministe, sans réseau ni rendu
   state.ts  build.ts (règles de construction)  buildings.ts  armies.ts  combat.ts  siege.ts
   economy.ts  visibility.ts (brouillard, index spatial)  view.ts (vue filtrée par joueur)
   commands.ts  lifecycle.ts (placement, élimination, victoire)  match.ts
-  endgame.ts (engins de siège, trêve, score)
-  diplomacy.ts (commerce ouvert/fermé, domination)  pacts.ts (pactes)  trade.ts (routes, convois de commerce)  fire.ts (feu des champs pillés, désactivable)
+  endgame.ts (trêve, score)
+  diplomacy.ts (commerce ouvert/fermé, droit de passage, domination)  pacts.ts (pactes)  trade.ts (routes, convois de commerce)
 shared/src/bots/    strategic.ts (bot à personnalité, mémoire de ce qu'il a vu) · setup.ts · runner.ts
                     les bots ne reçoivent que leur vue filtrée et envoient des commandes normales
 server/             serveur ws (à venir : simulation autoritaire, filtrage réseau, diffs) · sim.ts (partie sans affichage) · diag.ts / diagReport.ts (diagnostic)

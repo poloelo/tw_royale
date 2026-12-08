@@ -86,7 +86,7 @@ export function buildCheck(context: BuildCtx, owner: PlayerId, kind: BuildingKin
     }
     for (const b of ctx.buildings) {
       if (b.kind === 'castle' && b.owner !== owner && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.minCastleDistance) return 'Trop près d’un autre château';
-      if ((NEUTRAL_KINDS as readonly string[]).includes(b.kind) && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.neutralClearance) return 'Trop près d’un site neutre';
+      if ((NEUTRAL_KINDS as readonly string[]).includes(b.kind) && Math.hypot(b.x - x, b.y - y) < CONFIG.placement.neutralClearance) return 'Trop près d’une ville libre';
     }
     return null;
   }

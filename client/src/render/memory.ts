@@ -10,7 +10,7 @@ export class BuildingMemory {
     for (const b of view.buildings) {
       const prev = this.seen.get(b.id);
       // château vu de loin : garder la dernière garnison observée
-      this.seen.set(b.id, b.stale && prev ? { ...b, garrison: prev.garrison, hp: prev.hp } : b);
+      this.seen.set(b.id, b.stale && prev ? { ...b, garrison: prev.garrison } : b);
       visible.add(b.id);
     }
     if (view.phase === 'placement') return;

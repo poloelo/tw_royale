@@ -30,7 +30,7 @@ function scene(opts: { allies?: boolean; strongNeighbor?: boolean } = {}) {
     const v = m.viewFor('me');
     // il connaît tous les châteaux (déjà vus en éclairant)
     const seen = new Set(v.buildings.map((x) => x.id));
-    const extra = [...w.buildings.values()].filter((x) => !seen.has(x.id)).map((x) => ({ id: x.id, kind: x.kind, owner: x.owner, x: x.x, y: x.y, r: x.r, level: x.level, garrison: x.garrison, hp: x.hp, maxHp: x.maxHp }));
+    const extra = [...w.buildings.values()].filter((x) => !seen.has(x.id)).map((x) => ({ id: x.id, kind: x.kind, owner: x.owner, x: x.x, y: x.y, r: x.r, level: x.level, garrison: x.garrison }));
     return { ...v, buildings: [...v.buildings, ...extra] as WorldView['buildings'] };
   };
   const target = () => {

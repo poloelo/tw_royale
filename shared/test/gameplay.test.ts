@@ -46,7 +46,7 @@ describe('économie', () => {
 
 });
 
-describe('armées et sites neutres', () => {
+describe('armées', () => {
   it('les grosses armées sont plus lentes', () => {
     expect(sizeSpeed(5)).toBeGreaterThan(sizeSpeed(50));
     expect(sizeSpeed(50)).toBeGreaterThan(sizeSpeed(300));
@@ -271,19 +271,37 @@ describe('commerce', () => {
 describe('conquête et diplomatie', () => {
   const six: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 600], [4200, 1800], [1800, 4200]];
 
-  it('domination : une alliance avec 60 % des joueurs en vie gagne', () => {
+  /** Place la partie juste avant `min` minutes de jeu (sur une seconde pleine, la domination se vérifie chaque seconde). */
+  const at = (m: Match, min: number) => { m.world.tick = m.world.placementEnds + min * 60 * CONFIG.tickRate - 1; };
+
+  it('domination par la puissance : un camp qui pèse 50 % gagne, mais pas avant 12 min', () => {
+    const m = playingMatch(undefined, six);
+    for (const p of m.world.players.values()) p.reserve = 50;
+    m.world.players.get('p0')!.reserve = 2000;
+    at(m, CONFIG.domination.powerFrom - 1);
+    m.step();
+    expect(m.world.phase).toBe('play'); // trop tôt
+    at(m, CONFIG.domination.powerFrom);
+    m.step();
+    expect(m.world.phase).toBe('over');
+    expect(m.world.victory).toBe('domination');
+    expect(m.world.winners).toEqual(['p0']);
+  });
+
+  it('domination par la puissance : une alliance additionne la puissance de ses membres', () => {
     const m = playingMatch(undefined, six);
     expect(offerPact(m.world, 'p0', 'p1')).toBeNull();
     expect(acceptPact(m.world, 'p1', 'p0')).toBeNull();
-    expect(offerPact(m.world, 'p0', 'p2')).toBeNull();
-    expect(acceptPact(m.world, 'p2', 'p0')).toBeNull();
+    for (const p of m.world.players.values()) p.reserve = 100;
+    at(m, CONFIG.domination.powerFrom);
     m.step();
-    expect(m.world.phase).toBe('play'); // 3 / 6 = 50 %
-    takeCastle(m, 'p3', 'p5'); // 3 / 5 = 60 %
-    expect(m.world.players.get('p5')!.alive).toBe(false);
-    expect(m.world.phase).toBe('over');
+    expect(m.world.phase).toBe('play'); // alliance de 2 sur 6 à puissances égales : un tiers
+    // chacun seul resterait sous 50 % (400 contre 400 + 400 + 4 × 100), ensemble ils dépassent
+    for (const id of ['p0', 'p1']) m.world.players.get(id)!.reserve = 400;
+    at(m, CONFIG.domination.powerFrom + 1);
+    m.step();
     expect(m.world.victory).toBe('domination');
-    expect(m.world.winners.sort()).toEqual(['p0', 'p1', 'p2']);
+    expect(m.world.winners.sort()).toEqual(['p0', 'p1']);
   });
 
   it('une grande armée en marche est annoncée à tous', () => {

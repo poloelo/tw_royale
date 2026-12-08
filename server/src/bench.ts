@@ -7,7 +7,7 @@
 import {
   CONFIG, NEUTRAL, createGame, gameOptionsFromArgs, NavGrid, allied, applyCommand, assignColors, autoPlaceCastles, checkDomination, checkScoreVictory,
   checkVictory, moveArmies, stepTowns, resolveContacts, stepBattles, stepCarts, stepCastleFire,
-  stepDiplomacy, stepEconomy, stepFire, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
+  stepDiplomacy, stepEconomy, stepReserve, stepRoads, stepSieges, stepTowers, stepTrade, territory, type Command, type GameEvent,
 } from '@tdr/shared';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -175,8 +175,8 @@ while (w.tick < endTick && w.phase !== 'over') {
       timed('convois', () => { stepTrade(w, dt); stepCarts(w, dt); });
       timed('routes', () => stepRoads(w));
       timed('économie', () => { stepEconomy(w, dt); stepReserve(w, dt); stepTowns(w, dt); });
-      timed('divers (feu, diplomatie, victoire)', () => {
-        stepFire(w); stepDiplomacy(w);
+      timed('divers (diplomatie, victoire)', () => {
+        stepDiplomacy(w);
         for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
         checkVictory(w); checkDomination(w); checkScoreVictory(w);
       });

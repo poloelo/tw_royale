@@ -2,7 +2,7 @@
 // de villages par château, et bots qui s'étendent d'abord sur les villes proches.
 import { describe, expect, it } from 'vitest';
 import {
-  BotRunner, CONFIG, Match, NEUTRAL, StrategicBot, armyLimit, crossings, generateTerrain, incomeOf, scaleWorld, spawnArmy, startSpots,
+  BotRunner, CONFIG, Match, NEUTRAL, StrategicBot, armyLimit, createBuilding, crossings, eliminate, generateTerrain, incomeOf, scaleWorld, spawnArmy, startSpots,
   territory, territoryAt, townSites, villageRoom, type Personality,
 } from '../src';
 import { flatTerrain, freeEconomy, playingMatch, run, testTown } from './helpers';
@@ -122,6 +122,35 @@ describe('villes libres', () => {
     run(m, 80);
     expect(rich.owner).toBe('p0');
     expect(bourg.owner).toBe(NEUTRAL);
+  });
+
+  it('limite de villages : elle vaut aussi pour un village devenu neutre à l’élimination de son maître', () => {
+    const m = playingMatch(undefined, [[600, 600], [3000, 3000], [3000, 600]]);
+    const max = CONFIG.villages.perCastle;
+    for (let i = 0; i < max; i++) createBuilding(m.world, 'p0', 'village', 900 + i * 120, 300);
+    const v = createBuilding(m.world, 'p1', 'village', 2700, 2700);
+    eliminate(m.world, 'p1', 'p2', 'test');
+    expect(v.owner).toBe(NEUTRAL);
+    // p0 est à sa limite : l'ordre est refusé
+    attack(m, 'p0', 60, v);
+    m.step();
+    const err = m.world.events.find((e) => e.e === 'error' && e.player === 'p0');
+    expect(err && err.e === 'error' && err.msg).toMatch(/villages/);
+    // limite atteinte en route : l'ordre partait avant, le siège ne prend pas le village
+    const p0v = [...m.world.buildings.values()].filter((b) => b.owner === 'p0' && b.kind === 'village');
+    p0v[0].owner = NEUTRAL;
+    const a = attack(m, 'p0', 60, v);
+    m.step();
+    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p0')).toBe(false);
+    p0v[0].owner = 'p0';
+    run(m, CONFIG.siege.seconds.village * 3);
+    expect(v.owner).toBe(NEUTRAL);
+    expect(a.sieging).toBeNull();
+    // p2 a de la place : il le prend
+    for (const x of [...m.world.armies.values()]) if (x.owner === 'p0') m.world.armies.delete(x.id); // p0 se retire
+    attack(m, 'p2', 120, v);
+    run(m, CONFIG.siege.seconds.village * 3);
+    expect(v.owner).toBe('p2');
   });
 
   it('pendant le placement, le château se déplace autour de son emplacement de départ, pas plus loin', () => {

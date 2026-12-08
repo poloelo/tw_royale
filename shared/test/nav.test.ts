@@ -49,12 +49,4 @@ describe('pathfinding', () => {
     const nav = new NavGrid(t);
     expect(nav.findPath({ x: 200, y: 200 }, { x: 2010, y: 2010 })).toBeNull();
   });
-
-  it('un coût additionnel infini bloque le passage (murs)', () => {
-    const t = flatTerrain();
-    const nav = new NavGrid(t);
-    const wall = (idx: number) => (idx % t.w === 50 && Math.floor(idx / t.w) < 120 ? Infinity : 0);
-    const path = nav.findPath({ x: 600, y: 400 }, { x: 1400, y: 400 }, wall)!;
-    expect(path.some((p) => p.y >= 2400)).toBe(true);
-  });
 });

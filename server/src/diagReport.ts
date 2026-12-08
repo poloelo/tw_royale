@@ -71,7 +71,7 @@ function report(dir: string) {
     if (nr.length) console.log(`  ${''.padEnd(13)} quand la force manque : besoin / disponible médian ${f1(avg(nr.map((x: Any) => x.median)))}`);
   }
 
-  // conquête, diplomatie, feu
+  // conquête, diplomatie
   if (runs[0].diplo) {
     const sum = (f: (r: Any) => number) => runs.reduce((s, r) => s + f(r), 0);
     const at = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m]).filter((x: Any) => x !== undefined && x !== null));
@@ -79,7 +79,6 @@ function report(dir: string) {
     const atEnd = (m: number) => avg(runs.map((r) => r.kingdomsAt?.[m] ?? (r.over && r.endMin < m ? r.finalKingdoms.length : NaN)).filter((x: number) => Number.isFinite(x)));
     console.log(`  royaumes restants : min 10 → ${f1(at(10))} | min 15 → ${f1(atEnd(15))} | min 20 → ${f1(atEnd(20))}  (parties encore en cours : min 15 ${runs.filter((r) => r.kingdomsAt?.[15] !== undefined).length}, min 20 ${runs.filter((r) => r.kingdomsAt?.[20] !== undefined).length})`);
     console.log(`  grandes armées annoncées : ${f1(sum((r) => r.diplo.marches) / runs.length)}`);
-    console.log(`  incendies : ${f1(sum((r) => r.fireStats.fires) / runs.length)} allumés ; ${f0(sum((r) => r.fireStats.cellsBurnt) / runs.length)} cases brûlées, ${f1(sum((r) => r.fireStats.fireBuildingsDestroyed) / runs.length)} bâtiments détruits, ${f0(sum((r) => r.fireStats.fireHpDamage) / runs.length)} PV de dégâts, ${f0(sum((r) => r.fireStats.fireSoldiersKilled) / runs.length)} soldats tués`);
     const S = attacks.filter((a) => a.arrival && a.count > 0 && a.lastCount !== undefined);
     const loss = S.map((a) => 1 - a.arrival.count / a.count);
     const big = S.filter((a) => a.count >= 80).map((a) => 1 - a.arrival.count / a.count);

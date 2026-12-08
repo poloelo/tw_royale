@@ -53,6 +53,7 @@ export class Tooltip {
     if (b.kind === 'market') s += '<br><span class="muted">Commerce avec les marchés voisins des royaumes où il est ouvert des deux côtés (⚖)</span>';
     if (b.kind === 'village' && b.production !== undefined) s += `<br>Production réelle : <b>+${b.production} soldat/s</b> <span class="muted">(×${b.distanceFactor ?? 1} selon la distance au château)</span>`;
     if (b.kind === 'village') s += `<br><span class="muted">+ production et plafond de la réserve · siège de ${CONFIG.siege.seconds.village} s avec ${CONFIG.siege.fullArmy.village} hommes (plus long avec moins)</span>`;
+    if (b.kind === 'village' && b.owner === NEUTRAL) s += `<br><span class="muted">Le prendre compte dans la limite de ${CONFIG.villages.perCastle} villages par château.</span>`;
     return s;
   }
 
@@ -129,13 +130,6 @@ export class Tooltip {
   /** Grande armée en marche, signalée hors de vue (flèche). */
   march(m: { owner: string; count: number }): string {
     return `<b>Grande armée en marche</b> de ${this.nameOf(m.owner)} : <b>~${m.count}</b> soldats<br><span class="muted">Toute grosse armée qui part attaquer est annoncée à tous ; la flèche montre sa destination.</span>${APPROX_LEGEND}`;
-  }
-
-  /** Risque d'incendie d'un groupe de champs reliés par la propagation du feu. */
-  fireRisk(group: number, immune: boolean): string {
-    if (immune) return '<br><span class="muted">Risque d’incendie : nul</span>';
-    const word = group <= 1 ? '<span class="ok">faible</span>' : group <= 3 ? '<span class="warn">moyen</span>' : '<span class="err">élevé</span>';
-    return `<br>Risque d’incendie : ${word}${group > 1 ? ` — un champ pillé prend feu et le feu gagnerait ${group} champs voisins en quelques secondes` : ' (champ isolé)'}`;
   }
 
   resource(kind: ResourceKind): string {

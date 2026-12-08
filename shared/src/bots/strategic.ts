@@ -11,7 +11,6 @@ import { NEUTRAL, type BuildableKind, type BuildingKind, type EntityId, type Per
 import { TOWN_DEFS } from '../defs';
 import { T, fertilityAt, typeAt, type Terrain } from '../world/terrain';
 import { territoryAt, territoryRadius } from '../sim/territory';
-import { fieldNeighbors } from '../sim/fire';
 import type { Bot } from './bot';
 
 interface Known {
@@ -144,7 +143,6 @@ export class StrategicBot implements Bot {
     const castle = view.buildings.find((b) => b.id === view.me.castleId);
     if (!castle) return [];
     this.diplomacy(cmds, castle);
-    this.fireplay(cmds, castle);
     this.castles = view.buildings.filter((b) => b.owner === this.id && b.kind === 'castle' && !b.build);
     this.economy(cmds, castle);
     this.huntCaravans(cmds, castle);
@@ -259,7 +257,7 @@ export class StrategicBot implements Bot {
     return out;
   }
 
-  /** Garnison estimée d'un site neutre connu (erreur selon la qualité) ; les lieux des joueurs n'en ont pas. */
+  /** Garnison estimée d'une ville libre connue (erreur selon la qualité) ; les lieux des joueurs n'en ont pas. */
   private estimate(k: Known): number {
     if (k.owner !== NEUTRAL) return 0;
     return this.misjudge(`b${k.id}`, k.garrison);
@@ -459,7 +457,6 @@ export class StrategicBot implements Bot {
     const v = this.view;
     const zones = v.buildings.filter((b) => b.owner === this.id && territoryRadius(b) > 0);
     const ctx = { terrain: this.terrain, buildings: v.buildings, territory: v.territory, resources: v.resources, bans: v.me.castleBans };
-    const myFields = v.buildings.filter((b) => b.owner === this.id && b.kind === 'field');
     const depots = v.buildings.filter((b) => b.owner === this.id && (b.kind === 'castle' || b.kind === 'village'));
     const size = this.terrain.size;
     const dir = toward ? Math.atan2(toward.y - castle.y, toward.x - castle.x) : null;
@@ -476,12 +473,10 @@ export class StrategicBot implements Bot {
       if (kind === 'castle' && v.buildings.some((b) => b.owner === this.id && b.kind === 'castle' && Math.hypot(b.x - x, b.y - y) < CONFIG.castles.minDistance)) continue;
       let s = 0;
       if (kind === 'field') {
-        // sol fertile, près d'une garnison (charrettes), pas entassé (le feu passe d'un champ à l'autre)
+        // sol fertile, près d'un château ou d'un village (convois)
         s = fertilityAt(this.terrain, x, y) * 300;
         const depot = depots.reduce((m, g) => Math.min(m, Math.hypot(g.x - x, g.y - y)), 1e9);
         s -= depot * 0.25;
-        const nb = fieldNeighbors(myFields, x, y);
-        if (CONFIG.fire.enabled && nb > CONFIG.bots.fieldCluster) s -= (nb - CONFIG.bots.fieldCluster) * 120;
         // loin des voisins : un champ est pillé par la première armée ennemie qui le touche
         for (const k of this.memory.values()) {
           if (this.friendly(k.owner) || k.owner === NEUTRAL) continue;
@@ -668,7 +663,7 @@ export class StrategicBot implements Bot {
       if (f) this.send(cmds, p.raidSize, f.x, f.y, { t: 'building', id: f.id });
     }
 
-    // villages et sites neutres (et villages ennemis mal tenus) : la réserve grandit avec eux
+    // villages neutres (et villages ennemis mal tenus) : la réserve grandit avec eux
     if (m >= p.neutralsFrom) {
       const t = this.neutralTarget(castle, this.sources.reduce((s, x) => s + x.n, 0));
       if (t) this.send(cmds, t.need, t.k.x, t.k.y, { t: 'building', id: t.k.id });
@@ -1061,27 +1056,6 @@ export class StrategicBot implements Bot {
     this.hunt = { x: Math.round(best.x), y: Math.round(best.y), until: this.tickSec + 120 };
     cmds.push({ t: 'send', from: castle.id, count: n, x: this.hunt.x, y: this.hunt.y });
     this.note('embuscade_caravanes');
-  }
-
-  // ------------------------------------------------------------ feu
-
-  private lastDouse = -1e9;
-
-  private fireplay(cmds: Command[], castle: BuildingView) {
-    const v = this.view, fc = CONFIG.fire.cell, n = Math.ceil(this.terrain.size / fc);
-    const center = (k: number) => ({ x: ((k % n) + 0.5) * fc, y: (Math.floor(k / n) + 0.5) * fc });
-    // éteindre un feu qui menace nos bâtiments
-    if (this.tickSec - this.lastDouse > 15 && v.me.reserve > 20 && v.me.campaign < v.me.maxArmies - 1) {
-      const mineB = v.buildings.filter((b) => b.owner === this.id);
-      for (const k of v.fire.burning) {
-        const p = center(k);
-        if (!mineB.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 220)) continue;
-        cmds.push({ t: 'send', from: castle.id, count: 8, x: Math.round(p.x), y: Math.round(p.y) });
-        this.lastDouse = this.tickSec;
-        this.note('eteint_feu');
-        break;
-      }
-    }
   }
 
   /** Royaumes voisins (non alliés compris) → distance de leur château connu le plus proche à l'un des nôtres. */

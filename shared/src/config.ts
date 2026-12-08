@@ -8,7 +8,6 @@ export interface BuildingStats {
   cost: number;
   /** Rayon de collision. */
   radius: number;
-  hp: number;
   vision: number;
 }
 
@@ -25,8 +24,6 @@ export interface BotProfile {
   attackFrom: number;
   /** Supériorité estimée exigée avant d'attaquer un château. */
   attackRatio: number;
-  /** Part de ses soldats envoyée dans une attaque. */
-  attackShare: number;
   /** Minute à partir de laquelle il prend les villages neutres ou ennemis mal tenus (les villes libres : dès le début). */
   neutralsFrom: number;
   /** Taille des raids contre les champs (0 = pas de raids). */
@@ -152,7 +149,6 @@ export const CONFIG = {
 
   castle: {
     upgradeCost: [200, 450],
-    hp: [60, 100, 150],
     vision: [460, 540, 620],
   },
 
@@ -246,12 +242,12 @@ export const CONFIG = {
   },
 
   buildings: {
-    castle: { cost: 0, radius: 44, hp: 60, vision: 460 },
-    field: { cost: 50, radius: 30, hp: 40, vision: 150 },
-    market: { cost: 120, radius: 26, hp: 80, vision: 180 },
-    tower: { cost: 90, radius: 17, hp: 100, vision: 560 },
-    village: { cost: 200, radius: 28, hp: 80, vision: 320 },
-    town: { cost: 0, radius: 30, hp: 80, vision: 320 },
+    castle: { cost: 0, radius: 44, vision: 460 },
+    field: { cost: 50, radius: 30, vision: 150 },
+    market: { cost: 120, radius: 26, vision: 180 },
+    tower: { cost: 90, radius: 17, vision: 560 },
+    village: { cost: 200, radius: 28, vision: 320 },
+    town: { cost: 0, radius: 30, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
@@ -309,41 +305,11 @@ export const CONFIG = {
     perKill: 0.5,
   },
 
-  /** Victoire par domination : une alliance (pacte) qui rassemble cette part des joueurs en vie gagne. */
+  /** Victoire par domination : à partir de `powerFrom` min de jeu, un camp (joueur seul ou alliance de pacte) qui pèse
+   *  au moins `powerShare` de la puissance de tous les royaumes en vie l'emporte. */
   domination: {
-    share: 0.6,
-    /** Quand il ne reste que `lateKingdoms` royaumes ou moins, le seuil devient `lateShare` (égal à `share` : pas de changement). */
-    lateKingdoms: 7,
-    lateShare: 0.6,
-    /** Domination par la puissance : à partir de `powerFrom` min, un camp (joueur seul ou alliance) qui pèse au moins
-     *  `powerShare` de la puissance de tous les royaumes en vie l'emporte. À 20 joueurs, le seuil en nombre (60 % des
-     *  survivants dans une alliance de 3 au plus) ne joue qu'à 5 survivants ou moins, comme à 49. */
     powerShare: 0.5,
     powerFrom: 12,
-  },
-
-  /** Feu : un champ pillé prend feu, et le feu gagne les champs voisins (l'entassement se paie). */
-  fire: {
-    /** Interrupteur : false = pas de feu du tout (un champ pillé est simplement détruit) ; le code reste en place. */
-    enabled: false,
-    /** Taille d'une case de feu (unités monde). */
-    cell: 40,
-    /** Durée de combustion d'une case (s). */
-    burnSeconds: 20,
-    /** Un champ en feu enflamme les champs à moins de N unités après N s. */
-    fieldSpread: 110,
-    fieldSpreadSeconds: 1.5,
-    /** Part minimale de forêt dans une case (grille de terrain du feu). */
-    forestShare: 0.5,
-    /** Un champ brûlé ne peut reprendre feu avant N s. */
-    regrowSeconds: 300,
-    /** Dégâts aux bâtiments par seconde ; les châteaux et garnisons ne descendent pas sous cette part de leurs PV. */
-    buildingDps: 4,
-    garrisonedHpFloor: 0.25,
-    /** Soldats perdus par seconde par une armée ennemie du pillard dans le feu. */
-    armyDps: 1,
-    /** Une armée au contact éteint une case en N s. */
-    extinguishSeconds: 3,
   },
 
   /** Filet de sécurité : à cette minute, le royaume le plus puissant (même puissance que le classement) l'emporte. */
@@ -370,7 +336,6 @@ export const CONFIG = {
     /** Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. */
     visibilityPerSoldier: 0.8,
     visibilityMax: 160,
-    siegeDamagePerSoldier: 1.0,
     /** Une armée d'au moins N soldats en marche est signalée à tous (flèche), et annoncée si elle vise un bâtiment ennemi… */
     marchAnnounce: 80,
     /** …au plus une fois toutes les N s par joueur. */
@@ -581,8 +546,6 @@ export const CONFIG = {
   bots: {
     /** Délai moyen entre deux décisions (s) : le temps de réaction. */
     thinkInterval: 2,
-    /** Château jamais observé de près : garnison supposée (part du plafond de son niveau). */
-    unseenCastleGuess: 0.6,
     /** Qualité des décisions, 0 (brouillon) à 1 (précis) : échantillonnage, estimation des forces. */
     quality: 0.75,
     /** Difficulté (menu, ?difficulty=) : qualité des décisions, force exigée avant d'attaquer (× attackRatio), début des
@@ -620,16 +583,9 @@ export const CONFIG = {
     maxCount: 49,
     /** Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). */
     debugLabels: false,
-    /** Une menace ne fait rentrer les troupes que si elle dépasse cette part de la défense du château. */
-    threatShare: 0.5,
-    /** Les armées en marche ne sont rappelées que si la menace dépasse la défense (× N) et qu'elles sont à moins de… */
-    recallShare: 1.0,
-    recallDistance: 250,
     /** Portée maximale d'une attaque de château (unités), qui s'allonge de N par minute de jeu. */
     attackRange: 1300,
     attackRangePerMinute: 40,
-    /** Sous le brouillard, un bot suppose au plus N secondes de production depuis sa dernière observation. */
-    fogGrowthSeconds: 45,
     /** Plus petit contingent tiré d'une armée stationnée ou d'un village pour une campagne (pas de compte-gouttes). */
     minContingent: 20,
     /** Regroupement : point de ralliement à N unités de la cible, côté attaquant. */
@@ -658,8 +614,6 @@ export const CONFIG = {
     placeThink: [5, 18] as [number, number],
     /** Placement : poids d'une ressource spéciale à moins de N du château. */
     resourceRange: 450,
-    /** Champs : éviter d'en avoir plus de N à portée de propagation du feu. */
-    fieldCluster: 2,
     /** Un bot n'attaque pas un village qui lui rapporterait moins que cette part de la production pleine (distance). */
     villageMinValue: 0.35,
     /** Un bot n'envoie pas assiéger moins que cette part de `siege.fullArmy` (en plus de ce qu'il faut pour battre
@@ -704,14 +658,14 @@ export const CONFIG = {
     farWeakMin: 30,
     exposedShare: 0.5,
     profiles: {
-      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: true, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, attackShare: 0.7, neutralsFrom: 0, raidSize: 12, wantsCenter: false, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 0, farTrade: false, caravanHunter: true, pacts: 'never' },
-      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 , routes: 0, farTrade: false, caravanHunter: false, pacts: 'never' },
-      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 2, farTrade: false, caravanHunter: false, pacts: 'accept' },
-      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, attackShare: 0.85, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: true, risk: 0.3, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: true, pacts: 'never' },
-      diplomate: { fieldsEarly: 4, fieldsLate: 7, villages: 3, towers: 1, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.1, attackShare: 0.8, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 2, farTrade: false, caravanHunter: false, pacts: 'seek' },
-      marchand: { fieldsEarly: 3, fieldsLate: 6, villages: 2, towers: 1, upgradeFrom: 4, attackFrom: 6, attackRatio: 1.15, attackShare: 0.75, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 5, farTrade: true, caravanHunter: false, pacts: 'seek' },
+      seigneur: { fieldsEarly: 3, fieldsLate: 7, villages: 5, towers: 1, upgradeFrom: 4, attackFrom: 4, attackRatio: 1.0, neutralsFrom: 0, raidSize: 0, wantsCenter: true, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      tortue: { fieldsEarly: 4, fieldsLate: 8, villages: 1, towers: 4, upgradeFrom: 1.5, attackFrom: 7, attackRatio: 1.15, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 25, reservePerMin: 0, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      pillard: { fieldsEarly: 2, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 3, attackFrom: 4, attackRatio: 1.05, neutralsFrom: 0, raidSize: 12, wantsCenter: false, opportunist: false, risk: 0.25, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 0, farTrade: false, caravanHunter: true, pacts: 'never' },
+      rusher: { fieldsEarly: 1, fieldsLate: 4, villages: 1, towers: 0, upgradeFrom: 0, attackFrom: 2.5, attackRatio: 1.25, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 8, reservePerMin: 0.5, reserveMax: 15 , routes: 0, farTrade: false, caravanHunter: false, pacts: 'never' },
+      avide: { fieldsEarly: 9, fieldsLate: 14, villages: 1, towers: 1, upgradeFrom: 5, attackFrom: 5, attackRatio: 1.05, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 2, farTrade: false, caravanHunter: false, pacts: 'accept' },
+      opportuniste: { fieldsEarly: 4, fieldsLate: 7, villages: 2, towers: 1, upgradeFrom: 3, attackFrom: 3, attackRatio: 1.05, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: true, risk: 0.3, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25 , routes: 1, farTrade: false, caravanHunter: true, pacts: 'never' },
+      diplomate: { fieldsEarly: 4, fieldsLate: 7, villages: 3, towers: 1, upgradeFrom: 3, attackFrom: 5, attackRatio: 1.1, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.15, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 2, farTrade: false, caravanHunter: false, pacts: 'seek' },
+      marchand: { fieldsEarly: 3, fieldsLate: 6, villages: 2, towers: 1, upgradeFrom: 4, attackFrom: 6, attackRatio: 1.15, neutralsFrom: 0, raidSize: 0, wantsCenter: false, opportunist: false, risk: 0.1, reserveBase: 10, reservePerMin: 1.2, reserveMax: 25, routes: 5, farTrade: true, caravanHunter: false, pacts: 'seek' },
     } as Record<Personality, BotProfile>,
   },
 };

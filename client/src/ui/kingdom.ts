@@ -1,6 +1,6 @@
 // Panneau « Mon royaume » : réserve (plafond, production), armées n/m, châteaux et prix du prochain, revenu net,
 // commerce ouvert, place au classement.
-import { type WorldView } from '@tdr/shared';
+import { CONFIG, type WorldView } from '@tdr/shared';
 import { kingdomRanking } from './players';
 
 export class KingdomPanel {
@@ -32,7 +32,8 @@ export class KingdomPanel {
       ${me.goldLost > 0 ? `<div class="r sub"><span>or perdu (trésor plein)</span><span class="warn">${me.goldLost}</span></div>` : ''}
       <div class="r"><span>Revenu net</span><b class="${me.income < 0 ? 'neg' : ''}">${me.income >= 0 ? '+' : ''}${me.income.toFixed(2)}/s</b></div>
       <div class="r" title="Bouton ⚖ dans la liste des royaumes : les caravanes ne circulent qu’entre deux royaumes qui ont ouvert le commerce tous les deux."><span>Commerce ouvert</span><b>${both} <span class="muted">/ ${me.tradeOpen.length}</span></b></div>
-      <div class="r" title="Une alliance (pacte) qui rassemble cette part des joueurs en vie l’emporte."><span>Mon alliance</span><b>${alliance} / ${view.domination.needed}</b></div>`;
+      <div class="r" title="Royaumes de mon alliance (pacte), moi compris : ${CONFIG.pacts.maxMembers} au plus. La puissance de l’alliance compte pour la domination."><span>Mon alliance</span><b>${alliance} / ${CONFIG.pacts.maxMembers}</b></div>
+      <div class="r" title="Domination : à partir de ${CONFIG.domination.powerFrom} min, le camp qui pèse ${Math.round(CONFIG.domination.powerShare * 100)} % de la puissance de tous les royaumes en vie gagne."><span>Part de la puissance</span><b>${view.domination.mine} % <span class="muted">/ ${Math.round(CONFIG.domination.powerShare * 100)} %</span></b></div>`;
     if (this.root.innerHTML !== html) this.root.innerHTML = html;
   }
 }

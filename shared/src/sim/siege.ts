@@ -87,9 +87,9 @@ export function stepSieges(world: World, dt: number) {
   }
   for (const b of world.buildings.values()) {
     const list = besiegers.get(b.id);
-    // ville libre au-delà de la limite de villages : on ne la prend pas (l'ordre est refusé au départ ; ceci couvre
-    // une limite atteinte en route)
-    if (list && b.kind === 'town') {
+    // ville libre ou village neutre au-delà de la limite de villages : on ne le prend pas (l'ordre est refusé au départ ;
+    // ceci couvre une limite atteinte en route)
+    if (list && b.owner === NEUTRAL) {
       const err = townBlocked(world, list[0].owner, b);
       if (err) {
         for (const o of list) { world.events.push({ e: 'error', player: o.owner, msg: err }); holdArmy(o); o.sieging = null; o.target = null; }
@@ -160,12 +160,10 @@ export function takeTown(world: World, b: Building, a: Army) {
   if (kind === 'riche') {
     b.kind = 'castle';
     b.level = 0;
-    b.hp = b.maxHp = CONFIG.castle.hp[0];
     b.buildLeft = 0;
     b.shotAcc = 0;
   } else {
     b.kind = 'village';
-    b.hp = b.maxHp = CONFIG.buildings.village.hp;
   }
   markTerritoryDirty(world);
   const p = world.players.get(a.owner);

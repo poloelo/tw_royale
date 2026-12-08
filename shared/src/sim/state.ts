@@ -3,8 +3,7 @@ import type { GameEvent, VictoryKind } from '../messages';
 import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
-import { CONFIG } from '../config';
-import { T, generateTerrain, type Terrain } from '../world/terrain';
+import { generateTerrain, type Terrain } from '../world/terrain';
 
 export interface PlayerStats {
   built: Record<string, number>;
@@ -80,8 +79,6 @@ export interface Building {
   x: number;
   y: number;
   r: number;
-  hp: number;
-  maxHp: number;
   level: number;
   garrison: number;
   prodAcc: number;
@@ -133,8 +130,7 @@ export interface Army {
   path: Vec[];
   target: Target | null;
   sieging: EntityId | null;
-  /** Pertes au feu et en bataille en cours d'accumulation. */
-  fireAcc: number;
+  /** Pertes en bataille en cours d'accumulation. */
   lossAcc: number;
   /** Bataille en cours (armée immobilisée). */
   battle: EntityId | null;
@@ -178,10 +174,8 @@ export interface World {
   /** Charrettes de grain en chemin, batailles en cours. */
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
-  /** Incendies et vent. */
-  fire: FireState;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { fires: number; cellsBurnt: number; fireBuildingsDestroyed: number; fireHpDamage: number; fireSoldiersKilled: number; battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -263,27 +257,6 @@ export interface Caravan {
   owner: PlayerId;
 }
 
-/** Grille de feu (cases de CONFIG.fire.cell unités). */
-export interface FireState {
-  n: number;
-  /** Tick de début de combustion (−1 : ne brûle pas). */
-  burning: Int32Array;
-  /** Incendie auquel appartient la case. */
-  fireOf: Int32Array;
-  /** Brûlée ou abattue jusqu'à ce tick (ne peut pas brûler avant). */
-  bareUntil: Int32Array;
-  /** Secondes de contact d'une armée (extinction). */
-  douse: Float32Array;
-  /** Combustible naturel (forêt), précalculé ; 0 = rien (plaine, eau, route, montagne). */
-  forest: Uint8Array;
-  /** Coupe-feu naturel : rivière, lac, route dans la case. */
-  barrier: Uint8Array;
-  fires: Map<number, { owner: PlayerId; cells: number; start: number }>;
-  nextFire: number;
-  /** Cases en feu (indices), maintenues pour aller vite. */
-  active: Set<number>;
-}
-
 export function createWorld(seed: number, terrain = generateTerrain(seed)): World {
   const nav = new NavGrid(terrain);
   return {
@@ -311,8 +284,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    fire: createFire(terrain, nav),
-    stats: { fires: 0, cellsBurnt: 0, fireBuildingsDestroyed: 0, fireHpDamage: 0, fireSoldiersKilled: 0, battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0 },
+    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0 },
   };
 }
 
@@ -341,29 +313,3 @@ export function tradeOpen(world: World, a: PlayerId, b: PlayerId): boolean {
 }
 
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
-
-function createFire(terrain: Terrain, nav: NavGrid): FireState {
-  const cell = CONFIG.fire.cell, n = Math.ceil(terrain.size / cell), k = cell / terrain.cell;
-  const forest = new Uint8Array(n * n), barrier = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      let f = 0, tot = 0, bar = 0;
-      for (let y = 0; y < k; y++) {
-        for (let x = 0; x < k; x++) {
-          const ti = i * k + x, tj = j * k + y;
-          if (ti >= terrain.w || tj >= terrain.h) continue;
-          const t = terrain.types[tj * terrain.w + ti];
-          tot++;
-          if (t === T.forest) f++;
-          if (t === T.river || t === T.lake || t === T.ford || (nav.road[tj * terrain.w + ti] ?? 1) > 1) bar = 1;
-        }
-      }
-      forest[j * n + i] = tot > 0 && f / tot >= CONFIG.fire.forestShare ? 1 : 0;
-      barrier[j * n + i] = bar;
-    }
-  }
-  return {
-    n, burning: new Int32Array(n * n).fill(-1), fireOf: new Int32Array(n * n), bareUntil: new Int32Array(n * n),
-    douse: new Float32Array(n * n), forest, barrier, fires: new Map(), nextFire: 1, active: new Set(),
-  };
-}

@@ -94,7 +94,7 @@ export class Hud {
     setText(this.goldCap, treasuryFull ? ` / ${me.goldCap} plein` : ` / ${me.goldCap}`);
     this.goldCap.classList.toggle('full', treasuryFull);
     const lost = me.goldLost > 0 ? `<div class="${treasuryFull ? 'warn' : 'muted'}">${treasuryFull ? 'Trésor plein : l’or gagné en plus est perdu. Dépensez-le (soldats, bâtiments) ou prenez des châteaux pour relever le plafond.' : 'Plafond du trésor : chaque château (et son niveau) le relève.'}<br>Or perdu depuis le début : ${me.goldLost}</div>` : `<div class="muted">Plafond du trésor : ${me.goldCap} (chaque château et son niveau le relèvent ; au-delà, l’or est perdu).</div>`;
-    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par convois)', b.fields)}${row('Sites, pêcheries', b.holdings)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien des ${me.soldiers} soldats`, b.upkeep, -1)}${row('Recrutement (réserve qui se remplit)', b.recruit, -1)}<div class="r tot"><span>Net</span><b class="${me.income < 0 ? 'neg' : ''}">${f2(me.income)}</b></div>${lost}`;
+    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par convois)', b.fields)}${row('Villes prises, pêcheries', b.holdings)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien des ${me.soldiers} soldats`, b.upkeep, -1)}${row('Recrutement (réserve qui se remplit)', b.recruit, -1)}<div class="r tot"><span>Net</span><b class="${me.income < 0 ? 'neg' : ''}">${f2(me.income)}</b></div>${lost}`;
     if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
     setText(this.reserve, String(me.reserve));
     setText(this.reserveSub, `/ ${me.reserveCap} · ${me.reserve >= me.reserveCap ? 'plafond atteint' : `+${me.production.toFixed(1)}/s`}`);
@@ -114,29 +114,31 @@ export class Hud {
     this.legend.classList.toggle('hidden', view.phase !== 'placement');
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
-    // Domination : où en est mon royaume, et qui en est le plus proche ; rang de puissance de mon royaume
-    const d = view.domination;
+    // Domination par la puissance : part de mon camp, et du camp le plus puissant ; rang de puissance de mon royaume
+    const d = view.domination, D = CONFIG.domination;
     const ranking = kingdomRanking(view);
     const myLord = me.id;
     const myRow = ranking.find((r) => r.lord.id === myLord);
     const myRank = ranking.findIndex((r) => r.lord.id === myLord) + 1;
+    const goal = Math.round(D.powerShare * 100);
+    const open = (view.tick - CONFIG.placement.duration * CONFIG.tickRate) / CONFIG.tickRate >= D.powerFrom * 60;
     let domTxt = '';
     if (view.phase === 'play' && me.alive && myRow) {
-      const mine = 1 + (view.players.find((p) => p.id === me.id)?.allies.length ?? 0);
-      domTxt = `Domination : alliance ${mine} / ${d.needed} joueurs nécessaires`;
-      if (d.lord && d.lord !== myLord && d.members > mine) domTxt += ` · ${this.cb.nameOf(d.lord)} : ${d.members}`;
-      domTxt += ` · ${myRank === 1 ? '1er' : `${myRank}e`} en puissance`;
-    } else if (view.phase === 'play' && d.lord && d.members > 1) domTxt = `Domination : ${this.cb.nameOf(d.lord)} ${d.members} / ${d.needed} joueurs nécessaires`;
+      domTxt = `Domination ${d.mine} %/${goal} %`;
+      if (d.lord && d.lord !== myLord && d.share > d.mine) domTxt += ` · ${this.cb.nameOf(d.lord)} ${d.share} %`;
+      domTxt += ` · ${myRank === 1 ? '1er' : `${myRank}e`}`;
+    } else if (view.phase === 'play' && d.lord) domTxt = `Domination : ${this.cb.nameOf(d.lord)} ${d.share} % / ${goal} %`;
     setText(this.dom, domTxt);
-    this.dom.classList.toggle('urgent', d.members >= d.needed - 2);
-    this.dom.title = `But du jeu : réunir dans votre alliance (vous et vos alliés de pacte, ${CONFIG.pacts.maxMembers} au plus) ${Math.round((view.kingdoms <= CONFIG.domination.lateKingdoms ? CONFIG.domination.lateShare : CONFIG.domination.share) * 100)} % des joueurs en vie, soit ${d.needed} aujourd’hui. Comme une alliance compte au plus ${CONFIG.pacts.maxMembers} royaumes, la domination n’arrive qu’en fin de partie ; détruire tous les châteaux d’un joueur l’élimine.\n`
-      + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne. Puissance = soldats + revenu + niveau des châteaux, la même que dans le classement.`;
+    this.dom.classList.toggle('urgent', open && d.share >= goal - 10);
+    this.dom.title = `But du jeu : à partir de ${D.powerFrom} min, le camp (vous et vos alliés de pacte, ${CONFIG.pacts.maxMembers} au plus) qui pèse ${goal} % de la puissance de tous les royaumes en vie gagne aussitôt. `
+      + `Puissance = soldats + revenu + niveau des châteaux, la même que dans le classement. Détruire tous les châteaux d’un joueur l’élimine ; s’il ne reste qu’un camp, il gagne.\n`
+      + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne.`;
     // Trêve du début, puis annonce de la victoire au score
     const playSec = view.phase === 'play' ? (view.tick - (CONFIG.placement.duration * CONFIG.tickRate)) / CONFIG.tickRate : 0;
     let endTxt = '', endTitle = '';
     if (view.phase === 'play' && view.truce > 0) {
       endTxt = `🕊 Trêve : châteaux inattaquables encore ${formatTime(view.truce, 1)}`;
-      endTitle = `Pendant les ${CONFIG.truce.seconds / 60} premières minutes, aucun château ne peut être attaqué. Les camps de bandits et les sites neutres, si.`;
+      endTitle = `Pendant les ${CONFIG.truce.seconds / 60} premières minutes, aucun château ne peut être attaqué. Les villes libres, les villages et les champs, si.`;
     } else if (view.phase === 'play' && playSec >= CONFIG.score.announceFrom * 60) {
       endTxt = `⌛ Victoire au score à ${CONFIG.score.at} min`;
       endTitle = `À ${CONFIG.score.at} min, si personne n’a gagné par domination, le royaume le plus puissant l’emporte.`;

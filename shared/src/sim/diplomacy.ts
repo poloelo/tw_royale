@@ -1,9 +1,9 @@
-// Diplomatie : commerce ouvert ou fermé avec chaque royaume, victoire par domination (alliances de pacte).
+// Diplomatie : commerce ouvert ou fermé avec chaque royaume, droit de passage, victoire par domination (puissance).
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { endWith, kingdomPowers } from './endgame';
 import { acceptPact } from './pacts';
-import { allied, campOf, hasPassage, type Army, type World } from './state';
+import { allied, hasPassage, type Army, type World } from './state';
 import { territory, territoryAt } from './territory';
 
 /** Ouvre ou ferme le commerce de `pid` avec le royaume `other` (les caravanes ne circulent que si les deux l'ouvrent). */
@@ -16,30 +16,15 @@ export function setTrade(world: World, pid: PlayerId, other: PlayerId, open: boo
   return null;
 }
 
-/** Taille de chaque camp (joueur seul ou alliance, membres en vie). */
-export function kingdomSizes(world: World): Map<PlayerId, number> {
-  const out = new Map<PlayerId, number>();
-  for (const p of world.players.values()) if (p.alive) { const k = campOf(world, p.id); out.set(k, (out.get(k) ?? 0) + 1); }
-  return out;
-}
-
-/** Membres nécessaires pour la domination (seuil abaissé, si configuré, quand il reste peu de camps). */
-export function dominationNeeded(alive: number, kingdoms = Infinity): number {
-  const d = CONFIG.domination;
-  return Math.ceil(alive * (kingdoms <= d.lateKingdoms ? d.lateShare : d.share));
-}
-
+/** Domination : à partir de `domination.powerFrom` min, un camp (joueur seul ou alliance de pacte) qui pèse au moins
+ *  `domination.powerShare` de la puissance de tous les royaumes en vie l'emporte (même mesure que le classement). */
 export function checkDomination(world: World) {
   if (world.phase !== 'play') return;
-  const sizes = kingdomSizes(world);
-  const alive = [...sizes.values()].reduce((s, n) => s + n, 0);
-  if (alive < 3) return; // à deux, c'est la victoire ordinaire (un seul camp)
-  const [k, n] = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (n >= dominationNeeded(alive, sizes.size) && sizes.size > 1) { endWith(world, k, 'domination'); return; }
-  // par la puissance (même mesure que le classement)
+  if ([...world.players.values()].filter((p) => p.alive).length < 3) return; // à deux, c'est la victoire ordinaire
   const D = CONFIG.domination;
-  if (sizes.size < 2 || world.tick < world.placementEnds + D.powerFrom * 60 * CONFIG.tickRate || world.tick % CONFIG.tickRate !== 0) return;
+  if (world.tick < world.placementEnds + D.powerFrom * 60 * CONFIG.tickRate || world.tick % CONFIG.tickRate !== 0) return;
   const powers = [...kingdomPowers(world).entries()];
+  if (powers.length < 2) return; // un seul camp : victoire ordinaire (checkVictory)
   const total = powers.reduce((s, [, v]) => s + v, 0);
   const [best, bp] = powers.sort((a, b) => b[1] - a[1])[0];
   if (total > 0 && bp / total >= D.powerShare) endWith(world, best, 'domination');

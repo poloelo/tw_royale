@@ -10,7 +10,7 @@ export interface IncomeBreakdown {
   castle: number;
   /** Champs : grain produit (estimation ; l'or n'arrive qu'avec les convois). */
   fields: number;
-  /** Sites neutres conquis, pêcheries. */
+  /** Villes libres prises, pêcheries. */
   holdings: number;
   /** Commerce : revenu moyen des caravanes (versé à l'arrivée, pas en continu). */
   trade: number;
@@ -114,7 +114,7 @@ export function stepEconomy(world: World, dt: number) {
   for (const [id, r] of incomes) {
     const p = world.players.get(id)!;
     if (!p.alive) continue;
-    // revenus continus : château, sites, pêcheries (les champs paient à l'arrivée des convois)
+    // revenus continus : château, villes prises, pêcheries (les champs paient à l'arrivée des convois)
     earn(world, id, (r.castle + r.holdings) * dt);
     // entretien : payé tant qu'il reste de l'or ; trésor vide, une part de la réserve déserte
     const due = r.upkeep * dt;
