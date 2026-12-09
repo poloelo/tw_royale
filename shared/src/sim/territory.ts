@@ -34,6 +34,9 @@ export interface TerritoryGrid {
 
 /** Rayon d'influence d'un bâtiment (0 : aucun). */
 export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null }): number {
+  // lieux de la refonte : rayon d'influence de leur sorte (un lieu neutre n'a pas de zone : voir computeTerritory)
+  const lieu = (CONFIG.lieux.kinds as Record<string, { influence: number } | undefined>)[b.kind];
+  if (lieu) return lieu.influence;
   const R = CONFIG.territory.radius[b.kind] ?? 0;
   // ville de passage prise : sa zone couvre le gué ou le col qu'elle tient
   if (b.kind === 'village' && b.town === 'passage') return CONFIG.towns.passage.zone;
@@ -71,7 +74,8 @@ export function attachCastle<C extends TerritoryShape>(b: { x: number; y: number
  * Calcule une grille de territoire à partir de bâtiments et des passages de la carte (`territoryCosts`). Chaque
  * bâtiment se propage depuis sa position ; une propagation déjà faite (même position, même rayon) est reprise du cache.
  */
-export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache): TerritoryGrid {
+/** `attach` : rattacher chaque bâtiment à un château (sous-zones, ancien jeu) ; la refonte s'en passe. */
+export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache, attach = true): TerritoryGrid {
   const { n, cell } = costs, N = n * n;
   const best = new Float32Array(N), owner = new Int16Array(N).fill(-1), src = new Int16Array(N).fill(-1);
   const ids: PlayerId[] = [], idx = new Map<PlayerId, number>();
@@ -94,13 +98,14 @@ export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p:
     return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i;
   };
   const ownCell = (b: TerritoryShape) => { const c = cellOf(b), o = c < 0 ? -1 : owner[c]; return o >= 0 && ids[o] === b.owner; };
-  const attach = attachAll(costs, all, sources, spreads, radii, ownCell, cache === null ? null : costs.fields);
-  const srcCastle = sources.map((b) => (doneCastle(b) ? b.id ?? -1 : attach.get(b)?.id ?? -1));
+  const attached = attach ? attachAll(costs, all, sources, spreads, radii, ownCell, cache === null ? null : costs.fields) : new Map<TerritoryShape, TerritoryShape>();
+  const srcCastle = sources.map((b) => (doneCastle(b) ? b.id ?? -1 : attached.get(b)?.id ?? -1));
   const grid: TerritoryGrid = { version, n, cell, owner, ids, best, src, srcIds: sources.map((b) => b.id ?? -1), srcCastle, homes: new Map() };
+  if (!attach) return grid;
   // château de chaque bâtiment : rattachement (villages, tours, chantiers, orphelins) ou sous-zone de sa case
   for (const b of all) {
     if (b.id === undefined || doneCastle(b)) continue;
-    const home = attach.has(b) ? attach.get(b)!.id ?? null : ownCell(b) ? zoneCastleOfCell(grid, cellOf(b)) : null;
+    const home = attached.has(b) ? attached.get(b)!.id ?? null : ownCell(b) ? zoneCastleOfCell(grid, cellOf(b)) : null;
     if (home !== null && home !== undefined) grid.homes.set(b.id, home);
   }
   return grid;
@@ -206,7 +211,9 @@ export function markTerritoryDirty(world: World) {
 export function territory(world: World): TerritoryGrid {
   const c = cache.get(world);
   if (c && !c.dirty) return c.grid;
-  const grid = computeTerritory(world.buildings.values(), (p) => !!world.players.get(p)?.alive, territoryCosts(world.terrain), (c?.grid.version ?? 0) + 1);
+  // refonte : pas de sous-zones (on prend les lieux un par un)
+  const costs = territoryCosts(world.terrain);
+  const grid = computeTerritory(world.buildings.values(), (p) => !!world.players.get(p)?.alive, costs, (c?.grid.version ?? 0) + 1, costs.cache, false);
   cache.set(world, { grid, dirty: false });
   return grid;
 }

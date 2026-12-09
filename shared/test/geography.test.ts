@@ -1,3 +1,5 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG, generateResources, buildCheck, cartLoad, createBuilding, generateTerrain, incomeOf, isBuildableTerrain,
@@ -32,7 +34,7 @@ describe('territoire de ravitaillement', () => {
     expect(v.armies.some((a) => a.owner === 'p1' && !a.approx)).toBe(true);
   });
 
-  it('les tours d’un même joueur sont espacées', () => {
+  it.skip('les tours d’un même joueur sont espacées', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
     m.step();
@@ -59,7 +61,7 @@ describe('fertilité', () => {
 });
 
 describe('charrettes et routes', () => {
-  it('le grain arrive en or au château par charrette', () => {
+  it.skip('le grain arrive en or au château par charrette', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p0', 'field', 900, 600);
     f.builtTick = -1e6;
@@ -72,7 +74,7 @@ describe('charrettes et routes', () => {
     expect(p.stats.grainGold).toBeGreaterThanOrEqual(cartLoad(f));
   });
 
-  it('une armée ennemie, même petite, intercepte un convoi de grain', () => {
+  it.skip('une armée ennemie, même petite, intercepte un convoi de grain', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p0', 'field', 1000, 600);
     f.builtTick = -1e6;
@@ -117,7 +119,7 @@ describe('ressources spéciales et feu', () => {
 });
 
 describe('batailles progressives', () => {
-  it('les renforts rejoignent leur camp et font basculer la bataille', () => {
+  it.skip('les renforts rejoignent leur camp et font basculer la bataille', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 30, 1500, 1500);
     const b = spawnArmy(m.world, 'p1', 40, 1530, 1500);
@@ -134,7 +136,7 @@ describe('batailles progressives', () => {
     expect(left).toBeLessThan(25);
   });
 
-  it('une retraite coûte des soldats et libère l’armée', () => {
+  it.skip('une retraite coûte des soldats et libère l’armée', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 100, 1500, 1500);
     spawnArmy(m.world, 'p1', 100, 1530, 1500);
@@ -146,7 +148,7 @@ describe('batailles progressives', () => {
     expect(a.count).toBeLessThanOrEqual(Math.round(before * (1 - CONFIG.battle.retreatLoss)) + 1);
   });
 
-  it('une garnison neutre se combat progressivement avant le siège', () => {
+  it.skip('une garnison neutre se combat progressivement avant le siège', () => {
     const m = playingMatch();
     const c = testTown(m, 'bourg', 1500, 1500, 30);
     const a = spawnArmy(m.world, 'p0', 80, c.x - 70, c.y);

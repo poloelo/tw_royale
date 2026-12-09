@@ -1,0 +1,210 @@
+// Lieux de la refonte « Lieux, colonnes et châteaux » (docs/rework.md) : villages, bourgs, villes, châteaux et fortins.
+// Chaque lieu garde ses hommes (sa garnison) et en produit tout seul jusqu'à son plafond, sauf pendant une bataille.
+// Sa garnison se bat avec la défense de base du lieu (× remparts, au plus `lieux.defenseCap`). Une colonne qui la bat
+// prend le lieu : ses survivants deviennent sa garnison. Un royaume sans lieu ni colonne est éliminé ; le dernier
+// royaume debout gagne, seul (s'il ne reste que des alliés, les alliances tombent).
+import { CONFIG } from '../config';
+import { LIEU_KINDS, NEUTRAL, type EntityId, type LieuKind, type PlayerId } from '../types';
+import { fertilityAt } from '../world/terrain';
+import { createBuilding } from './buildings';
+import { leavePacts } from './pacts';
+import { allied, type Army, type Battle, type Building, type World } from './state';
+import { markTerritoryDirty } from './territory';
+
+export const isLieuKind = (k: string): k is LieuKind => (LIEU_KINDS as readonly string[]).includes(k);
+export const isLieu = (b: { kind: string }): boolean => isLieuKind(b.kind);
+export const lieuStats = (kind: LieuKind) => CONFIG.lieux.kinds[kind];
+
+/** Facteur de production d'un lieu selon la fertilité du sol : en ligne droite de 0,8 (sol le plus pauvre) à 1,25. */
+export function fertilityFactor(fertility: number): number {
+  const F = CONFIG.fertility, [lo, hi] = CONFIG.lieux.fertilityFactor;
+  const u = Math.max(0, Math.min(1, (fertility - F.min) / (F.max - F.min)));
+  return lo + (hi - lo) * u;
+}
+
+/** Pose un lieu ; un lieu neutre reçoit sa garnison fixe. */
+export function addLieu(world: World, owner: PlayerId, kind: LieuKind, x: number, y: number): Building {
+  const b = createBuilding(world, owner, kind, x, y);
+  b.prodMult = fertilityFactor(fertilityAt(world.terrain, x, y));
+  b.garrison = owner === NEUTRAL ? lieuStats(kind).neutral : 0;
+  return b;
+}
+
+/** Plafond de garnison : la production s'arrête au-delà (un renfort peut le dépasser). */
+export const lieuCap = (b: Building): number => (isLieuKind(b.kind) ? lieuStats(b.kind).cap : 0);
+
+/** Hommes produits par seconde par un lieu possédé (hors plafond et bataille) ; 0 pour un neutre. */
+export function productionRate(b: Pick<Building, 'kind' | 'owner' | 'prodMult'>): number {
+  if (!isLieuKind(b.kind) || b.owner === NEUTRAL) return 0;
+  return lieuStats(b.kind).production * b.prodMult;
+}
+
+/** Défense de la garnison d'un lieu : base de sa sorte (× remparts), plafonnée. */
+export function lieuDefense(b: Pick<Building, 'kind'>): number {
+  if (!isLieuKind(b.kind)) return 1;
+  return Math.min(CONFIG.lieux.defenseCap, lieuStats(b.kind).defense);
+}
+
+/** Bataille en cours devant ce lieu (contre sa garnison), s'il y en a une. */
+export function lieuBattle(world: World, id: EntityId): Battle | null {
+  for (const bt of world.battles.values()) if (bt.sides[0].garrison === id || bt.sides[1].garrison === id) return bt;
+  return null;
+}
+
+/** Camp de la garnison dans une bataille devant un lieu (null : bataille entre colonnes). */
+export const garrisonSide = (bt: Battle): 0 | 1 | null => (bt.sides[0].garrison !== null ? 0 : bt.sides[1].garrison !== null ? 1 : null);
+
+/** Production : chaque lieu possédé produit jusqu'à son plafond, sauf pendant une bataille devant lui. */
+export function stepLieux(world: World, dt: number) {
+  const fighting = new Set<EntityId>();
+  for (const bt of world.battles.values()) for (const s of bt.sides) if (s.garrison !== null) fighting.add(s.garrison);
+  for (const b of world.buildings.values()) {
+    const rate = productionRate(b);
+    if (rate <= 0 || fighting.has(b.id)) continue;
+    const cap = lieuCap(b);
+    if (b.garrison >= cap) continue;
+    const before = b.garrison;
+    b.garrison = Math.min(cap, b.garrison + rate * dt);
+    const p = world.players.get(b.owner);
+    if (p) p.stats.soldiersProduced += b.garrison - before;
+  }
+}
+
+/** Lieux possédés par chaque royaume en vie. */
+export function lieuxCount(world: World): Map<PlayerId, number> {
+  const out = new Map<PlayerId, number>();
+  for (const p of world.players.values()) if (p.alive) out.set(p.id, 0);
+  for (const b of world.buildings.values()) if (isLieu(b) && out.has(b.owner)) out.set(b.owner, out.get(b.owner)! + 1);
+  return out;
+}
+
+/** Le lieu passe à `by`, tenu par `garrison` hommes. */
+export function takeLieu(world: World, b: Building, by: PlayerId, garrison: number) {
+  const from = b.owner;
+  b.owner = by;
+  b.garrison = garrison;
+  markTerritoryDirty(world);
+  const loser = world.players.get(from), winner = world.players.get(by);
+  if (loser) loser.killedBy = by; // dernier preneur connu (celui qui l'élimine, le cas échéant)
+  if (b.kind === 'castle') {
+    if (loser && loser.castleId === b.id) {
+      const other = [...world.buildings.values()].find((o) => o.kind === 'castle' && o.owner === from);
+      loser.castleId = other?.id ?? null;
+    }
+    if (winner && winner.castleId === null) winner.castleId = b.id;
+  }
+  if (winner) {
+    if (from === NEUTRAL) winner.stats.townsTaken++;
+    else if (b.kind === 'castle') winner.stats.castlesTaken++;
+  }
+  world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
+}
+
+/**
+ * Une colonne sans cible rentre à son lieu de départ, ou au plus proche des lieux de son royaume si on le lui a pris.
+ * Sans lieu où rentrer, elle s'arrête.
+ */
+export function homeward(world: World, a: Army) {
+  a.sieging = null;
+  let dest: Building | null = null;
+  const src = a.source !== null ? world.buildings.get(a.source) : undefined;
+  if (src && src.owner === a.owner) dest = src;
+  else {
+    let bd = Infinity;
+    for (const b of world.buildings.values()) {
+      if (b.owner !== a.owner || !isLieu(b)) continue;
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d < bd) { bd = d; dest = b; }
+    }
+  }
+  const path = dest ? world.nav.findPath(a, dest) : null;
+  if (!dest || !path) { a.path = []; a.target = null; return; }
+  a.path = path.slice(1);
+  a.target = { t: 'building', id: dest.id };
+}
+
+/**
+ * Fin d'une bataille devant un lieu. La garnison est battue et il reste des assaillants : le lieu passe à celui qui a
+ * le plus de survivants dans leur camp (à égalité, le premier arrivé), dont les colonnes forment la garnison ; les
+ * colonnes de ses alliés rentrent chez elles. Sinon les colonnes du maître du lieu rentrent dans le lieu, celles de ses
+ * alliés chez elles.
+ */
+export function settleLieuBattle(world: World, bt: Battle) {
+  const gk = garrisonSide(bt);
+  if (gk === null) return;
+  const L = world.buildings.get(bt.sides[gk].garrison!);
+  if (!L) return;
+  const alive = (k: 0 | 1) => bt.sides[k].armies.map((id) => world.armies.get(id)).filter((a): a is Army => !!a && !a.dead && a.count > 0);
+  const att = alive(gk === 0 ? 1 : 0), def = alive(gk);
+  const defenders = def.reduce((n, a) => n + a.count, 0) + (L.garrison >= 1 ? L.garrison : 0);
+  if (att.length > 0 && defenders < 1) {
+    const by = new Map<PlayerId, number>();
+    for (const a of att) by.set(a.owner, (by.get(a.owner) ?? 0) + a.count);
+    let best = att[0].owner;
+    for (const [o, n] of by) if (n > by.get(best)!) best = o;
+    let n = 0;
+    for (const a of att) {
+      if (a.owner === best) { n += a.count; a.dead = true; } else homeward(world, a);
+    }
+    takeLieu(world, L, best, n);
+    return;
+  }
+  if (L.garrison < 1) L.garrison = 0;
+  for (const a of def) {
+    if (a.owner === L.owner) { L.garrison += a.count; a.dead = true; } else homeward(world, a);
+  }
+}
+
+/** Élimine un royaume (plus de lieu ni de colonne). */
+export function eliminatePlayer(world: World, pid: PlayerId, cause: string) {
+  const p = world.players.get(pid);
+  if (!p || !p.alive) return;
+  p.rank = [...world.players.values()].filter((o) => o.alive).length;
+  p.alive = false;
+  p.eliminatedTick = world.tick;
+  p.cause = cause;
+  p.castleId = null;
+  leavePacts(world, pid);
+  markTerritoryDirty(world);
+  world.events.push({ e: 'eliminated', player: pid, by: p.killedBy, cause });
+}
+
+/** Un royaume qui n'a plus aucun lieu ni aucune colonne est éliminé. */
+export function checkEliminations(world: World) {
+  if (world.phase !== 'play') return;
+  const has = new Set<PlayerId>();
+  for (const b of world.buildings.values()) if (isLieu(b)) has.add(b.owner);
+  for (const a of world.armies.values()) if (!a.dead && a.count > 0) has.add(a.owner);
+  for (const p of world.players.values()) {
+    if (!p.alive || has.has(p.id)) continue;
+    const by = p.killedBy ? world.players.get(p.killedBy)?.name : null;
+    eliminatePlayer(world, p.id, by ? `Dernier lieu pris par ${by}` : 'Plus aucun lieu ni aucune colonne');
+  }
+}
+
+/** Victoire : il ne reste qu'un royaume. S'il ne reste que des alliés, les alliances tombent (un seul vainqueur). */
+export function checkLastStanding(world: World) {
+  if (world.phase !== 'play') return;
+  const alive = [...world.players.values()].filter((p) => p.alive);
+  if (alive.length <= 1) {
+    if (world.players.size < 2 && alive.length === 1) return; // partie solo de test : pas de victoire immédiate
+    world.phase = 'over';
+    world.victory = 'kingdom';
+    world.winners = alive.map((p) => p.id);
+    for (const p of alive) p.rank = 1;
+    world.events.push({ e: 'victory', players: world.winners, how: 'kingdom' });
+    return;
+  }
+  if (alive.every((a) => alive.every((b) => allied(world, a.id, b.id)))) {
+    for (const p of alive) leavePacts(world, p.id);
+    world.events.push({ e: 'alliancesEnd', players: alive.map((p) => p.id) });
+  }
+}
+
+/** Classement par nombre de lieux (puis par hommes) des royaumes en vie : limite de sécurité des mesures. */
+export function rankByLieux(world: World): { id: PlayerId; lieux: number; men: number }[] {
+  const lieux = lieuxCount(world), men = new Map<PlayerId, number>();
+  for (const b of world.buildings.values()) if (isLieu(b) && lieux.has(b.owner)) men.set(b.owner, (men.get(b.owner) ?? 0) + b.garrison);
+  for (const a of world.armies.values()) if (!a.dead && lieux.has(a.owner)) men.set(a.owner, (men.get(a.owner) ?? 0) + a.count);
+  return [...lieux.entries()].map(([id, n]) => ({ id, lieux: n, men: Math.floor(men.get(id) ?? 0) })).sort((a, b) => b.lieux - a.lieux || b.men - a.men);
+}

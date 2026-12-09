@@ -1,5 +1,10 @@
-export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'town'] as const;
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'town', 'bourg', 'ville', 'fortin'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
+
+/** Lieux (refonte « Lieux, colonnes et châteaux », docs/rework.md) : chacun garde ses hommes et en produit. Le fortin
+ *  se bâtit (étape 3) ; les autres sont semés sur la carte, un château de départ par joueur. */
+export const LIEU_KINDS = ['village', 'bourg', 'ville', 'castle', 'fortin'] as const;
+export type LieuKind = (typeof LIEU_KINDS)[number];
 
 /** Bâtiments que le joueur peut poser depuis la barre (le premier château se pose au placement, les suivants s'achètent). */
 export const BUILDABLE_KINDS = ['castle', 'field', 'market', 'tower', 'village'] as const;

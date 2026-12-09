@@ -1,0 +1,92 @@
+// Lieux neutres de la refonte « Lieux, colonnes et châteaux » (docs/rework.md). Calculés d'après la carte et les
+// emplacements de départ seuls (graine, taille, type, nombre de joueurs) : l'aperçu du menu et la partie montrent les
+// mêmes.
+// - `start.villages` villages autour de chaque départ, à distances voisines et plus près de lui que de tout autre
+//   départ : le début est le même pour tous ;
+// - puis les villes, les bourgs et les villages restants, sur la terre reliée aux départs : chacun est posé, parmi des
+//   candidats tirés au hasard, le plus loin possible des lieux déjà posés (répartition régulière). Les villes préfèrent
+//   les places entre deux royaumes et les passages (gués, cols) : ce sont les lieux disputés.
+import { CONFIG } from '../config';
+import { Rng } from '../rng';
+import { siteCheck } from '../sim/build';
+import type { Spot } from './spots';
+import type { Terrain } from './terrain';
+import { crossings } from './towns';
+
+export type NeutralLieuKind = 'village' | 'bourg' | 'ville';
+export interface LieuSite { x: number; y: number; kind: NeutralLieuKind }
+
+/** Lieux neutres d'une carte, dans l'ordre où ils sont posés. */
+export function lieuSites(terrain: Terrain, spots: Spot[], seed: number): LieuSite[] {
+  const L = CONFIG.lieux, size = terrain.size, rng = new Rng((seed * 7919) ^ 0x11e0);
+  const out: LieuSite[] = [];
+  const placed: Spot[] = [...spots];
+  const nearest = (x: number, y: number) => {
+    let d = Infinity;
+    for (const o of placed) d = Math.min(d, Math.hypot(o.x - x, o.y - y));
+    return d;
+  };
+  const fromCastles = (x: number, y: number) => {
+    let d = Infinity;
+    for (const s of spots) d = Math.min(d, Math.hypot(s.x - x, s.y - y));
+    return d;
+  };
+  // terre praticable autour du lieu, reliée aux départs (`reach`), assez loin du bord et des autres lieux
+  const ok = (x: number, y: number, kind: NeutralLieuKind) =>
+    x >= L.edge && y >= L.edge && x <= size - L.edge && y <= size - L.edge &&
+    nearest(x, y) >= L.spacing && siteCheck({ terrain, buildings: [] }, kind, x, y) === null;
+  const add = (x: number, y: number, kind: NeutralLieuKind) => {
+    const s = { x: Math.round(x), y: Math.round(y), kind };
+    out.push(s);
+    placed.push(s);
+  };
+
+  // 1. villages de départ
+  const [d0, d1] = L.start.distance;
+  let startVillages = 0;
+  for (const s of spots) {
+    for (let v = 0; v < L.start.villages; v++) {
+      let best: { x: number; y: number; score: number } | null = null;
+      for (let i = 0; i < L.candidates * 25 && (!best || i < L.candidates); i++) {
+        const a = rng.next() * Math.PI * 2, d = d0 + rng.next() * (d1 - d0);
+        const x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d;
+        if (spots.some((o) => o !== s && Math.hypot(o.x - x, o.y - y) < d + L.start.margin)) continue;
+        if (!ok(x, y, 'village')) continue;
+        // les villages d'un départ s'écartent les uns des autres (autour du château, pas en grappe)
+        const score = nearest(x, y) + rng.next() * 20;
+        if (!best || score > best.score) best = { x, y, score };
+      }
+      if (best) { add(best.x, best.y, 'village'); startVillages++; }
+    }
+  }
+
+  // 2. les autres lieux : villes d'abord (places disputées), puis bourgs et villages
+  const total = Math.round(L.perPlayer * Math.max(1, spots.length));
+  const villages = Math.max(0, Math.round(total * L.mix.village) - startVillages);
+  const bourgs = Math.round(total * L.mix.bourg);
+  const villes = Math.max(0, total - startVillages - villages - bourgs);
+  const pass = crossings(terrain);
+  // rapport des deux plus proches distances aux départs (1 : à égale distance de deux royaumes)
+  const between = (x: number, y: number) => {
+    let a = Infinity, b = Infinity;
+    for (const s of spots) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    return b === Infinity ? 0 : a / b;
+  };
+  const nearPass = (x: number, y: number) => pass.some((c) => Math.hypot(c.x - x, c.y - y) <= L.passageReach);
+  const plan: NeutralLieuKind[] = [...Array(villes).fill('ville'), ...Array(bourgs).fill('bourg'), ...Array(villages).fill('village')];
+  for (const kind of plan) {
+    let best: { x: number; y: number; score: number } | null = null;
+    for (let i = 0; i < L.candidates * 25 && (!best || i < L.candidates); i++) {
+      const x = L.edge + rng.next() * (size - 2 * L.edge), y = L.edge + rng.next() * (size - 2 * L.edge);
+      if (fromCastles(x, y) < d0 || !ok(x, y, kind)) continue;
+      let score = Math.min(nearest(x, y), 3 * L.spacing) + rng.next() * 20;
+      if (kind === 'ville') score += between(x, y) * 300 + (nearPass(x, y) ? 150 : 0);
+      if (!best || score > best.score) best = { x, y, score };
+    }
+    if (best) add(best.x, best.y, kind);
+  }
+  return out;
+}

@@ -8,6 +8,9 @@ import type { PositionMod } from './sim/combat';
 export type TargetRef = { t: 'building' | 'army'; id: EntityId };
 
 export type Command =
+  /** Levée (refonte) : chaque lieu de `from` envoie `pct` % de ses hommes, en une colonne, vers `target` (un lieu : le
+   *  prendre, ou le renforcer s'il est à soi ; une colonne ennemie : l'intercepter). */
+  | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef }
   | { t: 'placeCastle'; x: number; y: number }
   | { t: 'build'; kind: BuildableKind; x: number; y: number }
   | { t: 'upgrade'; id: EntityId }
@@ -75,7 +78,15 @@ export type GameEvent =
   | { e: 'march'; owner: PlayerId; count: number; x: number; y: number; tx: number; ty: number }
   /** Tour de guet : une troupe ennemie passe en vue (journal du propriétaire). */
   | { e: 'towerAlert'; owner: PlayerId; by: PlayerId; count: number; x: number; y: number; tower: EntityId }
-  | { e: 'error'; player: PlayerId; msg: string };
+  | { e: 'error'; player: PlayerId; msg: string }
+  /** Un lieu change de main (pris à un royaume ou à des neutres) ; `garrison` : les survivants qui le tiennent. */
+  | { e: 'lieuTaken'; id: EntityId; kind: BuildingKind; x: number; y: number; from: PlayerId; by: PlayerId; garrison: number }
+  /** Une colonne attaque un lieu : bataille contre sa garnison. */
+  | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
+  /** Une colonne rattrape la colonne ennemie qu'elle visait. */
+  | { e: 'intercept'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number }
+  /** Il ne reste que des alliés : les alliances tombent (un seul vainqueur), sans compter comme trahison. */
+  | { e: 'alliancesEnd'; players: PlayerId[] };
 
 // ---- Vue envoyée à un joueur (déjà filtrée par le brouillard) ------------
 
@@ -119,6 +130,12 @@ export interface BuildingView {
   distanceFactor?: number;
   /** Champ occupé par une armée ennemie : pillé, ne produit plus. */
   raided?: boolean;
+  /** Lieu : plafond de garnison (la production s'arrête au-delà), défense de la garnison (multiplicateur), facteur de
+   *  production tiré du sol, bataille en cours devant lui. Hors de vue, un lieu d'un royaume a `garrison` −1 et `stale`. */
+  cap?: number;
+  defense?: number;
+  prodMult?: number;
+  battle?: EntityId;
 }
 
 export interface ArmyView {
@@ -136,6 +153,9 @@ export interface ArmyView {
   approx?: boolean;
   /** Engagée dans une bataille (immobilisée). */
   battle?: EntityId;
+  /** Colonne du joueur : sa cible et son lieu de départ. */
+  target?: TargetRef;
+  source?: EntityId;
 }
 
 /** Charrette de grain (vue si dans la vision). */
@@ -151,7 +171,12 @@ export interface CartView {
 /** Bataille en cours : effectifs actuels et engagés de chaque camp. */
 /** Un camp d'une bataille vu par le client. `mods` : effets de position actifs dans ce camp (montagne, gué), chacun
  *  avec sa valeur effective (après plafond, pour une garnison qui a déjà un bonus propre). */
-export interface BattleSideView { owner: PlayerId; count: number; engaged: number; mods: PositionMod[] }
+export interface BattleSideView {
+  owner: PlayerId; count: number; engaged: number; mods: PositionMod[];
+  /** Camp d'une garnison : le lieu défendu et sa défense (multiplicateur, plafonné). */
+  lieu?: EntityId;
+  defense?: number;
+}
 
 export interface BattleView {
   id: EntityId;
@@ -227,8 +252,10 @@ export interface PlayerView {
   pactTo: PlayerId | null;
   /** A rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
-  /** Puissance estimée (soldats + revenu + châteaux), arrondie sauf pour soi. */
+  /** Puissance estimée (soldats + revenu + châteaux), arrondie sauf pour soi. Refonte : le nombre de lieux. */
   power: number;
+  /** Lieux possédés (visibles de tous sur la carte politique). */
+  lieux: number;
 }
 
 export interface IncomeView {
@@ -260,8 +287,11 @@ export interface MeView {
   castleId: EntityId | null;
   /** Emplacement de départ : pendant le placement, le château se déplace à moins de `placement.moveRadius` de lui. */
   home?: Vec;
-  /** Soldats en tout : réserve et armées. */
+  /** Soldats en tout : réserve et armées. Refonte : hommes dans les lieux et les colonnes. */
   soldiers: number;
+  /** Lieux possédés ; hommes dans les lieux (garnisons) et en colonnes. */
+  lieux: number;
+  men: number;
   /** Réserve (hors carte), plafond et production (soldats/s, 0 au-dessus du plafond). */
   reserve: number;
   reserveCap: number;

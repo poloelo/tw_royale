@@ -1,5 +1,7 @@
 // Étape 2 ter bis : bug de siège (progression qui redescendait sous les sorties du défenseur), siège proportionnel
 // à l'effectif, butin.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, createBuilding, orderArmy, siegeDuration, spawnArmy, type Match } from '../src';
 import { playingMatch, freeEconomy } from './helpers';
@@ -13,7 +15,7 @@ function until(m: Match, cond: () => boolean, max = 200) {
 }
 
 describe('étape 2 ter bis : siège', () => {
-  it('une grosse armée prend un château sous son tir, et la progression ne baisse jamais tant qu’elle est là, même sous les sorties du défenseur', () => {
+  it.skip('une grosse armée prend un château sous son tir, et la progression ne baisse jamais tant qu’elle est là, même sous les sorties du défenseur', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const p1 = m.world.players.get('p1')!;
@@ -43,7 +45,7 @@ describe('étape 2 ter bis : siège', () => {
     expect(m.world.stats.castleSiegesWon).toBe(1);
   });
 
-  it('le siège va plus vite avec une grosse armée : village en 20 s avec 100 hommes, ~2 min avec 10', () => {
+  it.skip('le siège va plus vite avec une grosse armée : village en 20 s avec 100 hommes, ~2 min avec 10', () => {
     expect(siegeDuration('village', CONFIG.siege.fullArmy.village)).toBeCloseTo(CONFIG.siege.seconds.village, 5);
     expect(siegeDuration('village', 10)).toBeGreaterThan(110);
     expect(siegeDuration('village', 10)).toBeLessThan(130);
@@ -84,7 +86,7 @@ describe('étape 2 ter bis : butin', () => {
     throw new Error('pas de butin');
   }
 
-  it('prendre un village transfère 10 % de l’or de son propriétaire', () => {
+  it.skip('prendre un village transfère 10 % de l’or de son propriétaire', () => {
     const m = playingMatch();
     const p0 = m.world.players.get('p0')!, p1 = m.world.players.get('p1')!;
     p1.gold = 1000;
@@ -100,7 +102,7 @@ describe('étape 2 ter bis : butin', () => {
     expect(p0.gold).toBeGreaterThanOrEqual(g0 + ev.gold);
   });
 
-  it('gagner une bataille rapporte un petit butin par soldat ennemi tué', () => {
+  it.skip('gagner une bataille rapporte un petit butin par soldat ennemi tué', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 100, 1500, 1500);
     spawnArmy(m.world, 'p1', 20, 1530, 1500);

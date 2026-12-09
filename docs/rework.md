@@ -298,7 +298,7 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
    - Le typecheck couvre aussi les fichiers débranchés. `strategic.ts` lit l'or, la réserve, les champs dans la vue et envoie des commandes `build`, `upgrade`, `trade`…
    - Pour qu'il compile sans le modifier, les anciens champs de la vue et les anciennes commandes restent dans les types (champs à zéro, commandes refusées) jusqu'au nettoyage.
    - L'autre voie serait de sortir ces fichiers du typecheck, mais ils pourriraient sans qu'on le voie.
-2. **Anciens tests.** 23 fichiers de test sur 24 font jouer l'ancien `Match` (directement ou par un utilitaire). Ceux qui testent un système débranché seront marqués ignorés (`describe.skip`, avec la raison) ; ceux qui testent du réutilisé restent actifs (terrain, A*, cartes, territoire, couleurs, effets de position). J'estime 15 à 18 fichiers ignorés en tout ou en partie. La liste exacte sera dans le commit de l'étape 1.
+2. **Anciens tests.** 23 fichiers de test sur 24 font jouer l'ancien `Match` (directement ou par un utilitaire). Ceux qui testent un système débranché seront marqués ignorés (`describe.skip`, avec la raison) ; ceux qui testent du réutilisé restent actifs (terrain, A*, cartes, territoire, couleurs, effets de position). J'estime 15 à 18 fichiers ignorés en tout ou en partie. La liste exacte sera dans le commit de l'étape 1. *Fait (étape 1) : 105 tests dans 20 fichiers, marqués un par un `it.skip` (en-tête de chaque fichier) ; 10 fichiers entièrement ignorés, 10 en partie.*
 3. **Sélection au cadre.** Aujourd'hui, glisser à gauche déplace la caméra. Proposition :
    - glisser à gauche trace le cadre ;
    - la caméra se déplace au clic droit ou molette enfoncés, et au clavier ;
@@ -312,3 +312,15 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
 6. **Accéléré.** Peu cher si l'on n'enregistre que le propriétaire de chaque lieu toutes les 5 s (≈ 140 octets par relevé, ≈ 75 Ko pour 45 min), en recalculant le territoire à la lecture (≈ 0,3 ms par image).
 7. **Territoire recalculé à chaque prise.** 0,24 à 0,37 ms par recalcul (étape 2 des zones) : négligeable, même à une prise par seconde.
 8. **`CONFIG.world.size` global.** Inchangé, toujours à régler avant le multijoueur.
+
+---
+
+## 5. Étape 1 — fait
+
+- Simulation : `sim/lieux.ts` (production, plafonds, prise, élimination, victoire), `sim/columns.ts` (levées, marche, contacts, interception, arrivée), `world/lieux.ts` (placement des neutres), réglages `CONFIG.lieux`. `Match.step` : commandes, colonnes, contacts, batailles, production, routes, élimination, victoire.
+- Interception : la colonne marche vers le premier point de la route de sa cible qu'elle atteint avant elle (`lieux.interceptStep`), sinon droit sur elle. Une poursuite simple ne rattrapait jamais : une grosse colonne est plus lente qu'une petite.
+- Génération : 109 à 117 lieux pour 126 visés (14 × 9) ; les derniers villages ne trouvent plus de place à 250 u des autres.
+- Bot minimal `bots/seigneur.ts`, avec la couche humaine (`bots/human.ts`, une priorité `levy` ajoutée).
+- Tableau de jouabilité : `server/src/jouabilite.ts`, dans `npm run sim`. Mesures : `docs/mesures/lieux-etape1.txt`.
+- Le client compile mais n'envoie que les anciennes commandes (refusées) : il sera adapté à l'étape 2. `server/src/control.ts`, `diag.ts`, `bench.ts` restent, sans objet.
+

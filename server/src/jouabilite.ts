@@ -1,0 +1,123 @@
+// Tableau de jouabilité de la refonte « Lieux, colonnes et châteaux » (docs/rework.md) : relevé d'une partie sans rendu.
+// - fin : un seul survivant (durée), sinon classement à `lieux.safetyMinutes` par nombre de lieux ;
+// - éliminations (minute de chacune, la première surtout) et agonie (de la moitié de son maximum de lieux à l'élimination) ;
+// - prises de lieux par minute ; attaques reçues par royaume (le plus attaqué est-il le leader ou un faible ?) ;
+// - batailles (nombre, taille médiane), interceptions ; lieux neutres restants à 3, 6 et 10 min.
+// À venir avec les étapes suivantes : colonnes sur les structures, engins, trahisons.
+import { CONFIG, NEUTRAL, isLieu, type Game, type PlayerId } from '@tdr/shared';
+
+const median = (v: number[]) => {
+  if (!v.length) return 0;
+  const s = [...v].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const f1 = (v: number) => v.toFixed(1).replace('.', ',');
+
+export class Jouabilite {
+  private minuteTicks = 60 * CONFIG.tickRate;
+  /** Prises de lieux par minute de jeu. */
+  private takes: number[] = [];
+  /** Assauts reçus par royaume, et rang (par lieux) de la cible au moment de chacun. */
+  private assaults = new Map<PlayerId, number>();
+  private assaultRanks: { rank: number; alive: number }[] = [];
+  private battles: number[] = [];
+  private interceptions = 0;
+  private maxLieux = new Map<PlayerId, number>();
+  /** Moment où le royaume est passé sous la moitié de son maximum (effacé s'il remonte). */
+  private halfAt = new Map<PlayerId, number>();
+  private agony = new Map<PlayerId, number>();
+  private neutralsAt = new Map<number, number>();
+  private counts = new Map<PlayerId, number>();
+  private tickMs = 0;
+  private ticks = 0;
+
+  constructor(private g: Game) {}
+
+  private minute() { return Math.floor(this.g.match.world.tick / this.minuteTicks); }
+
+  tick(ms: number) {
+    const w = this.g.match.world;
+    this.tickMs += ms;
+    this.ticks++;
+    const counts = new Map<PlayerId, number>();
+    let neutrals = 0;
+    for (const b of w.buildings.values()) {
+      if (!isLieu(b)) continue;
+      if (b.owner === NEUTRAL) neutrals++;
+      else counts.set(b.owner, (counts.get(b.owner) ?? 0) + 1);
+    }
+    this.counts = counts;
+    for (const m of [3, 6, 10]) if (w.tick === m * this.minuteTicks) this.neutralsAt.set(m, neutrals);
+    for (const p of w.players.values()) {
+      if (!p.alive) continue;
+      const n = counts.get(p.id) ?? 0, max = Math.max(this.maxLieux.get(p.id) ?? 0, n);
+      this.maxLieux.set(p.id, max);
+      if (n <= max / 2 && max >= 2) { if (!this.halfAt.has(p.id)) this.halfAt.set(p.id, w.tick); }
+      else this.halfAt.delete(p.id);
+    }
+    const ranked = [...w.players.values()].filter((p) => p.alive).map((p) => ({ id: p.id, n: counts.get(p.id) ?? 0 })).sort((a, b) => b.n - a.n);
+    for (const e of w.events) {
+      if (e.e === 'lieuTaken') { const m = this.minute(); this.takes[m] = (this.takes[m] ?? 0) + 1; }
+      else if (e.e === 'assault' && e.owner !== NEUTRAL) {
+        this.assaults.set(e.owner, (this.assaults.get(e.owner) ?? 0) + 1);
+        const n = counts.get(e.owner) ?? 0;
+        // rang : 1 + nombre de royaumes qui ont strictement plus de lieux (ex aequo au même rang)
+        this.assaultRanks.push({ rank: 1 + ranked.filter((r) => r.n > n).length, alive: ranked.length });
+      } else if (e.e === 'combat') this.battles.push(e.a.count + e.b.count);
+      else if (e.e === 'intercept') this.interceptions++;
+      else if (e.e === 'eliminated') {
+        const h = this.halfAt.get(e.player);
+        this.agony.set(e.player, h === undefined ? 0 : (w.tick - h) / CONFIG.tickRate / 60);
+      }
+    }
+  }
+
+  report(): string {
+    const w = this.g.match.world, mins = w.tick / this.minuteTicks;
+    const name = (id: PlayerId) => w.players.get(id)?.name ?? id;
+    const out: string[] = [];
+    const alive = [...w.players.values()].filter((p) => p.alive);
+    if (w.phase === 'over' && alive.length <= 1) out.push(`Fin : un seul survivant (${alive[0] ? name(alive[0].id) : 'personne'}) à ${f1(mins)} min`);
+    else {
+      out.push(`Fin : pas de survivant unique à ${f1(mins)} min (${alive.length} en vie) — classement par lieux :`);
+      const rank = alive.map((p) => ({ p, n: this.counts.get(p.id) ?? 0 })).sort((a, b) => b.n - a.n);
+      out.push('  ' + rank.map((r) => `${name(r.p.id)} ${r.n}`).join(', '));
+    }
+    const elim = [...w.players.values()].filter((p) => !p.alive && p.eliminatedTick !== null).sort((a, b) => a.eliminatedTick! - b.eliminatedTick!);
+    out.push(`Éliminations (${elim.length}) : ${elim.map((p) => f1(p.eliminatedTick! / this.minuteTicks)).join(' · ') || 'aucune'} min`);
+    out.push(`Première élimination : ${elim[0] ? `${f1(elim[0].eliminatedTick! / this.minuteTicks)} min (${name(elim[0].id)})` : 'aucune'}`);
+    const ag = [...this.agony.values()];
+    out.push(`Agonie (moitié du max de lieux → élimination) : médiane ${f1(median(ag))} min, max ${f1(Math.max(0, ...ag))} min`);
+    const full = Math.floor(mins);
+    const perMin = Array.from({ length: Math.max(1, Math.ceil(mins)) }, (_, i) => this.takes[i] ?? 0);
+    const takes = perMin.reduce((s, v) => s + v, 0);
+    const empty = perMin.slice(0, full).filter((v) => v === 0).length;
+    out.push(`Prises de lieux : ${takes} (${f1(takes / Math.max(mins, 1e-9))}/min), minutes sans prise : ${empty} sur ${full}`);
+    out.push(`  par minute : ${perMin.join(' ')}`);
+    const att = [...w.players.keys()].map((id) => ({ id, n: this.assaults.get(id) ?? 0 }));
+    const most = att.reduce((a, b) => (b.n > a.n ? b : a), att[0]);
+    const mean = att.reduce((s, a) => s + a.n, 0) / Math.max(1, att.length);
+    const lead = this.assaultRanks.filter((r) => r.rank === 1).length;
+    const weak = this.assaultRanks.filter((r) => r.rank > r.alive / 2).length;
+    const total = Math.max(1, this.assaultRanks.length);
+    out.push(`Assauts reçus par royaume : max ${most?.n ?? 0} (${most ? name(most.id) : '-'}), moyenne ${f1(mean)}`);
+    out.push(`  cibles : leader du moment ${Math.round((100 * lead) / total)} %, moitié faible ${Math.round((100 * weak) / total)} % (${this.assaultRanks.length} assauts sur des royaumes)`);
+    if (most) {
+      const r = this.assaultRanksOf(most.id);
+      out.push(`  le plus attaqué (${name(most.id)}) : ${r}`);
+    }
+    out.push(`Batailles : ${this.battles.length}, taille médiane ${Math.round(median(this.battles))} hommes ; interceptions : ${this.interceptions}`);
+    out.push(`Lieux neutres restants : ${[3, 6, 10].map((m) => `${m} min ${this.neutralsAt.get(m) ?? '-'}`).join(', ')}`);
+    out.push(`Calcul : ${(this.tickMs / Math.max(1, this.ticks)).toFixed(2).replace('.', ',')} ms par tick`);
+    return out.join('\n');
+  }
+
+  /** Le plus attaqué : son maximum de lieux et sa place au classement des maxima. */
+  private assaultRanksOf(id: PlayerId): string {
+    const max = this.maxLieux.get(id) ?? 0;
+    const place = 1 + [...this.maxLieux.values()].filter((v) => v > max).length;
+    const n = this.maxLieux.size;
+    const kind = place === 1 ? 'le leader' : place <= Math.ceil(n / 4) ? 'parmi les forts' : place > n / 2 ? 'un faible' : 'au milieu';
+    return `${max} lieux au plus, ${place}e sur ${n} — ${kind}`;
+  }
+}

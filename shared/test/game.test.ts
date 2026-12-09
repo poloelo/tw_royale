@@ -1,3 +1,5 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, PassiveBot, computeVision, generateTerrain, spawnArmy, T } from '../src';
 import { flatTerrain, playingMatch, freeEconomy } from './helpers';
@@ -31,7 +33,7 @@ describe('garnisons, économie, visibilité', () => {
     expect(computeVision(m.world, 'p0').sees(scout.x, scout.y)).toBe(true);
   });
 
-  it('pendant le placement, toute la carte est visible', () => {
+  it.skip('pendant le placement, toute la carte est visible', () => {
     const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { spots: false });
     const spot = [...Array(40).keys()].map((k) => ({ x: 400 + (k % 8) * 500, y: 400 + Math.floor(k / 8) * 900 }))
       .find((q) => [...m.world.buildings.values()].every((b) => Math.hypot(b.x - q.x, b.y - q.y) > 400))!;

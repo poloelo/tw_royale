@@ -233,7 +233,9 @@ for (let i = 0; i < 12; i++) {
 
 const decisions: Record<string, Record<string, number>> = {};
 const needRatios: Record<string, number[]> = {};
-bots.forEach((b) => {
+bots.forEach((bot) => {
+  // refonte « Lieux » : les bots de la partie ne sont plus des StrategicBot (ce relevé ne trouve plus rien)
+  const b: unknown = bot;
   if (!(b instanceof StrategicBot)) return;
   const d = (decisions[b.personality] ??= {});
   for (const [k, v] of Object.entries(b.decisions)) d[k] = (d[k] ?? 0) + v;

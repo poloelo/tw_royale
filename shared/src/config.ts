@@ -2,7 +2,12 @@
 //  Jeu de châteaux — TOUS les chiffres d'équilibrage sont ici.
 //  Unités : distances en unités monde, temps en secondes, vitesses en unités/s.
 // ============================================================================
-import type { BuildingKind, Personality, TownKind } from './types';
+import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
+
+/** Réglages d'une sorte de lieu (voir `lieux.kinds`). */
+export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number }
+/** Réglages des bots selon la difficulté (voir `lieux.bots`). */
+export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number }
 
 export interface BuildingStats {
   cost: number;
@@ -251,6 +256,9 @@ export const CONFIG = {
     tower: { cost: 90, radius: 17, vision: 560 },
     village: { cost: 200, radius: 28, vision: 320 },
     town: { cost: 0, radius: 30, vision: 320 },
+    bourg: { cost: 0, radius: 31, vision: 340 },
+    ville: { cost: 0, radius: 36, vision: 380 },
+    fortin: { cost: 0, radius: 22, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
@@ -568,6 +576,64 @@ export const CONFIG = {
   defense: {
     mountain: 1.3,
     cap: 1.6,
+  },
+
+  /** Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource : les hommes. Chaque lieu garde
+   *  ses hommes, en produit tout seul jusqu'à son plafond et les envoie en colonnes ; une colonne ne se bat qu'à
+   *  l'arrivée, ou contre une colonne ennemie qu'elle vise. Valeurs de départ, à régler. Le rayon (dessin, contact) et
+   *  la vision de chaque sorte sont dans `buildings`. */
+  lieux: {
+    /** Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produit pas), plafond (la production
+     *  s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base
+     *  de la garnison, rayon d'influence (territoire). */
+    kinds: {
+      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250 },
+      bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320 },
+      ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400 },
+      castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520 },
+      fortin: { production: 0, cap: 80, neutral: 0, defense: 1.8, influence: 200 },
+    } as Record<LieuKind, LieuStats>,
+    /** Hommes du château de départ. */
+    startGarrison: 30,
+    /** Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. */
+    fertilityFactor: [0.8, 1.25] as [number, number],
+    /** Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`,
+     *  `battle.fordMult`), la garnison non. */
+    defenseCap: 2,
+    /** Lieux neutres : N par joueur, à `spacing` u au moins les uns des autres et des châteaux, à `edge` u du bord,
+     *  sur la terre reliée aux départs ; répartition des tailles. `start.villages` villages près de chaque départ (entre
+     *  `start.distance` u, plus près de lui que de tout autre départ de `start.margin` u) : le début est le même pour tous.
+     *  Les villes vont de préférence entre deux royaumes et près des passages (gués, cols), à `passageReach` u au plus. */
+    perPlayer: 9,
+    spacing: 250,
+    edge: 150,
+    mix: { village: 0.5, bourg: 0.35, ville: 0.15 },
+    start: { villages: 3, distance: [300, 480] as [number, number], margin: 120 },
+    passageReach: 220,
+    /** Interception : pas (u) entre les points essayés le long de la route de la colonne visée. */
+    interceptStep: 40,
+    /** Candidats tirés pour chaque lieu posé (le mieux placé l'emporte). */
+    candidates: 60,
+    /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
+    truce: 90,
+    /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
+    safetyMinutes: 45,
+    /** Pourcentages d'envoi proposés (clavier, molette ; les bots s'en tiennent aux mêmes). */
+    sendPercents: [25, 50, 75, 100],
+    /** Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × défense estimée), part des hommes gardée
+     *  dans chaque lieu (`castleKeep` au château), portée d'une attaque depuis le lieu source (u), lieux du leader
+     *  préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux
+     *  ou plus. Rythme, attention et délais de réaction : `bots.human`. */
+    bots: {
+      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85 },
+      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7 },
+      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6 },
+    } as Record<Difficulty, LieuBotLimits>,
+    leaderAbove: 1.5,
+    /** Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le
+     *  lieu des siens le plus proche de l'ennemi. */
+    regroupAt: 0.9,
+    regroupPct: 50,
   },
 
   bots: {

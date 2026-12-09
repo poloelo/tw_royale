@@ -5,7 +5,7 @@ import { Rng } from '../rng';
 import type { PlayerSpec } from '../sim/match';
 import { PERSONALITIES, type Personality } from '../types';
 import type { Terrain } from '../world/terrain';
-import { StrategicBot } from './strategic';
+import { SeigneurBot } from './seigneur';
 
 /** `n` joueurs bots, chaque personnalité représentée à tour de rôle dans un ordre mélangé. */
 export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: Personality })[] {
@@ -26,6 +26,7 @@ export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: 
   return out;
 }
 
-export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number, difficulty: Difficulty = 'normal'): StrategicBot[] {
-  return specs.map((s, i) => new StrategicBot(s.id, terrain, seed * 31 + i * 977, s.personality, difficulty));
+export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number, difficulty: Difficulty = 'normal'): SeigneurBot[] {
+  // refonte « Lieux » : le bot minimal remplace l'ancien bot (`strategic.ts`, débranché)
+  return specs.map((s, i) => new SeigneurBot(s.id, terrain, seed * 31 + i * 977, s.personality, difficulty));
 }

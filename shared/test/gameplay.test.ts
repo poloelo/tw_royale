@@ -1,3 +1,5 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, allied, armySpeed, createBuilding, fieldCost, incomeOf, kingdomPowers, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeGold } from '../src';
 import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
@@ -16,7 +18,7 @@ function takeCastle(m: Match, by: string, victim: string, count = 400) {
 }
 
 describe('économie', () => {
-  it('le prix des champs augmente de 25 % par champ possédé', () => {
+  it.skip('le prix des champs augmente de 25 % par champ possédé', () => {
     expect(fieldCost(0)).toBe(CONFIG.economy.fieldCost);
     expect(fieldCost(4)).toBe(Math.round(CONFIG.economy.fieldCost * 2));
     const m = playingMatch();
@@ -65,7 +67,7 @@ describe('armées', () => {
     expect(ids).not.toContain(small.id);
   });
 
-  it('lisibilité : châteaux toujours visibles, armées lointaines arrondies, grandes marches signalées', () => {
+  it.skip('lisibilité : châteaux toujours visibles, armées lointaines arrondies, grandes marches signalées', () => {
     const m = playingMatch();
     const c0 = castleOf(m, 'p0'), c1 = castleOf(m, 'p1');
     c1.garrison = 37;
@@ -92,7 +94,7 @@ describe('armées', () => {
     expect(v2.me.soldiers).toBe(v2.me.inArmies + v2.me.reserve);
   });
 
-  it('la partie génère des villes libres des quatre sortes, deux bourgs près de chaque emplacement de départ', () => {
+  it.skip('la partie génère des villes libres des quatre sortes, deux bourgs près de chaque emplacement de départ', () => {
     const m = new (playingMatch().constructor as typeof Match)(11, [{ id: 'a', name: 'A', isBot: true }, { id: 'b', name: 'B', isBot: true }, { id: 'c', name: 'C', isBot: true }, { id: 'd', name: 'D', isBot: true }]);
     const towns = [...m.world.buildings.values()].filter((b) => b.kind === 'town');
     expect(towns.every((t) => t.owner === NEUTRAL && t.garrison >= 1)).toBe(true);
@@ -108,7 +110,7 @@ describe('armées', () => {
 describe('fin de partie garantie', () => {
   const at = (m: Match, minutes: number) => { m.world.tick = m.world.placementEnds + Math.round(minutes * 60 * CONFIG.tickRate); };
 
-  it('pas de tour offerte au départ, mais des bourgs faiblement défendus autour de chaque château', () => {
+  it.skip('pas de tour offerte au départ, mais des bourgs faiblement défendus autour de chaque château', () => {
     const m = new Match(4, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain());
     run(m, CONFIG.placement.duration + 1);
     const S = CONFIG.towns.start;
@@ -133,7 +135,7 @@ describe('fin de partie garantie', () => {
     expect(m.viewFor('p0').truce).toBeGreaterThan(0);
   });
 
-  it('tours : prix fixe, et elles signalent les troupes ennemies en vue', () => {
+  it.skip('tours : prix fixe, et elles signalent les troupes ennemies en vue', () => {
     const m = playingMatch();
     const p = m.world.players.get('p0')!;
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 800, y: 600 });
@@ -152,7 +154,7 @@ describe('fin de partie garantie', () => {
     expect(m.viewFor('p1', m.world.events).events.some((e) => e.e === 'towerAlert')).toBe(false);
   });
 
-  it('à la minute du score, le royaume le plus puissant gagne', () => {
+  it.skip('à la minute du score, le royaume le plus puissant gagne', () => {
     const m = playingMatch(undefined, [[600, 600], [4200, 4200], [600, 4200]]);
     m.world.players.get('p2')!.reserve = 300;
     at(m, CONFIG.score.at);
@@ -164,7 +166,7 @@ describe('fin de partie garantie', () => {
     expect([...m.world.players.values()].map((p) => p.rank).sort()).toEqual([1, 2, 3]); // rang final de chacun
   });
 
-  it('la vue indique le nombre de royaumes restants', () => {
+  it.skip('la vue indique le nombre de royaumes restants', () => {
     const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
     expect(m.viewFor('p0').kingdoms).toBe(3);
     takeCastle(m, 'p0', 'p1');
@@ -228,7 +230,7 @@ describe('commerce', () => {
     return { m, a1: mk('p0', 750, 600), b: mk('p1', 2250, 600), c: mk('p2', 600, 2450) };
   };
 
-  it('commerce ouvert : les marchés voisins commercent, caravanes visibles de tous, l’arrivée paie les deux bouts', () => {
+  it.skip('commerce ouvert : les marchés voisins commercent, caravanes visibles de tous, l’arrivée paie les deux bouts', () => {
     const { m, a1, b } = setup();
     m.step();
     const r = [...m.world.routes.values()].find((x) => (x.a === a1.id && x.b === b.id) || (x.a === b.id && x.b === a1.id))!;
@@ -245,7 +247,7 @@ describe('commerce', () => {
     expect(m.world.players.get('p1')!.gold - g1).toBeGreaterThanOrEqual(r.gold);
   });
 
-  it('une armée ennemie, même petite, pille les caravanes qui la croisent', () => {
+  it.skip('une armée ennemie, même petite, pille les caravanes qui la croisent', () => {
     const { m, a1, b } = setup();
     m.step();
     const r = [...m.world.routes.values()].find((x) => x.a === a1.id || x.b === a1.id)!;
@@ -257,7 +259,7 @@ describe('commerce', () => {
     void b;
   });
 
-  it('le lien disparaît avec un marché', () => {
+  it.skip('le lien disparaît avec un marché', () => {
     const { m, c } = setup();
     m.step();
     const n = m.world.routes.size;
@@ -274,7 +276,7 @@ describe('conquête et diplomatie', () => {
   /** Place la partie juste avant `min` minutes de jeu (sur une seconde pleine, la domination se vérifie chaque seconde). */
   const at = (m: Match, min: number) => { m.world.tick = m.world.placementEnds + min * 60 * CONFIG.tickRate - 1; };
 
-  it('domination par la puissance : un camp qui pèse 50 % gagne, mais pas avant 12 min', () => {
+  it.skip('domination par la puissance : un camp qui pèse 50 % gagne, mais pas avant 12 min', () => {
     const m = playingMatch(undefined, six);
     for (const p of m.world.players.values()) p.reserve = 50;
     m.world.players.get('p0')!.reserve = 2000;
@@ -288,7 +290,7 @@ describe('conquête et diplomatie', () => {
     expect(m.world.winners).toEqual(['p0']);
   });
 
-  it('domination par la puissance : une alliance additionne la puissance de ses membres', () => {
+  it.skip('domination par la puissance : une alliance additionne la puissance de ses membres', () => {
     const m = playingMatch(undefined, six);
     expect(offerPact(m.world, 'p0', 'p1')).toBeNull();
     expect(acceptPact(m.world, 'p1', 'p0')).toBeNull();
@@ -304,7 +306,7 @@ describe('conquête et diplomatie', () => {
     expect(m.world.winners.sort()).toEqual(['p0', 'p1']);
   });
 
-  it('une grande armée en marche est annoncée à tous', () => {
+  it.skip('une grande armée en marche est annoncée à tous', () => {
     const m = playingMatch(undefined, six);
     const c = castleOf(m, 'p1');
     const a = spawnArmy(m.world, 'p0', CONFIG.army.marchAnnounce + 10, 1000, 1000);

@@ -13,7 +13,7 @@ import { allied, type Army, type Building, type Target, type World } from './sta
 import { trespassing } from './diplomacy';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false, source: null };
   world.armies.set(a.id, a);
   return a;
 }

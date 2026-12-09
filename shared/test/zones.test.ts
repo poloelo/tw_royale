@@ -1,6 +1,8 @@
 // Zones, étape 1 : une seule définition de zone. Rattachement d'un village ou d'une tour au château le plus influent
 // (pas le plus proche), sous-zone d'un château (ce qui part avec lui), cases d'un village (ce qui part avec lui),
 // déterminisme de la grille et des rattachements.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG, attachCastle, castleSubZone, castlesOf, createBuilding, createGame, markTerritoryDirty, sourceAt, spawnArmy,
@@ -45,7 +47,7 @@ function twoCastles() {
 }
 
 describe('zones : rattachement au château le plus influent', () => {
-  it('un village entre deux châteaux de niveaux différents va au plus influent, pas au plus proche', () => {
+  it.skip('un village entre deux châteaux de niveaux différents va au plus influent, pas au plus proche', () => {
     const { m, main, west, vMid } = twoCastles();
     expect(dist(vMid, main)).toBeLessThan(dist(vMid, west)); // plus proche du principal…
     expect(attachCastle(vMid, castlesOf(m.world, 'p1'))).toBe(west); // …mais rattaché à l'ouest (niveau 2)
@@ -63,7 +65,7 @@ describe('zones : rattachement au château le plus influent', () => {
     expect(attachCastle(v, [a, b])).toBe(a.id < b.id ? a : b);
   });
 
-  it('un champ appartient à la sous-zone de sa case (ici celle d’un village rattaché à l’autre château)', () => {
+  it.skip('un champ appartient à la sous-zone de sa case (ici celle d’un village rattaché à l’autre château)', () => {
     const { m, main, west, fMid, vMid } = twoCastles();
     expect(dist(fMid, main)).toBeLessThan(dist(fMid, west));
     expect(sourceAt(territory(m.world), fMid.x, fMid.y)).toBe(vMid.id);
@@ -72,7 +74,7 @@ describe('zones : rattachement au château le plus influent', () => {
 });
 
 describe('zones : ce qui part avec un lieu pris', () => {
-  it('chute d’un château : exactement les bâtiments de sa sous-zone passent au vainqueur, ses chantiers sont détruits', () => {
+  it.skip('chute d’un château : exactement les bâtiments de sa sous-zone passent au vainqueur, ses chantiers sont détruits', () => {
     const { m, main, west, vMid, fMid, vWest, fWest, site, vMain, fMain } = twoCastles();
     const zone = castleSubZone(m.world, west);
     expect(ids(zone)).toEqual(ids([vMid, fMid, vWest, fWest, site]));
@@ -87,7 +89,7 @@ describe('zones : ce qui part avec un lieu pris', () => {
     expect(ev).toMatchObject({ owner: 'p1', by: 'p0', left: 1, buildings: 4 });
   });
 
-  it('prise d’un village : seuls les bâtiments posés sur ses cases passent au preneur', () => {
+  it.skip('prise d’un village : seuls les bâtiments posés sur ses cases passent au preneur', () => {
     const m = playingMatch();
     const main = castleOf(m, 'p1');
     const b = (kind: Building['kind'], x: number, y: number) => createBuilding(m.world, 'p1', kind, x, y);
@@ -107,7 +109,7 @@ describe('zones : ce qui part avec un lieu pris', () => {
 });
 
 describe('zones : déterminisme', () => {
-  it('deux montages de la même partie donnent la même grille et les mêmes rattachements', () => {
+  it.skip('deux montages de la même partie donnent la même grille et les mêmes rattachements', () => {
     const size = CONFIG.world.size;
     try {
       const play = () => {

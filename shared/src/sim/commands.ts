@@ -12,8 +12,19 @@ import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
 import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
+import { levy } from './columns';
 
+/** Refonte (docs/rework.md) : la levée est le seul ordre ; la diplomatie revient à l'étape 4. */
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
+  const p = world.players.get(pid);
+  if (!p || !p.alive) return 'Éliminé';
+  if (world.phase !== 'play') return 'La partie est finie';
+  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target);
+  return 'Ordre indisponible';
+}
+
+/** Ancien jeu (débranché) : construction, réserve, armées, commerce, passage, pactes. */
+export function applyOldCommand(world: World, pid: PlayerId, cmd: Command): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Éliminé';
   if (cmd.t === 'placeCastle') {

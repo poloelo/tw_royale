@@ -1,16 +1,21 @@
 // Batailles progressives : les armées ennemies au contact s'accrochent (immobilisées) et perdent des soldats en continu.
+// Refonte (docs/rework.md) : une colonne ne se bat qu'à l'arrivée sur un lieu (contre sa garnison) ou contre la colonne
+// qu'elle vise ; la garnison d'un lieu se bat avec la défense du lieu, et la fin d'une bataille devant un lieu règle sa
+// prise (`settleLieuBattle`).
 // Chaque camp perd la même force effective par seconde (`rate` = plus petite force / durée), si bien que deux armées
 // comparables se battent environ CONFIG.battle.seconds et que le résultat reste celui de la soustraction.
 // Les renforts rejoignent leur camp (le rythme est recalculé), une retraite coûte des soldats ; l'attaque d'un site
 // neutre gardé suit la même logique contre sa garnison.
 import { CONFIG } from '../config';
-import { NEUTRAL, type PlayerId } from '../types';
+import type { PlayerId } from '../types';
 import { creditKills, setCount } from './armies';
 import { positionMods, positionMult } from './combat';
 import { garrisonMult } from './endgame';
-import { addGold } from './economy';
+import { isLieu, lieuDefense, settleLieuBattle } from './lieux';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
-import { resetMaturity } from './trade';
+
+/** Multiplicateur de force d'une garnison : défense du lieu (refonte), ou celle d'une ville libre (ancien jeu). */
+const garrisonStrength = (world: World, g: Building) => (isLieu(g) ? lieuDefense(g) : garrisonMult(world, g));
 
 const newSide = (owner: PlayerId): BattleSide => ({ owner, armies: [], mult: {}, mods: {}, garrison: null, garrisonAcc: 0, engaged: 0, killed: 0 });
 
@@ -31,7 +36,7 @@ function sideEff(world: World, b: Battle, k: 0 | 1): { eff: number; count: numbe
   for (const a of armiesOf(world, s)) { eff += a.count * (s.mult[a.id] ?? 1); count += a.count; }
   const g = garrisonOf(world, s);
   if (g && g.garrison >= 1) {
-    eff += g.garrison * garrisonMult(world, g);
+    eff += g.garrison * garrisonStrength(world, g);
     count += g.garrison;
   }
   return { eff, count };
@@ -57,7 +62,6 @@ function addArmy(world: World, b: Battle, k: 0 | 1, a: Army) {
 function createBattle(world: World, x: number, y: number, o0: PlayerId, o1: PlayerId): Battle {
   const b: Battle = { id: world.nextId++, x, y, sides: [newSide(o0), newSide(o1)], rate: 0, start: world.tick };
   world.battles.set(b.id, b);
-  resetMaturity(world, o0, o1);
   return b;
 }
 
@@ -68,6 +72,16 @@ function sideFor(world: World, b: Battle, a: Army, foe: Army | null): 0 | 1 | nu
   if (!foe) return null;
   return b.sides[0].armies.includes(foe.id) ? 1 : 0;
 }
+
+/** Une armée rejoint le camp `k` d'une bataille. */
+export function joinBattle(world: World, bt: Battle, k: 0 | 1, a: Army) {
+  if (a.battle !== null) return;
+  addArmy(world, bt, k, a);
+  resetRate(world, bt);
+}
+
+/** Les forces d'une bataille ont changé (renfort entré dans la garnison) : le rythme des pertes est recalculé. */
+export const refreshBattle = (world: World, bt: Battle) => resetRate(world, bt);
 
 /** Deux armées ennemies au contact : bataille nouvelle, ou l'une rejoint celle de l'autre. */
 export function engage(world: World, a: Army, b: Army) {
@@ -147,20 +161,13 @@ function endBattle(world: World, bt: Battle) {
     return n;
   });
   const winner = left[0] > 0 && left[1] <= 0 ? bt.sides[0].owner : left[1] > 0 && left[0] <= 0 ? bt.sides[1].owner : null;
-  // butin de bataille : le vainqueur gagne un peu d'or par soldat ennemi tué (créé, faible)
-  const ws = winner === null ? null : bt.sides[0].owner === winner ? bt.sides[0] : bt.sides[1];
-  const loot = ws && winner !== NEUTRAL ? Math.round(ws.killed * CONFIG.loot.perKill) : 0;
-  if (ws && loot > 0) {
-    addGold(world, ws.owner, loot);
-    world.stats.lootBattles += loot;
-    world.events.push({ e: 'loot', to: ws.owner, from: null, gold: loot, x: Math.round(bt.x), y: Math.round(bt.y) });
-  }
   world.events.push({
     e: 'combat', x: bt.x, y: bt.y,
     a: { owner: bt.sides[0].owner, count: bt.sides[0].engaged },
     b: { owner: bt.sides[1].owner, count: bt.sides[1].engaged },
     winner, left: left[0] + left[1],
   });
+  settleLieuBattle(world, bt);
 }
 
 export function stepBattles(world: World, dt: number) {

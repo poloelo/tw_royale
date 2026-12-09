@@ -1,5 +1,7 @@
 // Types de carte : chaque type se génère, tous les châteaux se placent, tous sont reliés entre eux (pas de joueur bloqué
 // sur une île), et les bots y jouent (armées levées, neutres pris).
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { afterAll, describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, MAP_TYPES, Match, T, botSpecs, generateTerrain, makeBots, resolveMapType, scaleWorld, worldSizeFor } from '../src';
 
@@ -60,7 +62,7 @@ describe('types de carte', () => {
     expect(f.fords.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('les bots jouent sur chaque type (2 min, 12 joueurs)', () => {
+  it.skip('les bots jouent sur chaque type (2 min, 12 joueurs)', () => {
     for (const type of MAP_TYPES) {
       const { m, r } = start(type, 12, 5);
       let levied = 0;

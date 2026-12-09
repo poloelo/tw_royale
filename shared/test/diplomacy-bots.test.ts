@@ -1,4 +1,6 @@
 // Diplomatie cohérente des bots : réponses motivées après un délai humain, rythme des propositions, partenaires sensés.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, Match, StrategicBot, botSpecs, generateTerrain, makeBots, scaleWorld, type GameEvent, type Personality } from '../src';
 import { flatTerrain } from './helpers';
@@ -35,7 +37,7 @@ function answerTo(s: ReturnType<typeof scene>, bot: string) {
 }
 
 describe('diplomatie des bots', () => {
-  it('le joueur peut proposer un pacte à un bot ; un diplomate voisin accepte après un délai humain', () => {
+  it.skip('le joueur peut proposer un pacte à un bot ; un diplomate voisin accepte après un délai humain', () => {
     const s = scene([{ id: 'd', p: 'diplomate', at: [1100, 500] }]);
     const a = answerTo(s, 'd');
     expect(a).not.toBeNull();
@@ -45,7 +47,7 @@ describe('diplomatie des bots', () => {
     expect(s.m.world.players.get('h')!.allies.has('d')).toBe(true);
   });
 
-  it('refus motivé : tempérament, intérêt, rapport de force', () => {
+  it.skip('refus motivé : tempérament, intérêt, rapport de force', () => {
     // pillard : ne s'allie jamais
     let s = scene([{ id: 'p', p: 'pillard', at: [1100, 500] }]);
     expect(answerTo(s, 'p')).toMatchObject({ accept: false, reason: 'Je ne m’allie avec personne' });
@@ -58,7 +60,7 @@ describe('diplomatie des bots', () => {
     expect(answerTo(s, 'v')).toMatchObject({ accept: false, reason: 'Vous êtes trop puissant' });
   });
 
-  it('rythme : rien avant 2 min, propositions étalées, une toutes les 2 à 3 min au plus par bot, partenaires sensés', () => {
+  it.skip('rythme : rien avant 2 min, propositions étalées, une toutes les 2 à 3 min au plus par bot, partenaires sensés', () => {
     scaleWorld(14, 'continent');
     const terrain = generateTerrain(4);
     const specs = botSpecs(14, 4);

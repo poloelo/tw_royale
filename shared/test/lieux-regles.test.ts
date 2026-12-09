@@ -1,0 +1,273 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : règles de base, sur des petites situations
+// construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
+import { describe, expect, it } from 'vitest';
+import {
+  CONFIG, Match, NEUTRAL, addLieu, createGame, isLieu, lieuSites, productionRate, startSpots, type Building, type PlayerId, type TargetRef,
+} from '../src';
+import { flatTerrain, run } from './helpers';
+
+/** Partie à deux (ou plus) sur terrain plat : un château par joueur, sans neutres, sans trêve. */
+function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
+  const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), flatTerrain(), {
+    neutrals: false, spots: castles.map(([x, y]) => ({ x, y })),
+  });
+  m.world.truceEnds = 0;
+  return m;
+}
+const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
+const levy = (m: Match, pid: PlayerId, from: Building[], pct: number, target: TargetRef) =>
+  m.queueCommand(pid, { t: 'levy', from: from.map((b) => b.id), pct, target });
+const at = (b: Building) => ({ t: 'building' as const, id: b.id });
+const columns = (m: Match, pid: PlayerId) => [...m.world.armies.values()].filter((a) => !a.dead && a.owner === pid);
+
+describe('lieux : production et plafond', () => {
+  it('un lieu possédé produit selon sa sorte et sa fertilité, jusqu’à son plafond ; un neutre ne produit pas', () => {
+    const m = lieuxMatch();
+    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    const n = addLieu(m.world, NEUTRAL, 'village', 900, 900);
+    v.garrison = 0;
+    const rate = productionRate(v);
+    expect(rate).toBeCloseTo(CONFIG.lieux.kinds.village.production * v.prodMult);
+    const [lo, hi] = CONFIG.lieux.fertilityFactor;
+    expect(v.prodMult).toBeGreaterThanOrEqual(lo);
+    expect(v.prodMult).toBeLessThanOrEqual(hi);
+    run(m, 10);
+    expect(v.garrison).toBeCloseTo(rate * 10, 1);
+    expect(n.garrison).toBe(CONFIG.lieux.kinds.village.neutral);
+    v.garrison = CONFIG.lieux.kinds.village.cap - 0.1;
+    run(m, 10);
+    expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap);
+  });
+
+  it('un renfort peut dépasser le plafond ; la production s’arrête alors', () => {
+    const m = lieuxMatch();
+    const c = castleOf(m, 'p0');
+    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    v.garrison = CONFIG.lieux.kinds.village.cap;
+    c.garrison = 100;
+    levy(m, 'p0', [c], 50, at(v));
+    run(m, 15);
+    expect(columns(m, 'p0')).toHaveLength(0);
+    expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap + 50);
+    run(m, 5);
+    expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap + 50);
+  });
+});
+
+describe('lieux : prise', () => {
+  it('une colonne plus forte que la garnison (défense comprise) prend le lieu avec ses survivants', () => {
+    const m = lieuxMatch();
+    const c = castleOf(m, 'p0');
+    const n = addLieu(m.world, NEUTRAL, 'bourg', 900, 600); // 25 hommes × 1,1
+    c.garrison = 160;
+    levy(m, 'p0', [c], 50, at(n)); // 80 hommes
+    let taken: number | null = null;
+    for (let i = 0; i < 40 * CONFIG.tickRate && taken === null; i++) {
+      m.step();
+      for (const e of m.world.events) if (e.e === 'lieuTaken' && e.id === n.id && e.by === 'p0') taken = e.garrison;
+    }
+    expect(n.owner).toBe('p0');
+    expect(taken).toBeGreaterThan(30);
+    expect(taken).toBeLessThan(80);
+    expect(Math.floor(n.garrison)).toBe(taken);
+  });
+
+  it('une colonne plus faible échoue : le lieu reste au défenseur, avec ce qui reste de sa garnison', () => {
+    const m = lieuxMatch();
+    const c = castleOf(m, 'p0');
+    const n = addLieu(m.world, NEUTRAL, 'ville', 900, 600); // 50 hommes × 1,25
+    c.garrison = 100;
+    levy(m, 'p0', [c], 50, at(n));
+    run(m, 40);
+    expect(n.owner).toBe(NEUTRAL);
+    expect(n.garrison).toBeGreaterThan(0);
+    expect(n.garrison).toBeLessThan(CONFIG.lieux.kinds.ville.neutral);
+    expect(columns(m, 'p0')).toHaveLength(0);
+  });
+
+  it('prendre le château d’un royaume ne l’élimine pas tant qu’il garde un lieu ou une colonne', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const v = addLieu(m.world, 'p1', 'village', 3000, 3000);
+    v.garrison = 1;
+    a.garrison = 200;
+    b.garrison = 10;
+    levy(m, 'p0', [a], 50, at(b));
+    run(m, 30);
+    expect(b.owner).toBe('p0');
+    expect(m.world.players.get('p1')!.alive).toBe(true);
+    // son dernier lieu part en colonne : toujours en vie tant que la colonne marche
+    v.garrison = 10;
+    levy(m, 'p1', [v], 100, at(a));
+    run(m, 1);
+    expect(v.garrison).toBeLessThan(1);
+    v.owner = 'p0'; // le village tombe pendant que la colonne marche
+    run(m, 1);
+    expect(m.world.players.get('p1')!.alive).toBe(true);
+    for (const col of columns(m, 'p1')) col.dead = true;
+    run(m, 1);
+    expect(m.world.players.get('p1')!.alive).toBe(false);
+  });
+});
+
+describe('colonnes', () => {
+  it('deux colonnes ennemies qui se croisent ne se battent pas', () => {
+    const m = lieuxMatch([[600, 1000], [2600, 1000]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    a.garrison = 100;
+    b.garrison = 100;
+    levy(m, 'p0', [a], 25, at(b));
+    levy(m, 'p1', [b], 25, at(a));
+    let met = false;
+    for (let i = 0; i < 40 * CONFIG.tickRate; i++) {
+      m.step();
+      const [x] = columns(m, 'p0'), [y] = columns(m, 'p1');
+      if (x && y && Math.hypot(x.x - y.x, x.y - y.y) < x.r + y.r) met = true;
+      expect(m.world.battles.size === 0 || [...m.world.battles.values()].every((bt) => bt.sides.some((s) => s.garrison !== null))).toBe(true);
+    }
+    expect(met).toBe(true);
+  });
+
+  it('interception volontaire : une colonne qui en vise une autre la rattrape et l’attaque', () => {
+    // la proie marche vers l'est ; le chasseur part d'un château au sud de sa route
+    const m = lieuxMatch([[600, 600], [2000, 1100]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const far = addLieu(m.world, NEUTRAL, 'village', 3600, 600);
+    far.garrison = 10;
+    a.garrison = 100;
+    b.garrison = 200;
+    levy(m, 'p0', [a], 25, at(far));
+    run(m, 2);
+    const prey = columns(m, 'p0')[0];
+    levy(m, 'p1', [b], 50, { t: 'army', id: prey.id });
+    let intercepted = false;
+    for (let i = 0; i < 60 * CONFIG.tickRate && !intercepted; i++) {
+      m.step();
+      intercepted = m.world.events.some((e) => e.e === 'intercept' && e.by === 'p1' && e.owner === 'p0');
+    }
+    expect(intercepted).toBe(true);
+    run(m, 20);
+    expect(prey.dead).toBe(true);
+    expect(far.owner).toBe(NEUTRAL);
+    expect(m.world.stats.interceptions).toBe(1);
+  });
+
+  it('renfort : une colonne qui arrive sur un de ses lieux attaqués rejoint la garnison', () => {
+    const m = lieuxMatch([[600, 600], [1300, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const v = addLieu(m.world, 'p0', 'village', 900, 900);
+    a.garrison = 200;
+    v.garrison = 20;
+    b.garrison = 100;
+    levy(m, 'p1', [b], 50, at(v)); // 50 contre 20
+    run(m, 8);
+    expect([...m.world.battles.values()].some((bt) => bt.sides.some((s) => s.garrison === v.id))).toBe(true);
+    levy(m, 'p0', [a], 50, at(v)); // +100
+    run(m, 40);
+    expect(v.owner).toBe('p0');
+    expect(v.garrison).toBeGreaterThan(60);
+    expect(columns(m, 'p1')).toHaveLength(0);
+  });
+
+  it('un lieu en bataille ne peut pas lever', () => {
+    const m = lieuxMatch([[600, 600], [1300, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    a.garrison = 100;
+    b.garrison = 100;
+    levy(m, 'p1', [b], 50, at(a));
+    run(m, 15);
+    expect(m.world.battles.size).toBe(1);
+    levy(m, 'p0', [a], 25, at(b));
+    m.step();
+    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p0' && /bataille/.test(e.msg))).toBe(true);
+  });
+});
+
+describe('fin de partie', () => {
+  it('élimination seulement sans lieu ni colonne ; victoire du dernier royaume', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    a.garrison = 200;
+    b.garrison = 4;
+    levy(m, 'p0', [a], 50, at(b));
+    run(m, 30);
+    expect(b.owner).toBe('p0');
+    expect(m.world.players.get('p1')!.alive).toBe(false);
+    expect(m.world.phase).toBe('over');
+    expect(m.world.winners).toEqual(['p0']);
+  });
+
+  it('s’il ne reste que des alliés, les alliances tombent : un seul vainqueur', () => {
+    const m = lieuxMatch([[600, 600], [3600, 3600]]);
+    const w = m.world;
+    w.players.get('p0')!.allies.add('p1');
+    w.players.get('p1')!.allies.add('p0');
+    m.step();
+    expect(w.events.some((e) => e.e === 'alliancesEnd')).toBe(true);
+    expect(w.players.get('p0')!.allies.size).toBe(0);
+    expect(w.phase).toBe('play');
+  });
+});
+
+describe('trêve', () => {
+  it('pendant la trêve, seuls les neutres sont attaquables (lieux et colonnes)', () => {
+    const m = lieuxMatch([[600, 600], [1300, 600]]);
+    const w = m.world;
+    w.truceEnds = w.tick + 60 * CONFIG.tickRate;
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const n = addLieu(w, NEUTRAL, 'village', 600, 1000);
+    a.garrison = 100;
+    levy(m, 'p0', [a], 25, at(b));
+    m.step();
+    expect(w.events.some((e) => e.e === 'error' && /Trêve/.test(e.msg))).toBe(true);
+    expect(columns(m, 'p0')).toHaveLength(0);
+    levy(m, 'p0', [a], 25, at(n));
+    run(m, 15);
+    expect(n.owner).toBe('p0');
+  });
+
+  it('la trêve dure lieux.truce secondes au début de la partie', () => {
+    const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }] });
+    expect(m.world.truceEnds).toBe(CONFIG.lieux.truce * CONFIG.tickRate);
+    expect(m.world.phase).toBe('play');
+  });
+});
+
+describe('génération des lieux', () => {
+  it('lieux espacés, sur terre accessible, avec des villages près de chaque départ', () => {
+    const g = createGame({ seed: 2, bots: 14, map: 'archipel' });
+    const w = g.match.world;
+    const lieux = [...w.buildings.values()].filter(isLieu);
+    for (const a of lieux) for (const b of lieux) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(CONFIG.lieux.spacing - 1); // positions arrondies
+    const castles = lieux.filter((b) => b.kind === 'castle');
+    expect(castles).toHaveLength(14);
+    for (const c of castles) {
+      const near = lieux.filter((b) => b.owner === NEUTRAL && Math.hypot(b.x - c.x, b.y - c.y) <= CONFIG.lieux.start.distance[1] + 1);
+      expect(near.length).toBeGreaterThanOrEqual(CONFIG.lieux.start.villages);
+    }
+    const neutrals = lieux.filter((b) => b.owner === NEUTRAL);
+    expect(neutrals.length).toBeGreaterThan(14 * CONFIG.lieux.perPlayer * 0.8);
+  });
+
+  it('même graine, mêmes lieux', () => {
+    const t = flatTerrain();
+    const spots = startSpots(t, 4, 5);
+    expect(lieuSites(t, spots, 5)).toEqual(lieuSites(t, spots, 5));
+  });
+});
+
+describe('déterminisme', () => {
+  it('deux parties de même graine entre bots sont identiques', () => {
+    const play = () => {
+      const g = createGame({ seed: 3, bots: 6, map: 'archipel' });
+      for (let i = 0; i < 4 * 60 * CONFIG.tickRate; i++) { g.runner.tick(); g.match.step(); }
+      const w = g.match.world;
+      return JSON.stringify({
+        lieux: [...w.buildings.values()].filter(isLieu).map((b) => [b.id, b.owner, Math.round(b.garrison * 1000)]),
+        armies: [...w.armies.values()].map((a) => [a.id, a.owner, a.count, Math.round(a.x), Math.round(a.y)]),
+        stats: w.stats,
+      });
+    };
+    expect(play()).toBe(play());
+  });
+});
