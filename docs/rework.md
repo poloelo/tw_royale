@@ -1,0 +1,314 @@
+# Refonte « Lieux, colonnes et châteaux » — plan (étape 0)
+
+Branche `proto-lieux`, créée le 8 décembre 2026 depuis `claude/compassionate-clarke-5vug0i` (commit `4909068`, zones étape 4). Elle n'existait pas : rien n'était fait.
+
+Ce document contient :
+- la vision ;
+- les décisions du `CLAUDE.md` que la refonte remplace ;
+- le plan des fichiers ;
+- les règles à préciser ou difficiles.
+
+Aucune ligne de code n'a été écrite pour lui.
+
+---
+
+## 1. La vision
+
+**Pourquoi.** Le jeu actuel ne se conclut pas :
+- personne ne meurt, mais personne n'arrive à résister ;
+- les armées font des allers-retours permanents ;
+- la carte ne bouge que quand un bâtiment tombe.
+
+La cause est à la base : le joueur joue deux jeux à la fois (gestionnaire d'économie et général). Ce qu'il fait (envoyer des armées) ne change pas ce qu'il voit (le territoire).
+
+**La phrase du jeu.** « Prends des villes, fortifie tes châteaux, envoie tes troupes, fais et défais des alliances, sur une vraie carte où les rivières décident des guerres. »
+
+**À préserver** (ce que les joueurs aiment) :
+- voir la carte bouger, avec des royaumes qui se font et se défont ;
+- la diplomatie et les trahisons en milieu et fin de partie ;
+- aucune micro-gestion ni économie lourde ;
+- un principe simple qu'on rejoue sans fin ;
+- des moments spectaculaires qui débloquent les fins de partie.
+
+**À éviter** (ce qui fait fuir) :
+- ne pas savoir quoi faire au début ;
+- se faire dévorer par plusieurs voisins dès le départ ;
+- des bots incohérents ;
+- des règles opaques ;
+- des fins de partie qui s'enlisent.
+
+**Ne bouge pas.** Le monde libre sans cases visibles, le terrain qui compte (rivières, gués, montagnes), la diplomatie, le rendu parchemin, le brouillard, les routes émergentes.
+
+**Disparaît.** Les champs, l'or, les convois, les caravanes, les marchés, l'entretien, le recrutement payant, la consolidation, la réserve unique. **Une seule ressource : les hommes.**
+
+### Les règles en bref
+
+1. **Lieux.**
+   - Villages, bourgs, villes, et un château de départ par joueur ; 8 à 10 lieux neutres par joueur, à 250 u au moins les uns des autres.
+   - Chaque lieu garde ses hommes, affichés en grand.
+   - Production : village 0,5/s, bourg 0,8/s, ville 1,2/s, château 1,5/s, × fertilité (0,8 à 1,25).
+   - Plafonds : 60, 100, 160 et 250 hommes.
+   - Neutres : garnison fixe (10, 25, 50).
+   - Défense : ×1, ×1,1, ×1,25, ×1,5.
+2. **Envoi.**
+   - On choisit un ou plusieurs de ses lieux, une cible (un lieu, ou une colonne ennemie) et un pourcentage (25 à 100 %).
+   - Chaque lieu envoie sa colonne, qui marche avec l'A* existant.
+   - Les colonnes d'un même joueur qui vont au même endroit fusionnent au contact.
+   - Vers un de ses lieux, c'est un renfort.
+3. **Combats.**
+   - On ne se bat qu'à l'arrivée, ou en visant une colonne ennemie : deux colonnes qui se croisent passent.
+   - Sur un lieu, la garnison est un camp, avec la défense du lieu (base × remparts, au plus ×2). Les suivants rejoignent leur camp. La production s'arrête pendant la bataille.
+   - Lieu pris : les survivants forment la garnison, et les structures perdent un niveau.
+   - Interception : poursuite, puis bataille au contact ; le vainqueur reprend son ordre.
+4. **Structures**, payées en hommes de la garnison, construites en 20 s :
+   - remparts (30 puis 60, ×1,3 puis ×1,6) ;
+   - caserne (40, production +50 %) ;
+   - tour de guet (15, vision 600 u et alerte).
+
+   Un emplacement par lieu, deux au château. **Fortin** : nouveau lieu dans son territoire, à 200 u de tout lieu, 40 hommes et 30 s, ×1,8, plafond 80, rayon 200 ; un pour 3 lieux.
+5. **Engin de siège.**
+   - Dès la minute 10, construit dans un château (80 hommes, 45 s), un par château.
+   - Il part avec une colonne, qu'il ralentit (×0,6). Il est visible de tous, avec une flèche, et on peut l'intercepter.
+   - À l'arrivée : remparts détruits et 30 % de la garnison tuée. Il est détruit si sa colonne perd.
+6. **Territoire.** Rayons de 250 (village), 320 (bourg), 400 (ville), 520 (château) et 200 (fortin), avec `computeTerritory`. Il sert à l'affichage, à la vision et au fortin, sans bloquer les colonnes : plus d'intrusion ni de droit de passage.
+7. **Diplomatie.**
+   - Pactes de non-agression et alliances, sans commerce ni passage.
+   - Rompre = +1 au compteur de trahisons affiché ; l'expiration ne compte pas.
+   - Un seul vainqueur.
+8. **Début et fin.**
+   - Les 3 neutres les plus faciles sont mis en évidence, avec la consigne « Prends les villages autour de toi ».
+   - Trêve de 90 s : seuls les neutres sont attaquables.
+   - Éliminé sans lieu **ni** colonne. Victoire au dernier debout ; limite de 45 min pour les mesures, classement par nombre de lieux.
+   - Accéléré de fin (≈ 20 s, relevé toutes les 5 s).
+9. **Ambiance.** Blason unique par royaume (couleur et motif), vocabulaire médiéval, parchemin.
+10. **Bots.**
+    - Une cible à la fois, avec des limites humaines.
+    - Pas d'acharnement sur les faibles ; ligue contre le leader.
+    - Structures et diplomatie simples, avec le compteur de trahisons.
+    - 2 ou 3 niveaux. Même vue et mêmes commandes qu'un humain.
+
+**Repères visés.**
+- Fin à un seul survivant entre 20 et 35 min, dans 2 graines sur 3.
+- Première élimination entre les minutes 5 et 12.
+- Agonie médiane de moins de 3 min.
+- Des prises à chaque minute.
+- Le plus attaqué est plus souvent le leader qu'un faible.
+
+---
+
+## 2. Décisions du `CLAUDE.md` que la refonte remplace
+
+Elles valent pour la branche `proto-lieux`. Je propose de réécrire la section « Décisions prises » du `CLAUDE.md` de la branche au premier commit de code (étape 1), avec une entrée au journal. La branche de travail actuelle garde l'ancien `CLAUDE.md`.
+
+| Décision actuelle | Ce qui la remplace |
+|---|---|
+| Phrase de référence « Pose ton château, mets tes champs sur les bonnes terres, relie-les par des routes… » | « Prends des villes, fortifie tes châteaux, envoie tes troupes, fais et défais des alliances, sur une vraie carte où les rivières décident des guerres. » |
+| **Réserve unique** de soldats par royaume, hors carte | Chaque lieu garde ses hommes, sur la carte. |
+| **Pas de garnison chez les joueurs** | Tout lieu possédé a une garnison, qui défend et qui part en colonnes. |
+| **Peu d'armées** (une par château, 4 au plus) | Une colonne par lieu source et par envoi, sans limite. |
+| **Économie contre armée** (or, champs, commerce, deux grandes stratégies) | Une seule ressource, les hommes. Le choix qui reste : s'étendre (production), se fortifier (remparts, fortins) ou développer l'arrière (caserne). |
+| **Diplomatie et commerce créent de vrais liens** (routes commerciales qui mûrissent) | Pas de commerce. Les liens sont les pactes et alliances, et le compteur de trahisons. |
+| **Prise de château proportionnelle** (sa zone et une part du trésor selon son poids) | Prise lieu par lieu : on prend le lieu, rien d'autre. Les sous-zones des étapes 1 à 3 des zones (ce qui part avec un château, les orphelins, l'aperçu au survol) n'ont plus d'objet. |
+| **Château assiégé = bloqué** (`siege.blocksSending`), sièges à durée, tir des châteaux, tours qui ralentissent | Pas de siège : une bataille contre la garnison. Les châteaux ne tirent plus. La tour de guet ne fait que voir et alerter. |
+| **La boule de neige se freine par le coût des armées** (entretien en campagne, consolidation) | Plus d'entretien ni de consolidation. Restent comme freins : les plafonds, la marche, la défense des lieux et les bots qui se liguent contre le leader. Voir le point B5. |
+| **Victoire** : dernier camp debout (une alliance peut gagner), domination par la puissance dès 12 min, score à 22 min | Un seul vainqueur, le dernier royaume debout. Plus de domination ni de score ; limite de 45 min pour les mesures seulement. |
+| **Supprimés : murs** | Les **remparts** reviennent, comme structure payée en hommes. **Contradiction à confirmer** (point A1). |
+| **Pas d'idées trop communes** | Caserne et engin de siège sont des idées très courantes. **À confirmer** (point A2). |
+| **Parties de 20 à 30 min** | Repère 20 à 35 min. |
+| Trêve de 120 s qui protège les châteaux | Trêve de 90 s : seuls les lieux neutres sont attaquables. |
+| Placement libre de 30 s autour de l'emplacement de départ | Je propose de le supprimer (point B9). |
+| Pacte = alliance (3 au plus, vision partagée), étiquette « Traître » pendant 300 s | Pactes de non-agression **et** alliances ; un compteur de trahisons permanent. |
+| Envisagé plus tard : prêts avec gage | Sans or, il n'a plus d'objet. |
+
+Inchangé :
+- le monde libre ;
+- le terrain (A*, gués, montagnes) ;
+- les routes émergentes ;
+- le brouillard ;
+- pas de règle cachée ;
+- pas de condition de victoire liée à un lieu ;
+- pas de bonus caché pour les bots ;
+- des bots qui voient la même vue et envoient les mêmes commandes ;
+- tous les réglages dans `config.ts`.
+
+---
+
+## 3. Le plan des fichiers
+
+### Le modèle
+
+- **Un lieu est un `Building`.**
+  - Sortes : `village`, `bourg`, `ville`, `castle`, `fortin`. On ajoute `bourg`, `ville` et `fortin` aux sortes de bâtiments.
+  - Champs nouveaux : plafond, reste de production, aménagements, engin.
+  - Le calcul du territoire, la vision, la vue, le rendu et le système de batailles travaillent déjà sur les bâtiments : tout cela sert tel quel.
+- **Une colonne est une `Army`.**
+  - Champs nouveaux : lieu de départ, engin, ordre à reprendre après une interception.
+  - Déplacement, A*, routes, fusion et rendu servent tels quels.
+- **Le joueur** gagne un compteur de trahisons.
+- **Le monde** gagne le relevé de l'accéléré (étape 5).
+
+### Réutilisés tels quels
+
+- `shared` :
+  - `world/terrain.ts`, `world/nav.ts` (A*), `world/spots.ts` (emplacements de départ) ;
+  - `sim/passages.ts`, `sim/roads.ts`, `sim/spatial.ts`, `sim/colors.ts` ;
+  - `sim/combat.ts` (effets de position) ;
+  - `rng.ts`, `noise.ts`, `defs.ts` ;
+  - `bots/bot.ts`, `bots/runner.ts`.
+- `client` :
+  - `render/terrainShader.ts`, `terrainImage.ts`, `camera.ts`, `fog.ts`, `politics.ts`, `labels.ts`, `interp.ts`, `minimap.ts`, `effects.ts`, `armyAnimator.ts` ;
+  - `net/localHost.ts`, `net/clientNav.ts` ;
+  - `ui/toasts.ts`, `ui/dom.ts`, `ui/menu.ts`, `settings.ts`.
+
+### À adapter
+
+| Fichier | Ce qui change | Étape |
+|---|---|---|
+| `shared/src/config.ts` | Nouveau bloc `CONFIG.lieux` : toutes les valeurs du prompt et mes propositions ci-dessous. Les rayons de territoire viennent de ce bloc. | 1 |
+| `shared/src/types.ts`, `messages.ts` | Nouvelles sortes de lieux et d'aménagements, nouvelles commandes et nouveaux événements, champs de la vue. Les anciens restent (voir C1). | 1 |
+| `sim/state.ts` | Champs des lieux, des colonnes et des joueurs (ci-dessus). | 1 |
+| `sim/match.ts` | Nouvel ordre de `step`, détaillé après ce tableau. | 1 |
+| `sim/battles.ts` | Un camp « garnison » pour tout lieu, neutre ou non, avec sa défense (base × remparts, au plus ×2). Prise à la fin de la bataille. Reprise d'ordre après une interception. Plus de butin d'or ni de maturité du commerce. | 1 |
+| `sim/territory.ts` | Rayons par sorte de lieu. Le rattachement aux châteaux (sous-zones) est sauté. | 1 |
+| `sim/visibility.ts`, `buildings.ts` (`visionOf`) | Vision par lieu ; tour de guet à 600 u. | 1, 3 |
+| `sim/view.ts` | Lieux (garnison, plafond, production, aménagements, bataille), colonnes, engins vus de tous, trahisons. | 1 |
+| `sim/commands.ts` | Commandes nouvelles : envoi depuis plusieurs lieux avec un pourcentage, aménagement, fortin, engin (pactes à l'étape 4). Les anciennes commandes sont refusées. | 1, 3, 4 |
+| `sim/endgame.ts` | Trêve de 90 s sur tous les lieux et colonnes des joueurs. | 1 |
+| `sim/pacts.ts`, `diplomacy.ts` | Non-agression et alliance, compteur de trahisons. Plus de commerce, de passage, d'intrusion ni de domination. | 4 |
+| `game.ts` (`createGame`) | Le nouveau bot ; pas de phase de placement. | 1 |
+| `bots/setup.ts` | Fabrique les nouveaux bots, avec la difficulté. | 1 |
+| `bots/human.ts` | Repris par le nouveau bot (attention, délai de réaction, rythme d'ordres), avec ses événements à adapter. | 1, 4 |
+| `server/src/sim.ts` | Affiche le tableau de jouabilité à la place de l'ancien relevé ; arrêt à 45 min. | 1 |
+| `client/src/game.ts`, `ui/input.ts` | Sélection de plusieurs lieux (clic, Maj + clic, cadre), cible, pourcentage, trait d'envoi. | 2 |
+| `ui/hud.ts`, `panel.ts`, `tooltip.ts`, `players.ts`, `onboarding.ts`, `gameover.ts` | HUD minimal (lieux, hommes, classement, diplomatie), infobulles des lieux, consigne de départ, accéléré. | 2, 5 |
+| `render/worldRenderer.ts`, `shapes.ts`, `memory.ts` | Lieux, gros chiffre de garnison, colonnes, échafaudages, aménagements, fortins, engins, effet de prise. | 2, 3, 4 |
+
+**Ordre de `Match.step`** :
+1. commandes ;
+2. marche des colonnes (engin ×0,6, poursuites) ;
+3. contacts : fusion, interception voulue, arrivée sur un lieu (renfort, ou engin puis bataille), fortin ;
+4. batailles (prise à la fin) ;
+5. lieux : production (arrêtée en bataille), plafonds, chantiers ;
+6. routes ;
+7. pactes qui expirent (étape 4) ;
+8. élimination et victoire ;
+9. relevé de l'accéléré (étape 5).
+
+### À créer
+
+| Fichier | Rôle | Étape |
+|---|---|---|
+| `shared/src/world/lieux.ts` | Génération des lieux. Les emplacements de départ viennent de `startSpots` (inchangé). On reprend de `towns.ts` les passages (gués, cols) et la recherche des places « entre deux royaumes ». | 1 |
+| `shared/src/sim/lieux.ts` | Production, plafonds, prise, perte d'un niveau, élimination, victoire ; aménagements, fortin et engin. | 1, 3, 4 |
+| `shared/src/sim/columns.ts` | Envoi, marche, contacts : croisement sans combat, interception, arrivée, renfort, fusion, reprise d'ordre. On y reprend `spawnArmy`, `armySpeed`, `setCount` et `sameDestination` de `armies.ts`. | 1 |
+| `shared/src/bots/seigneur.ts` | Le nouveau bot : minimal à l'étape 1, complet à l'étape 4. | 1, 3, 4 |
+| `server/src/jouabilite.ts` | Le tableau de jouabilité. | 1, 3, 4 |
+| `shared/test/lieux-*.test.ts` | Les tests nouveaux. Étape 1 : production et plafond ; prise et échec ; croisement ; interception ; renfort ; élimination ; trêve ; déterminisme. | 1, 3, 4 |
+| `client/src/ui/guide.ts` | Les 3 neutres mis en évidence et la consigne. | 2 |
+| `client/src/ui/replay.ts` | L'accéléré et son bouton. | 5 |
+
+### Débranchés (fichiers gardés, retirés de `Match.step` et de l'interface)
+
+| Système | Fichiers |
+|---|---|
+| Or, revenus, trésor, entretien, recrutement, puissance | `sim/economy.ts` |
+| Réserve unique, levée, limite d'armées, prix des châteaux | `sim/reserve.ts` |
+| Charrettes de grain | `sim/carts.ts` |
+| Marchés, caravanes, commerce mûrissant | `sim/trade.ts` |
+| Sièges à durée, tir des châteaux, anciennes tours, prise proportionnelle, sous-zones | `sim/siege.ts` |
+| Champs, consolidation, limite de villages, chantiers de château | `sim/buildings.ts` (on garde `createBuilding` et `visionOf`) |
+| Construction dans sa zone | `sim/build.ts` (`buildCheck` sert encore à `startSpots`) |
+| Placement, croissance des villes libres, ressources spéciales | `sim/lifecycle.ts`, `world/towns.ts` |
+| Contacts des armées, pillage des champs, intrusion | `sim/armies.ts` (on garde la marche) |
+| Commerce, droit de passage, intrusion, domination | `sim/diplomacy.ts` |
+| Victoire au score | `sim/endgame.ts` (on garde la trêve) |
+| Ancien bot | `bots/strategic.ts` (non modifié), `bots/passive.ts` |
+| Anciens relevés | `server/src/control.ts`, `zones.ts`, `diag.ts`, `diagReport.ts`, `bench.ts` |
+| Client : or, champs, marchés, tours, barre de construction, panneau commerce et passage | `ui/realm.ts`, parties de `ui/hud.ts` et `ui/panel.ts` |
+
+### Les étapes
+
+Les étapes sont celles du prompt.
+
+| Étape | Contenu |
+|---|---|
+| 1 | Simulation, bot minimal, tableau, tests. C'est la plus grosse : un ou deux commits, un seul arrêt. Point d'arrêt : 3 graines sur l'archipel et 1 sur le fleuve, 14 bots. |
+| 2 | Le client jouable. Point d'arrêt : lancer contre 13 bots, et 3 captures. |
+| 3 | Structures et fortin. |
+| 4 | Engin, diplomatie, bots complets, réglages un paramètre à la fois. |
+| 5 | Blasons, vocabulaire, accéléré. |
+
+---
+
+## 4. Points à trancher
+
+### A. Contradictions avec le `CLAUDE.md`
+
+Elles demandent ton accord explicite.
+
+1. **Remparts contre « Supprimés : murs ».** Les murs avaient été retirés. Les remparts reviennent comme aménagement payé en hommes, sans PV ni réparation : un simple multiplicateur de défense. Je les fais revenir ?
+2. **« Pas d'idées trop communes ».** Caserne et engin de siège sont des classiques. Ils servent bien le jeu (la caserne est le choix « économie », l'engin débloque les fins). Je propose de les garder tels quels, et de chercher une forme plus originale plus tard si tu veux.
+3. **Freins à la boule de neige.** Le `CLAUDE.md` dit qu'on freine par le coût des armées, jamais en réduisant la récompense. Il ne reste aucun coût : un grand royaume produit plus et ne paie rien. C'est voulu (la partie doit se conclure), mais seuls les plafonds, la marche et les bots liés contre le leader empêchent l'écrasement trop tôt. Le tableau dira si ça suffit.
+
+### B. Règles à préciser
+
+Pour chacune, une proposition par défaut, à valider ou corriger.
+
+1. **Garnison de départ du château.** Le prompt ne la donne pas. Proposition : **30 hommes**. À 50 %, on envoie 15 contre un village de 10 et on le prend avec ≈ 5 survivants dès les premières secondes.
+2. **Pacte de non-agression.** Il n'existe pas aujourd'hui : le seul « pacte » du code est une alliance (3 royaumes au plus, vision partagée, sans durée). Proposition :
+   - **non-agression** de 5 min, renouvelable, qui expire seule, sans vision partagée ;
+   - **alliance** : l'actuel pacte, sans durée, avec vision partagée et le même camp en bataille.
+3. **Un seul vainqueur.** Si seuls des alliés restent, la partie ne finit jamais : les bots ne rompront pas. Proposition : quand il ne reste que des alliés, **les alliances tombent d'elles-mêmes**. C'est annoncé à tous et ne compte pas comme trahison.
+4. **Prise par des alliés.** Le lieu va à celui qui a le plus de survivants dans le camp vainqueur. Les colonnes des autres alliés rentrent à leur lieu de départ.
+5. **Troisième royaume pendant une bataille.** Le système n'a que deux camps. Proposition : il attend à côté du lieu, puis attaque le vainqueur.
+6. **Un lieu en bataille peut-il envoyer des colonnes ?** Proposition : **non**, ses hommes se battent. C'est le pendant de « la production s'arrête ».
+7. **Fin d'une interception.** La colonne interceptée qui gagne reprend son ordre. L'intercepteur qui gagne n'a plus de cible. Proposition : il rentre à son lieu de départ, ou au plus proche des siens si on le lui a pris.
+8. **Cible qui change de main en route.**
+   - Elle devient à soi : c'est un renfort.
+   - Elle devient alliée, ou à un joueur pendant la trêve : la colonne rentre, avec un message.
+9. **Phase de placement** (30 s aujourd'hui). Proposition : **supprimée**. Le château est posé sur son emplacement de départ et la partie commence aussitôt, pour que les 60 premières secondes soient évidentes.
+10. **Fortin.**
+    - Les 40 hommes sont pris sur la colonne à l'arrivée ; le reste devient sa garnison.
+    - Pendant les 30 s de chantier : défense ×1, pas d'influence. Pris pendant le chantier, il est détruit.
+    - Limite : `⌊lieux hors fortins / 3⌋`. Si on passe en dessous, on garde ceux qu'on a.
+11. **Engin.**
+    - Usage unique : consommé à l'arrivée.
+    - Il ne part que si on le demande : une option « avec l'engin » à l'envoi depuis le château, la même pour les bots.
+    - Il n'occupe pas d'emplacement d'aménagement.
+12. **Brouillard.** Tous les lieux sont toujours visibles (place, taille, propriétaire), comme les villes libres et les châteaux aujourd'hui. La garnison exacte ne se voit qu'en vue ; ailleurs, c'est la dernière valeur vue. Celle des neutres est connue (fixe).
+13. **Terrain en bataille.**
+    - Garder la montagne (×1,3) et le gué (×0,75) pour les colonnes, à leur entrée en bataille, comme à l'étape 3 des zones : c'est ce qui fait que « les rivières décident des guerres ».
+    - Pour la garnison : seulement la base × les remparts, au plus ×2.
+
+    Note : avec ce plafond, les remparts de niveau 2 n'apportent au château que ×1,33 (1,5 → 2), et ceux de niveau 1 seulement ×1,3.
+14. **Plafond de garnison.** La production s'arrête au plafond, mais les renforts peuvent le dépasser.
+15. **Vitesse selon l'effectif.** Les petites colonnes vont plus vite (courbe actuelle, ×1,7 à ×0,45). Proposition : la garder et regarder le nombre d'interceptions.
+16. **Facteur de fertilité.** Proposition : la fertilité du sol (0,3 à 2) est ramenée en ligne droite sur 0,8 à 1,25, et affichée dans l'infobulle du lieu.
+17. **Répartition des neutres.**
+    - Proposition : ≈ 50 % de villages, 35 % de bourgs, 15 % de villes.
+    - 3 villages près de chaque départ, à distances voisines, pour un début équitable.
+    - Les villes entre les royaumes et aux gués et cols.
+
+    La place suffit [M] : à 250 u d'écart, on pose 227 lieux sur l'archipel (4500 u, 58 % de terre) et 203 sur le fleuve, pour 140 nécessaires avec 14 joueurs.
+18. **Limite de 45 min** pour les mesures seulement. Dans une vraie partie, rien n'arrête un enlisement. À revoir à l'étape 4 avec les chiffres.
+
+### C. Difficile ou cher
+
+1. **« Débrancher sans supprimer » a un coût.**
+   - Le typecheck couvre aussi les fichiers débranchés. `strategic.ts` lit l'or, la réserve, les champs dans la vue et envoie des commandes `build`, `upgrade`, `trade`…
+   - Pour qu'il compile sans le modifier, les anciens champs de la vue et les anciennes commandes restent dans les types (champs à zéro, commandes refusées) jusqu'au nettoyage.
+   - L'autre voie serait de sortir ces fichiers du typecheck, mais ils pourriraient sans qu'on le voie.
+2. **Anciens tests.** 23 fichiers de test sur 24 font jouer l'ancien `Match` (directement ou par un utilitaire). Ceux qui testent un système débranché seront marqués ignorés (`describe.skip`, avec la raison) ; ceux qui testent du réutilisé restent actifs (terrain, A*, cartes, territoire, couleurs, effets de position). J'estime 15 à 18 fichiers ignorés en tout ou en partie. La liste exacte sera dans le commit de l'étape 1.
+3. **Sélection au cadre.** Aujourd'hui, glisser à gauche déplace la caméra. Proposition :
+   - glisser à gauche trace le cadre ;
+   - la caméra se déplace au clic droit ou molette enfoncés, et au clavier ;
+   - clic gauche sur un de ses lieux : sélection (Maj : ajout) ;
+   - clic droit sur une cible : envoi (son propre lieu : renfort) ;
+   - touches 1 à 4 : 25 à 100 % ; Maj + molette fait défiler (la molette seule garde le zoom).
+
+   Habitude à changer, décision d'étape 2.
+4. **Nombre de colonnes.** Chaque lieu envoie sa colonne : il y aura bien plus d'entités en marche qu'aujourd'hui (peut-être 50 à 150), avec un A* à chaque envoi et à chaque recalcul de poursuite. Le tableau donnera le temps par tick ; on regroupera les recalculs si besoin.
+5. **Ligue contre le leader.** Sans parler entre eux, chaque bot monte la priorité du leader quand il tient nettement plus de lieux que la moyenne (seuil dans `config.ts`) : la coalition émerge. La coalition diplomatique (alliances contre lui) vient à l'étape 4.
+6. **Accéléré.** Peu cher si l'on n'enregistre que le propriétaire de chaque lieu toutes les 5 s (≈ 140 octets par relevé, ≈ 75 Ko pour 45 min), en recalculant le territoire à la lecture (≈ 0,3 ms par image).
+7. **Territoire recalculé à chaque prise.** 0,24 à 0,37 ms par recalcul (étape 2 des zones) : négligeable, même à une prise par seconde.
+8. **`CONFIG.world.size` global.** Inchangé, toujours à régler avant le multijoueur.
