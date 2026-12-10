@@ -1,106 +1,76 @@
-// Panneau de la sélection : armée, bâtiment (envoi depuis un château : X % de la réserve).
-import { BUILDING_DEFS, CONFIG, NEUTRAL, TOWN_DEFS, approxGarrison, type Command, type WorldView } from '@tdr/shared';
+// Refonte « Lieux » (étape 2) : panneau de droite. Ses lieux choisis (sources d'envoi : hommes, part, ce qui partirait),
+// ou l'élément cliqué : un lieu (garnison, plafond, production, défense) ou une colonne (maître, effectif, cible).
+import { BUILDING_DEFS, CONFIG, NEUTRAL, type Command, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 
-/** « 12 or/s » : une ou deux décimales sous 10. */
+/** Ancien calcul (réserve) : gardé pour les fichiers débranchés. */
 export const upkeepText = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(v >= 1 ? 1 : 2)} or/s`;
-
-/** Effectif envoyé : X % de la réserve du royaume (au moins 1 homme s'il y en a). */
 export const sendCount = (reserve: number, pct: number) => Math.min(Math.floor(reserve), Math.max(1, Math.round((reserve * pct) / 100)));
+
+const f1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 
 export class SelectionPanel {
   private root = document.getElementById('panel')!;
   private key = '';
 
-  constructor(private ui: UiState, private send: (cmd: Command) => void, private nameOf: (p: string) => string) {
-    this.root.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button');
-      if (!b || b.disabled) return;
-      const id = Number(b.dataset.id);
-      switch (b.dataset.action) {
-        case 'upgrade': this.send({ t: 'upgrade', id }); break;
-        case 'demolish': this.send({ t: 'demolish', id }); this.ui.selected = null; break;
-        case 'split': this.send({ t: 'split', army: id }); break;
-        case 'recall': this.send({ t: 'recall', army: id }); break;
-        case 'hold': this.send({ t: 'hold', army: id }); break;
-      }
-    });
-  }
+  constructor(private ui: UiState, _send: (cmd: Command) => void, private nameOf: (p: string) => string) {}
 
   update(view: WorldView) {
-    const sel = this.ui.selected;
     const me = view.me.id;
+    const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === me);
+    if (picked.length !== this.ui.picked.length) this.ui.picked = picked.map((b) => b.id);
+    if (picked.length > 1 || (picked.length === 1 && this.ui.selected?.id === picked[0].id && this.ui.selected.t === 'building')) {
+      const pct = this.ui.sendPercent;
+      const free = picked.filter((b) => b.battle === undefined);
+      const men = picked.reduce((s, b) => s + b.garrison, 0);
+      const out = free.reduce((s, b) => s + Math.floor((b.garrison * pct) / 100), 0);
+      const prod = picked.reduce((s, b) => s + (b.production ?? 0), 0);
+      const one = picked.length === 1 ? picked[0] : null;
+      const title = one ? `${BUILDING_DEFS[one.kind].name} · à vous` : `${picked.length} lieux choisis`;
+      let body = one ? this.lieuRows(one) : `<div class="row"><span>Hommes</span><b>${men}</b></div><div class="row"><span>Production</span><b>+${f1(prod)}/s</b></div>`;
+      body += `<div class="send"><div class="row"><span>Envoi ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
+      if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
+      body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Une colonne part de chaque lieu. Part : <b>1</b>–<b>4</b> ou Maj + molette.</div></div>`;
+      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}`).join()}|${pct}`, `<h3>${title}</h3>${body}`);
+    }
+    const sel = this.ui.selected;
     if (!sel) return this.hide();
     if (sel.t === 'army') {
       const a = view.armies.find((o) => o.id === sel.id);
       if (!a) { this.ui.selected = null; return this.hide(); }
       const mine = a.owner === me;
-      const state = a.sieging !== null ? 'assiège' : a.battle !== undefined ? 'en bataille' : a.holding ? 'tient sa position' : 'en marche';
-      this.render(`a|${a.id}|${a.count}|${state}`, `
-        <h3>Armée${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
-        <div class="row">${state}</div>
-        ${mine ? `<div class="actions">
-          <button data-action="split" data-id="${a.id}">Diviser [X]</button>
-          <button data-action="recall" data-id="${a.id}">Rappeler [R]</button>
-          <button data-action="hold" data-id="${a.id}">Stop [H]</button></div>
-        <div class="hint">Clic droit : déplacer · sur un lieu ennemi : l’assiéger · sur votre château : rentrer dans la réserve. Deux de vos armées qui vont au même endroit fusionnent.</div>` : ''}`);
-      return;
+      const target = a.target?.t === 'building' ? view.buildings.find((b) => b.id === a.target!.id) : undefined;
+      const prey = a.target?.t === 'army' ? view.armies.find((o) => o.id === a.target!.id) : undefined;
+      const state = a.battle !== undefined ? 'en bataille' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
+      const goal = target ? `${target.owner === me ? 'renfort de' : 'attaque'} ${BUILDING_DEFS[target.kind].name.toLowerCase()}${target.owner !== me && target.owner !== NEUTRAL ? ` de ${this.nameOf(target.owner)}` : target.owner === NEUTRAL ? ' neutre' : ''}`
+        : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
+      return this.render(`a|${a.id}|${a.count}|${state}|${goal}`, `<h3>Colonne${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
+        <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}
+        ${mine ? '<div class="hint">Une colonne suit son ordre jusqu’au bout : elle ne se bat qu’à l’arrivée ou contre la colonne qu’elle vise. Deux colonnes ennemies qui se croisent passent.</div>' : ''}`);
     }
     const b = view.buildings.find((o) => o.id === sel.id);
-    if (!b) { this.ui.selected = null; return this.hide(); }
-    const mine = b.owner === me;
-    const def = BUILDING_DEFS[b.kind];
-    let body = '';
-    if (b.siege) {
-      const left = b.siege.left !== null ? `≈ ${b.siege.left} s` : 'arrêté';
-      body += `<div class="row ${mine ? 'err' : ''}"><span>⚔ Assiégé par ${this.nameOf(b.siege.by)}</span><b>${Math.round(b.siege.p * 100)} % · ${left}</b></div>`;
-    }
-    if (b.raided) body += '<div class="row err">🔥 Pillé : ne produit rien tant qu’une armée ennemie est dessus</div>';
-    if (!b.stale && b.kind === 'town' && b.owner === NEUTRAL) body += `<div class="row"><span>Défense</span><b>~${approxGarrison(b.garrison)}</b></div>`;
-    if (b.kind === 'village' && b.production !== undefined) body += `<div class="row"><span>Production réelle</span><b>+${b.production} soldat/s (×${b.distanceFactor ?? 1})</b></div><div class="hint">Pleine production à moins de ${CONFIG.villages.distance.full} u de votre château le plus proche, puis de moins en moins jusqu’à ${CONFIG.villages.distance.far} u (${Math.round(CONFIG.villages.distance.min * 100)} % au plus loin).</div>`;
-    if (b.kind === 'village') body += `<div class="hint">Un village augmente la production et le plafond de la réserve (chacun un peu moins que le précédent). Pas de garnison : il se défend mal, gardez une armée près de lui.</div>`;
-    if (mine && b.kind === 'castle') {
-      const n = sendCount(view.me.reserve, this.ui.sendPercent);
-      const full = view.me.campaign >= view.me.maxArmies;
-      const upkeep = n * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult;
-      if (b.blocked) body += `<div class="row err">🔒 Château assiégé : il ne peut plus faire sortir d’armée. Défendez-le avec vos armées dehors ou depuis un autre château.</div>`;
-      body += `<div class="send">
-        <div class="row"><span>Envoyer ${this.ui.sendPercent} % de la réserve</span><b>${n} hommes</b></div>
-        <div class="row"><span>Entretien en campagne</span><b class="neg">${upkeepText(upkeep)}</b></div>
-        <div class="row ${full ? 'err' : ''}"><span>Armées</span><b>${view.me.campaign}/${view.me.maxArmies} armées</b></div>
-        <div class="hint">${full ? `<span class="err">Limite atteinte (${CONFIG.army.perCastle} par château, ${CONFIG.army.maxCampaign} au plus) : rappelez une armée, ou faites clic droit sur une de vos armées pour la renforcer.</span>` : '<b>Clic droit</b> sur la destination pour envoyer l’armée, sur une de vos armées pour la renforcer.'}
-        En réserve, un soldat coûte ${CONFIG.economy.armyUpkeepMult} fois moins.
-        Pourcentage : curseur en bas, <b>1</b>–<b>9</b> (10–90 %), <b>0</b> (100 %) ou Maj + molette.</div></div>`;
-      const cost = CONFIG.castle.upgradeCost[b.level];
-      body += `<div class="actions"><button data-action="upgrade" data-id="${b.id}" ${cost === undefined || view.me.gold < cost ? 'disabled' : ''}>
-        ${cost === undefined ? 'Niveau max' : `Améliorer niv. ${b.level + 2} (${cost})`}</button></div>
-        <div class="hint">Niveau ${b.level + 1} : +${CONFIG.reserve.castleProduction[b.level]} soldats/s à la réserve, plafond +${CONFIG.reserve.castleCap[b.level]}, tir ${CONFIG.castleDefense.perSecond} hommes/s à ${CONFIG.castleDefense.range} u.</div>`;
-    }
-    if (b.kind === 'field' && mine) {
-      body += b.growth < 1 ? `<div class="row"><span>Pousse</span><b>${Math.round(b.growth * 100)} %</b></div>` : `<div class="row"><span>Grain</span><b>+${b.income} or/s</b></div>`;
-      if (b.fertility !== undefined && !b.resource) body += `<div class="row"><span>Fertilité</span><b>×${b.fertility}</b></div>`;
-      if (b.grain !== undefined && b.resource !== 'fish') body += `<div class="row"><span>Stock</span><b>${b.grain} or</b></div>`;
-      if (b.supplied === false) body += '<div class="row err">Hors de votre zone : ne produit plus</div>';
-    }
-    if (b.kind === 'market') {
-      const routes = view.routes.filter((r) => r.a === b.id || r.b === b.id);
-      for (const r of routes) {
-        const other = r.a === b.id ? r.ownerB : r.ownerA;
-        body += `<div class="row"><span>Commerce${other !== b.owner ? ` avec ${this.nameOf(other)}` : ''} · ${r.length} u</span><b>+${r.gold}/caravane</b></div>`;
-      }
-      body += `<div class="hint">Les marchés commercent d’eux-mêmes avec les ${CONFIG.trade.partners} marchés les plus proches (à moins de ${CONFIG.trade.maxDistance} u), si le commerce est ouvert des deux côtés (bouton ⚖ dans la liste des royaumes ; toujours ouvert avec vous-même). Une caravane part toutes les ${CONFIG.trade.caravanEvery} s ; chaque arrivée paie les deux bouts. Une armée ennemie au contact la pille.</div>`;
-    }
-    if (mine && b.kind !== 'castle' && !b.town) body += `<div class="actions"><button data-action="demolish" data-id="${b.id}">Démolir (+${Math.round(CONFIG.economy.demolishRefund * 100)} %)</button></div>`;
-    this.render(`b|${b.id}|${view.routes.filter((r) => r.a === b.id || r.b === b.id).map((r) => `${r.id}`).join()}|${b.garrison}|${b.siege ? `${Math.round(b.siege.p * 100)}/${b.siege.left}` : -1}|${b.raided}|${b.blocked}|${view.me.campaign}|${view.me.reserve}|${b.level}|${this.ui.sendPercent}|${view.me.gold >= (CONFIG.castle.upgradeCost[b.level] ?? Infinity)}|${b.growth}|${b.income}|${b.production}`, `
-      <h3>${b.kind === 'town' && b.town ? TOWN_DEFS[b.town].name : def.name}${mine ? '' : b.owner === NEUTRAL ? ' (neutre)' : ` de ${this.nameOf(b.owner)}`}</h3>
-      <div class="desc">${def.description}</div>${body}`);
+    if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
+    const who = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? 'neutre' : `de ${this.nameOf(b.owner)}`;
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}`, `<h3>${BUILDING_DEFS[b.kind].name} · ${who}</h3>${this.lieuRows(b)}
+      ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
+  }
+
+  private lieuRows(b: WorldView['buildings'][number]): string {
+    const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
+    let s = '';
+    s += `<div class="row"><span>Garnison</span><b>${b.garrison >= 0 ? b.garrison : '?'}${b.cap ? ` / ${b.cap}` : ''}</b></div>`;
+    if (b.owner !== NEUTRAL) s += `<div class="row"><span>Production</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${b.garrison >= (b.cap ?? Infinity) ? ' (plafond)' : ''}</b></div>`;
+    else s += `<div class="row"><span>Une fois pris</span><b>+${f1(k.production * (b.prodMult ?? 1))}/s</b></div>`;
+    s += `<div class="row"><span>Défense</span><b>×${f1(b.defense ?? k.defense)}</b></div>`;
+    if (b.prodMult !== undefined) s += `<div class="row"><span>Terres</span><b>×${f1(b.prodMult)}</b></div>`;
+    if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne produit plus, ne lève pas</div>';
+    if (b.stale) s += '<div class="row"><span class="muted">Hors de votre vue : garnison inconnue</span></div>';
+    return s;
   }
 
   private render(key: string, html: string) {
     this.root.classList.remove('hidden');
     if (key === this.key) return;
-    // ne pas reconstruire pendant qu'on fait glisser le curseur
-    if (document.activeElement?.closest('#panel input')) return;
     this.key = key;
     this.root.innerHTML = html;
   }

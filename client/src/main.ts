@@ -21,7 +21,7 @@ async function startGame(s: GameSettings) {
   const info = await host.init();
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   const game = new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (v) => (host.speed = v) }, {
-    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map],
+    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map], guide: s.onboarding,
     // fin de partie : mêmes réglages et même carte, ou retour au menu
     onReplay: () => { queueReplay({ ...s, map }); location.reload(); },
     onMenu: () => { location.href = location.pathname; },

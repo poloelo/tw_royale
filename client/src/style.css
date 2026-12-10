@@ -243,3 +243,14 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 /* menu : pastilles de couleur des villes libres (aperçu) */
 .tdot { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); margin: 0 3px 1px 2px; border: 1px solid #1c160f; }
 .placement-legend .lg-move { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #8fb8ff; background: rgba(47,111,224,.15); vertical-align: -2px; }
+/* Refonte « Lieux » (étape 2) : barre d'envoi, lieux choisis, consigne de départ */
+#buildbar.sendbar { gap: 10px; padding: 0 14px; }
+#buildbar.sendbar .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+#buildbar.sendbar .btn.pct { width: 64px; height: 44px; }
+#buildbar.sendbar .btn.pct .name { font-size: 15px; }
+#buildbar.sendbar .sel-info { min-width: 220px; font-weight: 700; color: #fff1c8; font-size: 13px; }
+#buildbar.sendbar .help { font-size: 12px; }
+#buildbar.sendbar .help b { color: var(--text); }
+.guide { position: fixed; bottom: calc(var(--bar-h) + 12px); left: 50%; transform: translateX(-50%); background: rgba(34,26,18,0.92); border: 1px solid #c9a25a; border-radius: 8px; padding: 8px 16px; font-size: 15px; z-index: 3; pointer-events: none; text-align: center; }
+.guide .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.select-box { position: fixed; border: 1.5px solid #fff1c8; background: rgba(255,241,200,0.12); pointer-events: none; z-index: 4; }

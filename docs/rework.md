@@ -324,3 +324,28 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
 - Tableau de jouabilité : `server/src/jouabilite.ts`, dans `npm run sim`. Mesures : `docs/mesures/lieux-etape1.txt`.
 - Le client compile mais n'envoie que les anciennes commandes (refusées) : il sera adapté à l'étape 2. `server/src/control.ts`, `diag.ts`, `bench.ts` restent, sans objet.
 
+
+## 6. Étape 2 — fait
+
+- Commandes à la souris :
+  - clic gauche sur un de ses lieux : le choisir (Maj : l'ajouter) ;
+  - glisser au clic gauche : un cadre, qui choisit ses lieux dedans ;
+  - clic droit sur un lieu : envoyer (le sien : renfort) ; sur une colonne ennemie : l'intercepter ;
+  - glisser au clic droit, bouton du milieu ou clavier : déplacer la carte ; molette : zoom.
+- Commandes au clavier : 1 à 4 ou Maj + molette pour la part (25 à 100 %), Échap pour tout lâcher, Espace pour revenir au château, Ctrl+A pour choisir tous ses lieux.
+- Barre du bas : la part, le nombre de lieux choisis et d'hommes envoyés. Panneau de droite : le lieu, la colonne ou les lieux choisis.
+- Au survol de la cible :
+  - les routes de chaque colonne, en pointillé ;
+  - l'estimation : hommes envoyés, temps de marche, garnison prévue à l'arrivée (production comprise) × défense, et le verdict.
+- Rendu sur la carte :
+  - chaque lieu a sa garnison en gros ; hors de vue, la dernière valeur connue suivie de « ? » ;
+  - un anneau de remplissage sur ses propres lieux, et un dessin pour le fortin.
+- HUD : lieux, hommes, rang, trêve avec son compte à rebours, classement par lieux.
+- Alertes : un de ses lieux attaqué. Messages : prises, pertes, interceptions, élimination, fin des alliances, victoire. Bilan de fin de partie avec les lieux.
+- Guide du début (`ui/guide.ts`, réglages `lieux.guide`) : les 3 neutres les plus faciles à moins de 700 u du château sont entourés d'or, avec la consigne « Prends les villages autour de toi ». Il s'efface après 3 prises, quand on a plus de 3 lieux, ou à 4 min. L'option du menu « Montrer les premiers lieux à prendre » l'active.
+- Masqués : or, constructions, commerce, panneaux royaume et diplomatie, bandeau « Premiers pas ». Les fichiers restent.
+- L'aperçu du menu montre les lieux neutres.
+- Partie de contrôle dans le navigateur (graine 1, archipel, 13 bots, Normal, ×4) :
+  - le joueur était joué par un script, uniquement à la souris et au clavier ;
+  - 25 min, 41 envois, au plus 9 lieux, 4 à la fin ;
+  - 3 royaumes éliminés, 11 encore en vie, aucune erreur dans la console.

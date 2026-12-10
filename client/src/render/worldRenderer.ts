@@ -82,6 +82,8 @@ export class WorldRenderer {
   private ownZone = new Graphics();
   private ownZoneVersion = -1;
 
+  /** Dernière garnison vue de chaque lieu (affichée « 40? » quand il passe hors de vue). */
+  private lastSeen = new Map<number, number>();
   private navW: number;
   private navCell: number;
 
@@ -145,6 +147,7 @@ export class WorldRenderer {
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
 
+    for (const b of view.buildings) if (b.garrison >= 0) this.lastSeen.set(b.id, b.garrison);
     const g = this.buildingsG;
     g.clear();
     const sel = ui.selected;
@@ -161,7 +164,22 @@ export class WorldRenderer {
         }
         g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
       }
-      const selected = sel?.t === 'building' && sel.id === b.id;
+      if (b.cap && b.garrison >= 0 && b.owner !== NEUTRAL) {
+        // garnison / plafond : anneau qui se remplit (couleur du maître), plein = production arrêtée
+        const R = b.r + 5, f = Math.min(1, b.garrison / b.cap);
+        g.circle(b.x, b.y, R).stroke({ width: 4 / z, color: INK, alpha: 0.35 });
+        if (f > 0) g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, f) * Math.PI * 2).stroke({ width: 3 / z, color: f >= 1 ? 0xfff1c8 : lighten(s.colorOf(b.owner), 0.2), alpha: 0.95 });
+      }
+      if (ui.picked.includes(b.id)) {
+        // lieu choisi comme source d'envoi : double anneau clair
+        g.circle(b.x, b.y, b.r + 11).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 11 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
+      }
+      if (ui.guide.includes(b.id)) {
+        // guide du début : neutre facile, anneau doré qui pulse
+        const R = b.r + 14 + 4 * Math.sin(now / 220);
+        g.circle(b.x, b.y, R).stroke({ width: 3 / z, color: 0xf2c84a, alpha: 0.95 });
+      }
+      const selected = sel?.t === 'building' && sel.id === b.id && !ui.picked.includes(b.id);
       if (selected) {
         g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
@@ -192,9 +210,6 @@ export class WorldRenderer {
       if (b.raided) {
         const k = b.r * 0.7;
         g.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
-      }
-      if (b.kind === 'castle' && b.owner !== NEUTRAL && ((sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b))) {
-        g.circle(b.x, b.y, CONFIG.castleDefense.range).fill({ color: 0xff5050, alpha: 0.05 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
       }
     }
     this.drawRoutes(s, now, ui);
@@ -451,9 +466,9 @@ export class WorldRenderer {
    *  lui est mise en évidence, et chaque bâtiment concerné entouré (un chantier, détruit à la prise, en rouge). */
   private drawTakeaway(s: Scene, ui: UiState) {
     const t = s.view.territory, P = CONFIG.politics, z = this.cam.zoom;
-    const b = s.view.phase === 'play' && ui.tool.type === 'none'
-      ? s.view.buildings.find((o) => (o.kind === 'castle' || o.kind === 'village') && o.owner !== NEUTRAL && this.hovered(ui, o))
-      : undefined;
+    // refonte « Lieux » : on prend lieu par lieu, rien ne part avec un lieu (plus d'aperçu au survol)
+    const b: BuildingView | undefined = undefined as BuildingView | undefined;
+    void ui;
     const tk = b ? takeaway(this.politics, t, b, s.view.buildings) : null;
     const key = b && tk ? `${t.version}:${b.id}:${Math.round(Math.log2(z) * 6)}` : '';
     if (key === this.takeawayKey) return;
@@ -560,6 +575,7 @@ export class WorldRenderer {
       polyline([{ x: a.x, y: a.y }, ...a.path], INK, selected ? 0.75 : 0.25, false);
     }
     if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
+    for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
   }
 
   private drawPreview(s: Scene, ui: UiState) {
@@ -611,7 +627,8 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'town']);
+    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville', 'fortin']);
+    const lieu = (k: string) => k in CONFIG.lieux.kinds;
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
@@ -621,8 +638,8 @@ export class WorldRenderer {
       // villes riches et de passage : repères visibles de plus loin
       const rich = b.kind === 'town' && (b.town === 'riche' || b.town === 'passage');
       const plan = s.view.phase === 'placement' && b.kind === 'town'; // au placement : toutes les villes, pour choisir
-      if (!focus && !plan && far && !castle && !rich) continue;
-      if (!focus && !plan && mid && !castle && !rich) continue;
+      if (!focus && !plan && far && !castle && !rich && !(lieu(b.kind) && mine)) continue;
+      if (!focus && !plan && mid && !castle && !rich && !lieu(b.kind)) continue;
       const p = cam.toScreen(b.x, b.y);
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
@@ -631,7 +648,14 @@ export class WorldRenderer {
       // dans un écusson sous la ville (une armée, elle, porte une bannière)
       const armed = sel?.t === 'army' || (sel?.t === 'building' && sel.id !== b.id);
       const shield = neutral && b.garrison >= 0 && !b.stale;
-      if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
+      if (lieu(b.kind)) {
+        // refonte : la garnison de chaque lieu, en grand (écusson pour un neutre, pastille du maître sinon) ;
+        // hors de vue, la dernière vue en pâle, ou « ? »
+        const last = b.garrison >= 0 ? null : this.lastSeen.get(b.id);
+        const txt = b.garrison >= 0 ? String(b.garrison) : last !== undefined && last !== null && last >= 0 ? `${last}?` : '?';
+        const big = castle || focus || b.kind === 'ville';
+        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : 'pill');
+      } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)

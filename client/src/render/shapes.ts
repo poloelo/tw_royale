@@ -141,8 +141,20 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       }
       break;
     }
+    case 'fortin': {
+      // fortin (refonte) : palissade de pieux autour d'une tour carrée
+      shadow(g, x, y + r * 0.3, r, r * 0.7, alpha);
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2, px = x + Math.cos(a) * r * 0.85, py = y + Math.sin(a) * r * 0.7;
+        g.rect(px - 2, py - 5, 4, 7).fill({ color: 0x8a6e4e, alpha }).stroke({ width: 0.8, color: INK, alpha });
+      }
+      tower(g, x, y + r * 0.1, r * 0.32, color, alpha);
+      banner(g, x, y - r * 0.6, r * 0.5, color, alpha);
+      break;
+    }
+    case 'ville':
     case 'riche': {
-      // ville riche : remparts circulaires, maisons, grande tour et pièces d'or
+      // ville (et ancienne ville riche) : remparts circulaires, maisons, grande tour ; pièces d'or pour la riche
       shadow(g, x, y + r * 0.3, r * 1.1, r * 0.9, alpha);
       g.circle(x, y, r * 0.95).fill({ color: STONE_DARK, alpha }).stroke(line);
       g.circle(x, y, r * 0.78).fill({ color: 0xe6d8b8, alpha }).stroke(thin);
@@ -153,7 +165,7 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       }
       tower(g, x, y + r * 0.05, r * 0.2, color, alpha);
       banner(g, x, y - r * 0.4, r * 0.4, color, alpha);
-      for (const [dx, dy] of [[0.55, 0.62], [0.72, 0.5]]) g.circle(x + dx * r, y + dy * r, r * 0.14).fill({ color: 0xe8c04a, alpha }).stroke({ width: 1, color: INK, alpha });
+      if (shape === 'riche') for (const [dx, dy] of [[0.55, 0.62], [0.72, 0.5]]) g.circle(x + dx * r, y + dy * r, r * 0.14).fill({ color: 0xe8c04a, alpha }).stroke({ width: 1, color: INK, alpha });
       break;
     }
   }

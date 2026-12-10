@@ -620,6 +620,9 @@ export const CONFIG = {
     safetyMinutes: 45,
     /** Pourcentages d'envoi proposés (clavier, molette ; les bots s'en tiennent aux mêmes). */
     sendPercents: [25, 50, 75, 100],
+    /** Guide du début (client) : les `count` neutres les plus faciles à moins de `reach` u du château sont mis en
+     *  évidence avec la consigne, jusqu'à `count` lieux pris ou `seconds` s de jeu. */
+    guide: { count: 3, reach: 700, seconds: 240 },
     /** Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × défense estimée), part des hommes gardée
      *  dans chaque lieu (`castleKeep` au château), portée d'une attaque depuis le lieu source (u), lieux du leader
      *  préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux

@@ -1,5 +1,5 @@
 // Écran d'accueil : une seule page, les réglages de la partie et un aperçu de la carte.
-import { CONFIG, MAP_NAMES, MAP_TYPES, TOWN_DEFS, TOWN_KINDS, townSites, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, MAP_TYPES, lieuSites, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
 import { renderTerrain } from '../render/terrainImage';
 import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
 
@@ -9,7 +9,8 @@ export function effectiveSize(s: GameSettings, type: MapType): number {
   return Math.max(minWorldSize(s.players, type), Math.min(CONFIG.mapSize.max, s.size));
 }
 
-const TOWN_COLORS: Record<string, string> = { bourg: '#c8bca8', fertile: '#8fd06a', passage: '#b07a48', riche: '#f2c84a' };
+const LIEU_COLORS: Record<string, string> = { village: '#c8bca8', bourg: '#b07a48', ville: '#f2c84a' };
+const LIEU_KINDS = ['village', 'bourg', 'ville'] as const;
 
 const MAP_DESC: Record<MapType | 'random', string> = {
   random: 'Un type tiré au hasard (affiché sous l’aperçu).',
@@ -52,7 +53,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
           <details id="m-more"><summary>Plus d’options</summary>
             <div class="f"><span>Vitesse</span>${seg('speed', [['1', '×1'], ['2', '×2'], ['4', '×4']], String(s.speed))}</div>
             <label class="chk"><input type="checkbox" id="m-fps"> Afficher le compteur d’images/s</label>
-            <label class="chk"><input type="checkbox" id="m-onb"> Afficher le bandeau « Premiers pas »</label>
+            <label class="chk"><input type="checkbox" id="m-onb"> Montrer les premiers lieux à prendre</label>
           </details>
         </div>
         <div class="menu-preview">
@@ -81,17 +82,17 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     scaleWorld(s.players, type, size);
     const t = generateTerrain(s.seed, type);
     const spots = startSpots(t, s.players, s.seed);
-    const towns = townSites(t, spots, s.seed);
+    const towns = lieuSites(t, spots, s.seed);
     CONFIG.world.size = keep;
     const ctx = $<HTMLCanvasElement>('m-canvas').getContext('2d')!;
     ctx.drawImage(renderTerrain(t, 260, 130), 0, 0, 260, 260);
     const k = 260 / size;
-    // villes libres : petits losanges (bourgs gris, fertiles verts, passages bruns, riches dorés)
+    // lieux neutres : petits losanges (villages gris, bourgs bruns, villes dorées)
     for (const w of towns) {
-      const r = w.kind === 'riche' ? 3.6 : w.kind === 'bourg' ? 2 : 2.8;
+      const r = w.kind === 'ville' ? 3.6 : w.kind === 'bourg' ? 2.8 : 2;
       ctx.beginPath();
       ctx.moveTo(w.x * k, w.y * k - r); ctx.lineTo(w.x * k + r, w.y * k); ctx.lineTo(w.x * k, w.y * k + r); ctx.lineTo(w.x * k - r, w.y * k); ctx.closePath();
-      ctx.fillStyle = TOWN_COLORS[w.kind];
+      ctx.fillStyle = LIEU_COLORS[w.kind];
       ctx.fill();
       ctx.lineWidth = 0.8; ctx.strokeStyle = '#1c160f'; ctx.stroke();
     }
@@ -112,7 +113,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     const placed = spots.length < s.players ? ` · <b class="warn">${spots.length}/${s.players} châteaux placés</b>` : '';
     const count = (kind: string) => towns.filter((w) => w.kind === kind).length;
     $('m-dtext').innerHTML = `Distance moyenne entre voisins : <b>${Math.round(nn)} u</b> · <b>${densityLabel(nn, type)}</b>${placed}`
-      + `<br>Villes libres : <b>${towns.length}</b> <span class="muted">(${TOWN_KINDS.map((kd) => `<i class="tdot" style="background:${TOWN_COLORS[kd]}"></i>${count(kd)} ${TOWN_DEFS[kd].name.toLowerCase()}${count(kd) > 1 && kd === 'bourg' ? 's' : ''}`).join(' · ')})</span>`;
+      + `<br>Lieux neutres : <b>${towns.length}</b> <span class="muted">(${LIEU_KINDS.map((kd) => `<i class="tdot" style="background:${LIEU_COLORS[kd]}"></i>${count(kd)} ${kd}${count(kd) > 1 ? 's' : ''}`).join(' · ')})</span>`;
     $('m-wait').classList.add('hidden');
   };
   const refresh = () => {

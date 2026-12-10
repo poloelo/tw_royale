@@ -10,7 +10,7 @@ const verdict = (eff: number, def: number) => (eff >= def * 1.3 ? '<span class="
 const TERRAIN_HINTS = ['', 'ralentit, cache les armées', `lente, ${pct(CONFIG.defense.mountain)} en défense`, 'infranchissable', 'franchissable aux gués', `passage de la rivière ; on s’y bat moins bien (×${String(CONFIG.battle.fordMult).replace('.', ',')})`, 'infranchissable'];
 
 /** Légende du « ~ » (effectifs arrondis). */
-const APPROX_LEGEND = '<br><span class="muted"><b>~</b> = effectif arrondi (~20, ~50, ~100…) : l’armée est hors de votre vision, repérée de loin. Approchez une armée, une tour ou un bâtiment pour voir le chiffre exact.</span>';
+const APPROX_LEGEND = '<br><span class="muted"><b>~</b> = effectif arrondi (~20, ~50, ~100…) : la colonne est hors de votre vision, repérée de loin. Approchez un de vos lieux ou une colonne pour voir le chiffre exact.</span>';
 
 export class Tooltip {
   private root = document.getElementById('tooltip')!;
@@ -22,8 +22,13 @@ export class Tooltip {
   show(sx: number, sy: number, html: string) {
     this.root.innerHTML = html;
     this.root.classList.remove('hidden');
-    this.root.style.left = `${sx + 16}px`;
-    this.root.style.top = `${sy + 16}px`;
+    // sous le curseur, sinon au-dessus ou à gauche : jamais sur la barre du bas ni hors de l'écran
+    const r = this.root.getBoundingClientRect();
+    const bottom = window.innerHeight - (document.getElementById('buildbar')?.offsetHeight ?? 0);
+    const x = sx + 16 + r.width > window.innerWidth ? sx - 16 - r.width : sx + 16;
+    const y = sy + 16 + r.height > bottom ? sy - 16 - r.height : sy + 16;
+    this.root.style.left = `${Math.max(0, x)}px`;
+    this.root.style.top = `${Math.max(0, y)}px`;
   }
 
   /** `broke` : le joueur n'a plus d'or (production arrêtée). */
@@ -131,6 +136,55 @@ export class Tooltip {
     let m = base;
     if (typeAt(this.terrain, b.x, b.y) === T.mountain) { parts.push(`montagne ${pct(D.mountain)}`); m *= D.mountain; }
     return `<br><span class="muted">Défense ×${Math.min(m, D.cap).toFixed(2)} (${parts.join(', ')} ; plafond ×${D.cap}).</span>`;
+  }
+
+  /** Refonte « Lieux » : un lieu (sorte, maître, garnison et plafond, production, défense). `last` : dernière garnison
+   *  vue, pour un lieu hors de vue. */
+  lieu(b: BuildingView, me: string, last: number | null): string {
+    const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
+    if (!k) return this.building(b, false, me);
+    const owner = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? 'neutre' : `de ${this.nameOf(b.owner)}`;
+    const f = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+    let s = `<b>${BUILDING_DEFS[b.kind].name}</b> ${owner}`;
+    if (b.garrison >= 0) s += `<br>Garnison : <b>${b.garrison}</b> / ${b.cap ?? k.cap}`;
+    else s += `<br>Garnison : <b>?</b> <span class="muted">(hors de vue${last !== null ? ` ; vue la dernière fois : ${last}` : ''})</span>`;
+    if (b.owner === NEUTRAL) s += `<br>Une fois pris : +${f(k.production * (b.prodMult ?? 1))} homme/s, plafond ${k.cap}`;
+    else s += `<br>Production : <b>+${f(b.production ?? k.production * (b.prodMult ?? 1))}/s</b>${b.garrison >= (b.cap ?? k.cap) ? ' <span class="muted">(plafond atteint : arrêtée)</span>' : ''}`;
+    s += `<br>Défense : ×${f(b.defense ?? k.defense)} <span class="muted">· terres ×${f(b.prodMult ?? 1)}</span>`;
+    if (b.battle !== undefined) s += '<br><span class="err">⚔ En bataille : ne produit plus et ne lève pas</span>';
+    return s;
+  }
+
+  /** Estimation d'une levée vers un lieu : renfort, ou force envoyée contre la défense (garnison × défense, plus ce
+   *  qu'il produit pendant la marche). `garrison` : connue, ou dernière vue (null si inconnue). */
+  levyLine(b: BuildingView, me: string, sent: number, sources: number, travel: number, garrison: number | null, mods: PositionMod[]): string {
+    const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
+    if (!k || sent < 1) return '';
+    const cols = `${sources} colonne${sources > 1 ? 's' : ''}`;
+    if (b.owner === me) return `<hr>Renfort : <b>+${sent}</b> hommes (${cols}, ≈ ${Math.round(travel)} s)`;
+    const grow = b.owner === NEUTRAL || b.battle ? 0 : (b.production ?? k.production) * travel;
+    const def = (b.defense ?? k.defense);
+    const eff = Math.round(sent * positionMult(1, mods));
+    let s = `<hr>Envoi : <b>${sent}</b> hommes (${cols}, ≈ ${Math.round(travel)} s de marche)`;
+    if (mods.length) s += `<br>À l’arrivée ${mods.map((q) => `${q.kind === 'ford' ? 'sur un gué' : 'en montagne'} (${modLabel(q)})`).join(', ')} : force ${eff}`;
+    if (garrison === null) return s + '<br><span class="muted">Garnison inconnue : approchez-vous pour la voir.</span>';
+    const g = Math.min(b.cap ?? k.cap, garrison + grow);
+    const force = Math.round(g * def);
+    s += `<br>Défense : ${Math.round(g)}${grow >= 1 ? ` (dont +${Math.round(grow)} produits en route)` : ''} × ${String(def).replace('.', ',')} = <b>${force}</b> → ${verdict(eff, force)}`;
+    return s;
+  }
+
+  /** Colonne ennemie visée : interception. */
+  interceptLine(t: ArmyView, sent: number, sources: number): string {
+    if (sent < 1) return '';
+    return `<hr>Interception : <b>${sent}</b> hommes (${sources} colonne${sources > 1 ? 's' : ''}) contre ${t.approx ? '~' : ''}${t.count} → ${verdict(sent, t.count)}<br><span class="muted">Vos colonnes lui coupent la route ; les plus grosses marchent moins vite.</span>`;
+  }
+
+  /** Colonne (refonte) : maître, effectif, état. */
+  column(a: ArmyView, me: string): string {
+    if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}`;
+    const state = a.battle !== undefined ? ' — en bataille' : a.sieging !== null ? ' — attend devant un lieu en bataille' : '';
+    return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}`;
   }
 
   army(a: ArmyView, me: string): string {

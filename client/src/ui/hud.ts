@@ -1,67 +1,42 @@
-// Barre du haut (or, revenus, soldats, phase) et barre de construction.
-import { BUILDABLE_KINDS, BUILDING_DEFS, CONFIG, type BuildableKind, type BuildingKind, type Command, type WorldView } from '@tdr/shared';
+// Refonte « Lieux » (étape 2) : barre du haut (lieux, hommes, trêve, temps, joueurs en vie, vitesse) et barre du bas
+// (part envoyée par une levée : 25, 50, 75 ou 100 %, et l'aide des commandes). Plus d'or, de réserve ni de construction.
+import { CONFIG, type Command, type WorldView } from '@tdr/shared';
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
-import { kingdomRanking } from './players';
-import { upkeepText } from './panel';
 
 export interface HudCallbacks {
+  /** Ancien outil de construction (débranché). */
   selectTool(tool: Tool): void;
   send(cmd: Command): void;
   nameOf(p: string): string;
   setSpeed?(speed: number): void;
-  /** Le pourcentage d'envoi a changé (curseur). */
+  /** Part d'envoi choisie (bouton de la barre du bas). */
   setPercent?(pct: number): void;
-  /** Ouvre le panneau d'un royaume. */
+  /** Ancien panneau d'un royaume (débranché jusqu'à l'étape 4). */
   openKingdom?: (p: string) => void;
 }
 
-const ICON: Partial<Record<BuildingKind, string>> = { castle: '♜', field: '▤', market: '⛺', tower: '♖', village: '⌂' };
-const f2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2);
-
 export class Hud {
-  private gold = el('b', 'gold');
-  private goldCap = el('span', 'gold-cap');
-  private income = el('span', 'income');
-  private incomeTip = el('div', 'income-tip hidden');
-  private reserve = el('b', 'reserve-n');
-  private reserveSub = el('span', 'reserve-sub');
-  private armies = el('span', 'stat armies');
-  private pct = el('input', 'pct-slider') as HTMLInputElement;
-  private pctOut = el('b', 'pct-out');
-  private phase = el('span', 'phase');
+  private lieux = el('b', 'lieux-n');
+  private men = el('b', 'men-n');
+  private rank = el('span', 'muted');
+  private truce = el('span', 'crown hidden');
   private time = el('span', 'muted');
   private alive = el('span', 'muted');
-  private endgame = el('span', 'crown hidden');
-  private dom = el('span', 'stat dom');
-  private legend = el('div', 'placement-legend hidden', '<span class="lg-forbid"></span> trop près d’un autre château ou d’une ville libre · <span class="lg-move"></span> zone où déplacer votre château · <span class="lg-res"></span> ressource (filon, poisson) : un champ posé dessus produit plus');
-  private offers = el('div', 'offers hidden');
-  private offersKey = '';
-  private buttons = new Map<BuildingKind, HTMLButtonElement>();
+  private pcts = new Map<number, HTMLButtonElement>();
+  private selInfo = el('span', 'sel-info');
 
-  constructor(private cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
+  constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
     const top = document.getElementById('topbar')!;
-    const goldBox = el('span', 'stat gold-box', '<span class="label">Or</span> ');
-    goldBox.append(this.gold, this.goldCap, ' ', this.income, this.incomeTip);
-    goldBox.onmouseenter = () => this.incomeTip.classList.remove('hidden');
-    goldBox.onmouseleave = () => this.incomeTip.classList.add('hidden');
-    const solBox = el('span', 'stat reserve-box', '<span class="label">Réserve</span> ');
-    solBox.append(this.reserve, ' ', this.reserveSub);
-    solBox.title = `Réserve du royaume, hors carte. Chaque château en produit un peu ; chaque village en ajoute (un peu moins que le précédent) et relève le plafond. Au-dessus du plafond, rien n’est perdu mais la production s’arrête.`;
-    const pctBox = el('label', 'stat pct-box', '<span class="label">Envoi</span> ');
-    this.pct.type = 'range'; this.pct.min = '10'; this.pct.max = '100'; this.pct.step = '10'; this.pct.value = '50';
-    this.pct.oninput = () => cb.setPercent?.(Number(this.pct.value));
-    pctBox.append(this.pct, this.pctOut);
-    pctBox.title = 'Part de la réserve envoyée quand vous donnez un ordre depuis un château (clic sur le château puis clic droit sur la cible). Touches 1 à 9 = 10 à 90 %, 0 = 100 %, ou Maj + molette.';
-    this.offers.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('button, a');
-      if (b?.dataset.from) cb.send({ t: 'answer', kind: b.dataset.kind as 'pact' | 'trade' | 'passage', from: b.dataset.from, accept: b.dataset.yes === '1' });
-      else if (b?.dataset.open) cb.openKingdom?.(b.dataset.open);
-    });
-    document.body.appendChild(this.offers);
-    document.body.appendChild(this.legend);
+    const lieuxBox = el('span', 'stat', '<span class="label">Lieux</span> ');
+    lieuxBox.append(this.lieux);
+    lieuxBox.title = 'Vos lieux : villages, bourgs, villes et châteaux. Chacun produit des hommes jusqu’à son plafond.';
+    const menBox = el('span', 'stat', '<span class="label">Hommes</span> ');
+    menBox.append(this.men);
+    menBox.title = 'Vos hommes : dans vos lieux (garnisons) et en colonnes.';
     if (spectate) top.append(el('span', 'stat spectator-tag', '👁 Spectateur · cliquez un royaume dans la liste'));
-    top.append(goldBox, solBox, this.armies, pctBox, this.phase, el('span', 'spacer'), this.endgame, this.dom, this.alive, this.time, el('span', 'muted seed-tag', `${opts.mapName ? `${opts.mapName} · ` : ''}graine ${seed}`));
+    else top.append(lieuxBox, menBox, this.rank);
+    top.append(el('span', 'spacer'), this.truce, this.alive, this.time, el('span', 'muted seed-tag', `${opts.mapName ? `${opts.mapName} · ` : ''}graine ${seed}`));
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
       for (const s of spectate ? [1, 2, 4, 8] : [1, 2, 4]) {
@@ -71,100 +46,39 @@ export class Hud {
         top.appendChild(b);
       }
     }
+    // barre du bas : part envoyée et rappel des commandes
     const bar = document.getElementById('buildbar')!;
-    for (const kind of BUILDABLE_KINDS as readonly BuildingKind[]) {
-      const def = BUILDING_DEFS[kind];
-      const cost = kind === 'castle' ? '' : String(CONFIG.buildings[kind].cost);
-      const b = el('button', 'btn', `<span class="key">${def.key}</span><span class="icon">${ICON[kind]}</span><span class="name">${def.name}</span><span class="cost">${cost}</span>`);
-      b.title = def.description;
-      b.onclick = () => this.cb.selectTool({ type: 'build', kind: kind as 'castle' | BuildableKind });
+    bar.classList.add('sendbar');
+    if (spectate) { bar.append(el('span', 'muted', 'Glisser au clic droit : déplacer la carte · molette : zoom')); return; }
+    bar.append(el('span', 'label', 'Envoyer'));
+    CONFIG.lieux.sendPercents.forEach((p, i) => {
+      const b = el('button', 'btn pct', `<span class="key">${i + 1}</span><span class="name">${p} %</span>`);
+      b.title = `Chaque lieu choisi envoie ${p} % de ses hommes (touche ${i + 1}).`;
+      b.onclick = () => cb.setPercent?.(p);
       bar.appendChild(b);
-      this.buttons.set(kind, b);
-    }
+      this.pcts.set(p, b);
+    });
+    bar.append(this.selInfo, el('span', 'muted help', 'Clic : un lieu · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
   }
 
   update(view: WorldView, ui: UiState) {
-    setText(this.gold, String(view.me.gold));
     const me = view.me;
-    setText(this.income, `${me.income >= 0 ? '+' : ''}${f2(me.income)}/s`);
-    this.income.classList.toggle('neg', me.income < 0);
-    const b = me.breakdown;
-    const row = (label: string, v: number, sign = 1) => v ? `<div class="r"><span>${label}</span><b class="${sign < 0 ? 'neg' : ''}">${sign < 0 ? '−' : '+'}${f2(v)}</b></div>` : '';
-    const treasuryFull = me.gold >= me.goldCap - 1;
-    setText(this.goldCap, treasuryFull ? ` / ${me.goldCap} plein` : ` / ${me.goldCap}`);
-    this.goldCap.classList.toggle('full', treasuryFull);
-    const lost = me.goldLost > 0 ? `<div class="${treasuryFull ? 'warn' : 'muted'}">${treasuryFull ? 'Trésor plein : l’or gagné en plus est perdu. Dépensez-le (soldats, bâtiments) ou prenez des châteaux pour relever le plafond.' : 'Plafond du trésor : chaque château (et son niveau) le relève.'}<br>Or perdu depuis le début : ${me.goldLost}</div>` : `<div class="muted">Plafond du trésor : ${me.goldCap} (chaque château et son niveau le relèvent ; au-delà, l’or est perdu).</div>`;
-    const tip = `<div class="t">Revenu net par seconde</div>${row('Château', b.castle)}${row('Champs (grain livré par convois)', b.fields)}${row('Villes prises, pêcheries', b.holdings)}${row('Commerce (moyenne des caravanes)', b.trade)}${row(`Entretien des ${me.soldiers} soldats`, b.upkeep, -1)}${row('Recrutement (réserve qui se remplit)', b.recruit, -1)}<div class="r tot"><span>Net</span><b class="${me.income < 0 ? 'neg' : ''}">${f2(me.income)}</b></div>${lost}`;
-    if (this.incomeTip.innerHTML !== tip) this.incomeTip.innerHTML = tip;
-    setText(this.reserve, String(me.reserve));
-    setText(this.reserveSub, `/ ${me.reserveCap} · ${me.reserve >= me.reserveCap ? 'plafond atteint' : `+${me.production.toFixed(1)}/s`}`);
-    this.reserveSub.classList.toggle('full', me.reserve >= me.reserveCap);
-    const full = me.campaign >= me.maxArmies;
-    setText(this.armies, `Armées : ${me.campaign}/${me.maxArmies}`);
-    this.armies.classList.toggle('urgent', full);
-    this.armies.title = `${CONFIG.army.perCastle} armée en campagne par château (${CONFIG.army.maxCampaign} au plus). Rappelez une armée [R], ou faites clic droit sur une de vos armées pour la renforcer : le renfort ne compte pas. Une armée en campagne coûte ${CONFIG.economy.armyUpkeepMult} fois plus d’entretien qu’en réserve.`;
-    if (this.pct.value !== String(ui.sendPercent) && document.activeElement !== this.pct) this.pct.value = String(ui.sendPercent);
-    const sendN = me.reserve > 0 ? Math.min(me.reserve, Math.max(1, Math.round(me.reserve * ui.sendPercent / 100))) : 0;
-    setText(this.pctOut, `${ui.sendPercent} %${sendN > 0 ? ` (${sendN}) · Entretien : ${upkeepText(sendN * CONFIG.economy.upkeep * CONFIG.economy.armyUpkeepMult)}` : ''}`);
-    const sec = Math.ceil(view.placementLeft / CONFIG.tickRate);
-    setText(this.phase, view.phase === 'placement'
-      ? (view.me.castleId === null ? `Posez votre château n'importe où — ${sec} s` : view.me.home ? `Placement — ${sec} s (déplacez votre château dans le cercle bleu)` : `Château posé (cliquez ailleurs pour le déplacer) — ${sec} s`)
-      : view.phase === 'over' ? 'Partie terminée' : '');
-    this.phase.classList.toggle('urgent', view.phase === 'placement');
-    this.legend.classList.toggle('hidden', view.phase !== 'placement');
+    setText(this.lieux, String(me.lieux));
+    setText(this.men, String(me.men));
+    const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);
+    const rank = alive.findIndex((p) => p.id === me.id);
+    setText(this.rank, me.alive && rank >= 0 ? `${rank === 0 ? '1er' : `${rank + 1}e`} sur ${alive.length}` : '');
+    const truce = view.phase === 'play' && view.truce > 0;
+    setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}` : '');
+    this.truce.classList.toggle('hidden', !truce);
+    this.truce.title = `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous.`;
     setText(this.time, formatTime(view.tick, CONFIG.tickRate));
-    setText(this.alive, `${view.players.filter((p) => p.alive).length} en vie · ${view.kingdoms} royaume${view.kingdoms > 1 ? 's' : ''}`);
-    // Domination par la puissance : part de mon camp, et du camp le plus puissant ; rang de puissance de mon royaume
-    const d = view.domination, D = CONFIG.domination;
-    const ranking = kingdomRanking(view);
-    const myLord = me.id;
-    const myRow = ranking.find((r) => r.lord.id === myLord);
-    const myRank = ranking.findIndex((r) => r.lord.id === myLord) + 1;
-    const goal = Math.round(D.powerShare * 100);
-    const open = (view.tick - CONFIG.placement.duration * CONFIG.tickRate) / CONFIG.tickRate >= D.powerFrom * 60;
-    let domTxt = '';
-    if (view.phase === 'play' && me.alive && myRow) {
-      domTxt = `Domination ${d.mine} %/${goal} %`;
-      if (d.lord && d.lord !== myLord && d.share > d.mine) domTxt += ` · ${this.cb.nameOf(d.lord)} ${d.share} %`;
-      domTxt += ` · ${myRank === 1 ? '1er' : `${myRank}e`}`;
-    } else if (view.phase === 'play' && d.lord) domTxt = `Domination : ${this.cb.nameOf(d.lord)} ${d.share} % / ${goal} %`;
-    setText(this.dom, domTxt);
-    this.dom.classList.toggle('urgent', open && d.share >= goal - 10);
-    this.dom.title = `But du jeu : à partir de ${D.powerFrom} min, le camp (vous et vos alliés de pacte, ${CONFIG.pacts.maxMembers} au plus) qui pèse ${goal} % de la puissance de tous les royaumes en vie gagne aussitôt. `
-      + `Puissance = soldats + revenu + niveau des châteaux, la même que dans le classement. Détruire tous les châteaux d’un joueur l’élimine ; s’il ne reste qu’un camp, il gagne.\n`
-      + `Si personne n’y arrive, à ${CONFIG.score.at} min le royaume le plus puissant gagne.`;
-    // Trêve du début, puis annonce de la victoire au score
-    const playSec = view.phase === 'play' ? (view.tick - (CONFIG.placement.duration * CONFIG.tickRate)) / CONFIG.tickRate : 0;
-    let endTxt = '', endTitle = '';
-    if (view.phase === 'play' && view.truce > 0) {
-      endTxt = `🕊 Trêve : châteaux inattaquables encore ${formatTime(view.truce, 1)}`;
-      endTitle = `Pendant les ${CONFIG.truce.seconds / 60} premières minutes, aucun château ne peut être attaqué. Les villes libres, les villages et les champs, si.`;
-    } else if (view.phase === 'play' && playSec >= CONFIG.score.announceFrom * 60) {
-      endTxt = `⌛ Victoire au score à ${CONFIG.score.at} min`;
-      endTitle = `À ${CONFIG.score.at} min, si personne n’a gagné par domination, le royaume le plus puissant l’emporte.`;
-    }
-    setText(this.endgame, endTxt);
-    this.endgame.classList.toggle('hidden', endTxt === '');
-    this.endgame.title = endTitle;
-    // Propositions reçues : pacte, échange commercial, droit de passage (Accepter / Refuser)
-    const offers = view.me.offers;
-    const key = offers.map((f) => `${f.kind}${f.from}`).join();
-    if (key !== this.offersKey) {
-      this.offersKey = key;
-      const what = { pact: 'propose un pacte (pas d’attaque, terres ouvertes, vision partagée)', trade: 'propose un échange commercial (caravanes entre vos marchés)', passage: 'demande le droit de passage sur vos terres' };
-      this.offers.innerHTML = offers.map((f) => `<div class="offer ${f.kind}"><a data-open="${f.from}" class="who">${this.cb.nameOf(f.from)}</a> ${what[f.kind]} <span class="actions"><button data-kind="${f.kind}" data-from="${f.from}" data-yes="1">Accepter</button><button data-kind="${f.kind}" data-from="${f.from}" data-yes="0">Refuser</button></span></div>`).join('');
-      this.offers.classList.toggle('hidden', offers.length === 0);
-    }
-    for (const [kind, b] of this.buttons) {
-      const placement = view.phase === 'placement';
-      const usable = kind === 'castle' ? placement || view.me.castles > 0 : !placement;
-      const price = kind === 'castle' ? (placement ? 0 : view.me.nextCastle) : kind === 'field' ? view.me.fieldCost : CONFIG.buildings[kind].cost;
-      const affordable = view.me.gold >= price;
-      setText(b.querySelector('.cost') as HTMLElement, kind === 'castle' && placement ? 'placement' : String(price));
-      if (kind === 'castle') b.title = placement ? 'Posez votre premier château.' : `Château supplémentaire : ${price} or (le suivant coûtera ×${CONFIG.castles.growth}). Dans votre zone, à ${CONFIG.castles.minDistance} u au moins de vos autres châteaux.`;
-      b.disabled = !usable;
-      b.classList.toggle('poor', !affordable);
-      b.classList.toggle('active', ui.tool.type === 'build' && ui.tool.kind === kind);
-    }
+    setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''} en vie`);
+    for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);
+    // lieux choisis : combien partiraient
+    const picked = view.buildings.filter((b) => ui.picked.includes(b.id) && b.owner === me.id);
+    const free = picked.filter((b) => b.battle === undefined);
+    const n = free.reduce((s, b) => s + Math.floor((b.garrison * ui.sendPercent) / 100), 0);
+    setText(this.selInfo, picked.length ? `${picked.length} lieu${picked.length > 1 ? 'x' : ''} choisi${picked.length > 1 ? 's' : ''} → ${n} homme${n > 1 ? 's' : ''}${free.length < picked.length ? ` (${picked.length - free.length} en bataille, ne lève pas)` : ''}` : '');
   }
 }
