@@ -133,21 +133,17 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     }
   }
   const armies: ArmyView[] = [];
+  // refonte : plus d'annonce des grandes marches (décision de Paul, étape 2) ; le champ reste vide
   const marches: MarchView[] = [];
   let inArmies = 0;
   for (const a of world.armies.values()) {
     if (a.dead) continue;
     if (a.owner === pid) inArmies += a.count;
     const friend = allied(world, a.owner, pid);
-    let shown = true;
     if (friend || !vision || armyVisible(world, vision, a.x, a.y, a.r, a.count)) armies.push(armyView(world, a, a.owner === pid));
     else if (typeAt(world.terrain, a.x, a.y) !== T.forest && vision.sees(a.x, a.y, a.r + CONFIG.fog.farExtra)) {
       // de loin : position et effectif arrondi seulement
       armies.push({ id: a.id, owner: a.owner, count: bucketCount(a.count), x: Math.round(a.x / 10) * 10, y: Math.round(a.y / 10) * 10, r: r1(a.r), holding: a.path.length === 0, sieging: null, approx: true });
-    } else shown = false;
-    if (!friend && a.count >= CONFIG.army.marchAnnounce && a.path.length > 0) {
-      const end = a.path[a.path.length - 1];
-      marches.push({ id: a.id, owner: a.owner, count: shown ? a.count : bucketCount(a.count), x: Math.round(a.x), y: Math.round(a.y), tx: Math.round(end.x), ty: Math.round(end.y) });
     }
   }
   // refonte : plus d'or ni de réserve (champs de l'ancien jeu à zéro) ; la puissance d'un royaume, c'est le nombre

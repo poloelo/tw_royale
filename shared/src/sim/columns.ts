@@ -74,6 +74,31 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
   return sent > 0 ? null : err ?? 'Rien à envoyer';
 }
 
+/**
+ * Nouvel ordre : chacune de ses colonnes de `armies` qui ne se bat pas part vers `target` depuis là où elle est (une
+ * colonne qui attendait devant un lieu en bataille le quitte). Renvoie un message si aucune n'a changé de route.
+ */
+export function redirect(world: World, pid: PlayerId, armies: EntityId[], target: TargetRef): string | null {
+  if (!Array.isArray(armies) || armies.length === 0) return 'Choisissez au moins une de vos colonnes';
+  const dest = levyTarget(world, pid, target);
+  if (typeof dest === 'string') return dest;
+  let moved = 0, err: string | null = null;
+  for (const id of new Set(armies)) {
+    const a = world.armies.get(id);
+    if (!a || a.dead || a.owner !== pid) { err ??= 'Cette colonne n’est pas à vous'; continue; }
+    if (target.t === 'army' && target.id === a.id) continue;
+    if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
+    const path = world.nav.findPath(a, dest);
+    if (!path) { err ??= 'Cible inaccessible'; continue; }
+    a.sieging = null;
+    a.path = path.slice(1);
+    a.target = { t: target.t, id: target.id };
+    a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
+    moved++;
+  }
+  return moved > 0 ? null : err ?? 'Rien à envoyer';
+}
+
 /** Point où viser une colonne : le premier de sa route que le chasseur atteint avant elle, sinon sa position. */
 export function interceptPoint(world: World, hunter: Army, prey: Army): { x: number; y: number } {
   const vh = armySpeed(world, hunter.x, hunter.y, hunter.count), vp = armySpeed(world, prey.x, prey.y, prey.count);

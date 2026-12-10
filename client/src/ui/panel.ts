@@ -46,7 +46,7 @@ export class SelectionPanel {
         : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
       return this.render(`a|${a.id}|${a.count}|${state}|${goal}`, `<h3>Colonne${mine ? '' : ` de ${this.nameOf(a.owner)}`} · ${a.approx ? '~' : ''}${a.count}</h3>
         <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}
-        ${mine ? '<div class="hint">Une colonne suit son ordre jusqu’au bout : elle ne se bat qu’à l’arrivée ou contre la colonne qu’elle vise. Deux colonnes ennemies qui se croisent passent.</div>' : ''}`);
+        ${mine ? `<div class="hint">${a.battle !== undefined ? 'Elle se bat : pas de nouvel ordre avant la fin de la bataille.' : '<b>Clic droit</b> sur un lieu ou une colonne ennemie : nouvel ordre, elle part de là où elle est.'} Elle ne se bat qu’à l’arrivée ou contre la colonne qu’elle vise ; deux colonnes ennemies qui se croisent passent.</div>` : ''}`);
     }
     const b = view.buildings.find((o) => o.id === sel.id);
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }

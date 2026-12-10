@@ -11,6 +11,8 @@ export type Command =
   /** Levée (refonte) : chaque lieu de `from` envoie `pct` % de ses hommes, en une colonne, vers `target` (un lieu : le
    *  prendre, ou le renforcer s'il est à soi ; une colonne ennemie : l'intercepter). */
   | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef }
+  /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
+  | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
   | { t: 'placeCastle'; x: number; y: number }
   | { t: 'build'; kind: BuildableKind; x: number; y: number }
   | { t: 'upgrade'; id: EntityId }

@@ -349,3 +349,7 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
   - le joueur était joué par un script, uniquement à la souris et au clavier ;
   - 25 min, 41 envois, au plus 9 lieux, 4 à la fin ;
   - 3 royaumes éliminés, 11 encore en vie, aucune erreur dans la console.
+- Retouches demandées par Paul :
+  - nouvel ordre pour ses colonnes (choisies au clic ou au cadre, clic droit), sauf en bataille ;
+  - bilans de bataille cachés de loin ;
+  - plus d'annonce des grandes marches.

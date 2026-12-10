@@ -181,6 +181,36 @@ describe('colonnes', () => {
     m.step();
     expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p0' && /bataille/.test(e.msg))).toBe(true);
   });
+
+  it('nouvel ordre : une colonne en marche change de cible et part de là où elle est ; pas en bataille', () => {
+    const m = lieuxMatch([[600, 600], [3600, 600]]);
+    const c = castleOf(m, 'p0');
+    const n = addLieu(m.world, NEUTRAL, 'village', 2000, 600);
+    const v = addLieu(m.world, NEUTRAL, 'village', 1200, 1400);
+    c.garrison = 100;
+    levy(m, 'p0', [c], 50, at(n));
+    run(m, 3);
+    const [col] = columns(m, 'p0');
+    const x0 = col.x;
+    expect(x0).toBeGreaterThan(c.x);
+    m.queueCommand('p0', { t: 'redirect', armies: [col.id], target: at(v) });
+    m.step();
+    expect(col.target).toEqual(at(v));
+    expect(Math.abs(col.x - x0)).toBeLessThan(10);
+    run(m, 30);
+    expect(v.owner).toBe('p0');
+    expect(n.owner).toBe(NEUTRAL);
+    // une colonne en bataille ne peut pas changer d'ordre
+    n.garrison = 300;
+    c.garrison = 100;
+    levy(m, 'p0', [c], 50, at(n));
+    for (let i = 0; i < 600 && !columns(m, 'p0').some((a) => a.battle !== null); i++) m.step();
+    const [fighting] = columns(m, 'p0').filter((a) => a.battle !== null);
+    expect(fighting).toBeDefined();
+    m.queueCommand('p0', { t: 'redirect', armies: [fighting.id], target: at(v) });
+    m.step();
+    expect(m.world.events.some((e) => e.e === 'error' && e.player === 'p0' && /bataille/.test(e.msg))).toBe(true);
+  });
 });
 
 describe('fin de partie', () => {

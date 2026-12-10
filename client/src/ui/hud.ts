@@ -58,7 +58,7 @@ export class Hud {
       bar.appendChild(b);
       this.pcts.set(p, b);
     });
-    bar.append(this.selInfo, el('span', 'muted help', 'Clic : un lieu · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
+    bar.append(this.selInfo, el('span', 'muted help', 'Clic : un lieu ou une colonne · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
   }
 
   update(view: WorldView, ui: UiState) {
@@ -79,6 +79,12 @@ export class Hud {
     const picked = view.buildings.filter((b) => ui.picked.includes(b.id) && b.owner === me.id);
     const free = picked.filter((b) => b.battle === undefined);
     const n = free.reduce((s, b) => s + Math.floor((b.garrison * ui.sendPercent) / 100), 0);
-    setText(this.selInfo, picked.length ? `${picked.length} lieu${picked.length > 1 ? 'x' : ''} choisi${picked.length > 1 ? 's' : ''} → ${n} homme${n > 1 ? 's' : ''}${free.length < picked.length ? ` (${picked.length - free.length} en bataille, ne lève pas)` : ''}` : '');
+    const cols = view.armies.filter((a) => ui.columns.includes(a.id) && a.owner === me.id);
+    const cn = cols.filter((a) => a.battle === undefined).reduce((s, a) => s + a.count, 0);
+    const parts = [
+      picked.length ? `${picked.length} lieu${picked.length > 1 ? 'x' : ''} choisi${picked.length > 1 ? 's' : ''} → ${n} homme${n > 1 ? 's' : ''}${free.length < picked.length ? ` (${picked.length - free.length} en bataille, ne lève pas)` : ''}` : '',
+      cols.length ? `${cols.length} colonne${cols.length > 1 ? 's' : ''} (${cn} homme${cn > 1 ? 's' : ''})` : '',
+    ].filter(Boolean);
+    setText(this.selInfo, parts.join(' · '));
   }
 }

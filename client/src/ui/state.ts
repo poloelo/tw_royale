@@ -16,6 +16,8 @@ export interface UiState {
   selected: Selection;
   /** Ses lieux choisis comme sources d'envoi (clic, Maj + clic, cadre). */
   picked: EntityId[];
+  /** Ses colonnes choisies (clic, Maj + clic, cadre) : nouvel ordre au clic droit. */
+  columns: EntityId[];
   /** Cadre de sélection pendant qu'on le trace. */
   box: Box | null;
   /** Part des hommes de chaque lieu choisi envoyée par une levée (`lieux.sendPercents`). */
@@ -33,6 +35,6 @@ export interface UiState {
 }
 
 export const createUiState = (): UiState => ({
-  tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], box: null, sendPercent: 50,
+  tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
   plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [],
 });

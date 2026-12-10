@@ -525,8 +525,9 @@ export const CONFIG = {
     retreatGrace: 2,
     /** Retraite d'une armée engagée : elle perd cette part de ses soldats. */
     retreatLoss: 0.15,
-    /** Bilan affiché au-dessus du lieu (s). */
+    /** Bilan affiché au-dessus du lieu (s) ; caché quand la carte est vue de plus loin que ce zoom. */
     summarySeconds: 4,
+    summaryMinZoom: 0.45,
     /** Une armée qui entre en bataille sur un gué s'y bat mal : sa force effective × fordMult (≈ ×1,33 pour celui qui
      *  tient la rive). Se combine avec la montagne (`defense`), sous le même plafond. */
     fordMult: 0.75,

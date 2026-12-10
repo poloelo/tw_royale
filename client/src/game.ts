@@ -1,7 +1,8 @@
 // Contrôleur client : relie l'hôte (local ou réseau), le rendu et l'interface.
 // Refonte « Lieux, colonnes et châteaux » (étape 2) : on choisit un ou plusieurs de ses lieux (clic, Maj + clic, cadre),
 // une part (25 à 100 %), puis clic droit sur une cible : un lieu (attaque, ou renfort si c'est le sien) ou une colonne
-// ennemie (interception). Chaque lieu envoie sa colonne. Plus de construction, d'or ni de réserve.
+// ennemie (interception). Chaque lieu envoie sa colonne. Ses colonnes se choisissent de même : clic droit, nouvel ordre.
+// Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, isLieuKind, positionMods, type ArmyView, type BuildingView, type EntityId, type PlayerId,
@@ -148,6 +149,10 @@ export class GameClient {
         this.ui.selected = { t: 'building', id: c.id };
       } else if (view.spectator) this.cam.centerOn(CONFIG.world.size / 2, CONFIG.world.size / 2, 0.15);
     }
+    if (this.ui.columns.length) {
+      const mine = new Set(view.armies.filter((a) => a.owner === this.me).map((a) => a.id));
+      if (this.ui.columns.some((id) => !mine.has(id))) this.ui.columns = this.ui.columns.filter((id) => mine.has(id));
+    }
     this.journal.observe(view);
     this.handleEvents(view);
     this.hud.update(view, this.ui);
@@ -173,7 +178,7 @@ export class GameClient {
         case 'combat': {
           const color = ev.winner ? this.colorOf(ev.winner) : 0xffffff;
           fx.ring(ev.x, ev.y, 10, 70, 0xffffff, 500);
-          fx.text(ev.x, ev.y, `${ev.a.count} ⚔ ${ev.b.count} → ${ev.left} survivant${ev.left > 1 ? 's' : ''}`, color, 16, CONFIG.battle.summarySeconds * 1000);
+          fx.text(ev.x, ev.y, `${ev.a.count} ⚔ ${ev.b.count} → ${ev.left} survivant${ev.left > 1 ? 's' : ''}`, color, 16, CONFIG.battle.summarySeconds * 1000, CONFIG.battle.summaryMinZoom);
           break;
         }
         case 'lieuTaken': {
@@ -261,6 +266,11 @@ export class GameClient {
     return view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && b.id !== exclude && b.battle === undefined && Math.floor((b.garrison * pct) / 100) >= 1);
   }
 
+  /** Mes colonnes choisies qui peuvent recevoir un nouvel ordre (pas en bataille). */
+  private colSources(view: WorldView): ArmyView[] {
+    return view.armies.filter((a) => this.ui.columns.includes(a.id) && a.owner === this.me && a.battle === undefined);
+  }
+
   /** Cible sous la souris pour un ordre : un lieu (quel qu'il soit) ou une colonne ennemie. */
   private targetAt(view: WorldView, w: Vec): Pick {
     const p = this.pick(view, this.displayed, w);
@@ -275,13 +285,18 @@ export class GameClient {
 
   private updatePlannedPaths(view: WorldView, now: number) {
     const h = this.ui.hover;
-    const t = h && this.ui.picked.length && !this.spectate ? this.targetAt(view, h) : null;
+    const t = h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null;
     if (!t) { this.ui.plannedPaths = []; this.pathKey = ''; return; }
     const dest = t.t === 'army' ? t.a : t.b;
-    const src = this.sources(view, t.t === 'building' ? t.b.id : undefined)
-      .sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y)).slice(0, MAX_PLANNED);
+    const all: { id: EntityId; x: number; y: number }[] = [
+      ...this.sources(view, t.t === 'building' ? t.b.id : undefined),
+      ...this.colSources(view).filter((a) => !(t.t === 'army' && a.id === t.a.id)).map((a) => ({ id: -a.id - 1, x: a.x, y: a.y })),
+    ];
+    const src = all.sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y)).slice(0, MAX_PLANNED);
+    // une colonne bouge : son trajet est recalculé au plus toutes les 300 ms
+    const moving = src.some((o) => o.id < 0);
     const key = `${t.t}${t.t === 'army' ? t.a.id : t.b.id}|${src.map((b) => b.id).join()}`;
-    if (key === this.pathKey && (t.t === 'building' || now - this.lastPathCalc < 300)) return;
+    if (key === this.pathKey && ((t.t === 'building' && !moving) || now - this.lastPathCalc < 300)) return;
     if (now - this.lastPathCalc < 120) return;
     this.lastPathCalc = now;
     this.pathKey = key;
@@ -296,8 +311,8 @@ export class GameClient {
       const a = pick.a;
       let html = this.tooltip.column(a, this.me) + this.battleLine(view, a);
       if (!this.isFriend(a.owner) && !this.spectate) {
-        const src = this.sources(view);
-        html += this.tooltip.interceptLine(a, this.sentBy(src), src.length);
+        const src = this.sources(view), cols = this.colSources(view);
+        if (src.length + cols.length) html += this.tooltip.interceptLine(a, this.sentBy(src) + this.colMen(cols), src.length + cols.length);
       }
       return this.tooltip.show(s.x, s.y, html);
     }
@@ -305,14 +320,14 @@ export class GameClient {
       const b = pick.b;
       const last = this.memory.seen.get(b.id)?.garrison ?? null;
       let html = this.tooltip.lieu(b, this.me, last !== null && last >= 0 ? last : null);
-      if (!this.spectate && this.ui.picked.length) {
-        const src = this.sources(view, b.id);
-        const sent = this.sentBy(src);
+      if (!this.spectate && (this.ui.picked.length || this.ui.columns.length)) {
+        const src = this.sources(view, b.id), cols = this.colSources(view);
+        const sent = this.sentBy(src) + this.colMen(cols);
         if (b.owner !== this.me && b.owner !== NEUTRAL && this.isFriend(b.owner)) html += '<hr><span class="muted">Lieu allié : on ne l’attaque pas.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && view.truce > 0) html += `<hr><span class="warn">🕊 Trêve : lieu inattaquable encore ${view.truce} s</span>`;
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
-          html += this.tooltip.levyLine(b, this.me, sent, src.length, this.travelTime(), g, this.meetMods(src, b, sent));
+          html += this.tooltip.levyLine(b, this.me, sent, src.length + cols.length, this.travelTime(), g, this.meetMods([...src, ...cols], b, sent));
         }
       }
       return this.tooltip.show(s.x, s.y, html);
@@ -322,6 +337,11 @@ export class GameClient {
 
   private sentBy(src: BuildingView[]) {
     return src.reduce((n, b) => n + Math.floor((b.garrison * this.ui.sendPercent) / 100), 0);
+  }
+
+  /** Hommes de mes colonnes choisies (un nouvel ordre les envoie toutes entières). */
+  private colMen(cols: ArmyView[]) {
+    return cols.reduce((n, a) => n + a.count, 0);
   }
 
   /** Marche la plus longue parmi les trajets prévus (vitesse de base ; les routes accélèrent, la taille ralentit). */
@@ -336,7 +356,7 @@ export class GameClient {
   }
 
   /** Effets de position (montagne, gué) de la première colonne là où elle touchera la cible, sur son trajet prévu. */
-  private meetMods(src: BuildingView[], target: { x: number; y: number; r: number }, force: number): PositionMod[] {
+  private meetMods(src: { x: number; y: number }[], target: { x: number; y: number; r: number }, force: number): PositionMod[] {
     const path = this.ui.plannedPaths[0];
     if (!path || !src.length) return [];
     const pts = [...path, { x: target.x, y: target.y }];
@@ -360,9 +380,10 @@ export class GameClient {
   private pick(view: WorldView, armies: ArmyView[], w: Vec): Pick {
     const tol = 6 / this.cam.zoom;
     let best: Pick = null, bestD = Infinity;
+    // une colonne bouge : marge un peu plus large pour la saisir au vol
     for (const a of armies) {
       const d = Math.hypot(a.x - w.x, a.y - w.y) - a.r;
-      if (d <= tol && d < bestD) { bestD = d; best = { t: 'army', a }; }
+      if (d <= tol * 2 && d < bestD) { bestD = d; best = { t: 'army', a }; }
     }
     if (best) return best;
     const visible = new Set(view.buildings.map((b) => b.id));
@@ -377,24 +398,37 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view) return;
     const p = this.pick(view, this.displayed, w);
+    const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
+    if (p?.t === 'army' && p.a.owner === this.me && !this.spectate) {
+      // une de mes colonnes : choisie pour un nouvel ordre
+      const id = p.a.id;
+      if (shift) this.ui.columns = toggle(this.ui.columns, id);
+      else { this.ui.columns = [id]; this.ui.picked = []; }
+      this.ui.selected = { t: 'army', id };
+      return;
+    }
     if (p?.t === 'building' && p.b.owner === this.me && isLieuView(p.b) && !this.spectate) {
       const id = p.b.id;
-      if (shift) this.ui.picked = this.ui.picked.includes(id) ? this.ui.picked.filter((o) => o !== id) : [...this.ui.picked, id];
-      else this.ui.picked = [id];
+      if (shift) this.ui.picked = toggle(this.ui.picked, id);
+      else { this.ui.picked = [id]; this.ui.columns = []; }
       this.ui.selected = { t: 'building', id };
       return;
     }
     this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
-    if (!shift) this.ui.picked = [];
+    if (!shift) { this.ui.picked = []; this.ui.columns = []; }
   }
 
   private boxSelect(a: Vec, b: Vec, shift: boolean) {
     const view = this.buffer.latest;
     if (!view || this.spectate) return;
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
-    const inside = view.buildings.filter((o) => o.owner === this.me && isLieuView(o) && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1).map((o) => o.id);
+    const In = (o: { x: number; y: number }) => o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1;
+    const inside = view.buildings.filter((o) => o.owner === this.me && isLieuView(o) && In(o)).map((o) => o.id);
+    const cols = this.displayed.filter((a) => a.owner === this.me && In(a)).map((a) => a.id);
     this.ui.picked = shift ? [...new Set([...this.ui.picked, ...inside])] : inside;
-    this.ui.selected = this.ui.picked.length === 1 ? { t: 'building', id: this.ui.picked[0] } : null;
+    this.ui.columns = shift ? [...new Set([...this.ui.columns, ...cols])] : cols;
+    this.ui.selected = this.ui.picked.length === 1 && !this.ui.columns.length ? { t: 'building', id: this.ui.picked[0] }
+      : this.ui.columns.length === 1 && !this.ui.picked.length ? { t: 'army', id: this.ui.columns[0] } : null;
   }
 
   private showBox(b: Box | null) {
@@ -408,13 +442,16 @@ export class GameClient {
   private rightClick(w: Vec) {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive) return;
-    if (!this.ui.picked.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
+    if (!this.ui.picked.length && !this.ui.columns.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
     const target: TargetRef = t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
     const from = this.ui.picked.filter((id) => !(t.t === 'building' && id === t.b.id));
-    if (!from.length) { this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
-    this.host.send({ t: 'levy', from, pct: this.ui.sendPercent, target });
+    const armies = this.ui.columns.filter((id) => !(t.t === 'army' && id === t.a.id));
+    if (!from.length && !armies.length) { this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
+    if (from.length) this.host.send({ t: 'levy', from, pct: this.ui.sendPercent, target });
+    // mes colonnes choisies : nouvel ordre, elles partent de là où elles sont
+    if (armies.length) this.host.send({ t: 'redirect', armies, target });
     const dest = t.t === 'army' ? t.a : t.b;
     this.renderer.effects.ring(dest.x, dest.y, 6, 40, 0xfff1c8, 500);
   }
@@ -427,13 +464,15 @@ export class GameClient {
     } else if (code === 'Escape') {
       this.ui.selected = null;
       this.ui.picked = [];
+      this.ui.columns = [];
     } else if (code === 'Space') {
       e.preventDefault();
       const c = view?.buildings.find((b) => b.id === view.me.castleId) ?? view?.buildings.find((b) => b.owner === this.me && isLieuView(b));
-      if (c) { this.cam.centerOn(c.x, c.y); this.ui.picked = [c.id]; this.ui.selected = { t: 'building', id: c.id }; }
+      if (c) { this.cam.centerOn(c.x, c.y); this.ui.picked = [c.id]; this.ui.columns = []; this.ui.selected = { t: 'building', id: c.id }; }
     } else if (code === 'KeyA' && (e.ctrlKey || e.metaKey) && view) {
       e.preventDefault();
       this.ui.picked = view.buildings.filter((b) => b.owner === this.me && isLieuView(b)).map((b) => b.id);
+      this.ui.columns = [];
       this.ui.selected = null;
     } else if (code === 'Tab') {
       e.preventDefault();
