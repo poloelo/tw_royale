@@ -5,8 +5,8 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, isLieuKind, positionMods, type ArmyView, type BuildingView, type EntityId, type PlayerId,
-  type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, fortinSiteErrorView, isLieuKind, positionMods, type ArmyView,
+  type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView,
 } from '@tdr/shared';
 import { ClientNav } from './net/clientNav';
 import type { GameHost } from './net/host';
@@ -25,6 +25,7 @@ import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
 import { Hud, type HudCallbacks } from './ui/hud';
+import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
 import { PlayersPanel } from './ui/players';
@@ -95,7 +96,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: () => {}, send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
     this.panKeys = bindInput(app.canvas, this.cam, {
@@ -211,6 +212,17 @@ export class GameClient {
         case 'eliminated':
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
+        case 'spotted':
+          if (ev.owner === this.me) this.toasts.show(`👁 Tour de guet : une colonne de ${this.nameOf(ev.by)} (${ev.count} hommes) approche de votre ${this.lieuName(ev.kind).toLowerCase()}`, 'error', 4000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'built':
+          fx.ring(ev.x, ev.y, 10, 60, 0xf0c060, 900);
+          if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
+          break;
+        case 'fortinLost':
+          fx.ring(ev.x, ev.y, 12, 90, this.colorOf(ev.by), 900);
+          if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} a détruit votre fortin en chantier`, 'error', 3500, () => this.goTo(ev.x, ev.y));
+          break;
         case 'alliancesEnd':
           this.toasts.show('Il ne reste que des alliés : les alliances tombent, un seul vainqueur.', 'big');
           break;
@@ -225,6 +237,49 @@ export class GameClient {
   private goTo(x: number, y: number, id?: number) {
     this.cam.centerOn(x, y, Math.max(this.cam.zoom, 0.6));
     if (id !== undefined) this.ui.selected = { t: 'building', id };
+  }
+
+  private setTool(t: { type: 'none' } | { type: 'fortin' }) {
+    this.ui.tool = t;
+    document.body.classList.toggle('placing', t.type === 'fortin');
+  }
+
+  /** Emplacement d'un fortin vu du client (mêmes règles que la simulation) : null s'il est bon. Près d'un emplacement
+   *  déjà visé par mes colonnes : on les y rejoint. */
+  private fortinError(view: WorldView, w: Vec): string | null {
+    const F = CONFIG.lieux.fortin;
+    for (const a of view.armies) {
+      const t = a.target;
+      if (a.owner === this.me && t?.t === 'site' && Math.hypot(t.x - w.x, t.y - w.y) < F.spacing) return null;
+    }
+    return fortinSiteErrorView(view, this.terrain, w.x, w.y);
+  }
+
+  private fortinTip(view: WorldView, w: Vec): string {
+    const F = CONFIG.lieux.fortin, err = this.fortinError(view, w);
+    let s = `<b>Fortin</b> <span class="muted">(B ou Échap pour sortir)</span><br>`;
+    if (err) return s + `<span class="err">${err}</span>`;
+    const src = this.sources(view), cols = this.colSources(view);
+    const sent = this.sentBy(src) + this.colMen(cols), n = src.length + cols.length;
+    if (!n) return s + '<span class="warn">Choisissez d’abord les lieux d’où partent les hommes (clic, Maj + clic, cadre)</span>';
+    s += `Envoi : <b>${sent}</b> hommes (${n} colonne${n > 1 ? 's' : ''}, ≈ ${Math.round(this.travelTime())} s de marche)<br>`;
+    s += sent >= F.cost ? `${F.cost} bâtissent le fortin, <b>${sent - F.cost}</b> y restent en garnison ; ${F.buildSeconds} s de chantier (défense ×1, pas de terres)`
+      : `<span class="warn">Il faut ${F.cost} hommes sur place : la première colonne attendra les autres</span>`;
+    return s + `<br><span class="muted">Ensuite : défense ×${String(CONFIG.lieux.kinds.fortin.defense).replace('.', ',')}, ${CONFIG.lieux.kinds.fortin.cap} hommes au plus, ne produit rien. Clic pour le poser (Maj : en poser d’autres).</span>`;
+  }
+
+  private placeFortin(w: Vec, shift: boolean) {
+    const view = this.buffer.latest;
+    if (!view || this.spectate || !view.me.alive) return;
+    const err = this.fortinError(view, w);
+    if (err) { this.toasts.show(err, 'error', 2500); return; }
+    const from = this.sources(view).map((b) => b.id), armies = this.colSources(view).map((a) => a.id);
+    if (!from.length && !armies.length) { this.toasts.show('Choisissez d’abord les lieux d’où partent les hommes (clic, Maj + clic, cadre)', 'quiet', 2500); return; }
+    const target: TargetRef = { t: 'site', x: Math.round(w.x), y: Math.round(w.y) };
+    if (from.length) this.host.send({ t: 'levy', from, pct: this.ui.sendPercent, target });
+    if (armies.length) this.host.send({ t: 'redirect', armies, target });
+    this.renderer.effects.ring(w.x, w.y, 6, 40, 0xf0c060, 600);
+    if (!shift) this.setTool({ type: 'none' });
   }
 
   private setPercent(p: number) {
@@ -250,10 +305,11 @@ export class GameClient {
       this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.territory, this.isFriend);
     }
     this.updatePlannedPaths(view, now);
+    const placing = this.ui.tool.type === 'fortin' && this.ui.hover;
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
-      previewError: null, previewPos: null, showFertility: this.ui.showFertility,
+      previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility,
     };
     this.renderer.render(scene, this.ui, now);
     this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive);
@@ -285,9 +341,10 @@ export class GameClient {
 
   private updatePlannedPaths(view: WorldView, now: number) {
     const h = this.ui.hover;
-    const t = h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null;
+    const site = this.ui.tool.type === 'fortin' && h ? { t: 'site' as const, x: Math.round(h.x / 10) * 10, y: Math.round(h.y / 10) * 10 } : null;
+    const t = site ?? (h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null);
     if (!t) { this.ui.plannedPaths = []; this.pathKey = ''; return; }
-    const dest = t.t === 'army' ? t.a : t.b;
+    const dest = t.t === 'site' ? t : t.t === 'army' ? t.a : t.b;
     const all: { id: EntityId; x: number; y: number }[] = [
       ...this.sources(view, t.t === 'building' ? t.b.id : undefined),
       ...this.colSources(view).filter((a) => !(t.t === 'army' && a.id === t.a.id)).map((a) => ({ id: -a.id - 1, x: a.x, y: a.y })),
@@ -295,8 +352,8 @@ export class GameClient {
     const src = all.sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y)).slice(0, MAX_PLANNED);
     // une colonne bouge : son trajet est recalculé au plus toutes les 300 ms
     const moving = src.some((o) => o.id < 0);
-    const key = `${t.t}${t.t === 'army' ? t.a.id : t.b.id}|${src.map((b) => b.id).join()}`;
-    if (key === this.pathKey && ((t.t === 'building' && !moving) || now - this.lastPathCalc < 300)) return;
+    const key = `${t.t}${t.t === 'site' ? `${t.x},${t.y}` : t.t === 'army' ? t.a.id : t.b.id}|${src.map((b) => b.id).join()}`;
+    if (key === this.pathKey && ((t.t !== 'army' && !moving) || now - this.lastPathCalc < 300)) return;
     if (now - this.lastPathCalc < 120) return;
     this.lastPathCalc = now;
     this.pathKey = key;
@@ -306,6 +363,7 @@ export class GameClient {
   private updateTooltip(view: WorldView, armies: ArmyView[]) {
     const s = this.ui.hoverScreen, w = this.ui.hover;
     if (!s || !w) return this.tooltip.hide();
+    if (this.ui.tool.type === 'fortin') return this.tooltip.show(s.x, s.y, this.fortinTip(view, w));
     const pick = this.pick(view, armies, w);
     if (pick?.t === 'army') {
       const a = pick.a;
@@ -398,6 +456,9 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view) return;
     const p = this.pick(view, this.displayed, w);
+    // outil fortin : un clic sur un de ses lieux ou une de ses colonnes les choisit encore ; ailleurs, on pose
+    const ownPick = p && !this.spectate && (p.t === 'army' ? p.a.owner === this.me : p.b.owner === this.me && isLieuView(p.b));
+    if (this.ui.tool.type === 'fortin' && !ownPick) return this.placeFortin(w, shift);
     const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
     if (p?.t === 'army' && p.a.owner === this.me && !this.spectate) {
       // une de mes colonnes : choisie pour un nouvel ordre
@@ -442,6 +503,7 @@ export class GameClient {
   private rightClick(w: Vec) {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive) return;
+    if (this.ui.tool.type === 'fortin') return this.placeFortin(w, false);
     if (!this.ui.picked.length && !this.ui.columns.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
@@ -461,7 +523,10 @@ export class GameClient {
     if (code.startsWith('Digit')) {
       const P = CONFIG.lieux.sendPercents, d = Number(code.slice(5));
       if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
+    } else if (code === 'KeyB' && !this.spectate) {
+      this.setTool(this.ui.tool.type === 'fortin' ? { type: 'none' } : { type: 'fortin' });
     } else if (code === 'Escape') {
+      if (this.ui.tool.type !== 'none') { this.setTool({ type: 'none' }); return; }
       this.ui.selected = null;
       this.ui.picked = [];
       this.ui.columns = [];

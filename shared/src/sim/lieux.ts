@@ -6,9 +6,11 @@
 import { CONFIG } from '../config';
 import { LIEU_KINDS, NEUTRAL, type EntityId, type LieuKind, type PlayerId } from '../types';
 import { fertilityAt } from '../world/terrain';
+import { spawnArmy } from './armies';
 import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
 import { allied, type Army, type Battle, type Building, type World } from './state';
+import { caserneMult, fortinWorks, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
 
 export const isLieuKind = (k: string): k is LieuKind => (LIEU_KINDS as readonly string[]).includes(k);
@@ -27,22 +29,26 @@ export function addLieu(world: World, owner: PlayerId, kind: LieuKind, x: number
   const b = createBuilding(world, owner, kind, x, y);
   b.prodMult = fertilityFactor(fertilityAt(world.terrain, x, y));
   b.garrison = owner === NEUTRAL ? lieuStats(kind).neutral : 0;
+  b.structures = new Array(slotsFor(kind)).fill(null);
   return b;
 }
 
 /** Plafond de garnison : la production s'arrête au-delà (un renfort peut le dépasser). */
 export const lieuCap = (b: Building): number => (isLieuKind(b.kind) ? lieuStats(b.kind).cap : 0);
 
-/** Hommes produits par seconde par un lieu possédé (hors plafond et bataille) ; 0 pour un neutre. */
-export function productionRate(b: Pick<Building, 'kind' | 'owner' | 'prodMult'>): number {
+/** Hommes produits par seconde par un lieu possédé (hors plafond et bataille) ; 0 pour un neutre. Caserne : × sa
+ *  production. */
+export function productionRate(b: Pick<Building, 'kind' | 'owner' | 'prodMult'> & Partial<Pick<Building, 'structures'>>): number {
   if (!isLieuKind(b.kind) || b.owner === NEUTRAL) return 0;
-  return lieuStats(b.kind).production * b.prodMult;
+  return lieuStats(b.kind).production * b.prodMult * caserneMult(b);
 }
 
-/** Défense de la garnison d'un lieu : base de sa sorte (× remparts), plafonnée. */
-export function lieuDefense(b: Pick<Building, 'kind'>): number {
+/** Défense de la garnison d'un lieu : base de sa sorte × remparts, plafonnée (`lieux.defenseCap`). Fortin en
+ *  chantier : ×1. */
+export function lieuDefense(b: Pick<Building, 'kind'> & Partial<Pick<Building, 'structures' | 'buildLeft'>>): number {
   if (!isLieuKind(b.kind)) return 1;
-  return Math.min(CONFIG.lieux.defenseCap, lieuStats(b.kind).defense);
+  if (b.kind === 'fortin' && (b.buildLeft ?? 0) > 0) return 1;
+  return Math.min(CONFIG.lieux.defenseCap, lieuStats(b.kind).defense * rempartsMult(b));
 }
 
 /** Bataille en cours devant ce lieu (contre sa garnison), s'il y en a une. */
@@ -78,9 +84,22 @@ export function lieuxCount(world: World): Map<PlayerId, number> {
   return out;
 }
 
-/** Le lieu passe à `by`, tenu par `garrison` hommes. */
+/** Le lieu passe à `by`, tenu par `garrison` hommes ; ses aménagements perdent un niveau. Un fortin pris pendant son
+ *  chantier est détruit : ses vainqueurs repartent en colonne. */
 export function takeLieu(world: World, b: Building, by: PlayerId, garrison: number) {
   const from = b.owner;
+  if (fortinWorks(b)) {
+    world.buildings.delete(b.id);
+    markTerritoryDirty(world);
+    world.stats.fortinsLost++;
+    world.events.push({ e: 'fortinLost', x: Math.round(b.x), y: Math.round(b.y), owner: from, by });
+    if (garrison >= 1) {
+      const a = spawnArmy(world, by, Math.floor(garrison), b.x, b.y);
+      homeward(world, a);
+    }
+    return;
+  }
+  world.stats.structuresLost += loseLevels(b);
   b.owner = by;
   b.garrison = garrison;
   markTerritoryDirty(world);

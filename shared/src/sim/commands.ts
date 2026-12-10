@@ -13,14 +13,16 @@ import type { World } from './state';
 import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
+import { buildStructure } from './works';
 
-/** Refonte (docs/rework.md) : la levée et le changement d'ordre des colonnes ; la diplomatie revient à l'étape 4. */
+/** Refonte (docs/rework.md) : la levée, le changement d'ordre des colonnes et les aménagements ; la diplomatie revient à l'étape 4. */
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Éliminé';
   if (world.phase !== 'play') return 'La partie est finie';
   if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target);
   if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
+  if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
   return 'Ordre indisponible';
 }
 

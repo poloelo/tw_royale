@@ -1,8 +1,9 @@
 // Infobulle au survol : bâtiment, armée, terrain, aperçu de rendement d'un champ.
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, T, TOWN_DEFS, approxGarrison, TERRAIN_NAMES, fertilityAt, positionMods, positionMult, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type PositionMod, type ResourceKind, type Terrain,
+  BUILDING_DEFS, CONFIG, rempartsMult, NEUTRAL, T, TOWN_DEFS, approxGarrison, TERRAIN_NAMES, fertilityAt, positionMods, positionMult, siegeDuration, siegeFullArmy, siegeSeconds, typeAt, type ArmyView, type BuildingView, type PositionMod, type ResourceKind, type Terrain,
 } from '@tdr/shared';
 import { modLabel } from './dom';
+import { slotText } from './panel';
 
 const pct = (m: number) => `+${Math.round((m - 1) * 100)} %`;
 /** Verdict d'une attaque : force effective contre force effective. */
@@ -150,7 +151,13 @@ export class Tooltip {
     else s += `<br>Garnison : <b>?</b> <span class="muted">(hors de vue${last !== null ? ` ; vue la dernière fois : ${last}` : ''})</span>`;
     if (b.owner === NEUTRAL) s += `<br>Une fois pris : +${f(k.production * (b.prodMult ?? 1))} homme/s, plafond ${k.cap}`;
     else s += `<br>Production : <b>+${f(b.production ?? k.production * (b.prodMult ?? 1))}/s</b>${b.garrison >= (b.cap ?? k.cap) ? ' <span class="muted">(plafond atteint : arrêtée)</span>' : ''}`;
-    s += `<br>Défense : ×${f(b.defense ?? k.defense)} <span class="muted">· terres ×${f(b.prodMult ?? 1)}</span>`;
+    const walls = rempartsMult(b);
+    const fortinWorks = b.kind === 'fortin' && (b.build ?? 0) > 0;
+    const parts = fortinWorks ? ' <span class="warn">(fortin en chantier)</span>' : walls > 1 ? ` <span class="muted">(${f(k.defense)} × remparts ${f(walls)}${k.defense * walls > CONFIG.lieux.defenseCap ? `, plafond ×${f(CONFIG.lieux.defenseCap)}` : ''})</span>` : '';
+    s += `<br>Défense : ×${f(b.defense ?? k.defense)}${parts} <span class="muted">· terres ×${f(b.prodMult ?? 1)}</span>`;
+    if (fortinWorks) s += `<br><span class="warn">Fortin en chantier : ${Math.ceil(b.build!)} s. Pris avant, il est détruit.</span>`;
+    const built = (b.structures ?? []).filter((x) => x);
+    if (built.length) s += built.map((x) => `<br>${slotText(x)}`).join('');
     if (b.battle !== undefined) s += '<br><span class="err">⚔ En bataille : ne produit plus et ne lève pas</span>';
     return s;
   }

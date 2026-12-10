@@ -254,3 +254,16 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 .guide { position: fixed; bottom: calc(var(--bar-h) + 12px); left: 50%; transform: translateX(-50%); background: rgba(34,26,18,0.92); border: 1px solid #c9a25a; border-radius: 8px; padding: 8px 16px; font-size: 15px; z-index: 3; pointer-events: none; text-align: center; }
 .guide .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .select-box { position: fixed; border: 1.5px solid #fff1c8; background: rgba(255,241,200,0.12); pointer-events: none; z-index: 4; }
+
+/* Refonte « Lieux », étape 3 : aménagements et fortin */
+#panel .works { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+#panel .works .sub { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+#panel .slot { margin-bottom: 6px; }
+#panel .slot .row { justify-content: flex-start; gap: 6px; }
+#panel .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#panel .btn.work { flex: 1 1 30%; width: auto; height: auto; min-height: 34px; flex-direction: column; padding: 3px 2px; font-size: 11px; line-height: 1.2; }
+#panel .btn.work .cost { color: #e9d7a8; font-size: 11px; }
+#panel .btn.work .cost::after { content: ' h.'; font-weight: 400; color: var(--muted); }
+#buildbar.sendbar .btn.fortin-btn { width: 96px; height: 44px; }
+#buildbar.sendbar .btn.fortin-btn .name { font-size: 13px; }
+body.placing #game, body.placing canvas { cursor: crosshair; }

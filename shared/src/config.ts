@@ -5,9 +5,10 @@
 import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 
 /** Réglages d'une sorte de lieu (voir `lieux.kinds`). */
-export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number }
+/** `slots` : emplacements d'aménagement (remparts, caserne, tour de guet). */
+export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
-export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number }
+export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number }
 
 export interface BuildingStats {
   cost: number;
@@ -588,11 +589,11 @@ export const CONFIG = {
      *  s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base
      *  de la garnison, rayon d'influence (territoire). */
     kinds: {
-      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250 },
-      bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320 },
-      ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400 },
-      castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520 },
-      fortin: { production: 0, cap: 80, neutral: 0, defense: 1.8, influence: 200 },
+      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 1 },
+      bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
+      ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400, slots: 1 },
+      castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
+      fortin: { production: 0, cap: 80, neutral: 0, defense: 1.8, influence: 200, slots: 1 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
     startGarrison: 30,
@@ -615,6 +616,22 @@ export const CONFIG = {
     interceptStep: 40,
     /** Candidats tirés pour chaque lieu posé (le mieux placé l'emporte). */
     candidates: 60,
+    /** Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de
+     *  chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement
+     *  remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste
+     *  plafonnée à `defenseCap`). Caserne : production × `production` (pas dans un fortin). Tour de guet : vision du
+     *  lieu portée à `vision` u et alerte quand une colonne ennemie entre à `alert` u. Un lieu pris perd un niveau de
+     *  chaque aménagement (un chantier en cours est perdu). */
+    structures: {
+      buildSeconds: 20,
+      remparts: { cost: [30, 60], defense: [1.3, 1.6] },
+      caserne: { cost: 40, production: 1.5 },
+      tour: { cost: 15, vision: 600, alert: 600 },
+    },
+    /** Fortin (étape 3) : bâti en y envoyant une colonne, dans son territoire, à `spacing` u au moins de tout lieu ;
+     *  `cost` hommes pris sur la colonne à l'arrivée (le reste forme sa garnison), `buildSeconds` s de chantier (défense
+     *  ×1, pas d'influence ; pris, il est détruit). Un fortin pour `per` lieux possédés (hors fortins). */
+    fortin: { cost: 40, buildSeconds: 30, spacing: 200, per: 3 },
     /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
     truce: 90,
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
@@ -629,10 +646,17 @@ export const CONFIG = {
      *  préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux
      *  ou plus. Rythme, attention et délais de réaction : `bots.human`. */
     bots: {
-      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85 },
-      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7 },
-      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6 },
+      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85, worksEvery: 60 },
+      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7, worksEvery: 30 },
+      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6, worksEvery: 20 },
     } as Record<Difficulty, LieuBotLimits>,
+    /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
+     *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
+     *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à
+     *  l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne. Fortin : sur
+     *  un emplacement à `fortinFrom`–`fortinTo` u d'un gué de son territoire, si un autre royaume est à moins de `front`
+     *  u ; la levée y envoie `fortinMen` hommes au moins. */
+    botWorks: { front: 700, fordNear: 180, back: 1000, spare: 0.3, fortinFrom: 90, fortinTo: 330, fortinMen: 60 },
     leaderAbove: 1.5,
     /** Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le
      *  lieu des siens le plus proche de l'ennemi. */

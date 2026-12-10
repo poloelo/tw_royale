@@ -353,3 +353,29 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
   - nouvel ordre pour ses colonnes (choisies au clic ou au cadre, clic droit), sauf en bataille ;
   - bilans de bataille cachés de loin ;
   - plus d'annonce des grandes marches.
+
+## 7. Étape 3 — fait
+
+- Aménagements (`sim/structures.ts`, `sim/works.ts`, réglages `lieux.structures`) : un emplacement par lieu, deux au château. Payés en hommes de la garnison, 20 s de chantier, effet inactif pendant le chantier. Un nouvel aménagement remplace celui de l'emplacement ; une même sorte ne va pas dans les deux emplacements du château.
+  - Remparts I (30 h.) : défense ×1,3 ; remparts II (60 h.) : ×1,6. Toujours sous le plafond ×2 (château : 1,5 × 1,3 = 1,95 ; ×2 avec remparts II). Les remparts I tiennent pendant le chantier des remparts II.
+  - Caserne (40 h.) : production ×1,5. Pas dans un fortin.
+  - Tour de guet (15 h.) : vue à 600 u, et une alerte par colonne ennemie qui s'approche à moins de 600 u.
+  - Lieu pris : chaque aménagement perd un niveau, un chantier en cours est perdu.
+  - Commande `structure` (lieu, emplacement, sorte), refusée avec une raison : lieu en bataille, trop peu d'hommes, niveau maximal…
+- Fortin (`lieux.fortin`) :
+  - une levée ou un nouvel ordre vers un emplacement de son territoire (`{t:'site'}`), à 200 u au moins de tout lieu, sur une terre où l'on peut bâtir ;
+  - la colonne qui arrive paie 40 hommes, le reste forme la garnison ; 30 s de chantier (défense ×1, pas de territoire) ;
+  - pris pendant le chantier, il est détruit et ses vainqueurs repartent ;
+  - une colonne de moins de 40 hommes attend les autres sur place ;
+  - un fortin pour 3 lieux (hors fortins), emplacements visés compris. Une fois bâti : défense ×1,8, 80 hommes au plus, ne produit rien.
+- Client :
+  - panneau du lieu : ses emplacements, et un bouton par aménagement possible avec son coût (grisé, avec la raison au survol) ;
+  - bouton « Fortin » (touche B) dans la barre du bas, avec le compte des fortins. L'aperçu montre l'emplacement valide ou non, la distance de 200 u et les terres que le fortin prendrait. Clic pour le poser depuis les lieux ou colonnes choisis (Maj : en poser d'autres) ;
+  - dessins : enceinte octogonale (pointillés pendant le chantier, plus épaisse au niveau II), caserne, tour, avec un arc d'avancement ;
+  - infobulle du lieu : défense détaillée (sorte × remparts, plafond) et aménagements. Défense de la garnison dans les batailles (« ♜ ×1,95 »). Alerte de la tour de guet.
+- Bots (`bots/seigneur.ts`, réglages `lieux.botWorks` et `worksEvery` par difficulté) : un ordre de chantier au plus toutes les 30 s (Normal), après la trêve, si le lieu garde 30 % de son plafond.
+  - Le fortin d'abord : près d'un gué à moins de 700 u d'un autre royaume, de son côté.
+  - Sinon, des remparts aux lieux du front (un autre royaume à moins de 700 u, ou un gué à moins de 180 u), le niveau II au château seulement.
+  - Une caserne au château, à la ville ou au bourg de l'arrière (aucun autre royaume à moins de 1000 u).
+  - Ils ne bâtissent pas de tour de guet.
+- Tableau de jouabilité : chantiers achevés par sorte, hommes payés, assauts contre des lieux à remparts, niveaux perdus, ce qui tient à la fin. Mesures : `docs/mesures/lieux-etape3.txt`.

@@ -1,7 +1,7 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
 import type { GameEvent, VictoryKind } from '../messages';
 import { Rng } from '../rng';
-import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from '../types';
+import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, StructureKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
 import { generateTerrain, type Terrain } from '../world/terrain';
 import type { PositionModKind } from './combat';
@@ -112,7 +112,12 @@ export interface Building {
   raidedBy: PlayerId | null;
   /** Lieu : facteur de production tiré de la fertilité du sol (`lieux.fertilityFactor`), fixé à sa création. */
   prodMult: number;
+  /** Lieu : ses emplacements d'aménagement (null : vide). Fortin en chantier : `buildLeft` s restantes. */
+  structures: (Structure | null)[];
 }
+
+/** Aménagement d'un lieu : `level` actif (0 : pas encore), `next` en chantier (0 : aucun), `left` s de travaux. */
+export interface Structure { kind: StructureKind; level: number; next: number; left: number }
 
 export type Target =
   | { t: 'point'; x: number; y: number }
@@ -140,6 +145,8 @@ export interface Army {
   dead: boolean;
   /** Renfort en route vers une de ses armées : hors limite d'armées, il s'y fond au contact. */
   reinforce: boolean;
+  /** Colonne : lieux dont une tour de guet a déjà signalé son approche. */
+  spotted?: EntityId[];
   /** Colonne : lieu d'où elle est partie (elle y rentre quand elle n'a plus de cible). `sieging` : lieu devant lequel
    *  elle attend la fin d'une bataille qui n'est pas la sienne. */
   source: EntityId | null;
@@ -178,7 +185,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -289,7 +296,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0 },
+    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0 },
   };
 }
 

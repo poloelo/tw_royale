@@ -1,16 +1,20 @@
 // Messages échangés entre la simulation (serveur / hôte local) et les clients.
-import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, TownKind, Vec } from './types';
+import type { BuildableKind, BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, StructureKind, TownKind, Vec } from './types';
 import type { TerritoryGrid } from './sim/territory';
 import type { PositionMod } from './sim/combat';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
-export type TargetRef = { t: 'building' | 'army'; id: EntityId };
+/** Cible d'un ordre : un lieu, une colonne, ou un emplacement de son territoire où bâtir un fortin (`site`). */
+export type TargetRef = { t: 'building' | 'army'; id: EntityId } | { t: 'site'; x: number; y: number };
 
 export type Command =
   /** Levée (refonte) : chaque lieu de `from` envoie `pct` % de ses hommes, en une colonne, vers `target` (un lieu : le
    *  prendre, ou le renforcer s'il est à soi ; une colonne ennemie : l'intercepter). */
   | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef }
+  /** Aménagement (refonte, étape 3) : `kind` dans l'emplacement `slot` de son lieu `at` (remplace ce qui s'y trouve ;
+   *  les mêmes remparts y passent au niveau 2). Le coût est pris dans la garnison. */
+  | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
   | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
   | { t: 'placeCastle'; x: number; y: number }
@@ -87,6 +91,11 @@ export type GameEvent =
   | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Une colonne rattrape la colonne ennemie qu'elle visait. */
   | { e: 'intercept'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number }
+  /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
+  | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
+  /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
+  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin'; level: number; x: number; y: number; owner: PlayerId }
+  | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Il ne reste que des alliés : les alliances tombent (un seul vainqueur), sans compter comme trahison. */
   | { e: 'alliancesEnd'; players: PlayerId[] };
 
@@ -138,6 +147,9 @@ export interface BuildingView {
   defense?: number;
   prodMult?: number;
   battle?: EntityId;
+  /** Lieu : ses emplacements d'aménagement (null : vide ; `level` actif, `next` en chantier pour `left` s). Visibles de
+   *  tous, comme le lieu. */
+  structures?: ({ kind: StructureKind; level: number; next: number; left: number } | null)[];
 }
 
 export interface ArmyView {

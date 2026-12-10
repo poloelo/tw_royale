@@ -134,6 +134,8 @@ export function sameDestination(a: Army, b: Army): boolean {
   if (ta?.t === 'army' && ta.id === b.id) return true;
   if (tb?.t === 'army' && tb.id === a.id) return true;
   if (ta?.t === 'building' && tb?.t === 'building') return ta.id === tb.id;
+  // emplacement de fortin (refonte) : même emplacement visé, même s'il attend sur place
+  if (ta?.t === 'point' && tb?.t === 'point') return Math.hypot(ta.x - tb.x, ta.y - tb.y) <= CONFIG.army.mergeDistance;
   const end = (x: Army) => x.path.length ? x.path[x.path.length - 1] : null;
   const ea = end(a), eb = end(b);
   return !!ea && !!eb && ta?.t !== 'building' && tb?.t !== 'building' && Math.hypot(ea.x - eb.x, ea.y - eb.y) <= CONFIG.army.mergeDistance;

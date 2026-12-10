@@ -15,6 +15,7 @@ import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
 import { stepRoads } from './roads';
+import { stepWorks } from './works';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
 
@@ -81,6 +82,7 @@ export class Match {
     resolveColumns(w);
     stepBattles(w, dt);
     stepLieux(w, dt);
+    stepWorks(w, dt);
     stepRoads(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     checkEliminations(w);

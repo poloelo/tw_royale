@@ -32,7 +32,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
   if (home !== undefined) v.home = home;
   if (b.raidedBy !== null) v.raided = true;
   if (b.town) v.town = b.town;
-  if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
+  if ((b.kind === 'castle' || b.kind === 'fortin') && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
   if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (isLieu(b)) {
     v.cap = lieuCap(b);
@@ -41,6 +41,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.owner !== NEUTRAL) v.production = r2(productionRate(b));
     const bt = battleAt?.get(b.id);
     if (bt !== undefined) v.battle = bt;
+    if (b.structures.some((s) => s)) v.structures = b.structures.map((s) => (s ? { kind: s.kind, level: s.level, next: s.next, left: Math.ceil(s.left) } : null));
+    else if (b.owner !== NEUTRAL) v.structures = b.structures.map(() => null);
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -61,7 +63,8 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   const v: ArmyView = { id: a.id, owner: a.owner, count: a.count, x: r1(a.x), y: r1(a.y), r: r1(a.r), holding: a.path.length === 0, sieging: a.sieging };
   if (mine) {
     v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
-    if (a.target && a.target.t !== 'point') v.target = { t: a.target.t, id: a.target.id };
+    // emplacement d'un fortin (refonte) : cible `site`
+    if (a.target) v.target = a.target.t === 'point' ? { t: 'site', x: Math.round(a.target.x), y: Math.round(a.target.y) } : { t: a.target.t, id: a.target.id };
     if (a.source !== null) v.source = a.source;
   }
   if (a.battle !== null) v.battle = a.battle;
@@ -99,6 +102,9 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'lieuTaken': case 'alliancesEnd': return true;
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'spotted': return e.owner === pid;
+    case 'built': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
   }
 }
 

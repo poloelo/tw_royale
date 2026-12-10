@@ -1,7 +1,7 @@
 // Formes (coordonnées monde), style « carte dessinée » : ombre portée, trait d'encre, couleur du propriétaire
 // bien visible (toits, bannières, liserés). Les villes libres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
-import { INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
+import { CONFIG, INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
 
 export const INK = INK_COLOR;
 const STONE = 0xcfc4ae;
@@ -204,4 +204,55 @@ export function drawArmy(g: Graphics, a: Pick<ArmyDisplay, 'x' | 'y' | 'r' | 'co
     const tx = a.x + cos * (a.r + 7), ty = a.y + sin * (a.r + 7);
     g.poly([tx + cos * 6, ty + sin * 6, tx - sin * 5, ty + cos * 5, tx + sin * 5, ty - cos * 5]).fill({ color: INK, alpha: 0.55 * moving * alpha });
   }
+}
+
+const WALL = 0xa89780, WOOD = 0x8a5a32, SCAFFOLD = 0x6b4a2a;
+
+/**
+ * Aménagements d'un lieu (refonte, étape 3) : remparts en enceinte (tourelles plus grosses au niveau 2), caserne en
+ * longue maison à droite, tour de guet à gauche. En chantier : pâles, avec un échafaudage et l'avancement des travaux.
+ * Unités du monde ; `z` (zoom) ne sert qu'aux traits fins.
+ */
+export function drawStructures(g: Graphics, b: BuildingView, z: number) {
+  for (const s of b.structures ?? []) {
+    if (!s) continue;
+    const works = s.next > 0, lv = Math.max(s.level, s.next);
+    const alpha = works && s.level === 0 ? 0.5 : 1;
+    const done = works ? 1 - s.left / CONFIG.lieux.structures.buildSeconds : 1;
+    if (s.kind === 'remparts') {
+      const w = Math.max(lv >= 2 ? 6 : 4, (lv >= 2 ? 3 : 2) / z), t = Math.max(lv >= 2 ? 5 : 3.5, (lv >= 2 ? 3.5 : 2.5) / z), R = b.r + 12 + w, n = 8;
+      const pts: number[] = [];
+      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + Math.PI / n; pts.push(b.x + Math.cos(a) * R, b.y + Math.sin(a) * R); }
+      if (works && s.level === 0) {
+        // chantier : enceinte en pointillés
+        for (let k = 0; k < n; k++) {
+          const x0 = pts[k * 2], y0 = pts[k * 2 + 1], x1 = pts[((k + 1) % n) * 2], y1 = pts[((k + 1) % n) * 2 + 1];
+          g.moveTo(x0, y0).lineTo(x0 + (x1 - x0) * 0.55, y0 + (y1 - y0) * 0.55);
+        }
+        g.stroke({ width: w, color: SCAFFOLD, alpha: 0.8 });
+      } else {
+        g.poly(pts, true).stroke({ width: w + 2, color: INK, alpha: 0.85 }).poly(pts, true).stroke({ width: w, color: WALL, alpha });
+        for (let k = 0; k < n; k++) g.rect(pts[k * 2] - t, pts[k * 2 + 1] - t, t * 2, t * 2).fill({ color: WALL, alpha }).stroke({ width: 1.2, color: INK, alpha: 0.9 });
+      }
+      if (works) arcDone(g, b.x, b.y, R + w, done, z);
+    } else if (s.kind === 'caserne') {
+      const x = b.x + b.r + 14, y = b.y + b.r * 0.45;
+      g.rect(x - 9, y - 4, 18, 9).fill({ color: WOOD, alpha }).stroke({ width: 1.4, color: INK, alpha: 0.9 });
+      g.poly([x - 10, y - 4, x, y - 10, x + 10, y - 4], true).fill({ color: 0x6e4a2a, alpha }).stroke({ width: 1.2, color: INK, alpha: 0.9 });
+      g.moveTo(x + 6, y - 7).lineTo(x + 6, y - 17).stroke({ width: 1.2, color: INK, alpha });
+      g.poly([x + 6, y - 17, x + 12, y - 15, x + 6, y - 13], true).fill({ color: 0xc0392b, alpha });
+      if (works) arcDone(g, x, y - 2, 14, done, z);
+    } else {
+      const x = b.x - b.r - 12, y = b.y - b.r * 0.3;
+      g.rect(x - 3.5, y - 9, 7, 16).fill({ color: WALL, alpha }).stroke({ width: 1.3, color: INK, alpha: 0.9 });
+      g.poly([x - 5.5, y - 9, x, y - 17, x + 5.5, y - 9], true).fill({ color: 0x7a3b2a, alpha }).stroke({ width: 1.2, color: INK, alpha: 0.9 });
+      g.rect(x - 1.2, y - 6, 2.4, 3).fill({ color: INK, alpha });
+      if (works) arcDone(g, x, y - 3, 15, done, z);
+    }
+  }
+}
+
+/** Avancement d'un chantier : arc doré autour de l'ouvrage. */
+function arcDone(g: Graphics, x: number, y: number, R: number, done: number, z: number) {
+  g.moveTo(x, y - R).arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / Math.max(z, 0.3), color: 0xf0c060, alpha: 0.95 });
 }

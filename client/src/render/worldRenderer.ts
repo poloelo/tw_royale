@@ -9,7 +9,7 @@ import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { Labels, type Box } from './labels';
-import { darken, drawArmy, drawBuilding, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawArmy, drawBuilding, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
@@ -155,9 +155,10 @@ export class WorldRenderer {
       // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
       if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
       drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100);
+      drawStructures(g, b, z);
       if (b.build) {
-        // chantier : échafaudage (anneau en pointillés) et avancement des travaux
-        const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
+        // chantier (fortin ; château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
+        const R = b.r + 6, done = 1 - b.build / (b.kind === 'fortin' ? CONFIG.lieux.fortin.buildSeconds : CONFIG.castles.buildSeconds);
         for (let k = 0; k < 12; k++) {
           const a0 = (k / 12) * Math.PI * 2;
           g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 12).stroke({ width: 2.5 / z, color: 0x6b4a2a, alpha: 0.9 });
@@ -585,14 +586,25 @@ export class WorldRenderer {
     const g = this.previewG;
     const z = this.cam.zoom;
     g.clear();
-    if (ui.tool.type !== 'build' || !s.previewPos) return;
-    const kind = ui.tool.kind;
+    if (ui.tool.type === 'none' || !s.previewPos) return;
+    // refonte (étape 3) : l'outil fortin ; l'ancien outil de construction suit le même chemin
+    const kind = ui.tool.type === 'fortin' ? 'fortin' : ui.tool.kind;
     const ok = s.previewError === null;
     const color = ok ? 0x5bd17a : 0xff4d4d;
     const p = s.previewPos;
     const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
+    if (kind === 'fortin') {
+      // écart à tenir avec les autres lieux
+      const R = CONFIG.lieux.fortin.spacing;
+      for (let k = 0; k < 24; k++) {
+        const a0 = (k / 24) * Math.PI * 2;
+        g.moveTo(p.x + Math.cos(a0) * R, p.y + Math.sin(a0) * R).arc(p.x, p.y, R, a0, a0 + Math.PI / 24);
+      }
+      g.stroke({ width: 1.5 / z, color, alpha: 0.7 });
+      if (!ok) return;
+    }
     // zone qu'il gagnerait : les cases calculées comme le territoire (le terrain et les zones voisines la limitent)
     const t = s.view.territory;
     if (t && territoryRadius({ kind, level: 0 }) > 0) {
@@ -698,11 +710,14 @@ export class WorldRenderer {
       L.add(counter, p.x, p.y - 40, 0xfff1c8, 15, 105);
       // effets de position de chaque camp (montagne, gué), à côté de son compteur : à gauche pour le premier camp
       const half = (counter.length * 15 * 0.58 + 4) / 2;
-      for (const [mods, dir] of [[b.a.mods, -1], [b.b.mods, 1]] as const) {
+      // défense d'une garnison (sorte du lieu × remparts, plafonnée) : « ♜ ×1,5 »
+      for (const [side, dir] of [[b.a, -1], [b.b, 1]] as const) {
         let x = p.x + dir * (half + 4);
-        for (const q of mods) {
-          const t = modLabel(q), w = t.length * 12 * 0.58 + 4;
-          L.add(t, x + (dir * w) / 2, p.y - 40, modColor(q), 12, 104);
+        const labels: [string, number][] = side.mods.map((q) => [modLabel(q), modColor(q)]);
+        if (side.defense !== undefined && side.defense !== 1) labels.unshift([`♜ ×${String(Math.round(side.defense * 100) / 100).replace('.', ',')}`, side.defense > 1 ? 0xc9f2b0 : 0xffb9a3]);
+        for (const [t, color] of labels) {
+          const w = t.length * 12 * 0.58 + 4;
+          L.add(t, x + (dir * w) / 2, p.y - 40, color, 12, 104);
           x += dir * (w + 6);
         }
       }

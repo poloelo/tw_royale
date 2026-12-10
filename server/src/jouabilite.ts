@@ -3,8 +3,10 @@
 // - éliminations (minute de chacune, la première surtout) et agonie (de la moitié de son maximum de lieux à l'élimination) ;
 // - prises de lieux par minute ; attaques reçues par royaume (le plus attaqué est-il le leader ou un faible ?) ;
 // - batailles (nombre, taille médiane), interceptions ; lieux neutres restants à 3, 6 et 10 min.
-// À venir avec les étapes suivantes : colonnes sur les structures, engins, trahisons.
-import { CONFIG, NEUTRAL, isLieu, type Game, type PlayerId } from '@tdr/shared';
+// - chantiers (étape 3) : aménagements et fortins achevés, hommes payés, assauts contre des lieux à remparts, niveaux
+//   perdus à la prise, ce qui tient encore à la fin.
+// À venir avec les étapes suivantes : engins, trahisons.
+import { CONFIG, NEUTRAL, isLieu, rempartsMult, structureCost, type Game, type PlayerId } from '@tdr/shared';
 
 const median = (v: number[]) => {
   if (!v.length) return 0;
@@ -30,6 +32,14 @@ export class Jouabilite {
   private counts = new Map<PlayerId, number>();
   private tickMs = 0;
   private ticks = 0;
+  /** Chantiers achevés, par « sorte niveau » (remparts 1, remparts 2…). */
+  private built = new Map<string, number>();
+  private builtAt: number[] = [];
+  /** Assauts contre un lieu à remparts actifs (id → oui), et combien de ces lieux sont tombés. */
+  private walled = new Set<number>();
+  private walledAssaults = 0;
+  private walledTaken = 0;
+  private fortinsTaken = 0;
 
   constructor(private g: Game) {}
 
@@ -57,8 +67,21 @@ export class Jouabilite {
     }
     const ranked = [...w.players.values()].filter((p) => p.alive).map((p) => ({ id: p.id, n: counts.get(p.id) ?? 0 })).sort((a, b) => b.n - a.n);
     for (const e of w.events) {
-      if (e.e === 'lieuTaken') { const m = this.minute(); this.takes[m] = (this.takes[m] ?? 0) + 1; }
-      else if (e.e === 'assault' && e.owner !== NEUTRAL) {
+      if (e.e === 'lieuTaken') {
+        const m = this.minute(); this.takes[m] = (this.takes[m] ?? 0) + 1;
+        if (this.walled.delete(e.id)) this.walledTaken++;
+        if (e.kind === 'fortin') this.fortinsTaken++;
+      } else if (e.e === 'built') {
+        const k = `${e.kind} ${e.level}`;
+        this.built.set(k, (this.built.get(k) ?? 0) + 1);
+        this.builtAt.push(w.tick / this.minuteTicks);
+      }
+      if (e.e === 'assault') {
+        const b = w.buildings.get(e.id);
+        if (b && rempartsMult(b) > 1) { if (!this.walled.has(e.id)) this.walledAssaults++; this.walled.add(e.id); }
+        else this.walled.delete(e.id);
+      }
+      if (e.e === 'assault' && e.owner !== NEUTRAL) {
         this.assaults.set(e.owner, (this.assaults.get(e.owner) ?? 0) + 1);
         const n = counts.get(e.owner) ?? 0;
         // rang : 1 + nombre de royaumes qui ont strictement plus de lieux (ex aequo au même rang)
@@ -107,9 +130,39 @@ export class Jouabilite {
       out.push(`  le plus attaqué (${name(most.id)}) : ${r}`);
     }
     out.push(`Batailles : ${this.battles.length}, taille médiane ${Math.round(median(this.battles))} hommes ; interceptions : ${this.interceptions}`);
+    out.push(...this.worksReport());
     out.push(`Lieux neutres restants : ${[3, 6, 10].map((m) => `${m} min ${this.neutralsAt.get(m) ?? '-'}`).join(', ')}`);
     out.push(`Calcul : ${(this.tickMs / Math.max(1, this.ticks)).toFixed(2).replace('.', ',')} ms par tick`);
     return out.join('\n');
+  }
+
+  /** Chantiers : ce qui a été bâti, payé, attaqué, perdu, et ce qui tient à la fin. */
+  private worksReport(): string[] {
+    const w = this.g.match.world, st = w.stats;
+    const n = (k: string) => this.built.get(k) ?? 0;
+    let men = st.fortins * CONFIG.lieux.fortin.cost;
+    for (const [k, v] of this.built) {
+      if (k.startsWith('fortin')) continue;
+      const [kind, level] = k.split(' ');
+      men += v * structureCost(kind as 'remparts', Number(level));
+    }
+    const out: string[] = [];
+    out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')}, tour de guet ${n('tour 1')} ; fortins ${st.fortins} (détruits en chantier ${st.fortinsLost}, pris achevés ${this.fortinsTaken}) ; hommes payés ${men}`);
+    const at = this.builtAt.sort((a, b) => a - b);
+    if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
+    out.push(`Assauts contre un lieu à remparts : ${this.walledAssaults}, dont tombés ${this.walledTaken} ; niveaux perdus à la prise : ${st.structuresLost}`);
+    const standing = new Map<string, number>();
+    let lieux = 0, equipped = 0, fortins = 0;
+    for (const b of w.buildings.values()) {
+      if (!isLieu(b) || b.owner === NEUTRAL) continue;
+      lieux++;
+      if (b.kind === 'fortin') fortins++;
+      let any = false;
+      for (const s of b.structures) if (s && s.level > 0) { any = true; const k = s.kind === 'remparts' ? `remparts ${s.level === 2 ? 'II' : 'I'}` : s.kind; standing.set(k, (standing.get(k) ?? 0) + 1); }
+      if (any) equipped++;
+    }
+    out.push(`À la fin : ${equipped} lieux aménagés sur ${lieux} (${[...standing].map(([k, v]) => `${k} ${v}`).join(', ') || 'rien'}), fortins ${fortins}`);
+    return out;
   }
 
   /** Le plus attaqué : son maximum de lieux et sa place au classement des maxima. */

@@ -33,6 +33,8 @@ export * from './sim/commands';
 export * from './sim/visibility';
 export * from './sim/view';
 export * from './sim/lieux';
+export * from './sim/structures';
+export * from './sim/works';
 export * from './sim/columns';
 export * from './sim/match';
 export * from './bots/bot';

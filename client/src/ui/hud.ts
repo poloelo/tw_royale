@@ -1,11 +1,11 @@
 // Refonte « Lieux » (étape 2) : barre du haut (lieux, hommes, trêve, temps, joueurs en vie, vitesse) et barre du bas
 // (part envoyée par une levée : 25, 50, 75 ou 100 %, et l'aide des commandes). Plus d'or, de réserve ni de construction.
-import { CONFIG, type Command, type WorldView } from '@tdr/shared';
+import { CONFIG, fortinRoomView, type Command, type WorldView } from '@tdr/shared';
 import { el, formatTime, setText } from './dom';
 import type { Tool, UiState } from './state';
 
 export interface HudCallbacks {
-  /** Ancien outil de construction (débranché). */
+  /** Outil : placement d'un fortin (bouton de la barre du bas), ou aucun. */
   selectTool(tool: Tool): void;
   send(cmd: Command): void;
   nameOf(p: string): string;
@@ -25,6 +25,7 @@ export class Hud {
   private alive = el('span', 'muted');
   private pcts = new Map<number, HTMLButtonElement>();
   private selInfo = el('span', 'sel-info');
+  private fortinBtn = el('button', 'btn fortin-btn');
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
     const top = document.getElementById('topbar')!;
@@ -58,7 +59,8 @@ export class Hud {
       bar.appendChild(b);
       this.pcts.set(p, b);
     });
-    bar.append(this.selInfo, el('span', 'muted help', 'Clic : un lieu ou une colonne · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
+    this.fortinBtn.onclick = () => cb.selectTool({ type: 'fortin' });
+    bar.append(this.fortinBtn, this.selInfo, el('span', 'muted help', 'Clic : un lieu ou une colonne · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
   }
 
   update(view: WorldView, ui: UiState) {
@@ -86,5 +88,11 @@ export class Hud {
       cols.length ? `${cols.length} colonne${cols.length > 1 ? 's' : ''} (${cn} homme${cn > 1 ? 's' : ''})` : '',
     ].filter(Boolean);
     setText(this.selInfo, parts.join(' · '));
+    const room = fortinRoomView(view);
+    const F = CONFIG.lieux.fortin;
+    const html = `<span class="key">B</span><span class="name">Fortin</span><span class="cost">${room.have}/${room.max}</span>`;
+    if (this.fortinBtn.innerHTML !== html) this.fortinBtn.innerHTML = html;
+    this.fortinBtn.classList.toggle('active', ui.tool.type === 'fortin');
+    this.fortinBtn.title = `Bâtir un fortin dans votre territoire (touche B) : une colonne de ${F.cost} hommes au moins y va, ${F.buildSeconds} s de chantier. Défense ×${String(CONFIG.lieux.kinds.fortin.defense).replace('.', ',')}, ${CONFIG.lieux.kinds.fortin.cap} hommes au plus, ne produit rien. Un fortin pour ${F.per} lieux : ${room.have} sur ${room.max}.`;
   }
 }

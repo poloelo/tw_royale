@@ -49,4 +49,18 @@ describe('bot minimal', () => {
     for (const c of cmds) if (c.t === 'levy' && c.from.includes(castle.id)) expect(c.pct).toBeLessThanOrEqual((1 - keep) * 100);
     expect(cmds.length).toBeGreaterThan(0);
   });
+
+  it('après la trêve, met des remparts au lieu du front (étape 3)', () => {
+    const { m, r, cmds } = botMatch();
+    const w = m.world;
+    const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
+    const enemy = addLieu(w, 'e', 'village', 1150, 600); // à moins de botWorks.front du château
+    enemy.garrison = 60;
+    castle.garrison = 200;
+    for (let i = 0; i < 130 * CONFIG.tickRate; i++) { enemy.garrison = 60; r.tick(); m.step(); }
+    const works = cmds.filter((c) => c.t === 'structure');
+    expect(works.length).toBeGreaterThan(0);
+    expect(works[0]).toMatchObject({ t: 'structure', at: castle.id, kind: 'remparts' });
+    expect(castle.structures.some((s) => s?.kind === 'remparts')).toBe(true);
+  });
 });

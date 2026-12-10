@@ -8,10 +8,15 @@
 //   estimée (garnison vue, ou dernière vue plus ce qu'il a produit depuis), en tenant compte de la distance ; les lieux
 //   du leader (nettement plus de lieux que la moyenne) passent devant.
 // - Faute de cible, un lieu plein envoie la moitié de ses hommes vers celui des siens le plus proche de l'ennemi.
+// - Chantiers (étape 3, `lieux.botWorks`), de temps en temps après la trêve : remparts aux lieux du front et près des
+//   gués, caserne à l'arrière, fortin près d'un gué de son territoire face à un autre royaume. Mêmes commandes et même
+//   vue qu'un humain.
 import { CONFIG, type Difficulty, type LieuBotLimits } from '../config';
 import type { BattleView, BuildingView, Command, WorldView } from '../messages';
 import { Rng } from '../rng';
-import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId } from '../types';
+import { maxLevel, structureCost } from '../sim/structures';
+import { fortinRoomView, fortinSiteErrorView } from '../sim/works';
+import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
 import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
 import { HumanLayer } from './human';
@@ -33,8 +38,10 @@ export class SeigneurBot implements Bot {
   /** Dernière levée vers chaque cible (s) : on ne la redécide pas aussitôt. */
   private sentTo = new Map<EntityId, number>();
   private now = 0;
+  /** Dernier ordre de chantier (s). */
+  private lastWorks = -1e9;
 
-  constructor(readonly id: PlayerId, _terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
+  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
     this.limits = CONFIG.lieux.bots[difficulty];
     this.human = new HumanLayer(id, this.rng, difficulty, (p) => p === id);
@@ -90,6 +97,8 @@ export class SeigneurBot implements Bot {
 
     const defend = this.defend(view, mine, free, inbound);
     if (defend) return [defend];
+    const works = this.works(view, mine, free);
+    if (works) return [works];
     const attack = this.attack(view, mine, free, inbound);
     if (attack) return [attack];
     const regroup = this.regroup(view, mine, free);
@@ -176,5 +185,97 @@ export class SeigneurBot implements Bot {
     if (!full || this.now - (this.sentTo.get(head.id) ?? -1e9) < 10) return null;
     this.note('regroupe');
     return this.levy([full.id], CONFIG.lieux.regroupPct, head.id);
+  }
+
+  // ------------------------------------------------------------------ chantiers
+
+  /** Distance au lieu le plus proche d'un autre royaume (neutres exclus). */
+  private frontDist(view: WorldView, p: Vec): number {
+    let d = Infinity;
+    for (const o of view.buildings) if (isLieu(o) && o.owner !== this.id && o.owner !== NEUTRAL) d = Math.min(d, dist(o, p));
+    return d;
+  }
+
+  private nearFord(p: Vec, r: number): boolean {
+    return this.terrain.fords.some((f) => dist(f, p) < r);
+  }
+
+  /** Un aménagement ou un fortin, au plus un ordre toutes les `worksEvery` s, après la trêve. */
+  private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+    if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
+    // le fortin d'abord : il est rare (un pour `fortin.per` lieux) et ne se pose que face à un gué disputé
+    const order = this.fortinOrder(view, mine, free) ?? this.structureOrder(view, free);
+    if (order) this.lastWorks = this.now;
+    return order;
+  }
+
+  /** Remparts au front (et près des gués), caserne à l'arrière ; dans un emplacement vide, ou remparts au niveau 2. */
+  private structureOrder(view: WorldView, free: Lieu[]): Command | null {
+    const W = CONFIG.lieux.botWorks;
+    let best: { b: Lieu; slot: number; kind: StructureKind; score: number } | null = null;
+    for (const b of free) {
+      const slots = b.structures;
+      if (!slots || (b.build ?? 0) > 0) continue;
+      const cap = b.cap ?? CONFIG.lieux.kinds[b.kind].cap;
+      const front = this.frontDist(view, b);
+      const atFront = front < W.front || this.nearFord(b, W.fordNear);
+      const atBack = front > W.back && (b.kind === 'castle' || b.kind === 'ville' || b.kind === 'bourg');
+      const want: StructureKind | null = atFront ? 'remparts' : atBack ? 'caserne' : null;
+      if (!want) continue;
+      const cur = slots.findIndex((x) => x?.kind === want);
+      let slot = -1, level = 1;
+      if (cur >= 0) {
+        const s = slots[cur]!;
+        // remparts II au château seulement
+        if (want !== 'remparts' || b.kind !== 'castle' || s.next > 0 || s.level >= maxLevel(want)) continue;
+        slot = cur; level = s.level + 1;
+      } else {
+        slot = slots.findIndex((x) => !x);
+        if (slot < 0) continue;
+      }
+      const cost = structureCost(want, level);
+      if (b.garrison - cost < W.spare * cap) continue;
+      // les plus gros lieux d'abord, le front avant l'arrière
+      const score = cap * (want === 'remparts' ? 2 : 1);
+      if (!best || score > best.score) best = { b, slot, kind: want, score };
+    }
+    if (!best) return null;
+    this.note(best.kind);
+    this.log(`${best.kind} à ${best.b.kind} ${best.b.id}`);
+    return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
+  }
+
+  /** Fortin sur un passage : près d'un gué de son territoire, face à un autre royaume. */
+  private fortinOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+    const W = CONFIG.lieux.botWorks;
+    const room = fortinRoomView(view);
+    if (room.have >= room.max) return null;
+    let site: Vec | null = null, bestD = Infinity;
+    for (const f of this.terrain.fords) {
+      const fd = this.frontDist(view, f);
+      if (fd > W.front || fd >= bestD) continue;
+      let home = Infinity;
+      for (const m of mine) home = Math.min(home, dist(m, f));
+      if (home > this.limits.reach) continue;
+      // un emplacement de notre côté : le plus près de nos lieux, parmi quelques points autour du gué
+      let pick: Vec | null = null, pickD = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const r = W.fortinFrom + ((W.fortinTo - W.fortinFrom) * i) / 3;
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2, p = { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
+          if (fortinSiteErrorView(view, this.terrain, p.x, p.y, false)) continue;
+          let d = Infinity;
+          for (const m of mine) d = Math.min(d, dist(m, p));
+          if (d < pickD) { pick = p; pickD = d; }
+        }
+      }
+      if (pick) { site = pick; bestD = fd; }
+    }
+    if (!site) return null;
+    const p = this.plan({ ...site, id: -1 }, W.fortinMen, free);
+    if (!p) return null;
+    this.note('fortin');
+    this.log(`fortin en ${Math.round(site.x)},${Math.round(site.y)}`);
+    return { t: 'levy', from: p.from, pct: p.pct, target: { t: 'site', x: Math.round(site.x), y: Math.round(site.y) } };
   }
 }
