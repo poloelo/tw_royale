@@ -6,8 +6,9 @@
 import { Texture, Container, type Application } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, fortinSiteErrorView, isLieuKind, positionMods, type ArmyView,
-  type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView,
+  type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
+import { blasonSvg } from './render/blason';
 import { ClientNav } from './net/clientNav';
 import type { GameHost } from './net/host';
 import { Camera } from './render/camera';
@@ -25,12 +26,15 @@ import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
-import { Hud, type HudCallbacks } from './ui/hud';
+import { Hud, engineState, type HudCallbacks } from './ui/hud';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
 import { PlayersPanel } from './ui/players';
-import { DiplomacyPanel } from './ui/diplomacy';
+import { KingdomCard } from './ui/fiche';
+import { LinksBlock } from './ui/liens';
+import { Relations } from './ui/relations';
+import { bindTips } from './ui/tips';
 import { createUiState, type Box } from './ui/state';
 import { Toasts } from './ui/toasts';
 import { Alerts } from './ui/alerts';
@@ -51,7 +55,12 @@ export class GameClient {
   private hud: Hud;
   private panel: SelectionPanel;
   private players: PlayersPanel;
-  private diplo!: DiplomacyPanel;
+  /** Passage UI : fiche d'un royaume, bloc « Mes liens », relation de chacun avec moi. */
+  private fiche!: KingdomCard;
+  private links!: LinksBlock;
+  private relations: Relations;
+  /** Annonces de propositions reçues encore affichées (clé de l'annonce). */
+  private offerToasts = new Set<string>();
   private guide: Guide;
   private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {};
   private animator = new ArmyAnimator();
@@ -60,7 +69,7 @@ export class GameClient {
   private spectate = false;
   private tooltip: Tooltip;
   private toasts = new Toasts();
-  private alerts = new Alerts(this.toasts, (p) => this.nameOf(p), (x, y, id) => this.goTo(x, y, id));
+  private alerts = new Alerts(this.toasts, (p) => this.nameOf(p), (x, y, id) => this.goTo(x, y, id), (p) => this.blasonOf(p), (p) => this.fiche.open(p));
   private nav: ClientNav;
   private panKeys: (dt: number) => void;
   private me: PlayerId;
@@ -79,18 +88,20 @@ export class GameClient {
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; onReplay?: () => void; onMenu?: () => void } = {}) {
     this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined };
     this.me = me;
+    this.relations = new Relations(me);
     this.spectate = !!opts.spectate;
+    bindTips();
     document.body.classList.toggle('spectate', this.spectate);
     document.body.appendChild(this.boxEl);
     this.debugLabels = opts.debugLabels ?? CONFIG.bots.debugLabels;
     this.players = new PlayersPanel(this.debugLabels);
     this.players.showAll = this.spectate;
+    // passage UI : un clic sur un nom du classement ouvre la fiche du royaume (spectateur : centre aussi la carte)
     this.players.onPick = (lord) => {
-      const c = this.buffer.latest?.buildings.find((b) => b.kind === 'castle' && b.owner === lord)
-        ?? this.buffer.latest?.buildings.find((b) => isLieuView(b) && b.owner === lord);
-      if (c) { this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35)); this.ui.selected = { t: 'building', id: c.id }; }
-      if (!this.spectate && this.diplo) this.diplo.lord = lord;
+      this.fiche.open(lord);
+      if (this.spectate) this.centerOnLord(lord);
     };
+    this.players.atWar = (lord) => { const v = this.buffer.latest; return !!v && this.relations.of(v, lord) === 'war'; };
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
     this.renderer = new WorldRenderer(terrain, this.cam);
@@ -101,9 +112,10 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => { this.ui.withEngine = !this.ui.withEngine; }, ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
-    this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
-    this.diplo = new DiplomacyPanel((cmd) => host.send(cmd), (p) => this.nameOf(p));
+    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
+    this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
+    this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
@@ -127,6 +139,24 @@ export class GameClient {
   private colorOf(p: PlayerId) { return p === NEUTRAL ? 0x8c8070 : this.colors.get(p) ?? 0x999999; }
   private patternOf(p: PlayerId) { return p === NEUTRAL ? -1 : this.patterns.get(p) ?? -1; }
   private nameOf(p: PlayerId) { return p === NEUTRAL ? 'neutre' : this.names.get(p) ?? p; }
+  private blasonOf(p: PlayerId, size = 16) { return p === NEUTRAL ? '' : blasonSvg(this.colorOf(p), this.patternOf(p), size); }
+
+  /** Centre la carte sur le château d'un royaume (ou son premier lieu). */
+  private centerOnLord(lord: PlayerId) {
+    const v = this.buffer.latest;
+    const c = v?.buildings.find((b) => b.kind === 'castle' && b.owner === lord) ?? v?.buildings.find((b) => isLieuView(b) && b.owner === lord);
+    if (c) this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35));
+  }
+
+  /** Engin de siège (touche E, bouton) : l'emmener avec la prochaine levée, ou dire pourquoi on ne peut pas. */
+  private toggleEngine() {
+    const v = this.buffer.latest;
+    if (!v || this.spectate) return;
+    const st = engineState(v, this.ui);
+    if (st.picked) { this.ui.withEngine = !this.ui.withEngine; return; }
+    this.ui.withEngine = false;
+    this.toasts.show(st.why, 'quiet', 3500);
+  }
   /** Même camp : soi-même ou allié. */
   private isFriend = (p: PlayerId) => {
     if (p === this.me) return true;
@@ -163,10 +193,17 @@ export class GameClient {
       if (this.ui.columns.some((id) => !mine.has(id))) this.ui.columns = this.ui.columns.filter((id) => mine.has(id));
     }
     this.journal.observe(view);
+    this.relations.observe(view);
     this.handleEvents(view);
+    // une proposition à laquelle on a répondu (ou périmée) : son annonce disparaît
+    for (const k of this.offerToasts) {
+      const [kind, from] = k.slice(6).split('|');
+      if (!view.me.offers.some((o) => o.kind === kind && o.from === from)) { this.toasts.drop(k); this.offerToasts.delete(k); }
+    }
     this.hud.update(view, this.ui);
     this.panel.update(view);
-    if (!this.spectate) this.diplo.update(view);
+    this.links.update(view);
+    this.fiche.update(view);
     this.guide.update(view);
     this.players.update(view);
     this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p));
@@ -252,10 +289,10 @@ export class GameClient {
           break;
         // diplomatie (étape 4)
         case 'offer':
-          if (ev.to === this.me && ev.kind === 'nap') this.toasts.show(`🕊 ${this.nameOf(ev.from)} vous propose la non-agression`, '', 6000, () => { this.diplo.lord = ev.from; });
+          if (ev.to === this.me && ev.kind === 'nap') this.offerToast('nap', ev.from);
           break;
         case 'pactOffer':
-          if (ev.to === this.me) this.toasts.show(`🤝 ${this.nameOf(ev.from)} vous propose l’alliance`, '', 6000, () => { this.diplo.lord = ev.from; });
+          if (ev.to === this.me) this.offerToast('pact', ev.from);
           break;
         case 'offerAnswer':
           if (ev.from === this.me && (ev.kind === 'nap' || ev.kind === 'pact')) this.toasts.show(`${this.nameOf(ev.to)} ${ev.accept ? 'accepte' : 'refuse'} ${ev.kind === 'nap' ? 'la non-agression' : 'l’alliance'}${ev.reason ? ` : « ${ev.reason} »` : ''}`, ev.accept ? '' : 'quiet', 3500);
@@ -273,6 +310,12 @@ export class GameClient {
         case 'betrayal': {
           const victim = ev.with.includes(this.me);
           const what = ev.kind === 'nap' ? 'rompt la non-agression avec' : 'quitte son alliance avec';
+          // passage UI : une trahison contre moi, annonce en rouge avec « Voir sa fiche »
+          if (victim && ev.player !== this.me) {
+            this.toasts.rich(`${this.blasonOf(ev.player)}🗡 <b>${this.nameOf(ev.player)}</b> vous a trahi : ${ev.kind === 'nap' ? 'il rompt votre pacte de non-agression' : 'il quitte votre alliance'}`, 'error war big', 9000,
+              [{ label: 'Voir sa fiche', fn: () => this.fiche.open(ev.player), tip: 'Ouvrir la fiche de ce royaume' }]);
+            break;
+          }
           this.toasts.show(ev.player === this.me ? `Vous ${ev.kind === 'nap' ? 'rompez la non-agression' : 'quittez votre alliance'} : une trahison de plus` : `🗡 ${this.nameOf(ev.player)} ${what} ${ev.with.map((p) => (p === this.me ? 'vous' : this.nameOf(p))).join(', ')}`, victim ? 'error big' : 'quiet', victim ? 5000 : 3000);
           break;
         }
@@ -284,6 +327,20 @@ export class GameClient {
           break;
       }
     }
+  }
+
+  /** Annonce d'une proposition reçue, avec Accepter / Refuser (passage UI). */
+  private offerToast(kind: 'nap' | 'pact', from: PlayerId) {
+    const key = `offer-${kind}|${from}`;
+    const p = this.buffer.latest?.players.find((o) => o.id === from);
+    const traitor = p?.betrayals ? ` <span class="betray">🗡${p.betrayals}</span>` : '';
+    const what = kind === 'nap' ? `vous propose un pacte de non-agression (${Math.round(CONFIG.lieux.diplomacy.napSeconds / 60)} min)` : 'vous propose l’alliance';
+    this.offerToasts.add(key);
+    this.toasts.rich(`${this.blasonOf(from)}${kind === 'nap' ? '🕊' : '🤝'} <b>${this.nameOf(from)}</b>${traitor} ${what}`, 'offer', CONFIG.lieux.ui.offerToastSeconds * 1000, [
+      { label: 'Accepter', cls: 'ok', fn: () => this.host.send({ t: 'answer', kind, from, accept: true }), tip: 'Accepter sa proposition' },
+      { label: 'Refuser', fn: () => this.host.send({ t: 'answer', kind, from, accept: false }), tip: 'Refuser sa proposition' },
+      { label: 'Sa fiche', fn: () => this.fiche.open(from), tip: 'Ouvrir la fiche de ce royaume avant de répondre' },
+    ], key);
   }
 
   /** Centre la caméra sur un lieu (alerte cliquée) et le sélectionne. */
@@ -362,6 +419,7 @@ export class GameClient {
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
+      relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
       previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility,
     };
     this.renderer.render(scene, this.ui, now);
@@ -531,6 +589,11 @@ export class GameClient {
     }
     this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
     if (!shift) { this.ui.picked = []; this.ui.columns = []; }
+    // passage UI : un clic sur le territoire d'un royaume (ou sur un de ses lieux, une de ses colonnes) ouvre sa fiche ;
+    // ailleurs (terres de personne), la fiche se ferme
+    const owner = p ? (p.t === 'army' ? p.a.owner : p.b.owner) : view.territory ? territoryAt(view.territory, w.x, w.y) : null;
+    if (owner && owner !== NEUTRAL) this.fiche.open(owner);
+    else if (!p) this.fiche.close();
   }
 
   private boxSelect(a: Vec, b: Vec, shift: boolean) {
@@ -581,11 +644,12 @@ export class GameClient {
       const P = CONFIG.lieux.sendPercents, d = Number(code.slice(5));
       if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
     } else if (code === 'KeyE' && !this.spectate) {
-      this.ui.withEngine = !this.ui.withEngine;
+      this.toggleEngine();
     } else if (code === 'KeyB' && !this.spectate) {
       this.setTool(this.ui.tool.type === 'fortin' ? { type: 'none' } : { type: 'fortin' });
     } else if (code === 'Escape') {
       if (this.ui.tool.type !== 'none') { this.setTool({ type: 'none' }); return; }
+      if (this.fiche.lord) { this.fiche.close(); return; }
       this.ui.selected = null;
       this.ui.picked = [];
       this.ui.columns = [];

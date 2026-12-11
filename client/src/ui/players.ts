@@ -24,8 +24,10 @@ export class PlayersPanel {
   private key = '';
   private last = 0;
 
-  /** Clic sur un royaume : la carte se centre sur son château. */
+  /** Clic sur un royaume : sa fiche s'ouvre (passage UI). */
   onPick: (lord: string) => void = () => {};
+  /** Le royaume est-il en guerre avec moi (repère d'affichage) ? */
+  atWar: (lord: string) => boolean = () => false;
   /** Spectateur : tous les royaumes sont listés. */
   showAll = false;
 
@@ -40,7 +42,7 @@ export class PlayersPanel {
   update(view: WorldView) {
     const now = performance.now();
     const mine = view.players.find((p) => p.id === view.me.id);
-    const key = view.players.map((p) => `${p.id}${p.alive}${p.lieux}${p.betrayals}${p.nap ? Math.ceil(p.nap / 30) : ''}${p.allies.join('')}`).join();
+    const key = view.players.map((p) => `${p.id}${p.alive}${p.lieux}${p.betrayals}${p.nap ? Math.ceil(p.nap / 30) : ''}${p.allies.join('')}${this.atWar(p.id) ? 'w' : ''}`).join();
     if (key === this.key && now - this.last < 1000) return;
     if (this.root.matches(':hover') && now - this.last < 3000) return;
     this.key = key;
@@ -53,8 +55,8 @@ export class PlayersPanel {
       const l = r.lord;
       const pers = this.debug && l.personality ? ` <span class="pers">${PERSONALITY_NAMES[l.personality]}</span>` : '';
       const badge = (l.id === leader ? ' <span class="leader" title="Le plus de lieux">👑</span>' : '') + betrayalBadge(l.betrayals)
-        + (mine?.allies.includes(l.id) ? ' <span class="link" title="Votre allié">🤝</span>' : l.nap ? ` <span class="link" title="Non-agression : encore ${Math.ceil(l.nap / 60)} min">🕊</span>` : '');
-      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : centrer la carte sur son château et ouvrir la diplomatie"><span class="rk">${i + 1}</span>${blasonSvg(l.color, l.pattern, 14, blasonTitle(l))}`
+        + (mine?.allies.includes(l.id) ? ' <span class="link ally" title="Votre allié">🤝</span>' : l.nap ? ` <span class="link pact" title="Pacte de non-agression : encore ${Math.ceil(l.nap / 60)} min">🕊</span>` : this.atWar(l.id) ? ' <span class="link war" title="En guerre avec vous : vous vous êtes attaqués ces dernières minutes">⚔</span>' : '');
+      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : ouvrir la fiche du royaume"><span class="rk">${i + 1}</span>${blasonSvg(l.color, l.pattern, 14, blasonTitle(l))}`
         + `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${pers}</span><span class="muted">${r.power}</span>`
         + `<div class="bar" title="${r.power} lieu${r.power > 1 ? 'x' : ''}"><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
     };

@@ -30,6 +30,8 @@ export interface Scene {
   previewPos: Vec | null;
   /** Calque de fertilité forcé (touche F). */
   showFertility: boolean;
+  /** Passage UI : relation d'un royaume avec moi, pour le liseré de relation sur la carte. */
+  relationOf?(p: PlayerId): string;
 }
 
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
@@ -106,10 +108,11 @@ export class WorldRenderer {
 
   /** Frontières : liseré de la couleur du royaume à l'intérieur de sa zone, posé sur un trait sombre fin qui suit
    *  la frontière exacte ; deux voisins se lisent donc côte à côte. */
-  private drawBorders(show: boolean, myLord: string | null) {
-    const z = this.cam.zoom, P = CONFIG.politics;
+  private drawBorders(show: boolean, myLord: string | null, rel: (p: PlayerId) => string = () => '', myColor = 0xffffff) {
+    const z = this.cam.zoom, P = CONFIG.politics, U = CONFIG.lieux.ui;
     const zq = Math.round(Math.log2(z) * 6);
-    const key = show ? `${this.politics.version}:${zq}:${myLord}` : 'off';
+    const rels = this.politics.borders.map((b) => `${b.id}${rel(b.id)}`).join();
+    const key = show ? `${this.politics.version}:${zq}:${myLord}:${rels}` : 'off';
     if (key === this.bordersKey) return;
     this.bordersKey = key;
     const g = this.bordersG;
@@ -122,6 +125,21 @@ export class WorldRenderer {
       g.stroke({ width: P.subBorderPx * px, color: INK, alpha: P.subBorderAlpha });
     }
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
+    // passage UI : liseré de relation, juste à l'intérieur du liseré du royaume. Allié : ma couleur, plein ; en guerre :
+    // rouge, en tirets ; pacte : bleu ciel, en pointillé ; neutre : rien.
+    const W = (P.borderPx + U.relationPx) * px;
+    for (const b of this.politics.borders) {
+      const r = rel(b.id);
+      if (r !== 'ally' && r !== 'war' && r !== 'pact') continue;
+      const color = r === 'ally' ? myColor : r === 'war' ? REL_WAR : REL_PACT;
+      for (const l of b.loops) {
+        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), join: 'round' }); continue; }
+        // pacte : des points ronds (tiret quasi nul, bouts ronds) ; guerre : des tirets
+        const dash = (r === 'war' ? U.relationDash : 0.5) * px, gap = (r === 'war' ? U.relationGap : U.relationGap + W / px) * px;
+        dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], dash, gap);
+        g.stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), cap: r === 'pact' ? 'round' : 'butt' });
+      }
+    }
     for (const b of this.politics.borders) {
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
     }
@@ -143,7 +161,7 @@ export class WorldRenderer {
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
     this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
-    this.drawBorders(view.phase !== 'placement', view.me.id);
+    this.drawBorders(view.phase !== 'placement', view.me.id, s.relationOf, s.colorOf(s.me));
     this.drawTakeaway(s, ui);
 
     this.ghostsG.clear();
@@ -750,6 +768,9 @@ export class WorldRenderer {
 }
 
 /** Ligne ouverte en pointillé (tirets de `dash`, vides de `gap`, en unités du monde), motif continu d'un segment à l'autre. */
+/** Liserés de relation (passage UI) : en guerre, pacte. */
+const REL_WAR = 0xe0402a, REL_PACT = 0x9fd0ff;
+
 function dashedLine(g: Graphics, pts: number[], dash: number, gap: number) {
   let on = true, left = dash;
   for (let i = 2; i < pts.length; i += 2) {

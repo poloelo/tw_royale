@@ -643,6 +643,10 @@ export const CONFIG = {
     /** L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire
      *  avec une case sur `stride`), rejouées en `seconds` s environ. */
     replay: { every: 5, seconds: 20, stride: 2 },
+    /** Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a
+     *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
+     *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
+    ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, offerToastSeconds: 20 },
     /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
     truce: 150,
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
