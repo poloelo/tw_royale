@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Gauvain) à 25,1 min
+Éliminations (13) : 3,1 · 3,2 · 3,3 · 3,3 · 3,3 · 3,6 · 3,7 · 4,6 · 4,9 · 9,1 · 10,6 · 17,4 · 25,1 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 25,1 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 202, le plus long 6,9 min, médiane 0,5 min, plus de 3 min 12
+Lieux pris 3 fois ou plus : 63 (le plus pris : 59 fois)
+Plus grand royaume à 3 min : 13,5 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 78 sur 112 au départ ; pris à un royaume 41 (53 %), ailleurs 28 sur 34 (82 %)
+Encerclements : 29 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Ban : 26 levés, 23 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,1 min (Tancrède)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,3 min
+Prises de lieux : 848 (33,8/min), minutes sans prise : 0 sur 25
+  par minute : 55 41 52 70 57 47 44 42 39 33 33 27 26 28 25 35 16 19 27 22 25 28 22 16 17 2
+Assauts reçus par royaume : max 311 (Liesel), moyenne 79,9
+  cibles : leader du moment 35 %, moitié faible 49 % (1119 assauts sur des royaumes)
+  le plus attaqué (Liesel) : 34 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 1283, taille médiane 43 hommes ; interceptions : 0
+Chantiers achevés : remparts I 93, remparts II 8, caserne 12, tour de guet 0 ; fortins 4 (détruits en chantier 0, pris achevés 48) ; hommes payés 4230
+  premier achevé à 2,9 min, médiane 10,0 min
+Châteaux élevés : commencés 14, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (3,1 · 3,2 · 3,3 · 3,3 · 3,3 · 3,6 · 3,7 · 4,6 · 4,9 · 5,3 · 5,8 · 6,6 … min)
+Engins de siège : bâtis 4, partis 2, arrivés 1, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 4 (expirés 0), alliances 6, trahisons 0 ; tout tombe à 17,4 min
+Assauts contre un lieu à remparts : 28, dont tombés 27 ; niveaux perdus à la prise : 34
+À la fin : 80 lieux aménagés sur 130 (remparts I 70, remparts II 1, caserne 9), fortins 4
+Lieux neutres restants : 3 min 3, 6 min 3, 10 min 2
+Calcul : 0,73 ms par tick

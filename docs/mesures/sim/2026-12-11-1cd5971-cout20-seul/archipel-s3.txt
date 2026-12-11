@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Sancha) à 19,9 min
+Éliminations (13) : 3,0 · 3,1 · 3,2 · 3,2 · 3,3 · 3,4 · 3,8 · 4,6 · 9,7 · 12,9 · 16,4 · 18,0 · 19,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 19,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 197, le plus long 9,3 min, médiane 0,4 min, plus de 3 min 12
+Lieux pris 3 fois ou plus : 72 (le plus pris : 39 fois)
+Plus grand royaume à 3 min : 9,7 % de la terre (Sigurd)
+Lieux au bord de l'eau (< 150 u) : 77 sur 115 au départ ; pris à un royaume 41 (53 %), ailleurs 33 sur 38 (87 %)
+Encerclements : 32 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Ban : 31 levés, 18 lieux pris par lui (dont 2 châteaux)
+Première élimination : 3,0 min (Valdemar)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,2 min
+Prises de lieux : 870 (43,8/min), minutes sans prise : 0 sur 19
+  par minute : 58 40 54 79 54 54 46 51 51 46 43 48 38 33 42 36 34 26 22 15
+Assauts reçus par royaume : max 229 (Josselin), moyenne 84,6
+  cibles : leader du moment 24 %, moitié faible 50 % (1184 assauts sur des royaumes)
+  le plus attaqué (Josselin) : 51 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 1348, taille médiane 40 hommes ; interceptions : 0
+Chantiers achevés : remparts I 72, remparts II 9, caserne 10, tour de guet 0 ; fortins 6 (détruits en chantier 0, pris achevés 84) ; hommes payés 3980
+  premier achevé à 2,9 min, médiane 9,3 min
+Châteaux élevés : commencés 16, achevés 16 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (3,0 · 3,1 · 3,2 · 3,2 · 3,3 · 3,4 · 3,8 · 4,6 · 5,1 · 7,0 · 7,1 · 7,9 … min)
+Engins de siège : bâtis 8, partis 3, arrivés 2, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 4 (expirés 1), alliances 5, trahisons 0 ; tout tombe à 18,0 min
+Assauts contre un lieu à remparts : 33, dont tombés 29 ; niveaux perdus à la prise : 38
+À la fin : 55 lieux aménagés sur 135 (remparts I 50, caserne 5), fortins 6
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,96 ms par tick

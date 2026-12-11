@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 5, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Isolde 78, Josselin 61
+Éliminations (12) : 3,0 · 3,2 · 3,4 · 3,5 · 3,6 · 3,7 · 4,0 · 4,5 · 4,9 · 4,9 · 5,1 · 19,8 min
+Survivants : 25 min 2, 35 min 2, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 279, le plus long 8,8 min, médiane 0,6 min, plus de 3 min 18
+Lieux pris 3 fois ou plus : 81 (le plus pris : 83 fois)
+Plus grand royaume à 3 min : 10,9 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 35 sur 113 au départ ; pris à un royaume 28 (80 %), ailleurs 56 sur 78 (72 %)
+Encerclements : 64 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 27 levés, 19 lieux pris par lui (dont 1 châteaux)
+Première élimination : 3,0 min (Ximena)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 9,4 min
+Prises de lieux : 1222 (27,2/min), minutes sans prise : 0 sur 45
+  par minute : 58 41 51 82 43 24 21 31 24 25 23 26 22 24 22 20 19 25 25 24 22 24 15 21 24 20 25 24 26 22 26 24 26 24 19 25 26 26 23 26 25 26 29 24 20
+Assauts reçus par royaume : max 611 (Isolde), moyenne 121,0
+  cibles : leader du moment 38 %, moitié faible 55 % (1694 assauts sur des royaumes)
+  le plus attaqué (Isolde) : 88 lieux au plus, 1e sur 14 — le leader
+Batailles : 1850, taille médiane 42 hommes ; interceptions : 0
+Chantiers achevés : remparts I 117, remparts II 4, caserne 17, tour de guet 0 ; fortins 14 (détruits en chantier 2, pris achevés 241) ; hommes payés 5550
+  premier achevé à 2,9 min, médiane 18,6 min
+Châteaux élevés : commencés 13, achevés 11 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 23 (3,0 · 3,2 · 3,4 · 3,5 · 3,6 · 3,7 · 4,0 · 4,5 · 4,9 · 4,9 · 5,1 · 8,2 … min)
+Engins de siège : bâtis 7, partis 6, arrivés 4, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 7 (expirés 0), alliances 8, trahisons 0 ; tout tombe à 17,3 min
+Assauts contre un lieu à remparts : 39, dont tombés 36 ; niveaux perdus à la prise : 42
+À la fin : 96 lieux aménagés sur 139 (remparts I 83, caserne 13), fortins 12
+Lieux neutres restants : 3 min 2, 6 min 2, 10 min 1
+Calcul : 0,54 ms par tick

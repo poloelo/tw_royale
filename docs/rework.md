@@ -586,3 +586,28 @@ Mesures (`-04fd792` avant, `-dd9e508` après ; médianes, moyennes par partie po
 « Concentration possible » (journal) : 128 % et 137 % au lieu de 7 % et 4 % (le rassemblement compte aussi le lieu de rassemblement au-delà de sa garde et la part gardée plus faible de la grande levée, d'où plus de 100 %). « Amenée » ne bouge pas (34 → 31 %, 33 → 29 %) : le bot n'amène que le besoin × 1,25, pas tout.
 
 Les 6 parties sans survivant unique finissent à 2 royaumes (3 sur fleuve 3), sans alliance ni pacte : deux grands royaumes (50 à 110 lieux, 4 000 à 10 000 hommes) qui se prennent et se reprennent leurs châteaux (8 attaques de châteaux après 30 min sur archipel 1 et fleuve 2, presque toutes réussies). C'est le terrain du changement B (reconquête immédiate). Les désertions sont 5 à 10 fois plus nombreuses : hommes qui attendent au lieu de rassemblement (un village a un plafond de 60) et survivants dans le lieu pris.
+
+## 18. D2 : un château perdu rend le suivant plus cher et en bloque un nouveau (décision de Paul)
+
+Constat de Paul (journal, version A) : plus on reconstruit de châteaux après 15 min, moins la partie finit (4 reconstructions → victoire à 28 min ; 11, 16, 19 → 2 ou 3 survivants ou victoire tardive).
+
+Règle : chaque château achevé pris à un royaume ajoute `raise.perLost` hommes au prix de ses prochains châteaux (60, valeur choisie par Claude) ; aucun nouveau château pendant `raise.lostWait` s (180) après une perte. La vue donne le prix (`me.nextCastle`), l'attente (`me.raiseIn`) et les châteaux perdus ; le panneau d'un bourg ou d'une ville les montre (raison sous le bouton grisé, calcul dans l'infobulle). Les bots attendent la fin du délai et prennent le prix de la vue.
+
+Le résumé de série donne aussi les victoires et leur minute, les châteaux élevés après 15 min, la taille des grandes levées et les décisions « attend la prochaine grande levée ».
+
+Mesures (archipel 1-8 et fleuve 1-8, mêmes graines ; référence `-423d71b` = version A ; variantes dans `-1cd5971-<variante>`, même code avec `perLost` et `lostWait` changés) :
+
+| | archipel : victoires, dans 25-35 min, minute médiane | fleuve : victoires, dans 25-35 min, minute médiane |
+|---|---|---|
+| A (référence) | 5/8, 3/8, 32,4 | 5/8, 2/8, 37,6 |
+| D2 : +60, 180 s | 7/8, 0/8, 19,0 | 8/8, 0/8, 18,5 |
+| attente 180 s seule | 7/8, 2/8, 24,1 | 8/8, 1/8, 20,8 |
+| +60 seul | 6/8, 2/8, 25,7 | 8/8, 0/8, 18,5 |
+| +20, 90 s | 7/8, 4/8, 25,0 | 8/8, 3/8, 23,5 |
+| +20, 60 s | 8/8, 3/8, 24,5 | 8/8, 3/8, 24,3 |
+| +20 seul | 7/8, 2/8, 21,7 | 7/8, 2/8, 23,0 |
+| attente 60 s seule | 7/8, 2/8, 25,1 | 7/8, 4/8, 25,7 |
+
+Avec D2 tel quel, les châteaux élevés après 15 min tombent de 10,5 et 14,6 par partie à 0,9 et 0,8 ; les attaques de châteaux après 15 min de 16 et 20 à 3,6 et 3,1 (il n'y a presque plus rien à prendre après 20 min) ; les combats de plus de 5 min sur un même lieu disparaissent dans 3 et 5 parties sur 8 (0 et 2 avant).
+
+Pourquoi le surcoût est un mur pour les bots : ils n'élèvent un château que depuis un bourg ou une ville qui a déjà les hommes, et une ville plafonne à 160. 120 + 60 = 180 dépasse le plafond dès le premier château perdu ; un humain peut renforcer la ville au-delà (la désertion ronge le surplus), un bot ne le fait pas. Avec +20, il en faut 160 après deux pertes.
