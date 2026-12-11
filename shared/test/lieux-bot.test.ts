@@ -50,25 +50,37 @@ describe('bot minimal', () => {
     expect(cmds.length).toBeGreaterThan(0);
   });
 
-  it('lève depuis beaucoup de lieux à la fois contre un château trop fort pour une levée ordinaire (grande levée)', () => {
+  it('contre un château trop fort, rassemble ses lieux lointains près de lui puis lance tout d’un coup (changement A)', () => {
     const { m, r, cmds } = botMatch();
     const w = m.world;
     w.truceEnds = 0;
+    const L = CONFIG.lieux.bots.normal;
     const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
     castle.garrison = 60;
+    const target = addLieu(w, 'e', 'castle', 2600, 700);
+    // lieu de rassemblement à portée du château visé ; les autres villages sont hors de portée de lui
+    const rally = addLieu(w, 'b', 'village', 1700, 700);
+    rally.garrison = 30;
     const villages = Array.from({ length: 10 }, (_, k) => addLieu(w, 'b', 'village', 500 + 110 * (k % 5), 800 + 120 * Math.floor(k / 5)));
-    for (const v of villages) v.garrison = CONFIG.lieux.kinds.village.cap;
-    const target = addLieu(w, 'e', 'castle', 1300, 750);
-    target.garrison = 200;
-    const L = CONFIG.lieux.bots.normal;
-    for (let i = 0; i < 20 * CONFIG.tickRate && !cmds.some((c) => c.t === 'levy'); i++) { target.garrison = 200; r.tick(); m.step(); }
-    const grand = cmds.find((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === target.id);
-    expect(grand).toBeDefined();
-    if (grand?.t === 'levy') {
-      expect(grand.from.length).toBeGreaterThan(L.sources);
-      expect(grand.from.length).toBeLessThanOrEqual(L.grandSources);
-      expect(grand.pct).toBeLessThanOrEqual((1 - L.grandKeep) * 100);
+    for (const v of villages) { v.garrison = CONFIG.lieux.kinds.village.cap; expect(Math.hypot(v.x - target.x, v.y - target.y)).toBeGreaterThan(L.reach); }
+    let launched = -1;
+    for (let i = 0; i < 150 * CONFIG.tickRate && launched < 0; i++) {
+      if (target.owner === 'e') target.garrison = 150;
+      for (const v of villages) if (v.garrison > 0) v.garrison = Math.min(v.garrison, CONFIG.lieux.kinds.village.cap);
+      r.tick(); m.step();
+      if (cmds.some((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === target.id)) launched = i;
     }
+    const toRally = cmds.filter((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === rally.id);
+    expect(toRally.length).toBeGreaterThan(0);
+    const sources = new Set(toRally.flatMap((c) => (c.t === 'levy' ? c.from : [])));
+    expect(sources.size).toBeGreaterThan(L.sources);
+    for (const c of toRally) if (c.t === 'levy') expect(c.pct).toBeLessThanOrEqual((1 - L.grandKeep) * 100);
+    const go = cmds.find((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === target.id);
+    expect(go).toMatchObject({ t: 'levy', from: [rally.id] });
+    // une seule colonne, plus forte que la levée ordinaire n'aurait pu l'être
+    const col = [...w.armies.values()].filter((a) => !a.dead && a.owner === 'b' && a.target?.t === 'building' && a.target.id === target.id);
+    expect(col.length).toBe(1);
+    expect(col[0].count).toBeGreaterThan(300);
   });
 
   it('après la trêve, met des remparts au lieu du front (étape 3)', () => {

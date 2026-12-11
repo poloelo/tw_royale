@@ -52,8 +52,11 @@ export class SeigneurBot implements Bot {
   private focusOn: { pid: PlayerId; until: number } | null = null;
   /** Levées vers chaque lieu qui n'est pas à nous (nombre, première). */
   private tries = new Map<EntityId, { n: number; t: number }>();
-  /** Dernière grande levée contre un château (`grandEvery`). */
+  /** Dernière grande levée contre un château (`grandEvery`), depuis le début de son rassemblement. */
   private lastGrand = -1e9;
+  /** Rassemblement en cours contre un château : lieu de rassemblement, vagues à faire partir (s, lieux, part), début et
+   *  heure limite (s). Ses lieux ne servent à rien d'autre en attendant. */
+  private gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[] } | null = null;
   /** Royaumes en paix avec nous (alliés ou pacte de non-agression), et le leader, recalculés à chaque décision. */
   private peace = new Set<PlayerId>();
   private leader: PlayerId | null = null;
@@ -168,13 +171,17 @@ export class SeigneurBot implements Bot {
     // une colonne restée sans ordre (tous nos lieux encerclés : elle ne peut rentrer nulle part)
     const idle = this.idleColumns(view);
     if (idle.length) return idle;
-    const free = mine.filter((b) => b.battle === undefined && b.garrison >= 1);
+    let free = mine.filter((b) => b.battle === undefined && b.garrison >= 1);
     // hommes déjà en route vers chaque cible
     const inbound = new Map<EntityId, number>();
     for (const a of view.armies) if (a.owner === this.id && a.target?.t === 'building') inbound.set(a.target.id, (inbound.get(a.target.id) ?? 0) + a.count);
 
-    const defend = this.defend(view, mine, free, inbound);
+    const defend = this.defend(view, mine, free.filter((b) => !this.reserved(b.id)), inbound);
     if (defend) return [defend];
+    const gathering = this.gathering(view, free, inbound);
+    if (gathering) return [gathering];
+    // le lieu de rassemblement et les sources des vagues à venir ne servent à rien d'autre
+    if (this.gather) free = free.filter((b) => !this.reserved(b.id));
     const ban = this.ban(view, mine, inbound);
     if (ban) return [ban];
     const grand = this.grand(view, mine, free, inbound);
@@ -295,25 +302,28 @@ export class SeigneurBot implements Bot {
     const c = castles.length ? castles.reduce((x, y) => (near(x) < near(y) ? x : y)) : null;
     if (c) {
       const d = near(c), g = this.garrisonOf(c), def = c.defense ?? CONFIG.lieux.kinds.castle.defense;
-      const need = this.need(c, d) - (inbound.get(c.id) ?? 0);
-      const avail = this.available(c, free, L.grandSources, L.grandKeep);
-      const eng = L.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
-      const e = eng.length ? eng.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y)) : null;
-      const needE = e && dist(e, c) <= L.reach ? this.needWithEngine(c, dist(e, c)) - (inbound.get(c.id) ?? 0) : null;
+      // comme `grand` : besoin et engin depuis le lieu de rassemblement, hommes de tous les lieux à `gatherSeconds` de lui
+      const plan = this.gatherPlan(c, free);
+      const gn = plan ? this.gatherNeed(c, plan.rally, inbound) : null;
+      const need = gn && !gn.engine ? gn.need : this.need(c, d) - (inbound.get(c.id) ?? 0);
+      const needE = gn?.engine ? gn.need : null;
+      const avail = plan?.total ?? 0;
       const tr = this.tries.get(c.id);
       const wait = L.grandEvery - (this.now - this.lastGrand);
       let decision: string;
-      if (this.peace.has(c.owner)) decision = 'renonce : en paix (allié ou pacte)';
+      if (this.gather) decision = this.gather.target === c.id ? 'rassemblement en cours contre lui' : `rassemblement en cours contre le château ${this.gather.target}`;
+      else if (this.peace.has(c.owner)) decision = 'renonce : en paix (allié ou pacte)';
       else if (view.truce > 0) decision = 'renonce : trêve';
       else if (d > L.reach) decision = `renonce : hors de portée (${r0(d)} u, portée ${L.reach})`;
       else if (need <= 0) decision = 'attaque : assez d’hommes déjà en route';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) decision = `renonce : ${tr.n} essais récents sans succès`;
       else if (avail < need && (needE === null || avail < needE)) decision = `renonce : pas assez d’hommes (besoin ${need}${needE !== null ? `, ${needE} avec un engin` : ''}, réunissables ${avail})`;
       else if (wait > 0) decision = `attend la prochaine grande levée (${r0(wait)} s)`;
-      else decision = 'attaque possible (grande levée)';
+      else decision = 'attaque possible (rassemblement puis grande levée)';
       chateau = {
         id: c.id, maitre: name(c.owner), distance: r0(d), garnison: r0(g), defense: Math.round(def * 100) / 100, force: r0(g * def),
         besoin: Math.max(0, need), besoin_avec_engin: needE, reunissables: avail, en_route: inbound.get(c.id) ?? 0,
+        rassemblement: plan ? { lieu: plan.rally.id, sorte: plan.rally.kind, sources: plan.sources.length } : null,
         dernier_chateau: (castlesOf.get(c.owner) ?? 0) <= 1, decision,
         detail: this.gatherDetail(c, free),
       };
@@ -328,14 +338,13 @@ export class SeigneurBot implements Bot {
     };
   }
 
-  /** D'où viennent les hommes réunissables sur un château (journal) : tous nos lieux libres, la part gardée, la portée
-   *  (`reach`, distance de la source à la cible) et le nombre de sources (`grandSources`), une étape après l'autre. */
+  /** D'où viennent les hommes réunissables sur un château (journal) : tous nos lieux libres, la part gardée, puis
+   *  l'ancienne règle (`reach`, distance de la source à la cible) et le rassemblement (`gatherSeconds`). */
   private gatherDetail(c: Lieu, free: Lieu[]) {
     const L = this.limits;
     const send = (bs: Lieu[], keep: number) => bs.reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
     const others = free.filter((b) => b.id !== c.id);
-    const inReach = others.filter((b) => dist(b, c) <= L.reach).sort((a, b) => dist(a, c) - dist(b, c));
-    const kept = inReach.filter((b) => this.maxPct(b, L.grandKeep) > 0).slice(0, L.grandSources);
+    const inReach = others.filter((b) => dist(b, c) <= L.reach);
     return {
       lieux_libres: others.length,
       hommes_libres: others.reduce((n, b) => n + Math.max(0, b.garrison), 0),
@@ -343,9 +352,15 @@ export class SeigneurBot implements Bot {
       lieux_a_portee: inReach.length,
       hommes_a_portee: inReach.reduce((n, b) => n + Math.max(0, b.garrison), 0),
       a_portee_apres_part_gardee: send(inReach, L.grandKeep),
-      apres_limite_sources: send(kept, L.grandKeep),
       a_2_portees_apres_part_gardee: send(others.filter((b) => dist(b, c) <= 2 * L.reach), L.grandKeep),
+      rassemblables: this.gatherPlan(c, free)?.total ?? 0,
     };
+  }
+
+  /** Lieu retenu par le rassemblement en cours (lieu de rassemblement ou source d'une vague à venir). */
+  private reserved(id: EntityId): boolean {
+    const g = this.gather;
+    return !!g && (g.rally === id || g.waves.some((w) => w.from.includes(id)));
   }
 
   private levy(from: EntityId[], pct: number, target: EntityId, engine = false): Command {
@@ -453,17 +468,63 @@ export class SeigneurBot implements Bot {
     return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
   }
 
-  /** Grande levée contre un château ennemi : beaucoup de lieux à la fois (`grandSources`, `grandKeep`), un engin s'il
-   *  y en a un de prêt, au plus une toutes les `grandEvery` s. Le château le moins cher à prendre, son dernier château,
-   *  celui du leader ou de notre cible devant. */
+  /** Part d'envoi du lieu de rassemblement : il ne garde que `keep` × son plafond (`castleKeep` pour un château). */
+  private rallyPct(r: Lieu): number {
+    const keepMen = (r.kind === 'castle' ? this.limits.castleKeep : this.limits.keep) * CONFIG.lieux.kinds[r.kind].cap;
+    const ok = CONFIG.lieux.sendPercents.filter((p) => r.garrison * (1 - p / 100) >= keepMen - 1e-9);
+    return ok.length ? ok[ok.length - 1] : 0;
+  }
+
+  /**
+   * Rassemblement possible contre un château : le lieu de rassemblement (notre lieu libre le plus proche du château,
+   * à portée), les sources (nos lieux libres à moins de `gatherSeconds` de marche de lui, part gardée `grandKeep`) et
+   * les hommes qu'il pourrait lancer : les siens au-delà de sa garde, plus ceux des sources. Avec `want`, seulement les
+   * sources les plus proches de lui qui suffisent à l'atteindre.
+   */
+  private gatherPlan(c: Lieu, free: Lieu[], want = Infinity): { rally: Lieu; sources: { b: Lieu; pct: number; s: number }[]; total: number } | null {
+    const L = this.limits;
+    const spots = free.filter((b) => b.id !== c.id && !b.encircled && dist(b, c) <= L.reach);
+    if (!spots.length) return null;
+    const rally = spots.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y));
+    const sources: { b: Lieu; pct: number; s: number }[] = [];
+    let total = Math.floor(rally.garrison * this.rallyPct(rally) / 100);
+    const near = free.filter((b) => b.id !== rally.id && b.id !== c.id && !b.encircled)
+      .map((b) => ({ b, pct: this.maxPct(b, L.grandKeep), s: dist(b, rally) / CONFIG.speed.base }))
+      .filter((x) => x.s <= L.gatherSeconds && x.pct > 0 && Math.floor(x.b.garrison * x.pct / 100) >= 1)
+      .sort((x, y) => x.s - y.s);
+    for (const x of near) {
+      if (total >= want) break;
+      sources.push(x);
+      total += Math.floor(x.b.garrison * x.pct / 100);
+    }
+    return { rally, sources, total };
+  }
+
+  /** Hommes à lancer contre `c` depuis le lieu de rassemblement, et s'il emmène son engin (château avec un engin prêt). */
+  private gatherNeed(c: Lieu, rally: Lieu, inbound: Map<EntityId, number>): { need: number; engine: boolean } {
+    const d = dist(rally, c);
+    const need = this.need(c, d) - (inbound.get(c.id) ?? 0);
+    if (this.limits.engines && rally.kind === 'castle' && rally.engine === 0) {
+      const needE = this.needWithEngine(c, d) - (inbound.get(c.id) ?? 0);
+      if (needE <= need * (1 - CONFIG.lieux.botDiplo.engineGain)) return { need: needE, engine: true };
+    }
+    return { need, engine: false };
+  }
+
+  /**
+   * Grande levée contre un château ennemi, en deux temps (changement A) : au plus une toutes les `grandEvery` s, le
+   * château le moins cher à prendre (son dernier château, celui du leader ou de notre cible devant), s'il suffit d'y
+   * réunir tous nos lieux à moins de `gatherSeconds` de marche du lieu de rassemblement (notre lieu le plus proche du
+   * château). Les sources partent vers lui en vagues (`botGather.step`), les plus loin d'abord, pour arriver ensemble ;
+   * puis `launch` lance tout d'un coup.
+   */
   private grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
-    const L = this.limits, D = CONFIG.lieux.botDiplo;
-    if (view.truce > 0 || this.now - this.lastGrand < L.grandEvery) return null;
+    const L = this.limits, D = CONFIG.lieux.botDiplo, G = CONFIG.lieux.botGather;
+    if (this.gather || view.truce > 0 || this.now - this.lastGrand < L.grandEvery) return null;
     const leader = this.leader !== this.id ? this.leader : null;
     const castlesOf = new Map<PlayerId, number>();
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
-    const engines = L.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
-    let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
+    let best: { b: Lieu; score: number; plan: NonNullable<ReturnType<SeigneurBot['gatherPlan']>>; need: number } | null = null;
     for (const b of view.buildings) {
       if (b.kind !== 'castle' || !isLieu(b) || b.owner === this.id || b.owner === NEUTRAL || this.peace.has(b.owner)) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
@@ -472,36 +533,86 @@ export class SeigneurBot implements Bot {
       let d = Infinity;
       for (const m of mine) d = Math.min(d, dist(m, b));
       if (d > L.reach) continue;
-      let need = this.need(b, d) - (inbound.get(b.id) ?? 0);
-      if (need <= 0) continue;
-      let plan = this.plan(b, need, free, undefined, L.grandSources, L.grandKeep), engine = false;
-      if (engines.length) {
-        const e = engines.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
-        if (dist(e, b) <= L.reach) {
-          const needE = this.needWithEngine(b, dist(e, b)) - (inbound.get(b.id) ?? 0);
-          const pE = needE < need ? this.plan(b, needE, free, e, L.grandSources, L.grandKeep) : null;
-          if (pE) { plan = pE; engine = true; need = needE; }
-        }
-      }
-      if (!plan) continue;
+      const all = this.gatherPlan(b, free);
+      if (!all) continue;
+      const { need } = this.gatherNeed(b, all.rally, inbound);
+      if (need <= 0 || all.total < need) continue;
+      // pas plus que le besoin et une marge : le surplus déserterait dans le lieu pris
+      const plan = this.gatherPlan(b, free, need * G.surplus)!;
       let bias = 1;
       if (b.owner === leader) bias *= L.leaderBias;
       if (b.owner === this.focusOn?.pid) bias *= D.focusBias;
       if ((castlesOf.get(b.owner) ?? 0) <= 1) bias *= D.lastCastleBias;
       const score = need * (1 + d / 800) * bias;
-      if (!best || score < best.score) best = { b, score, plan, engine };
+      if (!best || score < best.score) best = { b, score, plan, need };
     }
     if (!best) return null;
-    const t = best.b;
+    const t = best.b, { rally, sources } = best.plan;
     this.lastGrand = this.now;
     this.focusOn = { pid: t.owner, until: this.now + L.focus };
     this.focusWhy = `grande levée contre son château ${t.id}`;
+    // vagues : chaque source part de sorte à arriver avec la plus lointaine (départs arrondis à `step` s)
+    const far = Math.max(0, ...sources.map((x) => x.s));
+    const waves = new Map<string, { at: number; from: EntityId[]; pct: number }>();
+    for (const x of sources) {
+      const at = this.now + Math.floor((far - x.s) / G.step) * G.step;
+      const k = `${at}:${x.pct}`;
+      if (!waves.has(k)) waves.set(k, { at, from: [], pct: x.pct });
+      waves.get(k)!.from.push(x.b.id);
+    }
+    this.gather = {
+      target: t.id, rally: rally.id, start: this.now, until: this.now + far + G.wait,
+      waves: [...waves.values()].sort((a, b) => a.at - b.at || b.pct - a.pct),
+    };
+    this.note('rassemblement');
+    this.log(`rassemblement contre le château ${t.id} (${t.owner}) : ${sources.length} lieu(x) vers ${rally.kind} ${rally.id}, ${best.plan.total} hommes pour ${best.need}`);
+    return this.gathering(view, free, inbound);
+  }
+
+  /** Rassemblement en cours : prochaine vague due, puis, quand toutes sont arrivées (ou au plus tard `until`), la levée
+   *  depuis le lieu de rassemblement ; abandonné si le château n'est plus une cible ou le lieu plus à nous. */
+  private gathering(view: WorldView, free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+    const g = this.gather;
+    if (!g) return null;
+    const t = view.buildings.find((b) => b.id === g.target), r = view.buildings.find((b) => b.id === g.rally);
+    const stop = (why: string) => {
+      this.gather = null;
+      const tr = this.tries.get(g.target);
+      this.tries.set(g.target, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
+      this.note('rassemblement abandonné');
+      this.log(`rassemblement contre le château ${g.target} abandonné : ${why}`);
+      return null;
+    };
+    if (!t || !isLieu(t) || t.kind !== 'castle' || t.owner === this.id || t.owner === NEUTRAL || this.peace.has(t.owner)) return stop('le château n’est plus une cible');
+    if (!r || !isLieu(r) || r.owner !== this.id || r.encircled) return stop('lieu de rassemblement perdu');
+    const wave = g.waves[0];
+    if (wave && wave.at <= this.now) {
+      g.waves.shift();
+      const from = wave.from.filter((id) => free.some((b) => b.id === id));
+      if (!from.length) return this.gathering(view, free, inbound);
+      this.log(`rassemblement : ${wave.pct} % de ${from.length} lieu(x) vers ${r.kind} ${r.id} (château ${t.id} ensuite)`);
+      return { t: 'levy', from, pct: wave.pct, target: { t: 'building', id: r.id } };
+    }
+    if (wave) return null;
+    // toutes les vagues sont parties : on attend qu'elles soient arrivées (ou `until`)
+    const coming = view.armies.some((a) => a.owner === this.id && a.target?.t === 'building' && a.target.id === r.id);
+    if (coming && this.now < g.until) return null;
+    if (r.battle !== undefined) return this.now < g.until + CONFIG.lieux.botGather.wait ? null : stop('lieu de rassemblement attaqué');
+    const { need, engine } = this.gatherNeed(t, r, inbound);
+    const max = this.rallyPct(r);
+    // la plus petite part qui suffit avec la marge, sinon tout ce qu'il peut lancer
+    const pct = CONFIG.lieux.sendPercents.find((p) => p <= max && Math.floor(r.garrison * p / 100) >= need * CONFIG.lieux.botGather.surplus) ?? max;
+    const n = Math.floor(r.garrison * pct / 100);
+    if (need <= 0) { this.gather = null; return null; }
+    // un peu court (désertion en attendant, garnison qui a grandi) : on y va quand même, la marge du besoin couvre
+    if (pct <= 0 || n < need * CONFIG.lieux.botGather.launch) return stop(`${n} hommes réunis pour ${need}`);
+    this.gather = null;
     const tr = this.tries.get(t.id);
     this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
     this.note('grande levée');
-    if (best.engine) this.note('engin');
-    this.log(`grande levée contre le château ${t.id} (${t.owner}) : ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
-    return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
+    if (engine) this.note('engin');
+    this.log(`grande levée contre le château ${t.id} (${t.owner}) : ${pct} % de ${r.kind} ${r.id}, ${n} hommes pour ${need}${engine ? ' et un engin' : ''} (rassemblés en ${Math.round(this.now - g.start)} s)`);
+    return this.levy([r.id], pct, t.id, engine);
   }
 
   /** Ban (jouabilité 2b) : dès qu'il est prêt, vers le lieu le plus prenable qu'il suffit à prendre, un lieu déjà

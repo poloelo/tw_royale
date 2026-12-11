@@ -141,19 +141,22 @@ Le **château ennemi le plus proche** est celui d'un royaume qui n'est pas en pa
 - `id`, `maitre`, `distance`.
 - `garnison` (estimée), `defense`, `force` (garnison × défense).
 - `besoin`, et `besoin_avec_engin` (`null` sans engin prêt à portée).
-- `reunissables` : ce qu'une grande levée pourrait réunir.
+- `reunissables` : ce qu'une grande levée pourrait réunir (depuis le changement A : par rassemblement).
 - `en_route` : hommes déjà en marche vers lui.
 - `dernier_chateau` : c'est le dernier château de son maître.
 - `decision` :
-  - `attaque possible (grande levée)` ;
+  - `attaque possible (rassemblement puis grande levée)` ;
+  - `rassemblement en cours contre lui` (ou contre un autre château) ;
   - `attend la prochaine grande levée (N s)` ;
   - `renonce : …`, avec la raison : paix, trêve, hors de portée, pas assez d'hommes, essais récents sans succès.
 - `detail` : d'où viennent les `reunissables`, étape par étape (lieux libres du bot, sauf le château visé) :
   - `lieux_libres`, `hommes_libres` : tous ses lieux hors bataille, et leurs hommes ;
   - `apres_part_gardee` : ce qu'ils peuvent envoyer en gardant la part de la grande levée (`grandKeep`, châteaux `castleKeep`) ;
   - `lieux_a_portee`, `hommes_a_portee`, `a_portee_apres_part_gardee` : la même chose pour les lieux à moins de `reach` u du château ;
-  - `apres_limite_sources` : en ne gardant que les `grandSources` plus proches (c'est `reunissables`) ;
-  - `a_2_portees_apres_part_gardee` : ce que donnerait une portée double.
+  - `a_2_portees_apres_part_gardee` : ce que donnerait une portée double ;
+  - `rassemblables` : ce que le rassemblement (changement A) pourrait lancer : le lieu de rassemblement au-delà de sa
+    garde, plus tous les lieux libres à moins de `gatherSeconds` s de marche de lui (c'est `reunissables`).
+- `rassemblement` : le lieu de rassemblement (`lieu`, `sorte`) et le nombre de lieux qui pourraient y venir (`sources`).
 
 ## Dans le résumé d'une série
 
