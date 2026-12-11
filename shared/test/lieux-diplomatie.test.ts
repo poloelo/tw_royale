@@ -8,6 +8,7 @@ function match3() {
   const spots = [{ x: 600, y: 600 }, { x: 3600, y: 600 }, { x: 2100, y: 3600 }];
   const m = new Match(7, spots.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), flatTerrain(), { neutrals: false, spots });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   return m;
 }
 const cmd = (m: Match, pid: PlayerId, c: Command) => {

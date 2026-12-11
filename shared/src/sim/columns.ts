@@ -15,7 +15,7 @@ import type { TargetRef } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
-import { truceLeft } from './endgame';
+import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
@@ -28,6 +28,7 @@ import { arriveSite, fortinSiteError } from './works';
 export const columnSpeed = (world: World, a: Army) => armySpeed(world, a.x, a.y, a.count) * (a.engine ? CONFIG.lieux.engine.slow : 1);
 
 const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont attaquables encore ${truceLeft(world)} s`;
+const castleTruceMessage = (world: World) => `Trêve des châteaux : aucun château n'est attaquable avant ${Math.round(CONFIG.lieux.castleTruce / 60)} min (encore ${castleTruceLeft(world)} s)`;
 
 /**
  * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. Un
@@ -49,6 +50,7 @@ export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x:
     if (b.owner !== pid && b.owner !== NEUTRAL && allied(world, b.owner, pid)) return 'Lieu allié';
     if (b.owner !== pid && b.owner !== NEUTRAL && atPeace(world, b.owner, pid)) return napMessage(world, b.owner);
     if (b.owner !== pid && b.owner !== NEUTRAL && truceLeft(world) > 0) return truceMessage(world);
+    if (b.owner !== pid && castleShielded(world, b)) return castleTruceMessage(world);
     if (b.owner === pid && b.encircled) return 'Lieu encerclé : vos colonnes ne peuvent plus y entrer';
     return to(b);
   }
@@ -268,6 +270,12 @@ function arrive(world: World, a: Army, L: Building) {
   // lieu passé à un seigneur en route, pendant la trêve : on rentre
   if (L.owner !== NEUTRAL && truceLeft(world) > 0) {
     world.events.push({ e: 'error', player: a.owner, msg: `${truceMessage(world)} : la colonne rentre` });
+    homeward(world, a);
+    return;
+  }
+  // château d'un autre seigneur pendant la trêve des châteaux (devenu château, ou pris, en route) : on rentre
+  if (L.owner !== a.owner && castleShielded(world, L)) {
+    world.events.push({ e: 'error', player: a.owner, msg: `${castleTruceMessage(world)} : la colonne rentre` });
     homeward(world, a);
     return;
   }

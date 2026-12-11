@@ -614,6 +614,7 @@ export class GameClient {
         const sent = this.sentBy(src) + this.colMen(cols);
         if (b.owner !== this.me && b.owner !== NEUTRAL && this.isFriend(b.owner)) html += '<hr><span class="muted">Lieu allié : on ne l’attaque pas.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && view.truce > 0) html += `<hr><span class="warn">🕊 Trêve : lieu inattaquable encore ${view.truce} s</span>`;
+        else if (b.owner !== this.me && b.owner !== NEUTRAL && b.kind === 'castle' && (view.castleTruce ?? 0) > 0) html += `<hr><span class="warn">🏰 Trêve des châteaux : inattaquable encore ${view.castleTruce} s</span>`;
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
           const engine = this.ui.withEngine && src.some((o) => o.kind === 'castle' && o.engine === 0);

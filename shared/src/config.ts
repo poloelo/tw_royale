@@ -704,6 +704,9 @@ export const CONFIG = {
     roadDraw: { smooth: 3, minCells: 3, simplify: 0.9 },
     /** Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. */
     truce: 150,
+    /** Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est
+     *  attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. */
+    castleTruce: 360,
     /** Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit
      *  un emplacement parmi ceux de N + `extraSpots` joueurs (chacun avec ses villages de départ ; sans eux, écarté s'il
      *  en reste au moins N) ; on peut changer d'avis. À la fin, qui n'a pas choisi reçoit le meilleur emplacement restant : score = fertilité + `waterBonus` si

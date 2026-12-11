@@ -155,10 +155,13 @@ export class Hud {
     const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);
     const rank = alive.findIndex((p) => p.id === me.id);
     this.rank.innerHTML = me.alive && rank >= 0 && view.phase !== 'placement' ? `· ${rank + 1}<sup>${rank === 0 ? 'er' : 'e'}</sup> sur ${alive.length}` : '';
-    const truce = view.phase === 'play' && view.truce > 0;
-    setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}` : '');
-    this.truce.classList.toggle('hidden', !truce);
-    this.truce.title = `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous.`;
+    const truce = view.phase === 'play' && view.truce > 0, castles = view.phase === 'play' && !truce && (view.castleTruce ?? 0) > 0;
+    setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}`
+      : castles ? `🏰 Trêve des châteaux : aucun château n’est attaquable encore ${formatTime(view.castleTruce ?? 0, 1)}` : '');
+    this.truce.classList.toggle('hidden', !truce && !castles);
+    this.truce.title = truce
+      ? `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous. Les châteaux restent inattaquables jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min.`
+      : `Jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min de partie, aucun château ne peut être attaqué : les villages, bourgs et villes des autres royaumes, oui. Remplissez votre château avant la fin.`;
     setText(this.time, view.phase === 'placement' ? 'placement' : formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''}`);
     for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);

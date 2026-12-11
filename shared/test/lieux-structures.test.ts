@@ -17,6 +17,7 @@ function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
     neutrals: false, spots: castles.map(([x, y]) => ({ x, y })),
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   return m;
 }
 const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;

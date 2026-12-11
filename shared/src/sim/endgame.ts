@@ -16,6 +16,15 @@ export function truceLeft(world: World): number {
   return Math.max(0, Math.ceil((world.truceEnds - Math.max(world.tick, world.placementEnds)) / CONFIG.tickRate));
 }
 
+/** Secondes restantes de la trêve des châteaux (`lieux.castleTruce`), 0 une fois finie. */
+export function castleTruceLeft(world: World): number {
+  if (world.phase === 'over') return 0;
+  return Math.max(0, Math.ceil((world.castleTruceEnds - Math.max(world.tick, world.placementEnds)) / CONFIG.tickRate));
+}
+
+/** Ce lieu est-il un château protégé par la trêve des châteaux ? */
+export const castleShielded = (world: World, b: Building) => b.kind === 'castle' && b.owner !== NEUTRAL && castleTruceLeft(world) > 0;
+
 /** Ce bâtiment est-il protégé par la trêve ? */
 export const truceProtects = (world: World, b: Building) => b.kind === 'castle' && b.owner !== NEUTRAL && truceLeft(world) > 0;
 

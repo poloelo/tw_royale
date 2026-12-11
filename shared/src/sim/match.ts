@@ -41,6 +41,7 @@ export class Match {
     const w = (this.world = createWorld(seed, terrain));
     w.placementEnds = 0;
     w.truceEnds = Math.round(CONFIG.lieux.truce * CONFIG.tickRate);
+    w.castleTruceEnds = Math.round(CONFIG.lieux.castleTruce * CONFIG.tickRate);
     players.forEach((p) => this.addPlayer(p));
     const placing = opts.placement === true && opts.spots === undefined && spotPhaseTicks() > 0;
     if (placing) {

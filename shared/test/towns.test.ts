@@ -192,6 +192,7 @@ describe('bots et villes libres', () => {
       }
     };
     m.world.truceEnds = 0;
+    m.world.castleTruceEnds = 0;
     return { m, bot, near, fertile, rich, taken, castleSieged, go };
   }
 

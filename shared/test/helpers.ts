@@ -50,6 +50,7 @@ export function playingMatch(terrain = flatTerrain(), castles: [number, number][
   m.step();
   for (const p of m.world.players.values()) p.gold = 10000;
   m.world.truceEnds = 0; // pas de trêve dans les tests (un test dédié la vérifie)
+  m.world.castleTruceEnds = 0;
   return m;
 }
 

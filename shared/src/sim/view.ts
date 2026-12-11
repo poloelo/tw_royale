@@ -12,7 +12,7 @@ import { homeCastles, territory } from './territory';
 import { maturity } from './trade';
 import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
-import { truceLeft } from './endgame';
+import { castleTruceLeft, truceLeft } from './endgame';
 import { banLeft, banLeftOf } from './ban';
 import { raiseCost, raiseWait } from './works';
 export { powers } from './economy';
@@ -244,6 +244,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     victory: world.victory,
     domination: { lord: null, share: 0, mine: 0 },
     truce: truceLeft(world),
+    castleTruce: castleTruceLeft(world),
   };
 }
 

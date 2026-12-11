@@ -423,6 +423,8 @@ export interface WorldView {
   domination: { lord: PlayerId | null; share: number; mine: number };
   /** Trêve du début : secondes restantes pendant lesquelles les châteaux sont inattaquables (0 : finie). */
   truce: number;
+  /** Trêve des châteaux : secondes restantes pendant lesquelles aucun château n'est attaquable (0 : finie). */
+  castleTruce?: number;
 }
 
 export type VictoryKind = 'kingdom' | 'domination' | 'score';

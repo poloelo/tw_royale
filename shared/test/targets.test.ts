@@ -16,6 +16,7 @@ function scene(opts: { allies?: boolean; strongNeighbor?: boolean } = {}) {
   w.phase = 'play';
   w.tick = w.placementEnds + 10 * 60 * CONFIG.tickRate;
   w.truceEnds = 0;
+  w.castleTruceEnds = 0;
   for (const p of w.players.values()) { p.reserve = 40; p.gold = 500; }
   w.players.get('me')!.reserve = 260;
   w.players.get('far')!.reserve = 2;

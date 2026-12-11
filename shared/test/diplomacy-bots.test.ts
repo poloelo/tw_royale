@@ -14,6 +14,7 @@ function scene(bots: { id: string; p: Personality; at: [number, number] }[], hum
   m.world.tick = m.world.placementEnds - 1;
   m.step();
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   const instances = bots.map((b, i) => new StrategicBot(b.id, t, 100 + i, b.p, 'normal'));
   const r = new BotRunner(m, instances);
   const events: (GameEvent & { at: number })[] = [];

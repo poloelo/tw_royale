@@ -31,6 +31,8 @@ type Lieu = BuildingView & { kind: LieuKind };
 const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle', 'fortin']);
 const isLieu = (b: BuildingView): b is Lieu => LIEUX.has(b.kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
+const shielded = (view: WorldView, b: { kind: string; owner: PlayerId }) => b.kind === 'castle' && b.owner !== NEUTRAL && (view.castleTruce ?? 0) > 0;
 
 export class SeigneurBot implements Bot {
   readonly journal: { t: number; text: string }[] = [];
@@ -204,7 +206,7 @@ export class SeigneurBot implements Bot {
     if (!a) return [];
     let best: { b: Lieu; score: number } | null = null;
     for (const b of view.buildings) {
-      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0)) continue;
+      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
       const d = dist(a, b), need = this.need(b, d);
       const score = (need <= a.count ? 0 : 1e9) + need * (1 + d / 800);
       if (!best || score < best.score) best = { b, score };
@@ -282,6 +284,7 @@ export class SeigneurBot implements Bot {
       let verdict = '';
       if (this.peace.has(b.owner)) verdict = 'en paix (allié ou pacte)';
       else if (b.owner !== NEUTRAL && view.truce > 0) verdict = 'trêve';
+      else if (shielded(view, b)) verdict = 'trêve des châteaux';
       else if (need <= 0) verdict = 'assez d’hommes déjà en route';
       else if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) verdict = 'neutre déjà attaqué par un autre';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) verdict = `abandonnée après ${tr.n} essais`;
@@ -314,6 +317,7 @@ export class SeigneurBot implements Bot {
       if (this.gather) decision = this.gather.target === c.id ? 'rassemblement en cours contre lui' : `rassemblement en cours contre le château ${this.gather.target}`;
       else if (this.peace.has(c.owner)) decision = 'renonce : en paix (allié ou pacte)';
       else if (view.truce > 0) decision = 'renonce : trêve';
+      else if (shielded(view, c)) decision = 'renonce : trêve des châteaux';
       else if (d > L.reach) decision = `renonce : hors de portée (${r0(d)} u, portée ${L.reach})`;
       else if (need <= 0) decision = 'attaque : assez d’hommes déjà en route';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) decision = `renonce : ${tr.n} essais récents sans succès`;
@@ -414,7 +418,7 @@ export class SeigneurBot implements Bot {
     let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
-      if (b.owner !== NEUTRAL && view.truce > 0) continue;
+      if ((b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
       // un neutre que d'autres sont en train de prendre : on n'y va pas (il ne sera plus neutre à l'arrivée)
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
@@ -520,7 +524,7 @@ export class SeigneurBot implements Bot {
    */
   private grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const L = this.limits, D = CONFIG.lieux.botDiplo, G = CONFIG.lieux.botGather;
-    if (this.gather || view.truce > 0 || this.now - this.lastGrand < L.grandEvery) return null;
+    if (this.gather || view.truce > 0 || (view.castleTruce ?? 0) > 0 || this.now - this.lastGrand < L.grandEvery) return null;
     const leader = this.leader !== this.id ? this.leader : null;
     const castlesOf = new Map<PlayerId, number>();
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
@@ -626,6 +630,7 @@ export class SeigneurBot implements Bot {
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
+      if (shielded(view, b)) continue;
       const c = castles.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
       const d = dist(c, b);
       if (d > this.limits.reach) continue;

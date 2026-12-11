@@ -181,6 +181,8 @@ export interface World {
   spots: SpotView[];
   /** Fin de la trêve du début (tick). */
   truceEnds: number;
+  /** Tick de fin de la trêve des châteaux (`lieux.castleTruce`) : avant, aucun château d'un royaume n'est attaquable. */
+  castleTruceEnds: number;
   rng: Rng;
   terrain: Terrain;
   nav: NavGrid;
@@ -300,6 +302,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     placementEnds: 0,
     spots: [],
     truceEnds: 0,
+    castleTruceEnds: 0,
     rng: new Rng(seed ^ 0xabcdef),
     terrain,
     nav,

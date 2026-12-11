@@ -9,6 +9,7 @@ function banMatch() {
     neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }],
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   const castle = m.world.buildings.get(m.world.players.get('p0')!.castleId!)!;
   const v = addLieu(m.world, 'p1', 'village', 1000, 600);
   return { m, castle, v };

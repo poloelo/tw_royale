@@ -12,6 +12,7 @@ function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
     neutrals: false, spots: castles.map(([x, y]) => ({ x, y })),
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   return m;
 }
 const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -353,6 +354,32 @@ describe('trêve', () => {
     const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }] });
     expect(m.world.truceEnds).toBe(CONFIG.lieux.truce * CONFIG.tickRate);
     expect(m.world.phase).toBe('play');
+  });
+
+  it('trêve des châteaux : après la trêve, les autres lieux sont attaquables, pas les châteaux avant lieux.castleTruce', () => {
+    const m = lieuxMatch([[600, 600], [1300, 600]]);
+    const w = m.world;
+    w.castleTruceEnds = w.tick + 60 * CONFIG.tickRate;
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const v = addLieu(w, 'p1', 'village', 600, 1000);
+    v.garrison = 5;
+    a.garrison = 200;
+    // le château refuse la levée, le village non
+    expect(applyCommand(w, 'p0', { t: 'levy', from: [a.id], pct: 25, target: at(b) })).toMatch(/Trêve des châteaux/);
+    levy(m, 'p0', [a], 25, at(v));
+    run(m, 15);
+    expect(v.owner).toBe('p0');
+    // une colonne lancée sur un lieu qui devient château en route rentre chez elle
+    const t = addLieu(w, 'p1', 'ville', 1300, 1000);
+    levy(m, 'p0', [a], 25, at(t));
+    m.step();
+    t.kind = 'castle';
+    run(m, 20);
+    expect(t.owner).toBe('p1');
+    // la trêve des châteaux finie, le château s'attaque
+    run(m, 40);
+    expect(applyCommand(w, 'p0', { t: 'levy', from: [a.id], pct: 25, target: at(b) })).toBeNull();
+    expect(new Match(3, [{ id: 'a', name: 'A', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }] }).world.castleTruceEnds).toBe(CONFIG.lieux.castleTruce * CONFIG.tickRate);
   });
 });
 
