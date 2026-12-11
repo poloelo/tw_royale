@@ -650,6 +650,11 @@ export const CONFIG = {
      *  `cost` hommes pris sur la colonne à l'arrivée (le reste forme sa garnison), `buildSeconds` s de chantier (défense
      *  ×1, pas d'influence ; pris, il est détruit). Un fortin pour `per` lieux possédés (hors fortins). */
     fortin: { cost: 40, buildSeconds: 30, spacing: 200, per: 3 },
+    /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
+     *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
+     *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
+     *  château est éliminé : protéger ses arrières a un prix. */
+    raise: { cost: 120, perCastle: 80, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
     /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
@@ -712,7 +717,12 @@ export const CONFIG = {
      *    quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste
      *    plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou
      *    plus, est trahi avec la probabilité `betray` à chaque décision. */
-    botDiplo: { focusBias: 0.6, castleBias: 0.5, finishAt: 3, finishBias: 0.5, betrayAbove: 1.5, tries: 3, triesReset: 180, engineDefense: 1.25, engineGain: 0.25, trust: 2, napReach: 1000, maxNaps: 1, napAlive: 6 },
+    botDiplo: { focusBias: 0.6, castleBias: 0.5, lastCastleBias: 0.4, finishAt: 3, finishBias: 0.5, betrayAbove: 1.5, tries: 3, triesReset: 180, engineDefense: 1.25, engineGain: 0.25, trust: 2, napReach: 1000, maxNaps: 1, napAlive: 6 },
+    /** Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils veulent un second château, puis
+     *  un de plus tous les `perLieux` lieux ; ils élèvent le bourg ou la ville la plus loin du front qui a les hommes
+     *  (ordre de chantier, même rythme que les autres). Le dernier château d'un rival compte × `botDiplo.lastCastleBias`
+     *  dans le choix de leurs cibles (il vaut tout son royaume). */
+    botRaise: { minLieux: 8, perLieux: 10 },
     /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
      *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
      *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à

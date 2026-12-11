@@ -13,7 +13,7 @@ import type { World } from './state';
 import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
-import { buildStructure } from './works';
+import { buildStructure, raiseCastle } from './works';
 import { buildEngine } from './engines';
 import { callBan } from './ban';
 import { answerTreaty, breakNap, leaveAlliance, offerAlliance, offerNap } from './treaties';
@@ -29,6 +29,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
   if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
+  if (cmd.t === 'raiseCastle') return raiseCastle(world, pid, cmd.at);
   // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
   if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);
   if (cmd.t === 'breakNap') return breakNap(world, pid, cmd.with);

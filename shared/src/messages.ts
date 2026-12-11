@@ -16,6 +16,7 @@ export type Command =
    *  les mêmes remparts y passent au niveau 2). Le coût est pris dans la garnison. */
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
   | { t: 'engine'; at: EntityId }
+  | { t: 'raiseCastle'; at: EntityId }
   /** Ban (jouabilité 2b) : une colonne de `lieux.ban.men` hommes part du château `from` vers un lieu. */
   | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
@@ -108,7 +109,9 @@ export type GameEvent =
   /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
   | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
-  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine'; level: number; x: number; y: number; owner: PlayerId }
+  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
+  /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
+  | { e: 'kingdomFell'; player: PlayerId; by: PlayerId; lieux: number; x: number; y: number }
   | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
   | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
@@ -179,6 +182,8 @@ export interface BuildingView {
   engine?: number;
   /** Lieu encerclé (visible de tous) : par qui, et dans combien de secondes il passe à lui (garnison connue seulement). */
   encircled?: { by: PlayerId; left?: number };
+  /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
+  raise?: number;
 }
 
 export interface ArmyView {

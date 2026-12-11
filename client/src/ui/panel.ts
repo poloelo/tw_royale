@@ -39,6 +39,9 @@ export class SelectionPanel {
   private key = '';
   /** Secondes avant que l'engin de siège ne soit disponible. */
   private wait = 0;
+  /** Mes châteaux (coût d'un nouveau) et secondes de trêve restantes. */
+  private castles = 0;
+  private truce = 0;
 
   /** `openLord` : ouvrir la fiche du maître d'un lieu ou d'une colonne. */
   constructor(private ui: UiState, private send: (cmd: Command) => void, private nameOf: (p: string) => string, private openLord: (p: PlayerId) => void = () => {}) {
@@ -47,6 +50,8 @@ export class SelectionPanel {
       const t = e.target as HTMLElement;
       const lord = t.closest<HTMLElement>('[data-lord]');
       if (lord) { e.preventDefault(); this.openLord(lord.dataset.lord!); return; }
+      const rc = t.closest<HTMLButtonElement>('button[data-raise]');
+      if (rc && !rc.disabled) { e.preventDefault(); this.send({ t: 'raiseCastle', at: Number(rc.dataset.raise) }); return; }
       const eng = t.closest<HTMLButtonElement>('button[data-engine]');
       if (eng && !eng.disabled) { e.preventDefault(); this.send({ t: 'engine', at: Number(eng.dataset.engine) }); return; }
       const btn = t.closest<HTMLButtonElement>('button[data-kind]');
@@ -59,6 +64,8 @@ export class SelectionPanel {
   update(view: WorldView) {
     const me = view.me.id;
     this.wait = engineWaitView(view);
+    this.castles = view.buildings.filter((b) => b.kind === 'castle' && b.owner === me).length;
+    this.truce = view.truce;
     const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === me);
     if (picked.length !== this.ui.picked.length) this.ui.picked = picked.map((b) => b.id);
     if (picked.length > 1 || (picked.length === 1 && this.ui.selected?.id === picked[0].id && this.ui.selected.t === 'building')) {
@@ -136,11 +143,28 @@ export class SelectionPanel {
   /** Aménagements d'un lieu ; les siens avec, pour chacun, un bouton (coût, durée, effet) et la raison d'un refus. */
   private works(b: BuildingView, mine: boolean): string {
     const slots = b.structures;
-    if (!slots || !slots.length) return this.engine(b, mine);
+    if (!slots || !slots.length) return this.engine(b, mine) + this.raise(b, mine);
     let s = `<div class="works"><div class="sub" title="Un aménagement par emplacement. Payé en hommes de la garnison ; actif après ${CONFIG.lieux.structures.buildSeconds} s de chantier. Lieu pris : chacun perd un niveau.">Aménagements · ${slots.length} emplacement${slots.length > 1 ? 's' : ''}</div>`;
     slots.forEach((cur, i) => { s += `<div class="slot">${slots.length > 1 ? `${i + 1}. ` : ''}${slotText(cur)}</div>`; });
     if (mine && !b.build) for (const kind of STRUCTURE_KINDS) s += this.workRow(b, kind);
-    return s + '</div>' + this.engine(b, mine);
+    return s + '</div>' + this.engine(b, mine) + this.raise(b, mine);
+  }
+
+  /** Bourg ou ville : l'élever en château (après la trêve, cher). Sans château, un royaume tombe. */
+  private raise(b: BuildingView, mine: boolean): string {
+    const R = CONFIG.lieux.raise;
+    if (!R.kinds.includes(b.kind as never)) return '';
+    if (b.raise !== undefined) return `<div class="works"><div class="sub">Nouveau château <span class="warn">chantier ${mmss(b.raise)}</span></div></div>`;
+    if (!mine) return '';
+    const cost = R.cost + R.perCastle * Math.max(0, this.castles - 1);
+    let why = '';
+    if (this.truce > 0) why = `après la trêve (encore ${mmss(this.truce)})`;
+    else if (b.encircled) why = 'lieu encerclé';
+    else if (b.battle !== undefined) why = 'lieu en bataille';
+    else if (b.garrison < cost) why = `il faut ${cost} hommes dans le lieu (il y en a ${b.garrison})`;
+    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier.`;
+    return `<div class="works"><div class="sub" title="${tip}">Nouveau château</div><div class="wrow"><button class="btn work wide" data-raise="${b.id}" title="${tip}" ${why ? 'disabled' : ''}><span class="wn">Élever en château</span><span class="wc">${cost} hommes · ${R.buildSeconds} s</span></button>`
+      + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : 'votre royaume tient tant qu’il lui reste un château'}</div></div></div>`;
   }
 
   /** Une ligne d'aménagement : le bouton (nom, coût, durée), son effet ou la raison du refus. */

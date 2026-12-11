@@ -47,6 +47,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     else if (b.owner !== NEUTRAL) v.structures = b.structures.map(() => null);
     if (b.engine !== null) v.engine = Math.ceil(b.engine);
     if (b.encircled) v.encircled = { by: b.encircled.by, left: Math.ceil(b.garrison * CONFIG.lieux.encircle.lossEvery) };
+    if (b.raise) v.raise = Math.ceil(b.raise);
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -113,13 +114,13 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'shot': return allied(world, e.owner, pid) || !vision || vision.sees(e.tx, e.ty);
     case 'convoyLooted': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
-    case 'lieuTaken': case 'alliancesEnd': return true;
+    case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': return true;
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'spotted': return e.owner === pid;
-    case 'built': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'built': return e.kind === 'castle' || e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;

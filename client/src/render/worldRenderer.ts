@@ -770,6 +770,8 @@ export class WorldRenderer {
       }
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
+      // nouveau château en chantier (visible de tous : un château décide de la survie d'un royaume)
+      if (b.raise !== undefined && (!far || mine)) L.add(`🏰 Château · ${formatTime(b.raise, 1)}`, p.x, p.y - b.r * z - 16, 0xf0c060, 12, focus ? 97 : mine ? 70 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)
       if (b.consolid && !b.siege && (castle || (!mid && !far))) L.add(castle ? `⏳ Consolidation · ${formatTime(b.consolid, 1)}` : '⏳', p.x, p.y + b.r * z + (castle ? 26 : 12), 0xe8d8a8, castle ? 12 : 11, castle ? (mine ? 74 : 52) : 20, 0x2a2418);
       if (b.siege) {

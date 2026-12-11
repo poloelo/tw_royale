@@ -316,7 +316,14 @@ export class GameClient {
           fx.ring(ev.x, ev.y, 8, 50, 0xffffff, 600);
           if (ev.owner === this.me) fx.text(ev.x, ev.y, `Fusion : ${ev.count}`, 0xfff2c8, 14, 1500);
           break;
+        case 'kingdomFell':
+          // dernier château pris : le royaume tombe, ses lieux passent au vainqueur
+          fx.ring(ev.x, ev.y, 20, 220, this.colorOf(ev.by), 1600);
+          if (ev.by === this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses ${ev.lieux} lieux sont à vous`, 'big', 4000, () => this.goTo(ev.x, ev.y));
+          else if (ev.player !== this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses ${ev.lieux} lieux passent à ${this.nameOf(ev.by)}`, '', 3500, () => this.goTo(ev.x, ev.y));
+          break;
         case 'eliminated':
+          if (ev.cause.startsWith('Dernier château') && ev.player !== this.me) break; // annoncé par kingdomFell
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
         case 'spotted':
@@ -324,7 +331,8 @@ export class GameClient {
           break;
         case 'built':
           fx.ring(ev.x, ev.y, 10, 60, 0xf0c060, 900);
-          if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
+          if (ev.kind === 'castle') this.toasts.show(ev.owner === this.me ? 'Nouveau château achevé : tant qu’il tient, votre royaume aussi' : `${this.nameOf(ev.owner)} élève un nouveau château`, ev.owner === this.me ? 'big' : 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
+          else if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
           break;
         case 'encircled': {
           // jouabilité 2a : au plus une annonce par lieu et par minute (la frontière bouge souvent)

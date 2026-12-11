@@ -124,6 +124,8 @@ export interface Building {
   engine: number | null;
   /** Lieu encerclé (jouabilité 2a) : par qui ; null ou absent : libre. */
   encircled?: { by: PlayerId } | null;
+  /** Bourg ou ville en train de devenir un château (`lieux.raise`) : secondes de chantier restantes. */
+  raise?: number | null;
 }
 
 /** Aménagement d'un lieu : `level` actif (0 : pas encore), `next` en chantier (0 : aucun), `left` s de travaux. */
@@ -201,7 +203,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }

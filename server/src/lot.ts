@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from '@tdr/shared';
-import { RELEVE_MINUTES, type Resume } from './releve';
+import { CURVE_STEP, RELEVE_MINUTES, type Resume } from './releve';
 
 const f1 = (v: number) => v.toFixed(1).replace('.', ',');
 const median = (v: number[]) => {
@@ -111,14 +111,21 @@ function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { 
   const singles = rs.filter((r) => r.single);
   out.push(`Survivant unique : ${singles.length} sur ${rs.length}${singles.length ? ` (durée médiane ${f1(median(singles.map((r) => r.minutes)))} min)` : ''} ; limite de ${CONFIG.lieux.safetyMinutes} min atteinte : ${rs.length - singles.length}`);
   out.push(`Survivants (médiane) : ${RELEVE_MINUTES.map((m) => `${m} min ${f1(median(rs.map((r) => r.survivors[m] ?? 0)))}`).join(', ')}`);
+  const steps = Math.max(0, ...rs.map((r) => r.curve.length));
+  out.push(`Courbe des survivants (médiane, toutes les ${CURVE_STEP} min) : ${Array.from({ length: steps }, (_, k) => `${k * CURVE_STEP}:${f1(median(rs.map((r) => r.curve[k] ?? r.curve[r.curve.length - 1] ?? 0)))}`).join(' ')}`);
+  const buckets = [[0, 10], [10, 20], [20, 30], [30, 45]];
+  out.push(`Éliminations par partie : ${buckets.map(([a, b]) => `${a}-${b} min ${f1(rs.reduce((n, r) => n + r.eliminations.filter((e) => e.min >= a && e.min < b).length, 0) / Math.max(1, rs.length))}`).join(', ')}`);
   out.push(`Plus long combat sur un même lieu (médiane des parties) : ${f1(median(rs.map((r) => r.longestFight.seconds)) / 60)} min ; plus forte garnison (médiane) : ${Math.round(median(rs.map((r) => r.maxGarrison.men)))}`);
+  const mean = (f: (r: Resume) => number) => f1(rs.reduce((n, r) => n + f(r), 0) / Math.max(1, rs.length));
+  out.push(`Par partie (moyenne) : royaumes tombés avec leur dernier château ${mean((r) => r.castles.kingdomFalls)}, châteaux élevés ${mean((r) => r.castles.raised)}, bans ${mean((r) => r.castles.bans)}, châteaux pris par un ban ${mean((r) => r.castles.banCastles)}`);
   if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
   out.push('');
   for (const r of rs) {
     out.push(`--- ${r.label} : ${r.single ? `survivant unique ${r.winner} à ${f1(r.minutes)} min` : `pas de survivant unique à ${f1(r.minutes)} min`}`);
-    out.push(`  survivants : ${RELEVE_MINUTES.map((m) => `${m} min ${r.survivors[m] ?? '-'}`).join(', ')}`);
+    out.push(`  survivants : ${RELEVE_MINUTES.map((m) => `${m} min ${r.survivors[m] ?? '-'}`).join(', ')} ; courbe (${CURVE_STEP} min) : ${r.curve.join(' ')}`);
     out.push(`  plus grand royaume : ${RELEVE_MINUTES.map((m) => (r.biggest[m] ? `${m} min ${r.biggest[m].lieux} lieux (${f1(r.biggest[m].land)} % de la terre)` : `${m} min -`)).join(', ')}`);
     out.push(`  plus long combat sur un même lieu : ${f1(r.longestFight.seconds / 60)} min (${r.longestFight.kind}, ${r.longestFight.assaults} assauts, dès ${f1(r.longestFight.atMin)} min) ; plus forte garnison : ${r.maxGarrison.men} (${r.maxGarrison.kind}, ${f1(r.maxGarrison.atMin)} min)`);
+    out.push(`  royaumes tombés avec leur dernier château ${r.castles.kingdomFalls}, châteaux élevés ${r.castles.raised}, bans ${r.castles.bans}, châteaux pris par un ban ${r.castles.banCastles}`);
     out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
   }
   return out.join('\n') + '\n';
@@ -128,10 +135,10 @@ function summaryCsv(rs: (Resume & { label: string })[]): string {
   const r1 = (v: number) => v.toFixed(1).replace('.', ',');
   const head = ['partie', 'carte', 'graine', 'joueurs', 'difficulte', 'duree_min', 'survivant_unique', 'vainqueur',
     ...RELEVE_MINUTES.map((m) => `survivants_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_lieux_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_terre_pct_${m}`),
-    'eliminations', 'premiere_elimination_min', 'plus_long_combat_min', 'plus_long_combat_lieu', 'garnison_max', 'garnison_max_lieu', 'dates_eliminations_min', 'calcul_s'];
+    ...Array.from({ length: 10 }, (_, k) => `en_vie_${k * CURVE_STEP}`), 'eliminations', 'premiere_elimination_min', 'plus_long_combat_min', 'plus_long_combat_lieu', 'garnison_max', 'garnison_max_lieu', 'dates_eliminations_min', 'calcul_s'];
   const rows = rs.map((r) => [r.label, r.map, r.seed, r.bots, r.difficulty, r1(r.minutes), r.single ? 'oui' : 'non', r.winner,
     ...RELEVE_MINUTES.map((m) => r.survivors[m] ?? ''), ...RELEVE_MINUTES.map((m) => r.biggest[m]?.lieux ?? ''), ...RELEVE_MINUTES.map((m) => (r.biggest[m] ? r1(r.biggest[m].land) : '')),
-    r.eliminations.length, r.eliminations[0] ? r1(r.eliminations[0].min) : '', r1(r.longestFight.seconds / 60), r.longestFight.kind,
+    ...Array.from({ length: 10 }, (_, k) => r.curve[k] ?? ''), r.eliminations.length, r.eliminations[0] ? r1(r.eliminations[0].min) : '', r1(r.longestFight.seconds / 60), r.longestFight.kind,
     r.maxGarrison.men, r.maxGarrison.kind, r.eliminations.map((e) => r1(e.min)).join(' '), Math.round(r.computeSeconds)].join(';'));
   return [head.join(';'), ...rows].join('\n') + '\n';
 }

@@ -252,6 +252,8 @@ export class SeigneurBot implements Bot {
       this.log(`prend le leader ${leader} pour cible`);
     }
     const lieuxOf = new Map(view.players.map((p) => [p.id, p.lieux]));
+    const castlesOf = new Map<PlayerId, number>();
+    for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
     for (const p of view.players) this.peak.set(p.id, Math.max(this.peak.get(p.id) ?? 0, p.lieux));
     const engines = this.limits.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
     let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
@@ -272,6 +274,8 @@ export class SeigneurBot implements Bot {
       let bias = 1;
       if (b.owner === leader) bias *= this.limits.leaderBias;
       if (b.owner === this.focusOn?.pid) bias *= D.focusBias * (b.kind === 'castle' ? D.castleBias : 1);
+      // son dernier château : le prendre fait tomber tout son royaume
+      if (b.kind === 'castle' && b.owner !== NEUTRAL && (castlesOf.get(b.owner) ?? 0) <= 1) bias *= D.lastCastleBias;
       if (b.owner !== NEUTRAL && (lieuxOf.get(b.owner) ?? 0) <= D.finishAt && (this.peak.get(b.owner) ?? 0) >= 2 * D.finishAt) bias *= D.finishBias;
       let score = need * (1 + d / 800) * bias, engine = false, plan: { from: EntityId[]; pct: number } | null = null;
       // avec un engin : plus de remparts, 30 % de la garnison en moins, mais une marche plus lente
@@ -376,9 +380,29 @@ export class SeigneurBot implements Bot {
   private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
     // le fortin d'abord : il est rare (un pour `fortin.per` lieux) et ne se pose que face à un gué disputé
-    const order = this.fortinOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
+    const order = this.raiseOrder(view, mine, free) ?? this.fortinOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
     return order;
+  }
+
+  /** Un second château (puis d'autres) quand le royaume grandit : le bourg ou la ville la plus loin du front. */
+  private raiseOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+    const R = CONFIG.lieux.raise, B = CONFIG.lieux.botRaise;
+    const castles = mine.filter((b) => b.kind === 'castle').length;
+    if (mine.some((b) => b.raise !== undefined)) return null;
+    const want = mine.length < B.minLieux ? 1 : 2 + Math.floor((mine.length - B.minLieux) / B.perLieux);
+    if (castles >= want) return null;
+    const cost = R.cost + R.perCastle * Math.max(0, castles - 1);
+    let best: { b: Lieu; front: number } | null = null;
+    for (const b of free) {
+      if (!R.kinds.includes(b.kind) || b.encircled || b.garrison < cost) continue;
+      const front = this.frontDist(view, b);
+      if (!best || front > best.front) best = { b, front };
+    }
+    if (!best) return null;
+    this.note('nouveau château');
+    this.log(`élève ${best.b.kind} ${best.b.id} en château`);
+    return { t: 'raiseCastle', at: best.b.id };
   }
 
   /** Remparts au front (et près des gués), caserne à l'arrière ; dans un emplacement vide, ou remparts au niveau 2. */

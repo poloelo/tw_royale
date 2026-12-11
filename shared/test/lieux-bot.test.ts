@@ -1,7 +1,7 @@
 // Refonte « Lieux », étape 1 : le bot minimal (bots/seigneur.ts). Il prend les neutres qu'il peut battre avec de la
 // marge, garde une part de ses hommes dans chaque lieu et n'envoie que des levées aux pourcentages de l'interface.
 import { describe, expect, it } from 'vitest';
-import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, spawnArmy, takeLieu, type Command } from '../src';
+import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, spawnArmy, type Command } from '../src';
 import { flatTerrain } from './helpers';
 
 function botMatch() {
@@ -82,18 +82,16 @@ describe('bot minimal', () => {
     expect(w.offers.some((o) => o.from === 'f')).toBe(false); // refusée, pas laissée sans réponse
   });
 
-  it('sans lieu, lance sa dernière colonne sur un lieu prenable (audit : sinon il n’est jamais éliminé)', () => {
+  it('une colonne restée sans ordre part vers un lieu prenable (audit : sinon elle reste plantée)', () => {
     const { m, r, cmds } = botMatch();
     const w = m.world;
     w.truceEnds = 0;
     const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
-    takeLieu(w, castle, 'e', 50);
     const col = spawnArmy(w, 'b', 30, 900, 900);
     const v = addLieu(w, NEUTRAL, 'village', 1300, 900);
-    for (let i = 0; i < 40 * CONFIG.tickRate && v.owner === NEUTRAL; i++) { r.tick(); m.step(); }
+    for (let i = 0; i < 40 * CONFIG.tickRate && v.owner === NEUTRAL; i++) { castle.garrison = 0; r.tick(); m.step(); }
     expect(cmds.some((c) => c.t === 'redirect' && c.armies.includes(col.id))).toBe(true);
     expect(v.owner).toBe('b');
-    expect(w.players.get('b')!.alive).toBe(true);
   });
 
   it('refuse la paix d’un royaume que ses colonnes vont attaquer (audit)', () => {

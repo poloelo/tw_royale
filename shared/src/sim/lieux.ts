@@ -102,6 +102,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
   }
   world.stats.structuresLost += loseLevels(b);
   b.engine = null; // un engin qui attendait dans le château (ou son chantier) est perdu
+  b.raise = null; // un château en chantier est perdu
   b.owner = by;
   b.garrison = garrison;
   b.encircled = null;
@@ -120,6 +121,37 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
     else if (b.kind === 'castle') winner.stats.castlesTaken++;
   }
   world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
+  // son dernier château pris, le royaume tombe : tout passe au vainqueur (Paul, 2026-12-11)
+  if (b.kind === 'castle' && loser?.alive && world.phase === 'play' && !hasCastle(world, from)) fallKingdom(world, from, by, b);
+}
+
+/** Le royaume tient-il encore un château achevé ? */
+export function hasCastle(world: World, pid: PlayerId): boolean {
+  for (const b of world.buildings.values()) if (b.kind === 'castle' && b.owner === pid && b.buildLeft <= 0) return true;
+  return false;
+}
+
+/**
+ * Chute d'un royaume qui a perdu son dernier château (Paul, 2026-12-11) : ses lieux passent à `by` tels quels (garnisons,
+ * aménagements et chantiers compris ; un château qui s'élève continue), ses colonnes se dispersent, il est éliminé.
+ * Une bataille devant un lieu passé à `by` s'arrête si ses assaillants sont à lui ou à un allié (voir `stepBattles`).
+ */
+export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x: number; y: number }) {
+  const winner = world.players.get(by);
+  let n = 0;
+  for (const o of world.buildings.values()) {
+    if (o.owner !== from || !isLieu(o)) continue;
+    o.owner = by;
+    o.encircled = null;
+    n++;
+    if (o.kind === 'castle' && winner && winner.castleId === null) winner.castleId = o.id;
+  }
+  for (const a of world.armies.values()) if (a.owner === from && !a.dead) a.dead = true;
+  markTerritoryDirty(world);
+  world.stats.kingdomFalls = (world.stats.kingdomFalls ?? 0) + 1;
+  world.events.push({ e: 'kingdomFell', player: from, by, lieux: n, x: Math.round(at.x), y: Math.round(at.y) });
+  const name = winner?.name ?? by;
+  eliminatePlayer(world, from, n ? `Dernier château pris par ${name} : ses ${n} lieux passent à lui` : `Dernier château pris par ${name}`);
 }
 
 /**
@@ -202,14 +234,28 @@ export function eliminatePlayer(world: World, pid: PlayerId, cause: string) {
   world.events.push({ e: 'eliminated', player: pid, by: p.killedBy, cause });
 }
 
-/** Un royaume qui n'a plus aucun lieu ni aucune colonne est éliminé. */
+/** Un royaume qui n'a plus de château (Paul, 2026-12-11), ou plus aucun lieu ni aucune colonne, est éliminé. Sa chute
+ *  passe d'ordinaire par `takeLieu` (dernier château pris) ; ici, le filet de sécurité. */
 export function checkEliminations(world: World) {
   if (world.phase !== 'play') return;
   const has = new Set<PlayerId>();
   for (const b of world.buildings.values()) if (isLieu(b)) has.add(b.owner);
   for (const a of world.armies.values()) if (!a.dead && a.count > 0) has.add(a.owner);
   for (const p of world.players.values()) {
-    if (!p.alive || has.has(p.id)) continue;
+    if (!p.alive) continue;
+    if (!hasCastle(world, p.id)) {
+      const by = p.killedBy && world.players.get(p.killedBy)?.alive ? p.killedBy : null;
+      if (by) { fallKingdom(world, p.id, by, world.players.get(p.id)!.stats.castleSpot ?? { x: 0, y: 0 }); continue; }
+    }
+    if (has.has(p.id) && hasCastle(world, p.id)) continue;
+    if (!hasCastle(world, p.id)) {
+      // sans preneur connu : ses lieux redeviennent neutres
+      for (const b of world.buildings.values()) if (b.owner === p.id && isLieu(b)) { b.owner = NEUTRAL; b.encircled = null; b.raise = null; }
+      for (const a of world.armies.values()) if (a.owner === p.id) a.dead = true;
+      markTerritoryDirty(world);
+      eliminatePlayer(world, p.id, 'Plus aucun château');
+      continue;
+    }
     const by = p.killedBy ? world.players.get(p.killedBy)?.name : null;
     eliminatePlayer(world, p.id, by ? `Dernier lieu pris par ${by}` : 'Plus aucun lieu ni aucune colonne');
   }

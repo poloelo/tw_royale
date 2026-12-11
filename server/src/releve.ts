@@ -11,6 +11,9 @@ import { CONFIG, NEUTRAL, isLieu, isWater, territory, typeAt, type Game, type Pl
 
 /** Relevé seulement : minutes où l'on compte les survivants. */
 export const RELEVE_MINUTES = [10, 20, 30, 45];
+/** Relevé seulement : courbe des survivants, toutes les `CURVE_STEP` min jusqu'à `CURVE_END`. */
+export const CURVE_STEP = 5;
+const CURVE_END = 45;
 /** Relevé seulement : un combat sur un lieu dure tant qu'il reçoit un assaut au moins toutes les `SIEGE_GAP` s. */
 const SIEGE_GAP = 60;
 
@@ -24,11 +27,15 @@ export interface Resume {
   seed: number; map: string; bots: number; difficulty: string;
   minutes: number; single: boolean; winner: string;
   survivors: Record<number, number>;
+  /** En vie à 0, 5, 10… 45 min (une partie finie garde son dernier compte). */
+  curve: number[];
   eliminations: Elimination[];
   /** Plus grand royaume (lieux, % de la terre) aux minutes de `RELEVE_MINUTES`. */
   biggest: Record<number, { lieux: number; land: number }>;
   longestFight: { seconds: number; kind: string; assaults: number; atMin: number };
   maxGarrison: { men: number; kind: string; atMin: number };
+  /** Royaumes tombés avec leur dernier château, châteaux élevés (commencés), bans partis et châteaux pris par un ban. */
+  castles: { kingdomFalls: number; raised: number; bans: number; banCastles: number };
   computeSeconds: number;
 }
 
@@ -36,6 +43,7 @@ export class Releve {
   readonly samples: Sample[] = [];
   readonly eliminations: Elimination[] = [];
   private survivors = new Map<number, number>();
+  private curve: number[] = [];
   private biggest = new Map<number, { lieux: number; land: number }>();
   private maxLieux = new Map<PlayerId, number>();
   private siege = new Map<number, { from: number; last: number; n: number }>();
@@ -65,6 +73,7 @@ export class Releve {
     }
     if (w.tick % CONFIG.tickRate === 0) this.second();
     for (const m of RELEVE_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.atMinute(m);
+    if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) this.curve.push(this.aliveCount());
     if (w.tick % this.everyTicks === 0) this.sample();
   }
 
@@ -73,6 +82,7 @@ export class Releve {
     if (this.samples[this.samples.length - 1]?.min !== this.min()) this.sample();
     const alive = this.aliveCount();
     for (const m of RELEVE_MINUTES) if (!this.survivors.has(m) && this.w.phase === 'over') this.survivors.set(m, alive);
+    if (this.w.phase === 'over') while (this.curve.length <= CURVE_END / CURVE_STEP) this.curve.push(alive);
   }
 
   private aliveCount() { return [...this.w.players.values()].filter((p) => p.alive).length; }
@@ -160,8 +170,9 @@ export class Releve {
     const single = w.phase === 'over' && alive.length <= 1;
     return {
       ...meta, minutes: this.min(), single, winner: single && alive[0] ? alive[0].name : '-',
-      survivors: Object.fromEntries(this.survivors), eliminations: this.eliminations,
+      survivors: Object.fromEntries(this.survivors), curve: this.curve, eliminations: this.eliminations,
       biggest: Object.fromEntries(this.biggest), longestFight: this.longest, maxGarrison: this.maxGar,
+      castles: { kingdomFalls: w.stats.kingdomFalls ?? 0, raised: w.stats.raised ?? 0, bans: w.stats.bans, banCastles: w.stats.banCastles },
     };
   }
 }

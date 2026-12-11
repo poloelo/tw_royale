@@ -6,7 +6,8 @@ import { NEUTRAL, STRUCTURE_KINDS, type EntityId, type PlayerId, type StructureK
 import type { WorldView } from '../messages';
 import { isBuildableTerrain, reachableAt, typeAt, type Terrain } from '../world/terrain';
 import { addLieu, homeward, isLieu, lieuBattle } from './lieux';
-import { hasTower, maxLevel, STRUCTURES, structureCost } from './structures';
+import { hasTower, maxLevel, slotsFor, STRUCTURES, structureCost } from './structures';
+import { truceLeft } from './endgame';
 import { allied, type Army, type Building, type World } from './state';
 import { markTerritoryDirty, territory, territoryAt } from './territory';
 
@@ -42,7 +43,51 @@ export function buildStructure(world: World, pid: PlayerId, at: EntityId, slot: 
   return null;
 }
 
-/** Chantiers (aménagements et fortins) et alertes des tours de guet. */
+/** Coût d'un nouveau château pour ce royaume : `raise.cost` + `raise.perCastle` par château tenu en plus du premier. */
+export function raiseCost(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const b of world.buildings.values()) if (b.kind === 'castle' && b.owner === pid) n++;
+  return CONFIG.lieux.raise.cost + CONFIG.lieux.raise.perCastle * Math.max(0, n - 1);
+}
+
+/** Pourquoi ce lieu ne peut pas devenir un château (null : il peut). */
+export function raiseError(world: World, pid: PlayerId, b: Building | undefined, cost = raiseCost(world, pid)): string | null {
+  const R = CONFIG.lieux.raise;
+  if (!b || b.owner !== pid || !isLieu(b)) return 'Ce lieu n’est pas à vous';
+  if (!R.kinds.includes(b.kind as never)) return 'Seuls un bourg ou une ville peuvent devenir un château';
+  if (truceLeft(world) > 0) return `Après la trêve (encore ${truceLeft(world)} s)`;
+  if (b.raise) return 'Château déjà en chantier';
+  if (b.encircled) return 'Lieu encerclé';
+  if (lieuBattle(world, b.id)) return 'Lieu en bataille : ses hommes se battent';
+  if (b.garrison < cost) return `Pas assez d’hommes : il en faut ${cost}`;
+  return null;
+}
+
+/** Un bourg ou une ville devient un château (`lieux.raise`) : le coût est pris dans sa garnison, l'effet vient après
+ *  le chantier. */
+export function raiseCastle(world: World, pid: PlayerId, at: EntityId): string | null {
+  const b = world.buildings.get(at), cost = raiseCost(world, pid);
+  const err = raiseError(world, pid, b, cost);
+  if (err) return err;
+  b!.garrison -= cost;
+  b!.raise = CONFIG.lieux.raise.buildSeconds;
+  world.stats.raised = (world.stats.raised ?? 0) + 1;
+  return null;
+}
+
+/** Le chantier d'un château s'achève : le lieu devient un château (plafond, production, défense, deux emplacements). */
+function finishRaise(world: World, b: Building) {
+  b.raise = null;
+  b.kind = 'castle';
+  b.r = CONFIG.buildings.castle.radius;
+  while (b.structures.length < slotsFor('castle')) b.structures.push(null);
+  const p = world.players.get(b.owner);
+  if (p && p.castleId === null) p.castleId = b.id;
+  markTerritoryDirty(world);
+  world.events.push({ e: 'built', id: b.id, kind: 'castle', level: 1, x: Math.round(b.x), y: Math.round(b.y), owner: b.owner });
+}
+
+/** Chantiers (aménagements, fortins, châteaux) et alertes des tours de guet. */
 export function stepWorks(world: World, dt: number) {
   for (const b of world.buildings.values()) {
     if (!isLieu(b)) continue;
@@ -52,6 +97,10 @@ export function stepWorks(world: World, dt: number) {
         markTerritoryDirty(world); // son influence commence
         world.events.push({ e: 'built', id: b.id, kind: 'fortin', level: 1, x: Math.round(b.x), y: Math.round(b.y), owner: b.owner });
       }
+    }
+    if (b.raise) {
+      b.raise = Math.max(0, b.raise - dt);
+      if (b.raise === 0) finishRaise(world, b);
     }
     for (const s of b.structures) {
       if (!s || s.next === 0) continue;

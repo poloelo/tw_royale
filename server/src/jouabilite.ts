@@ -239,7 +239,7 @@ export class Jouabilite {
     const n = (k: string) => this.built.get(k) ?? 0;
     let men = st.fortins * CONFIG.lieux.fortin.cost + st.engines.built * CONFIG.lieux.engine.cost;
     for (const [k, v] of this.built) {
-      if (k.startsWith('fortin') || k.startsWith('engine')) continue;
+      if (k.startsWith('fortin') || k.startsWith('engine') || k.startsWith('castle')) continue;
       const [kind, level] = k.split(' ');
       men += v * structureCost(kind as 'remparts', Number(level));
     }
@@ -249,6 +249,7 @@ export class Jouabilite {
     if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
     const en = st.engines;
     const ct = this.castlesTaken;
+    out.push(`Châteaux élevés : commencés ${st.raised ?? 0}, achevés ${n('castle 1')} ; royaumes tombés avec leur dernier château ${st.kingdomFalls ?? 0}`);
     out.push(`Châteaux pris : ${ct.length}${ct.length ? ` (${ct.slice(0, 12).map(f1).join(' · ')}${ct.length > 12 ? ' …' : ''} min)` : ''}`);
     out.push(`Engins de siège : bâtis ${en.built}, partis ${en.launched}, arrivés ${en.arrived}, détruits avec leur colonne ${en.lost}`);
     const dp = this.diplo;

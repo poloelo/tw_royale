@@ -2,7 +2,7 @@
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, addLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
+  CONFIG, Match, NEUTRAL, addLieu, applyCommand, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
 import { flatTerrain, playPlacement, run } from './helpers';
 
@@ -85,28 +85,62 @@ describe('lieux : prise', () => {
     expect(columns(m, 'p0')).toHaveLength(0);
   });
 
-  it('prendre le château d’un royaume ne l’élimine pas tant qu’il garde un lieu ou une colonne', () => {
-    const m = lieuxMatch([[600, 600], [1100, 600]]);
+  it('prendre le dernier château d’un royaume l’élimine : ses lieux passent au preneur, ses colonnes se dispersent', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600], [3000, 600]]);
     const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
     const v = addLieu(m.world, 'p1', 'village', 3000, 3000);
-    v.garrison = 1;
+    v.garrison = 40;
+    const far = castleOf(m, 'p2');
+    far.garrison = 5;
+    a.garrison = 200;
+    b.garrison = 30;
+    // une colonne de p1 en marche vers p2 : elle se dispersera à la chute
+    levy(m, 'p1', [b], 50, at(far));
+    levy(m, 'p0', [a], 50, at(b));
+    run(m, 30);
+    expect(b.owner).toBe('p0');
+    expect(m.world.players.get('p1')!.alive).toBe(false);
+    expect(v.owner).toBe('p0');
+    expect(v.garrison).toBeGreaterThanOrEqual(40); // garnison gardée (elle a produit en attendant)
+    expect(columns(m, 'p1').length).toBe(0);
+    expect(m.world.events.some((e) => e.e === 'kingdomFell') || m.world.players.get('p1')!.cause?.startsWith('Dernier château')).toBe(true);
+  });
+
+  it('un royaume qui garde un autre château survit à la prise du premier', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const c2 = addLieu(m.world, 'p1', 'castle', 3000, 3000);
+    c2.garrison = 20;
     a.garrison = 200;
     b.garrison = 10;
     levy(m, 'p0', [a], 50, at(b));
     run(m, 30);
     expect(b.owner).toBe('p0');
     expect(m.world.players.get('p1')!.alive).toBe(true);
-    // son dernier lieu part en colonne : toujours en vie tant que la colonne marche
-    v.garrison = 10;
-    levy(m, 'p1', [v], 100, at(a));
-    run(m, 1);
-    expect(v.garrison).toBeLessThan(1);
-    v.owner = 'p0'; // le village tombe pendant que la colonne marche
-    run(m, 1);
-    expect(m.world.players.get('p1')!.alive).toBe(true);
-    for (const col of columns(m, 'p1')) col.dead = true;
-    run(m, 1);
-    expect(m.world.players.get('p1')!.alive).toBe(false);
+    expect(c2.owner).toBe('p1');
+  });
+
+  it('un bourg ou une ville devient un château après la trêve, contre des hommes et un chantier', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const v = addLieu(m.world, 'p0', 'ville', 2000, 2000);
+    const vil = addLieu(m.world, 'p0', 'village', 2400, 2000);
+    v.garrison = 150;
+    vil.garrison = 150;
+    const R = CONFIG.lieux.raise;
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: vil.id })).toMatch(/bourg ou une ville/);
+    m.world.truceEnds = m.world.tick + 50;
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toMatch(/trêve/);
+    m.world.truceEnds = m.world.tick;
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toBeNull();
+    expect(v.garrison).toBe(150 - R.cost);
+    expect(v.kind).toBe('ville');
+    run(m, R.buildSeconds + 1);
+    expect(v.kind).toBe('castle');
+    expect(v.structures.length).toBe(CONFIG.lieux.kinds.castle.slots);
+    // le suivant coûte plus cher
+    const v2 = addLieu(m.world, 'p0', 'bourg', 2000, 2400);
+    v2.garrison = R.cost;
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v2.id })).toMatch(new RegExp(String(R.cost + R.perCastle)));
   });
 });
 

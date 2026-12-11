@@ -100,7 +100,7 @@ describe('aménagements', () => {
   it('un lieu pris perd un niveau de chaque aménagement ; un chantier en cours est perdu', () => {
     const m = lieuxMatch([[600, 600], [1500, 600]]);
     const c = castleOf(m, 'p1');
-    addLieu(m.world, 'p1', 'village', 3000, 3000); // p1 reste en vie après la chute de son château
+    addLieu(m.world, 'p1', 'castle', 3000, 3000).garrison = 50; // un second château : p1 reste en vie après la chute du premier
     c.garrison = 300;
     build(m, 'p1', c, 0, 'remparts');
     run(m, S.buildSeconds + 1);
