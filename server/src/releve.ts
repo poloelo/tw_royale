@@ -38,6 +38,9 @@ export interface Resume {
   castles: { kingdomFalls: number; raised: number; demoted: number; bans: number; banCastles: number };
   /** Hommes partis par désertion (au-dessus du plafond de leur lieu). */
   deserted: number;
+  /** Grandes levées des bots contre un château ; châteaux pris à un royaume après 10 min. */
+  grand: number;
+  castlesLate: number;
   computeSeconds: number;
 }
 
@@ -51,6 +54,7 @@ export class Releve {
   private siege = new Map<number, { from: number; last: number; n: number }>();
   private longest = { seconds: 0, kind: '-', assaults: 0, atMin: 0 };
   private maxGar = { men: 0, kind: '-', atMin: 0 };
+  private castlesLate = 0;
   private everyTicks: number;
   private land = 0;
 
@@ -69,6 +73,8 @@ export class Releve {
         const s = this.siege.get(e.id);
         if (s && w.tick - s.last <= SIEGE_GAP * CONFIG.tickRate) { s.last = w.tick; s.n++; this.closeSiege(e.id, s); }
         else this.siege.set(e.id, { from: w.tick, last: w.tick, n: 1 });
+      } else if (e.e === 'lieuTaken' && e.kind === 'castle' && e.from !== NEUTRAL && this.min() >= 10) {
+        this.castlesLate++;
       } else if (e.e === 'eliminated') {
         this.eliminations.push({ min: this.min(), name: this.name(e.player), by: this.name(e.by), maxLieux: this.maxLieux.get(e.player) ?? 0 });
       }
@@ -176,6 +182,8 @@ export class Releve {
       biggest: Object.fromEntries(this.biggest), longestFight: this.longest, maxGarrison: this.maxGar,
       castles: { kingdomFalls: w.stats.kingdomFalls ?? 0, raised: w.stats.raised ?? 0, demoted: w.stats.castlesDemoted ?? 0, bans: w.stats.bans, banCastles: w.stats.banCastles },
       deserted: Math.round(w.stats.deserted ?? 0),
+      grand: this.g.bots.reduce((n, b) => n + (b.decisions['grande levée'] ?? 0), 0),
+      castlesLate: this.castlesLate,
     };
   }
 }

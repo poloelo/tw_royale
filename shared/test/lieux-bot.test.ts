@@ -50,6 +50,27 @@ describe('bot minimal', () => {
     expect(cmds.length).toBeGreaterThan(0);
   });
 
+  it('lève depuis beaucoup de lieux à la fois contre un château trop fort pour une levée ordinaire (grande levée)', () => {
+    const { m, r, cmds } = botMatch();
+    const w = m.world;
+    w.truceEnds = 0;
+    const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
+    castle.garrison = 60;
+    const villages = Array.from({ length: 10 }, (_, k) => addLieu(w, 'b', 'village', 500 + 110 * (k % 5), 800 + 120 * Math.floor(k / 5)));
+    for (const v of villages) v.garrison = CONFIG.lieux.kinds.village.cap;
+    const target = addLieu(w, 'e', 'castle', 1300, 750);
+    target.garrison = 200;
+    const L = CONFIG.lieux.bots.normal;
+    for (let i = 0; i < 20 * CONFIG.tickRate && !cmds.some((c) => c.t === 'levy'); i++) { target.garrison = 200; r.tick(); m.step(); }
+    const grand = cmds.find((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === target.id);
+    expect(grand).toBeDefined();
+    if (grand?.t === 'levy') {
+      expect(grand.from.length).toBeGreaterThan(L.sources);
+      expect(grand.from.length).toBeLessThanOrEqual(L.grandSources);
+      expect(grand.pct).toBeLessThanOrEqual((1 - L.grandKeep) * 100);
+    }
+  });
+
   it('après la trêve, met des remparts au lieu du front (étape 3)', () => {
     const { m, r, cmds } = botMatch();
     const w = m.world;

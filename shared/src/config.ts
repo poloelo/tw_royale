@@ -8,7 +8,7 @@ import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 /** `slots` : emplacements d'aménagement (remparts, caserne, tour de guet). */
 export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
-export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number }
+export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number; grandSources: number; grandKeep: number; grandEvery: number }
 
 export interface BuildingStats {
   cost: number;
@@ -703,10 +703,13 @@ export const CONFIG = {
      *  préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux
      *  ou plus. Rythme, attention et délais de réaction : `bots.human`. */
     bots: {
-      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85, worksEvery: 60, sources: 3, focus: 60, engines: false, diploEvery: 60, betray: 0 },
-      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7, worksEvery: 30, sources: 5, focus: 150, engines: true, diploEvery: 30, betray: 0.15 },
-      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6, worksEvery: 20, sources: 6, focus: 240, engines: true, diploEvery: 20, betray: 0.3 },
+      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85, worksEvery: 60, sources: 3, focus: 60, engines: false, diploEvery: 60, betray: 0, grandSources: 6, grandKeep: 0.4, grandEvery: 180 },
+      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7, worksEvery: 30, sources: 5, focus: 150, engines: true, diploEvery: 30, betray: 0.15, grandSources: 12, grandKeep: 0.25, grandEvery: 90 },
+      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6, worksEvery: 20, sources: 6, focus: 240, engines: true, diploEvery: 20, betray: 0.3, grandSources: 15, grandKeep: 0.2, grandEvery: 60 },
     } as Record<Difficulty, LieuBotLimits>,
+    /** Grande levée des bots contre un château ennemi (par difficulté dans `bots`) : au plus une toutes les `grandEvery`
+     *  s, depuis `grandSources` lieux au plus (part gardée `grandKeep` hors châteaux), avec un engin s'il y en a un de
+     *  prêt ; essayée avant les chantiers et l'attaque ordinaire, qui ne choisit presque jamais un château plein. */
     /** Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`).
      *  - Une levée part des `sources` lieux libres les plus proches de la cible au plus.
      *  - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur

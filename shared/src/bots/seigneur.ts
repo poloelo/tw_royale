@@ -52,6 +52,8 @@ export class SeigneurBot implements Bot {
   private focusOn: { pid: PlayerId; until: number } | null = null;
   /** Levées vers chaque lieu qui n'est pas à nous (nombre, première). */
   private tries = new Map<EntityId, { n: number; t: number }>();
+  /** Dernière grande levée contre un château (`grandEvery`). */
+  private lastGrand = -1e9;
   /** Royaumes en paix avec nous (alliés ou pacte de non-agression), et le leader, recalculés à chaque décision. */
   private peace = new Set<PlayerId>();
   private leader: PlayerId | null = null;
@@ -114,8 +116,8 @@ export class SeigneurBot implements Bot {
   // ------------------------------------------------------------------ estimations
 
   /** Plus grand pourcentage d'envoi qui garde la part voulue des hommes dans le lieu. */
-  private maxPct(b: Lieu): number {
-    const keep = b.kind === 'castle' ? this.limits.castleKeep : this.limits.keep;
+  private maxPct(b: Lieu, keepOther = this.limits.keep): number {
+    const keep = b.kind === 'castle' ? this.limits.castleKeep : keepOther;
     const ok = CONFIG.lieux.sendPercents.filter((p) => p <= (1 - keep) * 100 + 1e-9);
     return ok.length ? ok[ok.length - 1] : 0;
   }
@@ -159,6 +161,8 @@ export class SeigneurBot implements Bot {
     if (defend) return [defend];
     const ban = this.ban(view, mine, inbound);
     if (ban) return [ban];
+    const grand = this.grand(view, mine, free, inbound);
+    if (grand) return [grand];
     const works = this.works(view, mine, free);
     if (works) return [works];
     const attack = this.attack(view, mine, free, inbound);
@@ -189,16 +193,17 @@ export class SeigneurBot implements Bot {
   }
 
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
-  private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu): { from: EntityId[]; pct: number } | null {
-    let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b) > 0)
-      .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, this.limits.sources);
+  private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu,
+    sources = this.limits.sources, keep = this.limits.keep): { from: EntityId[]; pct: number } | null {
+    let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0)
+      .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, sources);
     // une source imposée (le château de l'engin) passe en tête
-    if (first) near = [first, ...near.filter((b) => b.id !== first.id)].slice(0, this.limits.sources);
+    if (first) near = [first, ...near.filter((b) => b.id !== first.id)].slice(0, sources);
     for (const pct of CONFIG.lieux.sendPercents) {
       const from: EntityId[] = [];
       let sum = 0;
       for (const b of near) {
-        if (pct > this.maxPct(b)) continue;
+        if (pct > this.maxPct(b, keep)) continue;
         const n = Math.floor(b.garrison * pct / 100);
         if (n < 1) continue;
         from.push(b.id);
@@ -309,6 +314,56 @@ export class SeigneurBot implements Bot {
     const tr = this.tries.get(t.id);
     this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
     this.log(`attaque ${t.kind} ${t.id} (${t.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
+    return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
+  }
+
+  /** Grande levée contre un château ennemi : beaucoup de lieux à la fois (`grandSources`, `grandKeep`), un engin s'il
+   *  y en a un de prêt, au plus une toutes les `grandEvery` s. Le château le moins cher à prendre, son dernier château,
+   *  celui du leader ou de notre cible devant. */
+  private grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+    const L = this.limits, D = CONFIG.lieux.botDiplo;
+    if (view.truce > 0 || this.now - this.lastGrand < L.grandEvery) return null;
+    const leader = this.leader !== this.id ? this.leader : null;
+    const castlesOf = new Map<PlayerId, number>();
+    for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
+    const engines = L.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
+    let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
+    for (const b of view.buildings) {
+      if (b.kind !== 'castle' || !isLieu(b) || b.owner === this.id || b.owner === NEUTRAL || this.peace.has(b.owner)) continue;
+      if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
+      const tr = this.tries.get(b.id);
+      if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) continue;
+      let d = Infinity;
+      for (const m of mine) d = Math.min(d, dist(m, b));
+      if (d > L.reach) continue;
+      let need = this.need(b, d) - (inbound.get(b.id) ?? 0);
+      if (need <= 0) continue;
+      let plan = this.plan(b, need, free, undefined, L.grandSources, L.grandKeep), engine = false;
+      if (engines.length) {
+        const e = engines.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
+        if (dist(e, b) <= L.reach) {
+          const needE = this.needWithEngine(b, dist(e, b)) - (inbound.get(b.id) ?? 0);
+          const pE = needE < need ? this.plan(b, needE, free, e, L.grandSources, L.grandKeep) : null;
+          if (pE) { plan = pE; engine = true; need = needE; }
+        }
+      }
+      if (!plan) continue;
+      let bias = 1;
+      if (b.owner === leader) bias *= L.leaderBias;
+      if (b.owner === this.focusOn?.pid) bias *= D.focusBias;
+      if ((castlesOf.get(b.owner) ?? 0) <= 1) bias *= D.lastCastleBias;
+      const score = need * (1 + d / 800) * bias;
+      if (!best || score < best.score) best = { b, score, plan, engine };
+    }
+    if (!best) return null;
+    const t = best.b;
+    this.lastGrand = this.now;
+    this.focusOn = { pid: t.owner, until: this.now + L.focus };
+    const tr = this.tries.get(t.id);
+    this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
+    this.note('grande levée');
+    if (best.engine) this.note('engin');
+    this.log(`grande levée contre le château ${t.id} (${t.owner}) : ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
     return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
   }
 
