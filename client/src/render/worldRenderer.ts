@@ -146,22 +146,34 @@ export class WorldRenderer {
       const color = r === 'ally' ? myColor : r === 'war' ? REL_WAR : REL_PACT;
       for (const l of b.loops) {
         if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), join: 'round' }); continue; }
-        // pacte : des points ronds (tiret quasi nul, bouts ronds) ; guerre : des tirets
-        const dash = (r === 'war' ? U.relationDash : 0.5) * px, gap = (r === 'war' ? U.relationGap : U.relationGap + W / px) * px;
-        dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], dash, gap);
-        g.stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), cap: r === 'pact' ? 'round' : 'butt' });
+        // guerre : des hachures vermillon en travers de la frontière, comme un front sur une carte de campagne
+        if (r === 'war') {
+          ticks(g, [...l.pts, l.pts[0], l.pts[1]], U.warTickGap * px, U.warTickLen * px);
+          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95, cap: 'round' });
+          continue;
+        }
+        // pacte : des points ronds (tiret quasi nul, bouts ronds)
+        dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], 0.5 * px, (U.relationGap + W / px) * px);
+        g.stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), cap: 'round' });
       }
     }
     for (const b of this.politics.borders) {
       for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
     }
     for (const b of this.politics.borders) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: 0.55, join: 'round' });
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha, join: 'round' });
     }
-    // mon royaume : un liseré blanc à l'intérieur, contre ma couleur
+    // mon royaume : le filigrane des copistes, juste à l'intérieur de la frontière (tirets vermillon, puis points bleus)
+    const F = P.filigree;
     for (const b of this.politics.borders) {
       if (b.id !== myLord) continue;
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: 1.4 * px, color: 0xffffff, alpha: 0.9, alignment: inner(l.hole), join: 'round' });
+      for (const l of b.loops) {
+        const red = inset(l.pts, F.redInsetPx * px, l.hole), blue = inset(l.pts, F.blueInsetPx * px, l.hole);
+        dashedLine(g, [...red, red[0], red[1]], F.redDashPx * px, F.redGapPx * px);
+        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95, cap: 'round' });
+        dashedLine(g, [...blue, blue[0], blue[1]], 0.5 * px, F.blueGapPx * px);
+        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95, cap: 'round' });
+      }
     }
   }
 
@@ -850,6 +862,50 @@ export class WorldRenderer {
 }
 
 /** Ligne ouverte en pointillé (tirets de `dash`, vides de `gap`, en unités du monde), motif continu d'un segment à l'autre. */
+/** Aire signée d'une boucle (x0 y0 x1 y1…). */
+function loopArea(pts: number[]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i += 2) {
+    const j = (i + 2) % pts.length;
+    a += pts[i] * pts[j + 1] - pts[j] * pts[i + 1];
+  }
+  return a / 2;
+}
+
+/** La boucle décalée de `d` vers l'intérieur du royaume (pour une enclave, vers l'extérieur de la boucle). */
+function inset(pts: number[], d: number, hole: boolean): number[] {
+  const m = pts.length, shift = (sign: number) => {
+    const out = new Array<number>(m);
+    for (let i = 0; i < m; i += 2) {
+      const px0 = pts[(i - 2 + m) % m], py0 = pts[(i - 1 + m) % m], px1 = pts[(i + 2) % m], py1 = pts[(i + 3) % m];
+      const tx = px1 - px0, ty = py1 - py0, len = Math.hypot(tx, ty) || 1;
+      out[i] = pts[i] + (sign * -ty * d) / len;
+      out[i + 1] = pts[i + 1] + (sign * tx * d) / len;
+    }
+    return out;
+  };
+  const plus = shift(1), shrinks = Math.abs(loopArea(plus)) < Math.abs(loopArea(pts));
+  return shrinks !== hole ? plus : shift(-1);
+}
+
+/** Hachures en travers d'une ligne : un trait de `len` perpendiculaire à la ligne tous les `gap` (unités du monde). */
+function ticks(g: Graphics, pts: number[], gap: number, len: number) {
+  let left = gap / 2;
+  for (let i = 2; i < pts.length; i += 2) {
+    const x0 = pts[i - 2], y0 = pts[i - 1], x1 = pts[i], y1 = pts[i + 1];
+    const seg = Math.hypot(x1 - x0, y1 - y0);
+    if (seg === 0) continue;
+    const nx = (-(y1 - y0) / seg) * len / 2, ny = ((x1 - x0) / seg) * len / 2;
+    let d = left;
+    while (d <= seg) {
+      const x = x0 + ((x1 - x0) * d) / seg, y = y0 + ((y1 - y0) * d) / seg;
+      g.moveTo(x - nx, y - ny).lineTo(x + nx, y + ny);
+      d += gap;
+    }
+    left = d - seg;
+  }
+}
+
 /** Liserés de relation (passage UI) : en guerre, pacte. */
 const REL_WAR = 0xe0402a, REL_PACT = 0x9fd0ff;
 

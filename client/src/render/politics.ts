@@ -1,9 +1,9 @@
-// Carte politique : le territoire de chaque royaume, un par joueur (calculé par la simulation ; les alliés gardent
+// Carte politique (tache d'encre : lavis, bord plus soutenu, encre qui bave, grain) : le territoire de chaque royaume, un par joueur (calculé par la simulation ; les alliés gardent
 // chacun leur zone). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage
 // léger est peint le long de ces mêmes contours. Les sous-frontières séparent les sous-zones de deux châteaux d'un
 // même royaume (ce qui partirait avec chacun). Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
 import { Texture } from 'pixi.js';
-import { CONFIG, NEUTRAL, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
+import { CONFIG, NEUTRAL, makeNoise2D, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
 /** Points de contrôle (en largeur, en hauteur) de la boîte d'un nom de royaume, pour savoir s'il tient dans sa zone. */
 const NAME_SAMPLES = [9, 3] as const;
@@ -51,6 +51,40 @@ function patternAt(k: number, x: number, y: number): boolean {
     case 7: return x % P < 2;
     default: return false;
   }
+}
+
+/** Tremblé de la plume : chaque point de frontière est déplacé selon sa seule position (un champ de bruit, pas sa
+ *  normale), si bien qu'une frontière commune tremble pareil vus des deux royaumes. */
+const wobbleNoise = makeNoise2D(CONFIG.politics.wobbleSeed);
+export function wobble(loops: BorderLoop[]): BorderLoop[] {
+  const { wobbleU: a, wobbleScale: k } = CONFIG.politics;
+  return loops.map((l) => {
+    const pts = l.pts.slice();
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = l.pts[i] / k, y = l.pts[i + 1] / k;
+      pts[i] += a * wobbleNoise(x, y);
+      pts[i + 1] += a * wobbleNoise(x + 31.7, y - 17.3);
+    }
+    return { pts, hole: l.hole };
+  });
+}
+
+/** Grain du papier (aquarelle) : une tuile de mouchetures qui retire un peu de pigment, toujours la même. */
+let grainTile: HTMLCanvasElement | null = null;
+function grain(): HTMLCanvasElement {
+  if (grainTile) return grainTile;
+  const P = CONFIG.politics, size = P.grainTile, c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!, img = g.createImageData(size, size), noise = makeNoise2D(P.wobbleSeed + 1);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    // bruit lisse (taches) + bruit fin (grain), périodique sur la tuile
+    const u = (i / size) * Math.PI * 2, v = (j / size) * Math.PI * 2;
+    const blot = noise(Math.cos(u) * 2 + 10, Math.sin(u) * 2 + Math.cos(v) * 2) * 0.5 + 0.5;
+    const fine = Math.random();
+    img.data[(j * size + i) * 4 + 3] = Math.round(255 * P.grainAlpha * Math.min(1, blot * 0.8 + fine * 0.5));
+  }
+  g.putImageData(img, 0, 0);
+  return (grainTile = c);
 }
 
 /** Une frontière fermée (coordonnées du monde, x0 y0 x1 y1…) ; `hole` : enclave dans la zone. */
@@ -254,7 +288,7 @@ export class PoliticalMap {
     }
     this.ctx.putImageData(this.img, 0, 0);
     // frontières : un contour par royaume
-    this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: contours(n, cell, (c) => this.kingdom[c] === k) }));
+    this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: wobble(contours(n, cell, (c) => this.kingdom[c] === k)) }));
     this.subBorders = this.computeSubBorders();
     this.version++;
     // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)
@@ -269,10 +303,31 @@ export class PoliticalMap {
       }
     };
     const css = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
+    // aquarelle des cartes coloriées à la main : la couleur est posée le long de la frontière, à l'intérieur, et
+    // s'estompe vers le cœur du royaume (plusieurs passes de plus en plus étroites) ; le pigment s'accumule au bord
+    // (filet plus soutenu) ; le cœur ne garde qu'un lavis très léger.
+    const band = (style: string | CanvasPattern, part: number) => {
+      B.save();
+      B.clip('evenodd');
+      B.lineWidth = 2 * P.bandU * part * sc;
+      B.lineJoin = 'round';
+      B.strokeStyle = style;
+      B.stroke();
+      B.restore();
+    };
     this.lords.forEach((_, k) => {
       path(this.borders[k].loops);
+      // l'encre boit le papier : un peu de couleur passe le trait de la frontière, floue
+      B.save();
+      B.filter = `blur(${P.bleedBlur}px)`;
+      B.lineWidth = 2 * P.bleedU * sc;
+      B.strokeStyle = css(lordCol[k], P.bleedAlpha);
+      B.stroke();
+      B.restore();
       B.fillStyle = css(lordCol[k], P.alpha);
       B.fill('evenodd');
+      for (let i = P.bandSteps; i >= 1; i--) band(css(lordCol[k], P.bandAlpha / P.bandSteps), i / P.bandSteps);
+      band(css(lordCol[k], P.edgeAlpha), P.edgePart);
     });
     // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches
     this.lords.forEach((lord, k) => {
@@ -282,9 +337,17 @@ export class PoliticalMap {
       const fill = B.createPattern(tile, 'repeat');
       if (!fill) return;
       path(this.borders[k].loops);
-      B.fillStyle = fill;
-      B.fill('evenodd');
+      band(fill, P.patternPart);
     });
+    // grain du papier : retire un peu de pigment par endroits, comme une aquarelle qui a séché
+    const gp = B.createPattern(grain(), 'repeat');
+    if (gp) {
+      B.save();
+      B.globalCompositeOperation = 'destination-out';
+      B.fillStyle = gp;
+      B.fillRect(0, 0, size, size);
+      B.restore();
+    }
     this.texture.source.update();
     this.flatTexture.source.update();
     this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].cells || 1), y: sums[k].y / (sums[k].cells || 1), cells: sums[k].cells }));

@@ -539,13 +539,37 @@ export const CONFIG = {
 
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
   politics: {
-    /** Opacité du remplissage de la zone (et de la bordure sur la minimap). */
-    alpha: 0.16,
+    /** Tache d'encre de chaque royaume. Opacité du lavis au cœur de la zone (et de la bordure sur la minimap). */
+    alpha: 0.13,
+    /** Encre qui bave au-delà du trait : largeur (u), flou (pixels de texture), opacité. */
+    bleedU: 22,
+    bleedBlur: 3,
+    bleedAlpha: 0.3,
+    /** Aquarelle le long de la frontière, à l'intérieur : largeur (unités du monde), opacité cumulée au bord en
+     *  `bandSteps` passes de plus en plus étroites (la couleur s'estompe vers l'intérieur) ; filet de pigment plus
+     *  soutenu au bord (opacité, part de la largeur) ; motif héraldique peint sur cette part de la largeur. */
+    bandU: 90,
+    bandAlpha: 0.4,
+    bandSteps: 7,
+    edgeAlpha: 0.45,
+    edgePart: 0.12,
+    patternPart: 0.45,
+    /** Grain du papier qui retire du pigment (tuile en pixels de texture, opacité retirée au plus). */
+    grainTile: 128,
+    grainAlpha: 0.35,
+    /** Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. */
+    wobbleU: 7,
+    wobbleScale: 90,
+    wobbleSeed: 1789,
     border: 0.75,
     minimapAlpha: 0.3,
-    /** Frontières (pixels à l'écran) : liseré du royaume, trait sombre de la frontière exacte. */
-    borderPx: 3.5,
-    inkPx: 1,
+    /** Frontières (pixels à l'écran) : liseré du royaume, trait d'encre de la frontière exacte (épaisseur, opacité). */
+    borderPx: 2,
+    /** Mon royaume : filigrane de copiste à l'intérieur de ma frontière (pixels à l'écran : retrait, épaisseur,
+     *  tiret, vide ; couleurs vermillon et bleu). */
+    filigree: { red: 0xa8301c, redInsetPx: 4, redPx: 1.6, redDashPx: 7, redGapPx: 4, blue: 0x2d3a6e, blueInsetPx: 8.5, bluePx: 2.6, blueGapPx: 7 },
+    inkPx: 1.6,
+    inkAlpha: 0.85,
     /** Sous-frontières entre les sous-zones de deux châteaux d'un même royaume : pointillé d'encre fin (pixels à
      *  l'écran : épaisseur, tiret, vide ; opacité), masqué sous ce zoom (vue très lointaine). */
     subBorderPx: 1,
@@ -695,7 +719,7 @@ export const CONFIG = {
     /** Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a
      *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
      *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
-    ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, offerToastSeconds: 20 },
+    ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
     pick: { minRadius: 14, tolerance: 8, labelHalfWidth: 24, labelBelow: 32 },
