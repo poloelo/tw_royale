@@ -528,3 +528,14 @@ Un survivant de moins à 45 min, des éliminations qui reprennent après 30 min,
 ## 15. Désertion au-dessus du plafond (changement 2, décision de Paul)
 
 Les garnisons s'empilaient : plus forte garnison 1 099 hommes en médiane sur archipel après la piste a, souvent dans un fortin de plafond 80. Désormais, hors bataille, un lieu possédé au-dessus de son plafond perd chaque seconde 1 % des hommes en trop (`lieux.desertion`) : un renfort de 100 hommes au-dessus du plafond en garde 55 au bout d'une minute, 30 au bout de deux. Un renfort peut toujours dépasser le plafond ; neutres et lieux en bataille ne désertent pas. Affichage : ligne « Désertion −x/s » dans le panneau du lieu (avec le calcul), et dans l'infobulle des hommes du bandeau. Bots : le regroupement (un lieu plein envoie la moitié de ses hommes vers le front) ne vise plus qu'un lieu qui a de la place sous son plafond.
+
+Mesures (`docs/mesures/sim/2026-12-11-7d74b95` avant, `-98dea4d` après ; médianes) :
+
+| | survivants 0-5-10-…-45 min | éliminations / partie 0-10, 10-20, 20-30, 30-45 min | plus forte garnison (médiane, record) | plus long combat sur un lieu | hommes désertés / partie |
+|---|---|---|---|---|---|
+| archipel 1-8, piste a | 14 10 8 7,5 6,5 6 6 5,5 5 5 | 5,8 · 1,4 · 0,9 · 1,0 | 1 099, 2 800 | 12,2 min | — |
+| archipel 1-8, désertion | 14 11,5 8,5 7,5 7 6,5 6 6 5,5 5 | 5,8 · 1,2 · 1,0 · 0,6 | 332, 374 | 13,6 min | 934 |
+| fleuve 1-4, piste a | 14 9 7,5 7 6 5,5 5 4,5 4,5 4,5 | 6,5 · 1,2 · 1,0 · 0,5 | 716, 2 050 | 12,5 min | — |
+| fleuve 1-4, désertion | 14 9 6,5 6,5 6,5 6,5 6,5 6,5 6,5 6,5 | 7,0 · 0,3 · 0,0 · 0,3 | 323, 365 | 16,3 min | 1 146 |
+
+Les piles disparaissent (la plus forte garnison est maintenant un château plein, un peu au-dessus de son plafond de 250), mais la fin des parties ne change pas : toutes vont aux 45 min, archipel 5 survivants comme avant, fleuve 6,5 au lieu de 4,5 (4 graines seulement). Graine 1 (archipel) : à 30 min, les survivants ont 1 400 à 2 800 hommes en garnison, répartis sur 19 à 34 lieux, et 30 à 100 en colonnes ; bataille médiane 39 hommes. Les bots n'assemblent jamais une armée capable de prendre un château plein (250 × 1,5 × remparts, ×2 au plus : 500 hommes d'attaque et plus), sauf avec un engin.
