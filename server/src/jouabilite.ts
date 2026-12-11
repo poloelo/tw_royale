@@ -5,8 +5,10 @@
 // - batailles (nombre, taille médiane), interceptions ; lieux neutres restants à 3, 6 et 10 min.
 // - chantiers (étape 3) : aménagements et fortins achevés, hommes payés, assauts contre des lieux à remparts, niveaux
 //   perdus à la prise, ce qui tient encore à la fin.
-// À venir avec les étapes suivantes : engins, trahisons.
-import { CONFIG, NEUTRAL, isLieu, rempartsMult, structureCost, type Game, type PlayerId } from '@tdr/shared';
+// - jouabilité (après le passage UI) : survivants à 25, 35 et 45 min ; sièges (un lieu attaqué au moins une fois par
+//   minute : la plus longue suite, la médiane) ; lieux pris 3 fois ou plus ; part de la terre tenue par le plus grand
+//   royaume à 3 min ; lieux au bord de l'eau qui ont changé de mains.
+import { CONFIG, NEUTRAL, isLieu, isWater, rempartsMult, structureCost, territory, typeAt, waterDistance, type Game, type PlayerId } from '@tdr/shared';
 
 const median = (v: number[]) => {
   if (!v.length) return 0;
@@ -14,6 +16,14 @@ const median = (v: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const f1 = (v: number) => v.toFixed(1).replace('.', ',');
+/** Relevé seulement (pas une règle) : minutes où l'on compte les survivants. */
+const SURVIVOR_MINUTES = [25, 35, 45];
+/** Relevé seulement : un siège dure tant que le lieu reçoit un assaut au moins toutes les `SIEGE_GAP` s. */
+const SIEGE_GAP = 60;
+/** Relevé seulement : un lieu est « au bord de l'eau » à moins de `WATERSIDE` u d'une rivière, d'un lac ou d'un gué. */
+const WATERSIDE = 150;
+/** Relevé seulement : minute où l'on mesure la part de terre du plus grand royaume. */
+const SHARE_MINUTE = 3;
 
 export class Jouabilite {
   private minuteTicks = 60 * CONFIG.tickRate;
@@ -44,6 +54,19 @@ export class Jouabilite {
   private castlesTaken: number[] = [];
   /** Diplomatie (étape 4) : pactes de non-agression conclus, alliances conclues, trahisons, chute générale. */
   private diplo = { naps: 0, pacts: 0, betrayals: 0, napEnds: 0, endAt: -1 };
+  /** Survivants aux minutes de `SURVIVOR_MINUTES`. */
+  private survivorsAt = new Map<number, number>();
+  /** Sièges : suite en cours par lieu (premier et dernier assaut, en ticks), et durées (s) des suites closes. */
+  private siege = new Map<number, { from: number; last: number; n: number }>();
+  private sieges: number[] = [];
+  /** Prises de chaque lieu (toutes, neutres comprises) et lieux pris à un royaume (au bord de l'eau ou non). */
+  private takenBy = new Map<number, number>();
+  private changed = new Set<number>();
+  private waterside: Set<number> | null = null;
+  /** Lieux présents au départ (les fortins bâtis ensuite ne comptent pas pour les bords de l'eau). */
+  private initial = new Set<number>();
+  /** Part de la terre tenue par le plus grand royaume à `SHARE_MINUTE` min. */
+  private share: { pct: number; who: PlayerId } | null = null;
 
   constructor(private g: Game) {}
 
@@ -61,6 +84,16 @@ export class Jouabilite {
       else counts.set(b.owner, (counts.get(b.owner) ?? 0) + 1);
     }
     this.counts = counts;
+    if (!this.waterside) {
+      this.waterside = new Set();
+      for (const b of w.buildings.values()) {
+        if (!isLieu(b)) continue;
+        this.initial.add(b.id);
+        if (waterDistance(w.terrain, b.x, b.y, WATERSIDE) < WATERSIDE) this.waterside.add(b.id);
+      }
+    }
+    for (const m of SURVIVOR_MINUTES) if (w.tick === m * this.minuteTicks) this.survivorsAt.set(m, [...w.players.values()].filter((p) => p.alive).length);
+    if (w.tick === SHARE_MINUTE * this.minuteTicks) this.share = this.biggestShare();
     for (const m of [3, 6, 10]) if (w.tick === m * this.minuteTicks) this.neutralsAt.set(m, neutrals);
     for (const p of w.players.values()) {
       if (!p.alive) continue;
@@ -73,6 +106,8 @@ export class Jouabilite {
     for (const e of w.events) {
       if (e.e === 'lieuTaken') {
         const m = this.minute(); this.takes[m] = (this.takes[m] ?? 0) + 1;
+        this.takenBy.set(e.id, (this.takenBy.get(e.id) ?? 0) + 1);
+        if (e.from !== NEUTRAL) this.changed.add(e.id);
         if (this.walled.delete(e.id)) this.walledTaken++;
         if (e.kind === 'fortin') this.fortinsTaken++;
         if (e.kind === 'castle' && e.from !== NEUTRAL) this.castlesTaken.push(w.tick / this.minuteTicks);
@@ -82,6 +117,9 @@ export class Jouabilite {
         this.builtAt.push(w.tick / this.minuteTicks);
       }
       if (e.e === 'assault') {
+        const s = this.siege.get(e.id);
+        if (s && w.tick - s.last <= SIEGE_GAP * CONFIG.tickRate) { s.last = w.tick; s.n++; }
+        else { if (s) this.closeSiege(s); this.siege.set(e.id, { from: w.tick, last: w.tick, n: 1 }); }
         const b = w.buildings.get(e.id);
         if (b && rempartsMult(b) > 1) { if (!this.walled.has(e.id)) this.walledAssaults++; this.walled.add(e.id); }
         else this.walled.delete(e.id);
@@ -105,6 +143,47 @@ export class Jouabilite {
     }
   }
 
+  /** Une suite d'assauts close : on ne garde que les vrais sièges (au moins deux assauts). */
+  private closeSiege(s: { from: number; last: number; n: number }) {
+    if (s.n >= 2) this.sieges.push((s.last - s.from) / CONFIG.tickRate);
+  }
+
+  /** Part de la terre (cases dont le centre n'est pas sur l'eau) tenue par le plus grand royaume. */
+  private biggestShare(): { pct: number; who: PlayerId } {
+    const w = this.g.match.world, t = territory(w), per = new Map<number, number>();
+    let land = 0;
+    for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) {
+      if (isWater(typeAt(w.terrain, (i + 0.5) * t.cell, (j + 0.5) * t.cell))) continue;
+      land++;
+      const o = t.owner[j * t.n + i];
+      if (o >= 0) per.set(o, (per.get(o) ?? 0) + 1);
+    }
+    let best = -1, n = 0;
+    for (const [o, v] of per) if (v > n) { n = v; best = o; }
+    return { pct: (100 * n) / Math.max(1, land), who: best >= 0 ? t.ids[best] : NEUTRAL };
+  }
+
+  /** Relevés de la jouabilité : durée, sièges, lieux disputés, avance du début, bords de l'eau. */
+  private playReport(): string[] {
+    const w = this.g.match.world, mins = w.tick / this.minuteTicks, out: string[] = [];
+    const alive = [...w.players.values()].filter((p) => p.alive).length;
+    const single = w.phase === 'over' && alive <= 1 ? mins : null;
+    out.push(`Survivants : ${SURVIVOR_MINUTES.map((m) => `${m} min ${this.survivorsAt.get(m) ?? (mins < m ? alive : '-')}`).join(', ')} ; survivant unique ${single === null ? 'jamais' : `à ${f1(single)} min`}`);
+    const sieges = [...this.sieges];
+    for (const s of this.siege.values()) if (s.n >= 2) sieges.push((s.last - s.from) / CONFIG.tickRate);
+    out.push(`Sièges (assaut au moins toutes les ${SIEGE_GAP} s, 2 assauts ou plus) : ${sieges.length}, le plus long ${f1(Math.max(0, ...sieges) / 60)} min, médiane ${f1(median(sieges) / 60)} min, plus de 3 min ${sieges.filter((v) => v > 180).length}`);
+    const many = [...this.takenBy.values()].filter((v) => v >= 3).length;
+    out.push(`Lieux pris 3 fois ou plus : ${many} (le plus pris : ${Math.max(0, ...this.takenBy.values())} fois)`);
+    out.push(`Plus grand royaume à ${SHARE_MINUTE} min : ${this.share ? `${f1(this.share.pct)} % de la terre (${w.players.get(this.share.who)?.name ?? '-'})` : '-'}`);
+    const ws = this.waterside ?? new Set<number>();
+    const changed = [...this.changed].filter((id) => this.initial.has(id));
+    const wsChanged = changed.filter((id) => ws.has(id)).length;
+    const other = this.initial.size - ws.size, otherChanged = changed.length - wsChanged;
+    const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b));
+    out.push(`Lieux au bord de l'eau (< ${WATERSIDE} u) : ${ws.size} sur ${this.initial.size} au départ ; pris à un royaume ${wsChanged} (${pct(wsChanged, ws.size)} %), ailleurs ${otherChanged} sur ${other} (${pct(otherChanged, other)} %)`);
+    return out;
+  }
+
   report(): string {
     const w = this.g.match.world, mins = w.tick / this.minuteTicks;
     const name = (id: PlayerId) => w.players.get(id)?.name ?? id;
@@ -118,6 +197,7 @@ export class Jouabilite {
     }
     const elim = [...w.players.values()].filter((p) => !p.alive && p.eliminatedTick !== null).sort((a, b) => a.eliminatedTick! - b.eliminatedTick!);
     out.push(`Éliminations (${elim.length}) : ${elim.map((p) => f1(p.eliminatedTick! / this.minuteTicks)).join(' · ') || 'aucune'} min`);
+    out.push(...this.playReport());
     out.push(`Première élimination : ${elim[0] ? `${f1(elim[0].eliminatedTick! / this.minuteTicks)} min (${name(elim[0].id)})` : 'aucune'}`);
     const ag = [...this.agony.values()];
     out.push(`Agonie (moitié du max de lieux → élimination) : médiane ${f1(median(ag))} min, max ${f1(Math.max(0, ...ag))} min`);
