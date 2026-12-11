@@ -23,6 +23,13 @@ export interface JournalStats {
   /** Prises d'un royaume à un autre (neutres exclus) : brutes, nettes (somme sur les paires de |a→b − b→a|). */
   gross: number; net: number;
   pairs: PairTakes[];
+  /** Châteaux élevés (chantier achevé) après `LATE` min, et le royaume qui en a élevé le plus (toute la partie). */
+  lateRaised: number;
+  topRaiser: { name: string; n: number } | null;
+  /** Hommes de chaque grande levée (la levée lancée contre le château, pas le rassemblement). */
+  grandSizes: number[];
+  /** Décisions « attend la prochaine grande levée » devant le château ennemi le plus proche. */
+  waits: number;
 }
 
 type Line = Record<string, any>;
@@ -92,7 +99,14 @@ export function journalStats(base: string): JournalStats | null {
   }
   for (const p of pairs) if (p.ba > p.ab) Object.assign(p, { a: p.b, b: p.a, ab: p.ba, ba: p.ab });
   pairs.sort((x, y) => (y.ab + y.ba) - (x.ab + x.ba));
+  const raisedBy = new Map<string, number>();
+  for (const e of events) if (e.type === 'chateau_construit') raisedBy.set(e.royaume, (raisedBy.get(e.royaume) ?? 0) + 1);
+  const top = [...raisedBy.entries()].sort((a, b) => b[1] - a[1])[0];
   return {
+    lateRaised: events.filter((e) => e.type === 'chateau_construit' && e.minute >= LATE).length,
+    topRaiser: top ? { name: top[0], n: top[1] } : null,
+    grandSizes: events.filter((e) => e.type === 'levee' && typeof e.raison === 'string' && e.raison.startsWith('grande levée')).map((e) => e.hommes),
+    waits: decisions.filter((d) => typeof d.chateau?.decision === 'string' && d.chateau.decision.startsWith('attend la prochaine grande levée')).length,
     possible, brought, attacks: assaults.length,
     lateAttacks: late.length, lateTaken: late.filter((a) => a.taken).length, lateOnLeader: late.filter((a) => a.target === leaderAt(a.start)).length,
     gross: pairs.reduce((n, p) => n + p.ab + p.ba, 0), net: pairs.reduce((n, p) => n + p.ab - p.ba, 0), pairs,

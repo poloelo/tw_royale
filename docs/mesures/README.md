@@ -167,3 +167,7 @@ Trois lignes viennent du journal (`server/src/journalStats.ts`) :
 - **Attaques de châteaux après 15 min** (vagues regroupées), dont prises, dont contre le royaume de rang 1 du moment.
 - **Prises entre royaumes** (neutres exclus) : brutes, et nettes = somme sur chaque paire de |prises de A sur B − prises
   de B sur A|. La part nette dit combien de prises « comptent » ; le reste s'annule en allers-retours.
+- **Victoires** (survivant unique) et leur minute ; **châteaux élevés après 15 min** (`chateau_construit`) ; **grandes
+  levées** : nombre, taille médiane et plus grande (levées dont la raison commence par « grande levée », c'est-à-dire
+  la levée lancée contre le château, pas les vagues du rassemblement) ; **« attend la prochaine grande levée »** :
+  nombre de lignes de décision où le bot pourrait attaquer le château ennemi le plus proche mais attend `grandEvery`.
