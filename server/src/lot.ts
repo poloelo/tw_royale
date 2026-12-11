@@ -10,7 +10,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from '@tdr/shared';
 import { journalStats, LATE, type JournalStats } from './journalStats';
-import { CURVE_STEP, RELEVE_MINUTES, type Resume } from './releve';
+import { CURVE_STEP, PIECES_MINUTES, RELEVE_MINUTES, type Resume } from './releve';
 
 const f1 = (v: number) => v.toFixed(1).replace('.', ',');
 const median = (v: number[]) => {
@@ -132,12 +132,24 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
     out.push(`Victoires : ${rs.filter((r) => r.single).length} sur ${rs.length} (${rs.filter((r) => r.single).map((r) => `${f1(r.minutes)} min`).join(', ') || 'aucune'}) ; châteaux élevés après ${LATE} min (par partie) ${f1(sum((j) => j.lateRaised) / js.length)} ; grandes levées : ${sizes.length} (taille médiane ${Math.round(median(sizes))}, plus grande ${Math.max(0, ...sizes)}) ; décisions « attend la prochaine grande levée » (par partie) ${f1(sum((j) => j.waits) / js.length)}`);
     out.push(`Prises entre royaumes (par partie) : ${f1(sum((j) => j.gross) / js.length)} brutes, ${f1(sum((j) => j.net) / js.length)} nettes (prises moins reprises, par paire) : ${pc(sum((j) => j.net) / Math.max(1, sum((j) => j.gross)))} des prises comptent`);
   }
+  {
+    // Éclatement : médiane des parties encore en cours à cette minute (une partie finie ne compte plus).
+    const at = (m: number) => rs.map((r) => r.pieces?.[m]).filter((p): p is NonNullable<typeof p> => !!p);
+    const line = (label: string, f: (p: NonNullable<Resume['pieces'][number]>) => number, unit = '') => `${label} ${PIECES_MINUTES.filter((m) => at(m).length).map((m) => `${m}:${f1(median(at(m).map(f)))}${unit}`).join(' ')}`;
+    out.push(`Éclatement des royaumes (médiane des parties en cours ; morceaux = territoires de terre qui ne se touchent pas) :`);
+    out.push(`  ${line('morceaux par royaume (médiane)', (p) => p.med)} ; ${line('par l\'eau', (p) => p.waterMed)}`);
+    out.push(`  ${line('le plus éclaté', (p) => p.max)} ; ${line('par l\'eau', (p) => p.waterMax)}`);
+    out.push(`  ${line('plus grand royaume', (p) => p.big)} ; ${line('par l\'eau', (p) => p.waterBig)}`);
+    out.push(`  ${line('part hors du morceau principal, royaume médian', (p) => p.outMed, ' %')} ; ${line('plus grand royaume', (p) => p.outBig, ' %')} ; ${line('par l\'eau', (p) => p.waterOutBig, ' %')}`);
+  }
   if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
   out.push('');
   for (const r of rs) {
     out.push(`--- ${r.label} : ${r.single ? `survivant unique ${r.winner} à ${f1(r.minutes)} min` : `pas de survivant unique à ${f1(r.minutes)} min`}`);
     out.push(`  survivants : ${RELEVE_MINUTES.map((m) => `${m} min ${r.survivors[m] ?? '-'}`).join(', ')} ; courbe (${CURVE_STEP} min) : ${r.curve.join(' ')}`);
     out.push(`  plus grand royaume : ${RELEVE_MINUTES.map((m) => (r.biggest[m] ? `${m} min ${r.biggest[m].lieux} lieux (${f1(r.biggest[m].land)} % de la terre)` : `${m} min -`)).join(', ')}`);
+    const pc = PIECES_MINUTES.filter((m) => r.pieces?.[m]);
+    if (pc.length) out.push(`  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : ${pc.map((m) => { const p = r.pieces[m]; return `${m} min ${f1(p.med)}/${p.max}/${p.big} (${f1(p.waterMed)}/${p.waterMax}/${p.waterBig})`; }).join(', ')}`);
     out.push(`  plus long combat sur un même lieu : ${f1(r.longestFight.seconds / 60)} min (${r.longestFight.kind}, ${r.longestFight.assaults} assauts, dès ${f1(r.longestFight.atMin)} min) ; plus forte garnison : ${r.maxGarrison.men} (${r.maxGarrison.kind}, ${f1(r.maxGarrison.atMin)} min)`);
     out.push(`  royaumes tombés avec leur dernier château ${r.castles.kingdomFalls}, châteaux élevés ${r.castles.raised}, châteaux pris devenus villes ${r.castles.demoted ?? 0}, bans ${r.castles.bans}, châteaux pris par un ban ${r.castles.banCastles}, hommes désertés ${r.deserted ?? 0}, grandes levées ${r.grand ?? 0}, châteaux pris après 10 min ${r.castlesLate ?? 0}`);
     const j = r.journal;
