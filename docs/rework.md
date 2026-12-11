@@ -513,3 +513,14 @@ Les petits tombent plus tôt (avant 10 min), puis tout se fige dès 15 min : cha
 ## 14. Château pris devenu ville (piste a, décision de Paul)
 
 Après le changement 1, chaque survivant tenait 2 à 4 châteaux dès 10 min, surtout ceux de ses victimes : en perdre un ne le faisait plus tomber. Désormais un château pris devient une ville (`lieux.castleTaken`) : plafond, production et défense d'une ville, un seul emplacement, où il garde son meilleur aménagement (après la perte d'un niveau, comme toute prise). Le preneur garde la ville et sa garnison ; pour tenir un château de plus, il faut l'élever (`lieux.raise`). Annonce : « Château pris ! … ; il devient une ville ».
+
+Mesures (`docs/mesures/sim/2026-12-11-a687809` avant, `-7d74b95` après ; médianes) :
+
+| | survivants 0-5-10-…-45 min | éliminations / partie 0-10, 10-20, 20-30, 30-45 min | plus grand à 45 min (% terre) | garnison max | châteaux élevés / pris devenus villes |
+|---|---|---|---|---|---|
+| archipel 1-8, changement 1 | 14 9,5 9 7 7 7 6 6 6 6 | 5,6 · 1,5 · 0,9 · 0,5 | 25,0 | 632 | 6,6 / — |
+| archipel 1-8, piste a | 14 10 8 7,5 6,5 6 6 5,5 5 5 | 5,8 · 1,4 · 0,9 · 1,0 | 28,0 | 1099 | 11,4 / 12,8 |
+| fleuve 1-4, changement 1 | 14 9 7 7 6,5 6 5,5 5,5 5,5 5,5 | 6,8 · 0,8 · 1,0 · 0,2 | 20,9 | 394 | 5,3 / — |
+| fleuve 1-4, piste a | 14 9 7,5 7 6 5,5 5 4,5 4,5 4,5 | 6,5 · 1,2 · 1,0 · 0,5 | 24,6 | 716 | 12,8 / 14,3 |
+
+Un survivant de moins à 45 min, des éliminations qui reprennent après 30 min, mais toujours aucun survivant unique. Les bots élèvent leur second château dès 8 lieux (200 hommes, peu pour un royaume de 1 500 à 4 600 hommes) : à 30 min, chaque survivant tient 2 châteaux (graines 1 et 3, archipel). La plus forte garnison double (souvent un fortin) : c'est le changement 2.
