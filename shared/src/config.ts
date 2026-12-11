@@ -654,9 +654,9 @@ export const CONFIG = {
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
      *  château est éliminé : protéger ses arrières a un prix.
-     *  D2 (Paul, 2026-12-11) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
+     *  D2 (Paul, 2026-12-11 ; adouci à 20 et 90 s le même jour) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
      *  pendant `lostWait` s après en avoir perdu un. */
-    raise: { cost: 120, perCastle: 80, perLost: 60, lostWait: 180, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
+    raise: { cost: 120, perCastle: 80, perLost: 20, lostWait: 90, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },

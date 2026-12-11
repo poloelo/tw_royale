@@ -67,7 +67,7 @@ export function raiseError(world: World, pid: PlayerId, b: Building | undefined,
   if (truceLeft(world) > 0) return `Après la trêve (encore ${truceLeft(world)} s)`;
   if (b.raise) return 'Château déjà en chantier';
   const wait = raiseWait(world, pid);
-  if (wait > 0) return `Château perdu il y a moins de ${Math.round(R.lostWait / 60)} min : encore ${wait} s`;
+  if (wait > 0) return `Château perdu il y a moins de ${R.lostWait} s : encore ${wait} s`;
   if (b.encircled) return 'Lieu encerclé';
   if (lieuBattle(world, b.id)) return 'Lieu en bataille : ses hommes se battent';
   if (b.garrison < cost) return `Pas assez d’hommes : il en faut ${cost}`;

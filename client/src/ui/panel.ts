@@ -166,11 +166,11 @@ export class SelectionPanel {
     const cost = this.nextCastle;
     let why = '';
     if (this.truce > 0) why = `après la trêve (encore ${mmss(this.truce)})`;
-    else if (this.raiseIn > 0) why = `château perdu il y a moins de ${Math.round(R.lostWait / 60)} min (encore ${mmss(this.raiseIn)})`;
+    else if (this.raiseIn > 0) why = `château perdu il y a moins de ${R.lostWait} s (encore ${mmss(this.raiseIn)})`;
     else if (b.encircled) why = 'lieu encerclé';
     else if (b.battle !== undefined) why = 'lieu en bataille';
     else if (b.garrison < cost) why = `il faut ${cost} hommes dans le lieu (il y en a ${b.garrison})`;
-    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier, plus ${R.perLost} par château perdu depuis le début (${this.lost} perdu${this.lost > 1 ? 's' : ''}) ; impossible pendant ${Math.round(R.lostWait / 60)} min après une perte.`;
+    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier, plus ${R.perLost} par château perdu depuis le début (${this.lost} perdu${this.lost > 1 ? 's' : ''}) ; impossible pendant ${R.lostWait} s après une perte.`;
     return `<div class="works"><div class="sub" title="${tip}">Nouveau château</div><div class="wrow"><button class="btn work wide" data-raise="${b.id}" title="${tip}" ${why ? 'disabled' : ''}><span class="wn">Élever en château</span><span class="wc">${cost} hommes · ${R.buildSeconds} s</span></button>`
       + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : 'votre royaume tient tant qu’il lui reste un château'}</div></div></div>`;
   }
