@@ -496,3 +496,16 @@ Analyse de Paul sur 12 parties (commit 546ffcc) : aucun survivant unique, des li
 - **Ban et engin** pouvaient déjà viser un château dans la simulation ; rien à changer.
 - **Bots** : un château de plus à partir de 8 lieux, puis un par tranche de 10 (`lieux.botRaise`), dans le bourg ou la ville le plus loin du front qui a la garnison ; dernier château d'un rival préféré comme cible (`botDiplo.lastCastleBias`).
 - **Mesure** : le résumé d'une série donne aussi la courbe des survivants toutes les 5 min, les éliminations par tranche de temps, les royaumes tombés avec leur dernier château, les châteaux élevés et les châteaux pris par un ban.
+
+Mesures (`docs/mesures/sim/2026-12-11-fa3ca33` avant, `-a687809` après ; médianes ; « sans château élevé » : même code, `botRaise.minLieux` à 999, série hors dépôt) :
+
+| | survivants 0-5-10-…-45 min | éliminations / partie 0-10, 10-20, 20-30, 30-45 min | plus grand à 45 min (% terre) | garnison max |
+|---|---|---|---|---|
+| archipel 1-8 avant | 14 13 10 9 8,5 7,5 7 6,5 6,5 6,5 | 3,8 · 1,8 · 1,4 · 0,9 | 20,1 | 512 |
+| archipel 1-8 après | 14 9,5 9 7 7 7 6 6 6 6 | 5,6 · 1,5 · 0,9 · 0,5 | 25,0 | 632 |
+| archipel, sans château élevé | 14 10 7 7 6 6 6 5 5 5 | 6,4 · 1,4 · 0,6 · 0,6 | 27,8 | 510 |
+| fleuve 1-4 avant | 14 13,5 9,5 8,5 6,5 6,5 5,5 5 4,5 4 | 4,0 · 2,5 · 1,8 · 1,8 | 31,5 | 490 |
+| fleuve 1-4 après | 14 9 7 7 6,5 6 5,5 5,5 5,5 5,5 | 6,8 · 0,8 · 1,0 · 0,2 | 20,9 | 394 |
+| fleuve, sans château élevé | 14 9,5 7 6 5,5 5,5 5,5 5,5 5,5 5,5 | 6,8 · 1,8 · 0,5 · 0,0 | 23,1 | 552 |
+
+Les petits tombent plus tôt (avant 10 min), puis tout se fige dès 15 min : chaque survivant tient 2 à 4 châteaux, surtout ceux de ses victimes (graines 1 et 3, archipel), et en perdre un ne le fait plus tomber. Aucun survivant unique, aucun combat sur un même lieu sous 5 min.
