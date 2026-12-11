@@ -1,0 +1,29 @@
+Tableau de jouabilité (archipel, graine 5, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Cedric 102, Zoran 33
+Éliminations (12) : 3,2 · 3,2 · 3,4 · 3,4 · 3,5 · 3,7 · 4,4 · 4,9 · 5,4 · 6,0 · 7,0 · 26,7 min
+Survivants : 25 min 3, 35 min 2, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 299, le plus long 9,7 min, médiane 0,5 min, plus de 3 min 21
+Lieux pris 3 fois ou plus : 83 (le plus pris : 93 fois)
+Plus grand royaume à 3 min : 9,2 % de la terre (Ximena)
+Lieux au bord de l'eau (< 150 u) : 68 sur 113 au départ ; pris à un royaume 51 (75 %), ailleurs 40 sur 45 (89 %)
+Encerclements : 36 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 35 levés, 22 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,2 min (Zénobie)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,8 min
+Prises de lieux : 1385 (30,8/min), minutes sans prise : 0 sur 45
+  par minute : 57 43 43 84 59 47 25 31 28 36 31 23 28 33 36 32 31 27 30 32 35 34 26 32 33 33 28 21 24 22 20 22 31 25 21 23 19 27 20 19 26 23 18 26 21
+Assauts reçus par royaume : max 741 (Cedric), moyenne 138,2
+  cibles : leader du moment 40 %, moitié faible 52 % (1935 assauts sur des royaumes)
+  le plus attaqué (Cedric) : 104 lieux au plus, 1e sur 14 — le leader
+Batailles : 2111, taille médiane 42 hommes ; interceptions : 0
+Chantiers achevés : remparts I 122, remparts II 13, caserne 8, tour de guet 0 ; fortins 9 (détruits en chantier 1, pris achevés 152) ; hommes payés 5920
+  premier achevé à 2,9 min, médiane 17,1 min
+Châteaux élevés : commencés 28, achevés 28 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 39 (3,2 · 3,2 · 3,4 · 3,4 · 3,5 · 3,7 · 4,4 · 4,8 · 4,9 · 5,0 · 5,4 · 6,0 … min)
+Engins de siège : bâtis 10, partis 3, arrivés 3, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 9 (expirés 1), alliances 5, trahisons 1
+Assauts contre un lieu à remparts : 55, dont tombés 46 ; niveaux perdus à la prise : 55
+À la fin : 87 lieux aménagés sur 135 (remparts I 84, caserne 3, remparts II 1), fortins 8
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,52 ms par tick

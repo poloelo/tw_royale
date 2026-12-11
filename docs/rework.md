@@ -554,3 +554,35 @@ Mesures (`docs/mesures/sim/2026-12-11-98dea4d` avant, `-94179d4` après ; média
 | fleuve 1-4, grande levée | 14 6,5 4,5 3,5 3,5 3,5 3,5 3 3 3 | 9,2 · 1,0 · 0,2 · 0,2 | 33,5 | 19,8 | 11,4 min |
 
 28 grandes levées par partie ; sur la graine 1 (archipel), 11 sur 15 prennent leur château, surtout avant 12 min. Les royaumes se décantent plus vite (4 survivants à 30 min sur archipel au lieu de 6, 3,5 sur fleuve au lieu de 6,5) puis se figent : 7 parties sur 8 sans élimination après 30 min (archipel). Graine 1 à 45 min : deux alliances de deux (dont un allié réduit à un château) et un royaume seul, 1 500 à 4 000 hommes chacun ; les alliances ne tombent que s'il ne reste que des alliés.
+
+## 17. Rassemblement avant la grande levée (changement A, bots seulement)
+
+Diagnostic (journal complet, référence `docs/mesures/sim/2026-12-11-04fd792`, décisions des bots après 15 min) : sur le château ennemi le plus proche, un bot pouvait mener 5 % (archipel) ou 4 % (fleuve) de ses hommes libres. Décomposition, en part des hommes de ses lieux libres :
+
+| étape | archipel 1-8 | fleuve 1-8 |
+|---|---|---|
+| hommes libres | 100 % | 100 % |
+| après la part gardée (`grandKeep`, `castleKeep`) | 70 % | 71 % |
+| dans les lieux à portée du château (`reach` 1 100 u de la source au château) | 6,6 % | 5,1 % |
+| à portée, après la part gardée | 4,8 % | 3,8 % |
+| après la limite de sources (`grandSources` 12) | 4,7 % | 3,6 % |
+| à deux portées, après la part gardée | 34 % | 29 % |
+
+La portée fait presque tout : un royaume de 29 à 36 lieux n'en a que 2 (médiane) à 1 100 u du château visé. La limite de sources ne joue pas, la part gardée coûte 30 %.
+
+Désormais, la grande levée se fait en deux temps. Le lieu de rassemblement est le lieu libre du bot le plus proche du château, s'il est à portée. Tous ses lieux libres à moins de `gatherSeconds` s de marche de lui (ligne droite à `speed.base` ; Facile 40, Normal 60, Difficile 75) y envoient leurs hommes, les plus proches d'abord, jusqu'au besoin × `botGather.surplus` (1,25). Ils partent en vagues (toutes les `step` = 10 s, les plus loin d'abord) pour arriver ensemble ; puis le lieu de rassemblement lance la plus petite part qui suffit (il garde `keep` × son plafond), avec son engin si c'est un château qui en a un de prêt. Abandon si le château n'est plus une cible, si le lieu de rassemblement est perdu, ou s'il manque plus de 15 % du besoin (`launch` 0,85). Pendant ce temps, le lieu de rassemblement et les sources des vagues à venir ne servent à rien d'autre. Mêmes commandes qu'un humain (levées vers un de ses lieux, puis vers le château) ; aucune règle ne change.
+
+Première version : tout rassembler. 2 600 hommes pour un besoin de 650 ; les survivants s'entassaient dans le château pris, devenu ville, et désertaient (100 000 hommes désertés sur archipel 14). D'où le plafond `surplus` et le départ à 85 %.
+
+Mesures (`-04fd792` avant, `-dd9e508` après ; médianes, moyennes par partie pour les comptes) :
+
+| | survivants 0-5-10-…-45 min | survivant unique (dans la cible 25-35 min) | éliminations / partie 0-10, 10-20, 20-30, 30-45 | attaques de châteaux après 15 min (prises, contre le plus grand) | prises entre royaumes, nettes | plus long combat sur un lieu | hommes désertés | plus forte garnison |
+|---|---|---|---|---|---|---|---|---|
+| archipel, avant | 14 7 6 5 5 5 4 4 4 4 | 0 sur 8 (0) | 7,6 · 1,3 · 0,9 · 0,1 | 6,3 (5,8 ; 0,4) | 1 789, 6 % | 12,1 min | 1 385 | 373 |
+| archipel, après | 14 7 4 3 2,5 2 2 2 1 1 | 5 sur 8 (3) | 10,0 · 1,4 · 0,8 · 0,5 | 16,1 (14,6 ; 5,3) | 1 063, 11 % | 6,2 min | 7 499 | 939 |
+| fleuve, avant | 14 6,5 5 4 4 3,5 3,5 3 3 3 | 0 sur 8 (0) | 9,1 · 0,8 · 0,5 · 0,5 | 7,0 (6,0 ; 0,8) | 1 483, 7 % | 10,8 min | 946 | 325 |
+| fleuve, après | 14 6 4 3 2,5 2 2 2 1,5 1 | 5 sur 8 (2) | 9,9 · 1,5 · 0,4 · 0,8 | 20,4 (19,0 ; 8,4) | 1 028, 9 % | 7,0 min | 9 872 | 957 |
+
+« Concentration possible » (journal) : 128 % et 137 % au lieu de 7 % et 4 % (le rassemblement compte aussi le lieu de rassemblement au-delà de sa garde et la part gardée plus faible de la grande levée, d'où plus de 100 %). « Amenée » ne bouge pas (34 → 31 %, 33 → 29 %) : le bot n'amène que le besoin × 1,25, pas tout.
+
+Les 6 parties sans survivant unique finissent à 2 royaumes (3 sur fleuve 3), sans alliance ni pacte : deux grands royaumes (50 à 110 lieux, 4 000 à 10 000 hommes) qui se prennent et se reprennent leurs châteaux (8 attaques de châteaux après 30 min sur archipel 1 et fleuve 2, presque toutes réussies). C'est le terrain du changement B (reconquête immédiate). Les désertions sont 5 à 10 fois plus nombreuses : hommes qui attendent au lieu de rassemblement (un village a un plafond de 60) et survivants dans le lieu pris.
