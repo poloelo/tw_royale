@@ -658,6 +658,9 @@ export const CONFIG = {
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },
+    /** Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque
+     *  seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas). */
+    desertion: { perSecond: 0.01 },
     /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts

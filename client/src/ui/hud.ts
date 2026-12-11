@@ -29,17 +29,17 @@ const key = (k: string) => `<span class="kc">${k}</span>`;
 
 /** Mes hommes et mes recrues, tels qu'affichés dans la barre du haut. */
 export function menStats(view: WorldView) {
-  let inLieux = 0, cap = 0, rate = 0, castles = 0, full = 0, fighting = 0;
+  let inLieux = 0, cap = 0, rate = 0, castles = 0, full = 0, fighting = 0, desert = 0;
   for (const b of view.buildings) {
     if (b.owner !== view.me.id || !isLieuKind(b.kind)) continue;
     inLieux += Math.max(0, b.garrison);
     cap += b.cap ?? 0;
     if (b.kind === 'castle') castles++;
     if (b.battle !== undefined) { fighting++; continue; }
-    if (b.garrison >= (b.cap ?? Infinity)) { full++; continue; }
+    if (b.garrison >= (b.cap ?? Infinity)) { full++; desert += (b.garrison - b.cap!) * CONFIG.lieux.desertion.perSecond; continue; }
     rate += b.production ?? 0;
   }
-  return { inLieux, inArmies: view.me.inArmies, men: view.me.men, cap, rate, castles, full, fighting };
+  return { inLieux, inArmies: view.me.inArmies, men: view.me.men, cap, rate, castles, full, fighting, desert };
 }
 
 /** État de l'engin de siège, pour le bouton (touche E) et le panneau d'un château. */
@@ -149,7 +149,7 @@ export class Hud {
     setText(this.rate, st.rate > 0 ? `+${f1(st.rate)}/s` : '+0/s');
     this.rate.classList.toggle('zero', st.rate <= 0);
     (this.capBar.firstChild as HTMLElement).style.width = `${Math.min(100, st.cap ? (100 * st.inLieux) / st.cap : 0).toFixed(1)}%`;
-    this.menBox.title = `Hommes : tous vos hommes, dans vos lieux (${st.inLieux}) et en colonnes (${st.inArmies}). Plafond : la somme des plafonds de vos lieux (${st.cap}) ; la barre montre vos garnisons face à lui. Un lieu plein ne recrute plus. +${f1(st.rate)}/s : vos recrues par seconde${st.full ? ` (${st.full} lieu${st.full > 1 ? 'x' : ''} plein${st.full > 1 ? 's' : ''} : 0)` : ''}${st.fighting ? ` (${st.fighting} en bataille : 0)` : ''}.`;
+    this.menBox.title = `Hommes : tous vos hommes, dans vos lieux (${st.inLieux}) et en colonnes (${st.inArmies}). Plafond : la somme des plafonds de vos lieux (${st.cap}) ; la barre montre vos garnisons face à lui. Un lieu plein ne recrute plus. +${f1(st.rate)}/s : vos recrues par seconde${st.full ? ` (${st.full} lieu${st.full > 1 ? 'x' : ''} plein${st.full > 1 ? 's' : ''} : 0)` : ''}${st.fighting ? ` (${st.fighting} en bataille : 0)` : ''}.${st.desert >= 0.05 ? ` Désertion : −${f1(st.desert)}/s (hommes au-dessus du plafond de leur lieu, ${Math.round(CONFIG.lieux.desertion.perSecond * 100)} % par seconde).` : ''}`;
     setText(this.where, `dans vos lieux ${st.inLieux} · en colonnes ${st.inArmies}${st.full ? ` · ${st.full} plein${st.full > 1 ? 's' : ''}` : ''}`);
     this.where.title = 'Où sont vos hommes. Un lieu plein (à son plafond) ne recrute plus : levez-en des hommes.';
     const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);

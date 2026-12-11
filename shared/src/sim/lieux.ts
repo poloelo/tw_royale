@@ -66,9 +66,17 @@ export function stepLieux(world: World, dt: number) {
   const fighting = new Set<EntityId>();
   for (const bt of world.battles.values()) for (const s of bt.sides) if (s.garrison !== null) fighting.add(s.garrison);
   for (const b of world.buildings.values()) {
-    const rate = productionRate(b);
-    if (rate <= 0 || fighting.has(b.id) || b.encircled) continue; // encerclé : ne recrute plus
+    if (!isLieu(b) || fighting.has(b.id)) continue;
     const cap = lieuCap(b);
+    if (b.owner !== NEUTRAL && b.garrison > cap) {
+      // au-dessus du plafond, les hommes en trop désertent peu à peu (`lieux.desertion`)
+      const lost = (b.garrison - cap) * CONFIG.lieux.desertion.perSecond * dt;
+      b.garrison -= lost;
+      world.stats.deserted = (world.stats.deserted ?? 0) + lost;
+      continue;
+    }
+    const rate = productionRate(b);
+    if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
     if (b.garrison >= cap) continue;
     const before = b.garrison;
     b.garrison = Math.min(cap, b.garrison + rate * dt);

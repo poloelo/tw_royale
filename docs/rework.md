@@ -524,3 +524,7 @@ Mesures (`docs/mesures/sim/2026-12-11-a687809` avant, `-7d74b95` après ; média
 | fleuve 1-4, piste a | 14 9 7,5 7 6 5,5 5 4,5 4,5 4,5 | 6,5 · 1,2 · 1,0 · 0,5 | 24,6 | 716 | 12,8 / 14,3 |
 
 Un survivant de moins à 45 min, des éliminations qui reprennent après 30 min, mais toujours aucun survivant unique. Les bots élèvent leur second château dès 8 lieux (200 hommes, peu pour un royaume de 1 500 à 4 600 hommes) : à 30 min, chaque survivant tient 2 châteaux (graines 1 et 3, archipel). La plus forte garnison double (souvent un fortin) : c'est le changement 2.
+
+## 15. Désertion au-dessus du plafond (changement 2, décision de Paul)
+
+Les garnisons s'empilaient : plus forte garnison 1 099 hommes en médiane sur archipel après la piste a, souvent dans un fortin de plafond 80. Désormais, hors bataille, un lieu possédé au-dessus de son plafond perd chaque seconde 1 % des hommes en trop (`lieux.desertion`) : un renfort de 100 hommes au-dessus du plafond en garde 55 au bout d'une minute, 30 au bout de deux. Un renfort peut toujours dépasser le plafond ; neutres et lieux en bataille ne désertent pas. Affichage : ligne « Désertion −x/s » dans le panneau du lieu (avec le calcul), et dans l'infobulle des hommes du bandeau. Bots : le regroupement (un lieu plein envoie la moitié de ses hommes vers le front) ne vise plus qu'un lieu qui a de la place sous son plafond.

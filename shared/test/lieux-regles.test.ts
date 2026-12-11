@@ -39,18 +39,49 @@ describe('lieux : production et plafond', () => {
     expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap);
   });
 
-  it('un renfort peut dépasser le plafond ; la production s’arrête alors', () => {
+  it('un renfort peut dépasser le plafond ; la production s’arrête et les hommes en trop désertent peu à peu', () => {
     const m = lieuxMatch();
     const c = castleOf(m, 'p0');
+    const cap = CONFIG.lieux.kinds.village.cap, p = CONFIG.lieux.desertion.perSecond;
     const v = addLieu(m.world, 'p0', 'village', 900, 600);
-    v.garrison = CONFIG.lieux.kinds.village.cap;
+    v.garrison = cap;
     c.garrison = 100;
     levy(m, 'p0', [c], 50, at(v));
     run(m, 15);
     expect(columns(m, 'p0')).toHaveLength(0);
-    expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap + 50);
+    expect(v.garrison).toBeGreaterThan(cap + 40);
+    expect(v.garrison).toBeLessThan(cap + 50);
+    // une minute plus tard : l'excédent a fondu de 1 − (1 − p)^60 environ, jamais sous le plafond
+    const before = v.garrison - cap;
+    run(m, 60);
+    expect(v.garrison - cap).toBeCloseTo(before * Math.pow(1 - p, 60), 0);
+    run(m, 1200);
+    expect(v.garrison).toBeGreaterThanOrEqual(cap);
+    expect(v.garrison).toBeLessThan(cap + 1);
+  });
+
+  it('pas de désertion chez un neutre ni pendant une bataille devant le lieu', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const cap = CONFIG.lieux.kinds.village.cap;
+    const n = addLieu(m.world, NEUTRAL, 'village', 900, 900);
+    n.garrison = cap + 40;
+    const b = castleOf(m, 'p1'), a = castleOf(m, 'p0');
+    b.garrison = 400; // au-dessus du plafond du château
+    a.garrison = 400;
     run(m, 5);
-    expect(v.garrison).toBe(CONFIG.lieux.kinds.village.cap + 50);
+    expect(n.garrison).toBe(cap + 40);
+    const capC = CONFIG.lieux.kinds.castle.cap;
+    expect(b.garrison).toBeLessThan(400);
+    expect(b.garrison).toBeGreaterThan(capC);
+    // une bataille devant lui : la garnison ne fond plus que par les combats
+    levy(m, 'p0', [a], 100, at(b));
+    const inBattle = () => [...m.world.battles.values()].some((bt) => bt.sides.some((sd) => sd.garrison === b.id));
+    for (let i = 0; i < 300 && !inBattle(); i++) m.step();
+    expect(inBattle()).toBe(true);
+    const deserted = m.world.stats.deserted ?? 0;
+    for (let i = 0; i < 10 && inBattle(); i++) m.step();
+    expect(a.garrison).toBeLessThan(capC); // tout est parti : seule la garnison en bataille est au-dessus de son plafond
+    expect(m.world.stats.deserted ?? 0).toBeCloseTo(deserted, 5);
   });
 });
 

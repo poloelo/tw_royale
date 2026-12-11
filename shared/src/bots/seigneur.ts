@@ -349,12 +349,14 @@ export class SeigneurBot implements Bot {
     return Math.ceil(g * (1 - CONFIG.lieux.engine.kill) * stats.defense * this.limits.margin) + 1;
   }
 
-  /** Un lieu plein sans cible envoie la moitié de ses hommes vers notre lieu le plus proche de l'ennemi. */
+  /** Un lieu plein sans cible envoie la moitié de ses hommes vers notre lieu le plus proche de l'ennemi qui a encore de
+   *  la place sous son plafond. */
   private regroup(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     const others = view.buildings.filter((b) => isLieu(b) && b.owner !== this.id);
     if (!others.length || mine.length < 2) return null;
     const front = (m: Lieu) => { let d = Infinity; for (const o of others) d = Math.min(d, dist(m, o)); return d; };
-    const open = mine.filter((b) => !b.encircled);
+    // vers un lieu qui a de la place : au-dessus du plafond, les hommes désertent (`lieux.desertion`)
+    const open = mine.filter((b) => !b.encircled && b.cap !== undefined && b.garrison < b.cap);
     if (!open.length) return null;
     const head = open.reduce((a, b) => (front(b) < front(a) ? b : a));
     const full = free.find((b) => b.id !== head.id && b.cap !== undefined && b.garrison >= CONFIG.lieux.regroupAt * b.cap && front(b) > front(head) + 100);

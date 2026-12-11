@@ -113,12 +113,14 @@ export class SelectionPanel {
     const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
     const name = BUILDING_DEFS[b.kind].name.toLowerCase();
     let s = '';
-    if (b.garrison >= 0) s += bar('Garnison', b.garrison, b.cap ?? 0, `Hommes dans ce lieu${b.cap ? `, face à son plafond (${b.cap}) : plein, il ne recrute plus ; un renfort peut le dépasser` : ''}.`);
+    if (b.garrison >= 0) s += bar('Garnison', b.garrison, b.cap ?? 0, `Hommes dans ce lieu${b.cap ? `, face à son plafond (${b.cap}) : plein, il ne recrute plus ; un renfort peut le dépasser, mais les hommes en trop désertent (${Math.round(CONFIG.lieux.desertion.perSecond * 100)} % par seconde)` : ''}.`);
     else s += `<div class="row" title="Hors de votre vue : la garnison n’est pas connue."><span>Garnison</span><b>?${b.cap ? ` / ${b.cap}` : ''}</b></div>`;
     const terres = b.prodMult ?? 1, cas = caserneMult(b);
     const prodParts = `${name} ${f2(k.production)}${cas !== 1 ? ` × caserne ${f2(cas)}` : ''} × terres ${f2(terres)}`;
     if (b.owner !== NEUTRAL) {
       const full = b.garrison >= (b.cap ?? Infinity), fight = b.battle !== undefined;
+      const desert = !fight && b.cap !== undefined && b.garrison > b.cap ? (b.garrison - b.cap) * CONFIG.lieux.desertion.perSecond : 0;
+      if (desert > 0) s += `<div class="row" title="Au-dessus du plafond, ${Math.round(CONFIG.lieux.desertion.perSecond * 100)} % des hommes en trop désertent chaque seconde (pas pendant une bataille)."><span>Désertion</span><b class="err">−${f1(desert)}/s</b></div><div class="calc">${Math.floor(b.garrison - b.cap!)} en trop × ${Math.round(CONFIG.lieux.desertion.perSecond * 100)} %</div>`;
       s += `<div class="row" title="Recrues par seconde : production de la sorte de lieu × caserne × fertilité des terres. Un lieu plein ou en bataille ne recrute pas."><span>Recrues</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${full ? ' <span class="warn">(plein)</span>' : fight ? ' <span class="err">(bataille)</span>' : ''}</b></div><div class="calc">${prodParts}</div>`;
     } else s += `<div class="row" title="Recrues par seconde une fois pris."><span>Une fois pris</span><b>+${f1(k.production * terres)}/s</b></div><div class="calc">${prodParts}</div>`;
     const def = b.defense ?? k.defense, rem = rempartsMult(b), cap = CONFIG.lieux.defenseCap;
