@@ -53,6 +53,10 @@ export class WorldRenderer {
   readonly effects: Effects;
   readonly terrain: TerrainMesh;
   private zone = new Graphics();
+  /** Hors-carte : ombre portée sous la carte et filet d'encre sur son bord (redessinés au changement de zoom). */
+  private shadowG = new Graphics();
+  private frameG = new Graphics();
+  private frameZoom = -1;
   private ghostsG = new Graphics();
   /** Routes commerciales (sous les bâtiments) et caravanes (au niveau des armées). */
   private routesG = new Graphics();
@@ -108,7 +112,7 @@ export class WorldRenderer {
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -161,10 +165,23 @@ export class WorldRenderer {
     }
   }
 
+  /** Bord de la carte : ombre douce sur le hors-carte (quelques bandes de plus en plus claires) et filet d'encre. */
+  private drawFrame(z: number) {
+    const C = CONFIG.camera, S = CONFIG.world.size, steps = 6;
+    this.frameZoom = z;
+    const sh = this.shadowG.clear();
+    for (let i = steps; i >= 1; i--) {
+      const r = (C.shadowPx / z) * i / steps;
+      sh.roundRect(-r, -r, S + 2 * r, S + 2 * r, r).fill({ color: 0x000000, alpha: C.shadowAlpha / steps });
+    }
+    this.frameG.clear().rect(0, 0, S, S).stroke({ width: C.framePx / z, color: C.frameColor, alpha: C.frameAlpha, alignment: 0 });
+  }
+
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
     this.terrain.update(now / 1000);
+    if (z !== this.frameZoom) this.drawFrame(z);
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)

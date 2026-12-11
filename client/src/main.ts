@@ -1,5 +1,5 @@
 import { Application } from 'pixi.js';
-import { MAP_NAMES, resolveMapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, resolveMapType } from '@tdr/shared';
 import { GameClient } from './game';
 import { LocalHost } from './net/localHost';
 import { loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
@@ -9,7 +9,7 @@ import { showMenu } from './ui/menu';
 async function startGame(s: GameSettings) {
   const stage = document.getElementById('stage')!;
   const app = new Application();
-  await app.init({ preference: 'webgl', background: 0x2a2218, resizeTo: stage, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
+  await app.init({ preference: 'webgl', background: CONFIG.camera.outside, resizeTo: stage, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
   stage.appendChild(app.canvas);
 
   const spectate = s.mode === 'watch';

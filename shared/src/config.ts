@@ -568,6 +568,24 @@ export const CONFIG = {
     nameFit: [1, 0.85, 0.7],
   },
 
+  /** Caméra (affichage seulement). */
+  camera: {
+    /** Dézoom maximal : la carte entière occupe cette part du plus petit côté de l'écran (le reste : hors-carte). */
+    minFit: 0.6,
+    maxZoom: 2.2,
+    /** Le centre de la vue peut sortir de la carte de cette marge (pixels à l'écran), pour centrer un château du bord
+     *  même quand un panneau le cache. */
+    edgePadPx: 160,
+    /** Hors-carte : fond (table sous le parchemin), ombre portée de la carte (pixels à l'écran, opacité) et filet
+     *  d'encre sur le bord de la carte (pixels à l'écran, opacité). */
+    outside: 0x2a2218,
+    shadowPx: 18,
+    shadowAlpha: 0.35,
+    framePx: 1.5,
+    frameColor: 0x3b2d20,
+    frameAlpha: 0.9,
+  },
+
   /** Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. */
   power: {
     perSoldier: 1,
