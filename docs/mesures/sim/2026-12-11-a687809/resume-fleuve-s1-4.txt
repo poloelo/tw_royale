@@ -1,0 +1,33 @@
+=== 4 parties, 14 joueurs, normal (0,5 min de calcul, 4 à la fois) ===
+Cible : un seul survivant entre 25 et 35 min → 0 sur 4 ; aucun combat de plus de 5 min sur un même lieu → 0 sur 4
+Survivant unique : 0 sur 4 ; limite de 45 min atteinte : 4
+Survivants (médiane) : 10 min 7,0, 20 min 6,5, 30 min 5,5, 45 min 5,5
+Courbe des survivants (médiane, toutes les 5 min) : 0:14,0 5:9,0 10:7,0 15:7,0 20:6,5 25:6,0 30:5,5 35:5,5 40:5,5 45:5,5
+Éliminations par partie : 0-10 min 6,8, 10-20 min 0,8, 20-30 min 1,0, 30-45 min 0,3
+Plus long combat sur un même lieu (médiane des parties) : 13,2 min ; plus forte garnison (médiane) : 394
+Par partie (moyenne) : royaumes tombés avec leur dernier château 8,8, châteaux élevés 5,3, bans 76,3, châteaux pris par un ban 0,0
+
+--- fleuve-s1 : pas de survivant unique à 45,0 min
+  survivants : 10 min 8, 20 min 8, 30 min 7, 45 min 7 ; courbe (5 min) : 14 10 8 8 8 8 7 7 7 7
+  plus grand royaume : 10 min 24 lieux (17,1 % de la terre), 20 min 27 lieux (18,0 % de la terre), 30 min 32 lieux (20,6 % de la terre), 45 min 28 lieux (16,8 % de la terre)
+  plus long combat sur un même lieu : 14,3 min (village, 82 assauts, dès 20,0 min) ; plus forte garnison : 345 (castle, 14,2 min)
+  royaumes tombés avec leur dernier château 7, châteaux élevés 5, bans 90, châteaux pris par un ban 0
+  éliminations (7) : 3,2 Nerys (par Isolde, 9 lieux au plus) · 3,6 Perrine (par Thibault, 8 lieux au plus) · 4,6 Jorund (par Sigurd, 9 lieux au plus) · 5,0 Mathilde (par Daria, 9 lieux au plus) · 5,5 Sancha (par Brunhild, 14 lieux au plus) · 7,1 Tancrède (par Isolde, 10 lieux au plus) · 28,7 Thibault (par Brunhild, 17 lieux au plus)
+--- fleuve-s2 : pas de survivant unique à 45,0 min
+  survivants : 10 min 6, 20 min 6, 30 min 6, 45 min 6 ; courbe (5 min) : 14 8 6 6 6 6 6 6 6 6
+  plus grand royaume : 10 min 29 lieux (17,8 % de la terre), 20 min 32 lieux (21,5 % de la terre), 30 min 34 lieux (22,2 % de la terre), 45 min 31 lieux (20,0 % de la terre)
+  plus long combat sur un même lieu : 12,1 min (village, 63 assauts, dès 19,0 min) ; plus forte garnison : 339 (castle, 9,7 min)
+  royaumes tombés avec leur dernier château 8, châteaux élevés 2, bans 76, châteaux pris par un ban 0
+  éliminations (8) : 2,9 Helga (par Fiona, 13 lieux au plus) · 3,0 Kaelen (par Radegonde, 10 lieux au plus) · 3,2 Frédégonde (par Clovis, 7 lieux au plus) · 3,4 Magnus (par Lancelot, 9 lieux au plus) · 3,5 Lancelot (par Viviane, 14 lieux au plus) · 3,7 Déodat (par Hildegarde, 10 lieux au plus) · 7,9 Pépin (par Clovis, 14 lieux au plus) · 9,2 Perrine (par Radegonde, 18 lieux au plus)
+--- fleuve-s3 : pas de survivant unique à 45,0 min
+  survivants : 10 min 9, 20 min 7, 30 min 5, 45 min 5 ; courbe (5 min) : 14 11 9 9 7 6 5 5 5 5
+  plus grand royaume : 10 min 22 lieux (16,5 % de la terre), 20 min 27 lieux (22,2 % de la terre), 30 min 38 lieux (23,6 % de la terre), 45 min 34 lieux (21,7 % de la terre)
+  plus long combat sur un même lieu : 18,5 min (fortin, 90 assauts, dès 26,1 min) ; plus forte garnison : 442 (castle, 16,7 min)
+  royaumes tombés avec leur dernier château 9, châteaux élevés 8, bans 81, châteaux pris par un ban 0
+  éliminations (9) : 4,2 Josselin (par Sancha, 12 lieux au plus) · 4,4 Valdemar (par Sigurd, 5 lieux au plus) · 4,6 Brunhild (par Mathilde, 8 lieux au plus) · 5,8 Déodat (par Zénobie, 9 lieux au plus) · 7,3 Ximena (par Sancha, 11 lieux au plus) · 15,2 Ulric (par Zénobie, 15 lieux au plus) · 19,6 Viviane (par Sancha, 17 lieux au plus) · 21,6 Urraca (par Sigurd, 18 lieux au plus) · 25,2 Edmond (par Sancha, 17 lieux au plus)
+--- fleuve-s4 : pas de survivant unique à 45,0 min
+  survivants : 10 min 6, 20 min 5, 30 min 4, 45 min 3 ; courbe (5 min) : 14 8 6 6 5 4 4 3 3 3
+  plus grand royaume : 10 min 33 lieux (24,4 % de la terre), 20 min 40 lieux (25,7 % de la terre), 30 min 48 lieux (31,8 % de la terre), 45 min 54 lieux (38,2 % de la terre)
+  plus long combat sur un même lieu : 11,5 min (village, 67 assauts, dès 6,9 min) ; plus forte garnison : 3230 (fortin, 29,8 min)
+  royaumes tombés avec leur dernier château 11, châteaux élevés 6, bans 58, châteaux pris par un ban 0
+  éliminations (11) : 3,0 Cedric (par Yseult, 10 lieux au plus) · 3,1 Jorund (par Kunigunde, 8 lieux au plus) · 3,5 Brunhild (par Yseult, 10 lieux au plus) · 3,6 Pépin (par Radegonde, 10 lieux au plus) · 4,0 Déodat (par Amaury, 8 lieux au plus) · 4,7 Aldric (par Helga, 10 lieux au plus) · 8,9 Perrine (par Kunigunde, 13 lieux au plus) · 9,4 Sigurd (par Yseult, 14 lieux au plus) · 17,5 Isolde (par Radegonde, 19 lieux au plus) · 23,5 Amaury (par Radegonde, 18 lieux au plus) · 34,4 Kunigunde (par Radegonde, 32 lieux au plus)
