@@ -4,8 +4,8 @@
 // de la tache d'encre. Les cases perdues se découvrent de la même façon. Images : `PoliticalMap` (avant / après) ;
 // retard de chaque case : `PoliticalMap.delayTexture`.
 import { Geometry, Mesh, Shader } from 'pixi.js';
-import { CONFIG } from '@tdr/shared';
-import type { PoliticalMap } from './politics';
+import { CONFIG, INK_COLOR } from '@tdr/shared';
+import { PoliticalMap } from './politics';
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
@@ -30,15 +30,21 @@ uniform sampler2D uDelay;
 uniform float uElapsed;
 uniform float uWorld;
 uniform float uAlpha;
-uniform float uMaxDelay;
+uniform float uSpan;
+uniform float uPast;
 uniform float uSpeed;
 uniform float uNoiseU;
 uniform float uNoiseAmp;
+uniform float uWarpU;
+uniform float uWarpAmp;
 uniform float uDry;
 uniform float uWetDark;
 uniform float uWetAlpha;
+uniform float uPoolU;
 uniform float uRimU;
 uniform float uRimDark;
+uniform float uLineU;
+uniform vec3 uInk;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -56,24 +62,33 @@ void main() {
   vec4 cur = texture(uCur, vUV);
   vec4 prev = texture(uPrev, vUV);
   vec2 w = vUV * uWorld;
-  float delay = texture(uDelay, vUV).r * uMaxDelay;
+  // état des cases lu à travers un champ de déformation : le front et la limite de l'encre humide ne suivent pas
+  // la grille des cases
+  vec2 warp = (vec2(fbm(w / uWarpU), fbm(w / uWarpU + vec2(17.3, -9.1))) - 0.5) * 2.0 * uWarpAmp;
+  vec4 st = texture(uDelay, vUV + warp / uWorld);
+  float arrive = st.r * uSpan - uPast;
   // distance parcourue par le front au-delà de ce pixel (u) : positive une fois l'encre arrivée
-  float front = (uElapsed - delay) * uSpeed + (fbm(w / uNoiseU) - 0.5) * uNoiseAmp;
+  float front = (uElapsed - arrive) * uSpeed + (fbm(w / uNoiseU) - 0.5) * uNoiseAmp;
   float aa = max(fwidth(front), 1e-3);
   float m = smoothstep(-aa, aa, front);
   vec4 col = mix(prev, cur, m);
-  if (cur.a > 0.001 && m > 0.0) {
-    // encre humide : teinte foncée du royaume, qui sèche en uDry secondes (le temps depuis le passage du front)
-    float since = max(front, 0.0) / uSpeed;
-    float wet = m * (1.0 - smoothstep(0.0, uDry, since)) * step(0.001, distance(cur, prev));
+  // encre humide, seulement sur les cases qui viennent d'être gagnées : teinte foncée du royaume derrière le front,
+  // qui sèche en uDry secondes, plus vite ou moins vite par endroits (flaques)
+  float gained = smoothstep(0.35, 0.65, st.g + (fbm(w / (uNoiseU * 0.5) + 5.0) - 0.5) * 0.4);
+  if (cur.a > 0.001 && gained > 0.0 && m > 0.0) {
     vec3 hue = cur.rgb / cur.a;
-    vec4 wetCol = vec4(hue * uWetDark, 1.0) * uWetAlpha;
-    col = mix(col, wetCol, wet);
-    // filet foncé juste derrière le front, là où le pigment s'accumule
-    float rim = m * (1.0 - smoothstep(0.0, uRimU, front)) * step(0.001, distance(cur, prev));
-    col.rgb *= 1.0 - rim * uRimDark;
-    col.a = max(col.a, rim * uWetAlpha);
+    float since = max(front, 0.0) / uSpeed;
+    float pool = 0.7 + 0.6 * fbm(w / uPoolU + 3.0);
+    float wet = m * gained * clamp((1.0 - smoothstep(0.0, uDry * pool, since)), 0.0, 1.0);
+    col = mix(col, vec4(hue * uWetDark, 1.0) * uWetAlpha, wet);
+    // filet plus foncé juste derrière le front, là où le pigment s'accumule
+    float rim = m * gained * (1.0 - smoothstep(0.0, uRimU, front));
+    col = mix(col, vec4(hue * uWetDark * (1.0 - uRimDark), 1.0) * min(1.0, uWetAlpha + 0.2), rim);
   }
+  // trait d'encre sur le front, tant qu'il avance (la frontière vectorielle apparaît au même rythme)
+  float fresh = step(0.0, uDry - (uElapsed - arrive)) * step(0.001, max(cur.a, prev.a));
+  float line = fresh * (1.0 - smoothstep(0.0, uLineU, abs(front)));
+  col = mix(col, vec4(uInk, 1.0) * 0.85, line * 0.85);
   finalColor = col * uAlpha;
 }`;
 
@@ -82,7 +97,7 @@ export class InkFlow {
   private shader: Shader;
 
   constructor(private politics: PoliticalMap) {
-    const S = politics.n * CONFIG.territory.cell, F = CONFIG.politics.flow;
+    const S = politics.n * CONFIG.territory.cell, F = CONFIG.politics.flow, { past, span } = PoliticalMap.flowSpan();
     const geometry = new Geometry({
       attributes: { aPosition: [0, 0, S, 0, S, S, 0, S], aUV: [0, 0, 1, 0, 1, 1, 0, 1] },
       indexBuffer: [0, 1, 2, 0, 2, 3],
@@ -97,15 +112,21 @@ export class InkFlow {
           uElapsed: { value: 1e6, type: 'f32' },
           uWorld: { value: S, type: 'f32' },
           uAlpha: { value: 1, type: 'f32' },
-          uMaxDelay: { value: F.maxDelay, type: 'f32' },
+          uSpan: { value: span, type: 'f32' },
+          uPast: { value: past, type: 'f32' },
           uSpeed: { value: F.speedU, type: 'f32' },
           uNoiseU: { value: F.noiseU, type: 'f32' },
           uNoiseAmp: { value: F.noiseAmpU, type: 'f32' },
+          uWarpU: { value: F.warpU, type: 'f32' },
+          uWarpAmp: { value: F.warpAmpU, type: 'f32' },
+          uPoolU: { value: F.poolU, type: 'f32' },
           uDry: { value: F.drySeconds, type: 'f32' },
           uWetDark: { value: F.wetDark, type: 'f32' },
           uWetAlpha: { value: F.wetAlpha, type: 'f32' },
           uRimU: { value: F.rimU, type: 'f32' },
           uRimDark: { value: F.rimDark, type: 'f32' },
+          uLineU: { value: F.lineU, type: 'f32' },
+          uInk: { value: [((INK_COLOR >> 16) & 255) / 255, ((INK_COLOR >> 8) & 255) / 255, (INK_COLOR & 255) / 255], type: 'vec3<f32>' },
         },
       },
     });

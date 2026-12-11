@@ -227,16 +227,36 @@ export class PoliticalMap {
   private kingdom: Int16Array;
   private zone: Int32Array;
   private lords: PlayerId[] = [];
-  /** Encre qui coule : l'image d'avant le dernier changement, le retard de l'encre sur chaque case (0 à
-   *  `flow.maxDelay` s, en octets) et l'heure du changement (s, horloge de la page). Voir `inkFlow.ts`. */
+  /** Encre qui coule (voir `inkFlow.ts`) : l'image affichée avant le dernier changement (les cases que le front n'a
+   *  pas encore atteintes y gardent leur état d'avant), et l'état de chaque case en octets : R = heure d'arrivée du
+   *  front par rapport au dernier changement (`changedAt`), G = la case vient d'être gagnée (encre humide). */
   private prevBig = document.createElement('canvas');
+  private tmpBig = document.createElement('canvas');
   readonly prevTexture: Texture;
   readonly delayTexture: Texture;
   private delayBytes: Uint8Array;
   changedAt = -1e9;
+  /** Heure d'arrivée du front sur chaque case (s, horloge de la page) et case gagnée à son dernier changement. */
+  private arrive: Float64Array;
+  private gained: Uint8Array;
   /** Maître de chaque case au dernier dessin, et maître de chaque lieu (pour savoir d'où part l'encre). */
   private lordOfCell: (PlayerId | null)[] = [];
   private lieuOwner = new Map<number, PlayerId>();
+  /** Fin du front (s, horloge de la page) pour chaque royaume qui a gagné ou perdu des cases au dernier changement. */
+  private flowEnd = new Map<PlayerId, number>();
+  /**
+   * Frontières qui s'effacent pendant que l'encre coule : pour chaque royaume dont la frontière vient de changer,
+   * l'ancienne frontière, le début et la fin du fondu (l'ancienne s'efface, la nouvelle apparaît au rythme du front).
+   */
+  fades = new Map<PlayerId, { old: BorderLoop[]; color: number; start: number; end: number }>();
+
+  /** Avancement (0 à 1) du fondu de la frontière d'un royaume ; 1 s'il n'y en a pas. */
+  fadeOf(id: PlayerId, now = performance.now() / 1000): number {
+    const f = this.fades.get(id);
+    if (!f) return 1;
+    if (now >= f.end) { this.fades.delete(id); return 1; }
+    return Math.max(0, (now - f.start) / (f.end - f.start));
+  }
 
   constructor() {
     this.n = Math.ceil(CONFIG.world.size / CONFIG.territory.cell);
@@ -251,7 +271,9 @@ export class PoliticalMap {
     this.texture.source.scaleMode = 'linear';
     this.flatTexture = Texture.from(this.canvas);
     this.flatTexture.source.scaleMode = 'linear';
-    this.prevBig.width = this.prevBig.height = this.big.width;
+    this.prevBig.width = this.prevBig.height = this.tmpBig.width = this.tmpBig.height = this.big.width;
+    this.arrive = new Float64Array(this.n * this.n).fill(-1e9);
+    this.gained = new Uint8Array(this.n * this.n);
     this.prevTexture = Texture.from(this.prevBig);
     this.prevTexture.source.scaleMode = 'linear';
     this.delayBytes = new Uint8Array(this.n * this.n * 4);
@@ -261,27 +283,69 @@ export class PoliticalMap {
     this.lordOfCell = new Array(this.n * this.n).fill(null);
   }
 
+  /** Fenêtre codée dans l'octet R de l'état d'une case : de −(séchage + 1) s à +`flow.maxDelay` s. */
+  static flowSpan() {
+    const F = CONFIG.politics.flow;
+    return { past: F.drySeconds + 1, span: F.drySeconds + 1 + F.maxDelay };
+  }
+
   /**
-   * Retard de l'encre sur chaque case qui change de maître : distance au lieu qui vient de changer de main le plus
-   * proche (à défaut, au lieu le plus proche du nouveau ou de l'ancien maître), divisée par la vitesse du front. Une
-   * case encore en train de se couvrir garde le retard qui lui reste.
+   * Image d'avant : l'image qui vient d'être remplacée, sauf sur les cases que le front n'a pas encore atteintes, qui
+   * gardent l'image d'avant précédente (sans cela, un changement ailleurs sur la carte les ferait apparaître d'un coup).
+   */
+  private snapshotPrev(now: number) {
+    const F = CONFIG.politics.flow, n = this.n, U = PoliticalMap.UPSCALE;
+    const slack = F.noiseAmpU / 2 / F.speedU;
+    const t = this.tmpBig.getContext('2d')!;
+    t.clearRect(0, 0, this.tmpBig.width, this.tmpBig.height);
+    t.drawImage(this.big, 0, 0);
+    let pending = 0;
+    t.save();
+    t.beginPath();
+    for (let c = 0; c < n * n; c++) {
+      if (this.arrive[c] + slack <= now) continue;
+      pending++;
+      t.rect((c % n) * U, Math.floor(c / n) * U, U, U);
+    }
+    if (pending) {
+      t.clip();
+      t.clearRect(0, 0, this.tmpBig.width, this.tmpBig.height);
+      t.drawImage(this.prevBig, 0, 0);
+    }
+    t.restore();
+    const p = this.prevBig.getContext('2d')!;
+    p.clearRect(0, 0, this.prevBig.width, this.prevBig.height);
+    p.drawImage(this.tmpBig, 0, 0);
+    this.prevTexture.source.update();
+  }
+
+  /**
+   * Heure d'arrivée de l'encre sur chaque case qui change de maître : distance au lieu qui vient de changer de main le
+   * plus proche (à défaut, au lieu le plus proche du nouveau ou de l'ancien maître), divisée par la vitesse du front.
+   * Les autres cases gardent la leur. Écrit l'état des cases relativement à `now`.
    */
   private computeDelays(newLord: (PlayerId | null)[], buildings: readonly BuildingView[], now: number) {
     const F = CONFIG.politics.flow, n = this.n, cell = CONFIG.territory.cell, d = this.delayBytes;
+    const { past, span } = PoliticalMap.flowSpan();
     const moved = buildings.filter((b) => this.lieuOwner.get(b.id) !== b.owner && b.owner !== NEUTRAL);
-    const prevElapsed = now - this.changedAt;
+    const slack = F.noiseAmpU / 2 / F.speedU;
+    this.flowEnd.clear();
+    const reach = (id: PlayerId | null, t: number) => { if (id !== null) this.flowEnd.set(id, Math.max(this.flowEnd.get(id) ?? now, t + slack)); };
     for (let c = 0; c < n * n; c++) {
       const old = this.lordOfCell[c], cur = newLord[c];
-      // retard restant de l'ancien changement (0 si fini)
-      let delay = Math.max(0, (d[c * 4] / 255) * F.maxDelay - prevElapsed);
       if (old !== cur) {
         const x = ((c % n) + 0.5) * cell, y = (Math.floor(c / n) + 0.5) * cell;
         let best = Infinity;
         for (const b of moved) best = Math.min(best, Math.hypot(b.x - x, b.y - y));
         if (best === Infinity) for (const b of buildings) if (b.owner === cur || b.owner === old) best = Math.min(best, Math.hypot(b.x - x, b.y - y));
-        delay = best === Infinity ? 0 : best / F.speedU;
+        this.arrive[c] = now + (best === Infinity ? 0 : Math.min(F.maxDelay, best / F.speedU));
+        this.gained[c] = cur !== null ? 1 : 0;
+        reach(old, this.arrive[c]);
+        reach(cur, this.arrive[c]);
       }
-      d[c * 4] = Math.round(255 * Math.min(1, delay / F.maxDelay));
+      const off = Math.max(-past, Math.min(F.maxDelay, this.arrive[c] - now));
+      d[c * 4] = Math.round((255 * (off + past)) / span);
+      d[c * 4 + 1] = this.gained[c] * 255;
       d[c * 4 + 3] = 255;
     }
     for (const b of buildings) this.lieuOwner.set(b.id, b.owner);
@@ -299,10 +363,7 @@ export class PoliticalMap {
     this.drawn = t?.version ?? -1;
     // encre qui coule : on garde l'image d'avant et on note d'où part l'encre
     const now = performance.now() / 1000;
-    const pctx = this.prevBig.getContext('2d')!;
-    pctx.clearRect(0, 0, this.prevBig.width, this.prevBig.height);
-    pctx.drawImage(this.big, 0, 0);
-    this.prevTexture.source.update();
+    this.snapshotPrev(now);
     const newLord: (PlayerId | null)[] = new Array(n * n).fill(null);
     if (t) for (let c = 0; c < n * n; c++) if (t.owner[c] >= 0) newLord[c] = t.ids[t.owner[c]];
     this.computeDelays(newLord, buildings, now);
@@ -344,7 +405,14 @@ export class PoliticalMap {
     }
     this.ctx.putImageData(this.img, 0, 0);
     // frontières : un contour par royaume
+    const before = new Map(this.borders.map((b) => [b.id, b]));
     this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: wobble(contours(n, cell, (c) => this.kingdom[c] === k)) }));
+    // fondu des frontières qui changent, au rythme du front de l'encre
+    for (const [id, end] of this.flowEnd) {
+      const old = before.get(id);
+      if (end <= now) continue;
+      this.fades.set(id, { old: old?.loops ?? [], color: old?.color ?? 0, start: now, end });
+    }
     this.subBorders = this.computeSubBorders();
     this.version++;
     // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)

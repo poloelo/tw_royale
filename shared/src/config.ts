@@ -540,7 +540,7 @@ export const CONFIG = {
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
   politics: {
     /** Tache d'encre de chaque royaume. Opacité du lavis au cœur de la zone (et de la bordure sur la minimap). */
-    alpha: 0.13,
+    alpha: 0.2,
     /** Encre qui bave au-delà du trait : largeur (u), flou (pixels de texture), opacité. */
     bleedU: 22,
     bleedBlur: 3,
@@ -559,10 +559,15 @@ export const CONFIG = {
     grainAlpha: 0.35,
     /** Encre qui coule : à chaque changement du territoire, l'encre part des lieux qui ont changé de main et recouvre
      *  les cases gagnées (ou se retire des cases perdues). Vitesse du front (u/s), retard au plus (s), bord du front
-     *  bruité (échelle et amplitude du bruit, u). Derrière le front, l'encre est humide : teinte du royaume assombrie
-     *  (× wetDark) et presque opaque (wetAlpha), puis elle sèche en `drySeconds` jusqu'à la tache d'encre. Filet foncé
-     *  du front (largeur u, assombrissement). */
-    flow: { speedU: 420, maxDelay: 4, noiseU: 140, noiseAmpU: 160, drySeconds: 6, wetDark: 0.45, wetAlpha: 0.85, rimU: 22, rimDark: 0.35 },
+     *  bruité (échelle et amplitude du bruit, u), état des cases lu à travers une déformation (échelle, amplitude, u)
+     *  pour que rien ne suive la grille. Derrière le front, sur les cases gagnées, l'encre est humide : teinte du
+     *  royaume assombrie (× wetDark, opacité wetAlpha), puis elle sèche en `drySeconds` (plus ou moins vite par
+     *  flaques de `poolU` u) jusqu'à la tache d'encre. Filet foncé du front (largeur u, assombrissement) et trait
+     *  d'encre sur le front (demi-largeur u). */
+    /** Opacité de la carte politique selon le zoom : pleine jusqu'à `fromZoom`, puis − `perZoom` par unité de zoom,
+     *  jamais sous `min` (les taches d'encre restent lisibles de près). */
+    zoomFade: { fromZoom: 0.3, perZoom: 1.6, min: 0.65 },
+    flow: { speedU: 420, maxDelay: 4, noiseU: 140, noiseAmpU: 160, warpU: 150, warpAmpU: 70, drySeconds: 6, wetDark: 0.55, wetAlpha: 0.78, poolU: 80, rimU: 30, rimDark: 0.35, lineU: 6 },
     /** Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. */
     wobbleU: 7,
     wobbleScale: 90,

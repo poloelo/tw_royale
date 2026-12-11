@@ -13,7 +13,7 @@ import { InkFlow } from './inkFlow';
 import { Labels, type Box } from './labels';
 import { darken, drawArmy, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
-import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
+import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
 import { drawBlason, shieldPoly } from './blason';
 
@@ -124,7 +124,16 @@ export class WorldRenderer {
     const z = this.cam.zoom, P = CONFIG.politics, U = CONFIG.lieux.ui;
     const zq = Math.round(Math.log2(z) * 6);
     const rels = this.politics.borders.map((b) => `${b.id}${rel(b.id)}`).join();
-    const key = show ? `${this.politics.version}:${zq}:${myLord}:${rels}` : 'off';
+    // frontières qui changent : l'ancienne s'efface et la nouvelle apparaît pendant que l'encre coule
+    const now = performance.now() / 1000;
+    const items: { id: PlayerId; color: number; loops: BorderLoop[]; a: number }[] = [];
+    for (const b of this.politics.borders) items.push({ ...b, a: Math.sqrt(this.politics.fadeOf(b.id, now)) });
+    for (const [id, f] of this.politics.fades) {
+      const t = this.politics.fadeOf(id, now);
+      if (t < 1) items.push({ id, color: f.color, loops: f.old, a: 1 - t });
+    }
+    const fading = items.filter((it) => it.a < 1).map((it) => `${it.id}${Math.round(it.a * 20)}`).join();
+    const key = show ? `${this.politics.version}:${zq}:${myLord}:${rels}:${fading}` : 'off';
     if (key === this.bordersKey) return;
     this.bordersKey = key;
     const g = this.bordersG;
@@ -140,39 +149,39 @@ export class WorldRenderer {
     // passage UI : liseré de relation, juste à l'intérieur du liseré du royaume. Allié : ma couleur, plein ; en guerre :
     // rouge, en tirets ; pacte : bleu ciel, en pointillé ; neutre : rien.
     const W = (P.borderPx + U.relationPx) * px;
-    for (const b of this.politics.borders) {
+    for (const b of items) {
       const r = rel(b.id);
       if (r !== 'ally' && r !== 'war' && r !== 'pact') continue;
       const color = r === 'ally' ? myColor : r === 'war' ? REL_WAR : REL_PACT;
       for (const l of b.loops) {
-        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), join: 'round' }); continue; }
+        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' }); continue; }
         // guerre : des hachures vermillon en travers de la frontière, comme un front sur une carte de campagne
         if (r === 'war') {
           ticks(g, [...l.pts, l.pts[0], l.pts[1]], U.warTickGap * px, U.warTickLen * px);
-          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95, cap: 'round' });
+          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95 * b.a, cap: 'round' });
           continue;
         }
         // pacte : des points ronds (tiret quasi nul, bouts ronds)
         dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], 0.5 * px, (U.relationGap + W / px) * px);
-        g.stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), cap: 'round' });
+        g.stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), cap: 'round' });
       }
     }
-    for (const b of this.politics.borders) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
+    for (const b of items) {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' });
     }
-    for (const b of this.politics.borders) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha, join: 'round' });
+    for (const b of items) {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha * b.a, join: 'round' });
     }
     // mon royaume : le filigrane des copistes, juste à l'intérieur de la frontière (tirets vermillon, puis points bleus)
     const F = P.filigree;
-    for (const b of this.politics.borders) {
+    for (const b of items) {
       if (b.id !== myLord) continue;
       for (const l of b.loops) {
         const red = inset(l.pts, F.redInsetPx * px, l.hole), blue = inset(l.pts, F.blueInsetPx * px, l.hole);
         dashedLine(g, [...red, red[0], red[1]], F.redDashPx * px, F.redGapPx * px);
-        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95, cap: 'round' });
+        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95 * b.a, cap: 'round' });
         dashedLine(g, [...blue, blue[0], blue[1]], 0.5 * px, F.blueGapPx * px);
-        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95, cap: 'round' });
+        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95 * b.a, cap: 'round' });
       }
     }
   }
@@ -197,7 +206,8 @@ export class WorldRenderer {
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
-    this.ink.update(z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6));
+    const zf = CONFIG.politics.zoomFade;
+    this.ink.update(z < zf.fromZoom ? 1 : Math.max(zf.min, 1 - (z - zf.fromZoom) * zf.perZoom));
     this.drawBorders(view.phase !== 'placement', view.me.id, s.relationOf, s.colorOf(s.me));
     this.drawTakeaway(s, ui);
 
