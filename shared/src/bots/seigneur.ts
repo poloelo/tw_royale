@@ -315,6 +315,7 @@ export class SeigneurBot implements Bot {
         id: c.id, maitre: name(c.owner), distance: r0(d), garnison: r0(g), defense: Math.round(def * 100) / 100, force: r0(g * def),
         besoin: Math.max(0, need), besoin_avec_engin: needE, reunissables: avail, en_route: inbound.get(c.id) ?? 0,
         dernier_chateau: (castlesOf.get(c.owner) ?? 0) <= 1, decision,
+        detail: this.gatherDetail(c, free),
       };
     }
     const men = mine.reduce((n, b) => n + Math.max(0, b.garrison), 0);
@@ -324,6 +325,26 @@ export class SeigneurBot implements Bot {
       hommes_en_garnison: r0(men), hommes_reunissables: r0(free.reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b) / 100), 0)),
       ordres_en_attente: this.human.busy,
       attaques, chateau,
+    };
+  }
+
+  /** D'où viennent les hommes réunissables sur un château (journal) : tous nos lieux libres, la part gardée, la portée
+   *  (`reach`, distance de la source à la cible) et le nombre de sources (`grandSources`), une étape après l'autre. */
+  private gatherDetail(c: Lieu, free: Lieu[]) {
+    const L = this.limits;
+    const send = (bs: Lieu[], keep: number) => bs.reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
+    const others = free.filter((b) => b.id !== c.id);
+    const inReach = others.filter((b) => dist(b, c) <= L.reach).sort((a, b) => dist(a, c) - dist(b, c));
+    const kept = inReach.filter((b) => this.maxPct(b, L.grandKeep) > 0).slice(0, L.grandSources);
+    return {
+      lieux_libres: others.length,
+      hommes_libres: others.reduce((n, b) => n + Math.max(0, b.garrison), 0),
+      apres_part_gardee: send(others, L.grandKeep),
+      lieux_a_portee: inReach.length,
+      hommes_a_portee: inReach.reduce((n, b) => n + Math.max(0, b.garrison), 0),
+      a_portee_apres_part_gardee: send(inReach, L.grandKeep),
+      apres_limite_sources: send(kept, L.grandKeep),
+      a_2_portees_apres_part_gardee: send(others.filter((b) => dist(b, c) <= 2 * L.reach), L.grandKeep),
     };
   }
 

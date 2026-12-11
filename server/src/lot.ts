@@ -9,6 +9,7 @@ import { availableParallelism } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from '@tdr/shared';
+import { journalStats, LATE, type JournalStats } from './journalStats';
 import { CURVE_STEP, RELEVE_MINUTES, type Resume } from './releve';
 
 const f1 = (v: number) => v.toFixed(1).replace('.', ',');
@@ -21,6 +22,8 @@ const median = (v: number[]) => {
 const TARGET_END = [25, 35];
 /** … et aucun combat de plus de tant de secondes sur le même lieu. */
 const TARGET_FIGHT = 5 * 60;
+
+type Game = Resume & { label: string; journal: JournalStats | null };
 
 /** Dossier de sortie : `out=` s'il est donné, sinon docs/mesures/sim/<date>-<commit court>[-modifie]/ à la racine du dépôt. */
 export function outputDir(args: Record<string, string>): string {
@@ -65,7 +68,7 @@ export async function runBatch(args: Record<string, string>) {
   console.log(`${games.length} parties (${maps.join(', ')} ; graines ${seeds.join(', ')} ; ${bots} joueurs, ${difficulty}), ${Math.min(jobs, games.length)} à la fois → ${dir}`);
 
   const t0 = Date.now();
-  const results: (Resume & { label: string })[] = [];
+  const results: Game[] = [];
   const failed: string[] = [];
   let next = 0, done = 0;
   const runOne = (g: (typeof games)[number]) => new Promise<void>((ok) => {
@@ -79,7 +82,7 @@ export async function runBatch(args: Record<string, string>) {
       done++;
       if (got && code === 0) {
         const r: Resume = got;
-        results.push({ ...r, label: g.label });
+        results.push({ ...r, label: g.label, journal: journalStats(join(dir, g.label)) });
         const end = r.single ? `survivant unique à ${f1(r.minutes)} min (${r.winner})` : `${r.survivors[45] ?? '?'} en vie à ${f1(r.minutes)} min`;
         console.log(`[${done}/${games.length}] ${g.label} : ${end}, plus long combat ${f1(r.longestFight.seconds / 60)} min (${Math.round(r.computeSeconds)} s)`);
       } else {
@@ -102,7 +105,7 @@ export async function runBatch(args: Record<string, string>) {
   console.log(`Résumé : ${rel.startsWith('..') ? join(dir, `${name}.txt`) : rel} (et .csv) ; une partie : <carte>-s<graine>.csv / .txt`);
 }
 
-function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { bots: number; difficulty: string; seconds: number; jobs: number }): string {
+function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty: string; seconds: number; jobs: number }): string {
   const out: string[] = [];
   const ok = rs.filter((r) => r.single && r.minutes >= TARGET_END[0] && r.minutes <= TARGET_END[1]).length;
   const longFights = rs.filter((r) => r.longestFight.seconds > TARGET_FIGHT).length;
@@ -118,6 +121,15 @@ function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { 
   out.push(`Plus long combat sur un même lieu (médiane des parties) : ${f1(median(rs.map((r) => r.longestFight.seconds)) / 60)} min ; plus forte garnison (médiane) : ${Math.round(median(rs.map((r) => r.maxGarrison.men)))}`);
   const mean = (f: (r: Resume) => number) => f1(rs.reduce((n, r) => n + f(r), 0) / Math.max(1, rs.length));
   out.push(`Par partie (moyenne) : royaumes tombés avec leur dernier château ${mean((r) => r.castles.kingdomFalls)}, châteaux élevés ${mean((r) => r.castles.raised)}, châteaux pris devenus villes ${mean((r) => r.castles.demoted ?? 0)}, bans ${mean((r) => r.castles.bans)}, châteaux pris par un ban ${mean((r) => r.castles.banCastles)}, hommes désertés ${mean((r) => r.deserted ?? 0)}, grandes levées ${mean((r) => r.grand ?? 0)}, châteaux pris après 10 min ${mean((r) => r.castlesLate ?? 0)}`);
+  const js = rs.map((r) => r.journal).filter((j): j is JournalStats => !!j);
+  if (js.length) {
+    const pc = (v: number | null) => (v === null ? '-' : `${Math.round(v * 100)} %`);
+    const med = (v: (number | null)[]) => { const n = v.filter((x): x is number => x !== null); return n.length ? median(n) : null; };
+    const sum = (f: (j: JournalStats) => number) => js.reduce((n, j) => n + f(j), 0);
+    out.push(`Concentration (journal) : réunissables sur le château ennemi le plus proche / réunissables, après ${LATE} min (médiane des parties) ${pc(med(js.map((j) => j.possible)))} ; hommes amenés sur un château / réunissables de l'assaillant (médiane des parties, vagues regroupées) ${pc(med(js.map((j) => j.brought)))}`);
+    out.push(`Attaques de châteaux après ${LATE} min (par partie) : ${f1(sum((j) => j.lateAttacks) / js.length)}, dont prises ${f1(sum((j) => j.lateTaken) / js.length)}, dont contre le plus grand royaume ${f1(sum((j) => j.lateOnLeader) / js.length)}`);
+    out.push(`Prises entre royaumes (par partie) : ${f1(sum((j) => j.gross) / js.length)} brutes, ${f1(sum((j) => j.net) / js.length)} nettes (prises moins reprises, par paire) : ${pc(sum((j) => j.net) / Math.max(1, sum((j) => j.gross)))} des prises comptent`);
+  }
   if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
   out.push('');
   for (const r of rs) {
@@ -126,19 +138,26 @@ function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { 
     out.push(`  plus grand royaume : ${RELEVE_MINUTES.map((m) => (r.biggest[m] ? `${m} min ${r.biggest[m].lieux} lieux (${f1(r.biggest[m].land)} % de la terre)` : `${m} min -`)).join(', ')}`);
     out.push(`  plus long combat sur un même lieu : ${f1(r.longestFight.seconds / 60)} min (${r.longestFight.kind}, ${r.longestFight.assaults} assauts, dès ${f1(r.longestFight.atMin)} min) ; plus forte garnison : ${r.maxGarrison.men} (${r.maxGarrison.kind}, ${f1(r.maxGarrison.atMin)} min)`);
     out.push(`  royaumes tombés avec leur dernier château ${r.castles.kingdomFalls}, châteaux élevés ${r.castles.raised}, châteaux pris devenus villes ${r.castles.demoted ?? 0}, bans ${r.castles.bans}, châteaux pris par un ban ${r.castles.banCastles}, hommes désertés ${r.deserted ?? 0}, grandes levées ${r.grand ?? 0}, châteaux pris après 10 min ${r.castlesLate ?? 0}`);
+    const j = r.journal;
+    if (j) {
+      const pc = (v: number | null) => (v === null ? '-' : `${Math.round(v * 100)} %`);
+      out.push(`  concentration possible ${pc(j.possible)}, amenée ${pc(j.brought)} (${j.attacks} attaques de châteaux) ; après ${LATE} min : ${j.lateAttacks} attaques de châteaux, ${j.lateTaken} prises, ${j.lateOnLeader} contre le plus grand`);
+      out.push(`  prises entre royaumes ${j.gross}, nettes ${j.net} ; paires : ${j.pairs.slice(0, 3).map((p) => `${p.a}→${p.b} ${p.ab} / ${p.b}→${p.a} ${p.ba}`).join(' · ') || 'aucune'}`);
+    }
     out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
   }
   return out.join('\n') + '\n';
 }
 
-function summaryCsv(rs: (Resume & { label: string })[]): string {
+function summaryCsv(rs: Game[]): string {
   const r1 = (v: number) => v.toFixed(1).replace('.', ',');
   const head = ['partie', 'carte', 'graine', 'joueurs', 'difficulte', 'duree_min', 'survivant_unique', 'vainqueur',
     ...RELEVE_MINUTES.map((m) => `survivants_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_lieux_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_terre_pct_${m}`),
-    ...Array.from({ length: 10 }, (_, k) => `en_vie_${k * CURVE_STEP}`), 'eliminations', 'premiere_elimination_min', 'plus_long_combat_min', 'plus_long_combat_lieu', 'garnison_max', 'garnison_max_lieu', 'dates_eliminations_min', 'calcul_s'];
+    ...Array.from({ length: 10 }, (_, k) => `en_vie_${k * CURVE_STEP}`), 'eliminations', 'premiere_elimination_min', 'plus_long_combat_min', 'plus_long_combat_lieu', 'garnison_max', 'garnison_max_lieu', 'dates_eliminations_min', 'calcul_s', 'concentration_possible_pct', 'concentration_amenee_pct', 'attaques_chateaux', 'attaques_chateaux_tardives', 'chateaux_pris_tard', 'attaques_tardives_contre_le_plus_grand', 'prises_entre_royaumes', 'prises_nettes'];
   const rows = rs.map((r) => [r.label, r.map, r.seed, r.bots, r.difficulty, r1(r.minutes), r.single ? 'oui' : 'non', r.winner,
     ...RELEVE_MINUTES.map((m) => r.survivors[m] ?? ''), ...RELEVE_MINUTES.map((m) => r.biggest[m]?.lieux ?? ''), ...RELEVE_MINUTES.map((m) => (r.biggest[m] ? r1(r.biggest[m].land) : '')),
     ...Array.from({ length: 10 }, (_, k) => r.curve[k] ?? ''), r.eliminations.length, r.eliminations[0] ? r1(r.eliminations[0].min) : '', r1(r.longestFight.seconds / 60), r.longestFight.kind,
-    r.maxGarrison.men, r.maxGarrison.kind, r.eliminations.map((e) => r1(e.min)).join(' '), Math.round(r.computeSeconds)].join(';'));
+    r.maxGarrison.men, r.maxGarrison.kind, r.eliminations.map((e) => r1(e.min)).join(' '), Math.round(r.computeSeconds),
+    ...(r.journal ? [r.journal.possible === null ? '' : Math.round(r.journal.possible * 100), r.journal.brought === null ? '' : Math.round(r.journal.brought * 100), r.journal.attacks, r.journal.lateAttacks, r.journal.lateTaken, r.journal.lateOnLeader, r.journal.gross, r.journal.net] : Array(8).fill(''))].join(';'));
   return [head.join(';'), ...rows].join('\n') + '\n';
 }

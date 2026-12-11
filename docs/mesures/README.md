@@ -148,3 +148,19 @@ Le **château ennemi le plus proche** est celui d'un royaume qui n'est pas en pa
   - `attaque possible (grande levée)` ;
   - `attend la prochaine grande levée (N s)` ;
   - `renonce : …`, avec la raison : paix, trêve, hors de portée, pas assez d'hommes, essais récents sans succès.
+- `detail` : d'où viennent les `reunissables`, étape par étape (lieux libres du bot, sauf le château visé) :
+  - `lieux_libres`, `hommes_libres` : tous ses lieux hors bataille, et leurs hommes ;
+  - `apres_part_gardee` : ce qu'ils peuvent envoyer en gardant la part de la grande levée (`grandKeep`, châteaux `castleKeep`) ;
+  - `lieux_a_portee`, `hommes_a_portee`, `a_portee_apres_part_gardee` : la même chose pour les lieux à moins de `reach` u du château ;
+  - `apres_limite_sources` : en ne gardant que les `grandSources` plus proches (c'est `reunissables`) ;
+  - `a_2_portees_apres_part_gardee` : ce que donnerait une portée double.
+
+## Dans le résumé d'une série
+
+Trois lignes viennent du journal (`server/src/journalStats.ts`) :
+- **Concentration** : `possible` = médiane, après 15 min, de `chateau.reunissables` / `hommes_reunissables` ;
+  `amenée` = médiane, sur les attaques de châteaux, des hommes amenés (toutes les vagues d'un même assaillant devant un
+  même château à moins d'une minute d'écart) / ses `hommes_reunissables` à la dernière ligne de décision avant l'attaque.
+- **Attaques de châteaux après 15 min** (vagues regroupées), dont prises, dont contre le royaume de rang 1 du moment.
+- **Prises entre royaumes** (neutres exclus) : brutes, et nettes = somme sur chaque paire de |prises de A sur B − prises
+  de B sur A|. La part nette dit combien de prises « comptent » ; le reste s'annule en allers-retours.
