@@ -543,3 +543,14 @@ Les piles disparaissent (la plus forte garnison est maintenant un château plein
 ## 16. Grande levée des bots contre un château (bots seulement)
 
 Après la désertion, les survivants avaient 1 400 à 2 800 hommes en garnison mais 30 à 100 en colonnes, et la bataille médiane mettait 39 hommes en jeu. L'attaque ordinaire prend la cible au plus petit « besoin × distance » et lève depuis 5 lieux au plus : un château plein (500 attaquants et plus) n'était presque jamais choisi, et jamais à portée d'une levée. Désormais, avant les chantiers et l'attaque ordinaire, un bot essaie une grande levée contre un château ennemi à portée : depuis `grandSources` lieux au plus (Facile 6, Normal 12, Difficile 15), en gardant `grandKeep` des hommes hors châteaux (40 %, 25 %, 20 %), avec un engin s'il en a un de prêt et qu'il rend la prise moins chère ; au plus une toutes les `grandEvery` s (180, 90, 60). Le château le moins cher à prendre est choisi, le dernier château d'un royaume, celui du leader et celui de sa cible devant. Mêmes commandes qu'un humain (une levée à un seul pourcentage). Le relevé compte les grandes levées et les châteaux pris à un royaume après 10 min.
+
+Mesures (`docs/mesures/sim/2026-12-11-98dea4d` avant, `-94179d4` après ; médianes ; châteaux pris : moyenne par partie) :
+
+| | survivants 0-5-10-…-45 min | éliminations / partie 0-10, 10-20, 20-30, 30-45 min | plus grand à 45 min (% terre) | châteaux pris | plus long combat sur un lieu |
+|---|---|---|---|---|---|
+| archipel 1-8, désertion | 14 11,5 8,5 7,5 7 6,5 6 6 5,5 5 | 5,8 · 1,2 · 1,0 · 0,6 | 25,1 | 12,8 | 13,6 min |
+| archipel 1-8, grande levée | 14 7 6 5 5 5 4 4 4 4 | 7,6 · 1,2 · 0,9 · 0,1 | 32,2 | 19,3 | 12,1 min |
+| fleuve 1-4, désertion | 14 9 6,5 6,5 6,5 6,5 6,5 6,5 6,5 6,5 | 7,0 · 0,2 · 0,0 · 0,2 | 21,2 | 10,0 | 16,2 min |
+| fleuve 1-4, grande levée | 14 6,5 4,5 3,5 3,5 3,5 3,5 3 3 3 | 9,2 · 1,0 · 0,2 · 0,2 | 33,5 | 19,8 | 11,4 min |
+
+28 grandes levées par partie ; sur la graine 1 (archipel), 11 sur 15 prennent leur château, surtout avant 12 min. Les royaumes se décantent plus vite (4 survivants à 30 min sur archipel au lieu de 6, 3,5 sur fleuve au lieu de 6,5) puis se figent : 7 parties sur 8 sans élimination après 30 min (archipel). Graine 1 à 45 min : deux alliances de deux (dont un allié réduit à un château) et un royaume seul, 1 500 à 4 000 hommes chacun ; les alliances ne tombent que s'il ne reste que des alliés.
