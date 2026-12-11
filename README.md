@@ -15,6 +15,9 @@ npm install
 npm run dev        # serveur (ws://localhost:8787) + client (http://localhost:5173)
 ```
 
+Mesurer l'équilibrage (parties entre bots sans affichage, en parallèle) : `npm run sim`, voir
+[`server/README.md`](server/README.md).
+
 Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède la partie.
 
 | Réglage | Effet |

@@ -1,0 +1,137 @@
+// Lots de parties sans affichage, en parallèle : un processus par partie (la simulation n'utilise qu'un cœur,
+// et le processeur, pas la carte graphique). Mode d'emploi : server/README.md.
+//   npm run sim -- seeds=1-8 map=archipel [bots=14] [difficulty=normal] [jobs=<cœurs>] [out=<dossier>]
+// Chaque partie écrit son relevé (CSV) et son tableau de jouabilité ; le lot écrit un résumé (texte et CSV).
+// Sorties par défaut : docs/mesures/sim/<date>-<commit court>/ (voir `outputDir`).
+import { execSync, fork } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CONFIG } from '@tdr/shared';
+import { RELEVE_MINUTES, type Resume } from './releve';
+
+const f1 = (v: number) => v.toFixed(1).replace('.', ',');
+const median = (v: number[]) => {
+  if (!v.length) return 0;
+  const s = [...v].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+/** Cible de la boussole d'équilibrage (CLAUDE.md) : un seul survivant entre ces minutes… */
+const TARGET_END = [25, 35];
+/** … et aucun combat de plus de tant de secondes sur le même lieu. */
+const TARGET_FIGHT = 5 * 60;
+
+/** Dossier de sortie : `out=` s'il est donné, sinon docs/mesures/sim/<date>-<commit court>[-modifie]/ à la racine du dépôt. */
+export function outputDir(args: Record<string, string>): string {
+  const cwd = process.env.INIT_CWD ?? process.cwd();
+  if (args.out) return resolve(cwd, args.out);
+  const git = (cmd: string, at = cwd) => { try { return execSync(`git ${cmd}`, { cwd: at, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
+  const root = git('rev-parse --show-toplevel') || resolve(fileURLToPath(new URL('../..', import.meta.url)));
+  const hash = git('rev-parse --short HEAD', root) || 'sans-git';
+  // Arbre modifié (hors sorties de mesure) : la série ne correspond pas exactement au commit, on le dit.
+  const dirty = git("status --porcelain --untracked-files=no -- . ':(exclude)docs/mesures/sim'", root) !== '';
+  const d = new Date(), p = (v: number) => String(v).padStart(2, '0');
+  const date = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return join(root, 'docs', 'mesures', 'sim', `${date}-${hash}${dirty ? '-modifie' : ''}`);
+}
+
+/** Nom d'une partie dans le dossier : carte, graine, et joueurs / difficulté s'ils changent du réglage par défaut. */
+export function gameLabel(map: string, seed: number, bots: number, difficulty: string): string {
+  return `${map}-s${seed}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}`;
+}
+
+/** `1-8`, `1,3,5` ou `2-4,9`. */
+function parseSeeds(spec: string): number[] {
+  const out: number[] = [];
+  for (const part of spec.split(',')) {
+    const [a, b] = part.split('-').map(Number);
+    if (!Number.isFinite(a)) throw new Error(`seeds=${spec} : attendu par exemple 1-8 ou 1,3,5`);
+    for (let s = a; s <= (Number.isFinite(b) ? b : a); s++) out.push(s);
+  }
+  return out;
+}
+
+export async function runBatch(args: Record<string, string>) {
+  const seeds = args.seeds ? parseSeeds(args.seeds) : Array.from({ length: Number(args.games) }, (_, i) => Number(args.seed ?? 1) + i);
+  const maps = (args.map ?? 'random').split(',');
+  const bots = Number(args.bots ?? 14), difficulty = args.difficulty ?? 'normal';
+  const jobs = Math.max(1, Number(args.jobs ?? availableParallelism()));
+  const dir = outputDir(args);
+  mkdirSync(dir, { recursive: true });
+  const pass = ['bots', 'difficulty', 'size', 'minutes', 'every'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
+  const games = maps.flatMap((map) => seeds.map((seed) => ({ map, seed, label: gameLabel(map, seed, bots, difficulty) })));
+  const sim = fileURLToPath(new URL('./sim.ts', import.meta.url));
+  console.log(`${games.length} parties (${maps.join(', ')} ; graines ${seeds.join(', ')} ; ${bots} joueurs, ${difficulty}), ${Math.min(jobs, games.length)} à la fois → ${dir}`);
+
+  const t0 = Date.now();
+  const results: (Resume & { label: string })[] = [];
+  const failed: string[] = [];
+  let next = 0, done = 0;
+  const runOne = (g: (typeof games)[number]) => new Promise<void>((ok) => {
+    const child = fork(sim, [...pass, `map=${g.map}`, `seed=${g.seed}`, `csv=${join(dir, `${g.label}.csv`)}`, `rapport=${join(dir, `${g.label}.txt`)}`], {
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      env: { ...process.env, INIT_CWD: dir },
+    });
+    let got: Resume | null = null;
+    child.on('message', (m) => { got = m as Resume; });
+    child.on('exit', (code) => {
+      done++;
+      if (got && code === 0) {
+        const r: Resume = got;
+        results.push({ ...r, label: g.label });
+        const end = r.single ? `survivant unique à ${f1(r.minutes)} min (${r.winner})` : `${r.survivors[45] ?? '?'} en vie à ${f1(r.minutes)} min`;
+        console.log(`[${done}/${games.length}] ${g.label} : ${end}, plus long combat ${f1(r.longestFight.seconds / 60)} min (${Math.round(r.computeSeconds)} s)`);
+      } else {
+        failed.push(g.label);
+        console.log(`[${done}/${games.length}] ${g.label} : échec (code ${code})`);
+      }
+      ok();
+    });
+  });
+  const worker = async () => { while (next < games.length) await runOne(games[next++]); };
+  await Promise.all(Array.from({ length: Math.min(jobs, games.length) }, worker));
+
+  results.sort((a, b) => games.findIndex((g) => g.label === a.label) - games.findIndex((g) => g.label === b.label));
+  const name = `resume-${maps.join('+')}-s${args.seeds ?? `${seeds[0]}-${seeds[seeds.length - 1]}`}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}`.replace(/,/g, '_');
+  const text = summaryText(results, failed, { bots, difficulty, seconds: (Date.now() - t0) / 1000, jobs });
+  writeFileSync(join(dir, `${name}.txt`), text);
+  writeFileSync(join(dir, `${name}.csv`), summaryCsv(results));
+  console.log('\n' + text);
+  const rel = relative(process.env.INIT_CWD ?? process.cwd(), join(dir, `${name}.txt`));
+  console.log(`Résumé : ${rel.startsWith('..') ? join(dir, `${name}.txt`) : rel} (et .csv) ; une partie : <carte>-s<graine>.csv / .txt`);
+}
+
+function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { bots: number; difficulty: string; seconds: number; jobs: number }): string {
+  const out: string[] = [];
+  const ok = rs.filter((r) => r.single && r.minutes >= TARGET_END[0] && r.minutes <= TARGET_END[1]).length;
+  const longFights = rs.filter((r) => r.longestFight.seconds > TARGET_FIGHT).length;
+  out.push(`=== ${rs.length} parties, ${o.bots} joueurs, ${o.difficulty} (${f1(o.seconds / 60)} min de calcul, ${o.jobs} à la fois) ===`);
+  out.push(`Cible : un seul survivant entre ${TARGET_END[0]} et ${TARGET_END[1]} min → ${ok} sur ${rs.length} ; aucun combat de plus de ${TARGET_FIGHT / 60} min sur un même lieu → ${rs.length - longFights} sur ${rs.length}`);
+  const singles = rs.filter((r) => r.single);
+  out.push(`Survivant unique : ${singles.length} sur ${rs.length}${singles.length ? ` (durée médiane ${f1(median(singles.map((r) => r.minutes)))} min)` : ''} ; limite de ${CONFIG.lieux.safetyMinutes} min atteinte : ${rs.length - singles.length}`);
+  out.push(`Survivants (médiane) : ${RELEVE_MINUTES.map((m) => `${m} min ${f1(median(rs.map((r) => r.survivors[m] ?? 0)))}`).join(', ')}`);
+  out.push(`Plus long combat sur un même lieu (médiane des parties) : ${f1(median(rs.map((r) => r.longestFight.seconds)) / 60)} min ; plus forte garnison (médiane) : ${Math.round(median(rs.map((r) => r.maxGarrison.men)))}`);
+  if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
+  out.push('');
+  for (const r of rs) {
+    out.push(`--- ${r.label} : ${r.single ? `survivant unique ${r.winner} à ${f1(r.minutes)} min` : `pas de survivant unique à ${f1(r.minutes)} min`}`);
+    out.push(`  survivants : ${RELEVE_MINUTES.map((m) => `${m} min ${r.survivors[m] ?? '-'}`).join(', ')}`);
+    out.push(`  plus grand royaume : ${RELEVE_MINUTES.map((m) => (r.biggest[m] ? `${m} min ${r.biggest[m].lieux} lieux (${f1(r.biggest[m].land)} % de la terre)` : `${m} min -`)).join(', ')}`);
+    out.push(`  plus long combat sur un même lieu : ${f1(r.longestFight.seconds / 60)} min (${r.longestFight.kind}, ${r.longestFight.assaults} assauts, dès ${f1(r.longestFight.atMin)} min) ; plus forte garnison : ${r.maxGarrison.men} (${r.maxGarrison.kind}, ${f1(r.maxGarrison.atMin)} min)`);
+    out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
+  }
+  return out.join('\n') + '\n';
+}
+
+function summaryCsv(rs: (Resume & { label: string })[]): string {
+  const r1 = (v: number) => v.toFixed(1).replace('.', ',');
+  const head = ['partie', 'carte', 'graine', 'joueurs', 'difficulte', 'duree_min', 'survivant_unique', 'vainqueur',
+    ...RELEVE_MINUTES.map((m) => `survivants_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_lieux_${m}`), ...RELEVE_MINUTES.map((m) => `plus_grand_terre_pct_${m}`),
+    'eliminations', 'premiere_elimination_min', 'plus_long_combat_min', 'plus_long_combat_lieu', 'garnison_max', 'garnison_max_lieu', 'dates_eliminations_min', 'calcul_s'];
+  const rows = rs.map((r) => [r.label, r.map, r.seed, r.bots, r.difficulty, r1(r.minutes), r.single ? 'oui' : 'non', r.winner,
+    ...RELEVE_MINUTES.map((m) => r.survivors[m] ?? ''), ...RELEVE_MINUTES.map((m) => r.biggest[m]?.lieux ?? ''), ...RELEVE_MINUTES.map((m) => (r.biggest[m] ? r1(r.biggest[m].land) : '')),
+    r.eliminations.length, r.eliminations[0] ? r1(r.eliminations[0].min) : '', r1(r.longestFight.seconds / 60), r.longestFight.kind,
+    r.maxGarrison.men, r.maxGarrison.kind, r.eliminations.map((e) => r1(e.min)).join(' '), Math.round(r.computeSeconds)].join(';'));
+  return [head.join(';'), ...rows].join('\n') + '\n';
+}

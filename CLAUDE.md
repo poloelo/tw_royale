@@ -22,6 +22,18 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 - **Pas d'idées trop communes** (merveilles, mercenaires classiques, titres…).
 - Direction artistique envisagée plus tard : carte façon manuscrit / parchemin.
 
+## Boussole d'équilibrage (Paul, 2026-12-11)
+
+Le plaisir central (voir sa puissance grandir, les pactes, la carte qui change) ne se casse pas. On règle pour que :
+
+- **gagne celui qui gère le mieux sa production et envoie ses troupes au bon endroit au bon moment**, pas celui qui est simplement le plus gros ;
+- **le petit mal placé perd vite et comprend pourquoi** : pas de longue agonie, et un écran de fin qui dit combien de temps il a tenu et qui l'a éliminé ;
+- **la tortue (200 hommes empilés sur un front) n'est pas immortelle** ;
+- **le colosse étalé a des points faibles** ;
+- **le terrain avantage celui qui le tient**.
+
+Cible mesurée (`npm run sim`, plusieurs graines) : un seul survivant entre 25 et 35 min, et aucun combat de plus de 5 min sur le même lieu.
+
 ## Décisions prises (ne pas revenir dessus sans accord explicite)
 
 - **Supprimés** : vassalité, mercenaires, feu, pâturage, Couronne (tenir un lieu pour gagner), usure hors territoire, bonus cachés pour aider les bots ; sur cette branche aussi l'or, le commerce, les champs, la réserve, l'entretien, la consolidation, les sièges à durée, le tir des châteaux, la domination et le score. **Pas de condition de victoire liée à un lieu.**
@@ -53,6 +65,7 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 
 - `npm run sim -- bots=14 seed=1 map=archipel` : partie sans rendu, tableau de jouabilité (`server/src/jouabilite.ts`). **Toujours préciser `map=`** pour que les chiffres restent comparables.
 - Partie de contrôle de référence : graine 1, 14 bots, archipel 4500 u, Normal.
+- Séries : `npm run sim -- seeds=1-8 map=archipel` (parties en parallèle, un cœur par partie ; `server/README.md`). Sorties dans `docs/mesures/sim/<date>-<commit court>/` : un CSV et un tableau par partie, un résumé par série. Chaque réglage d'équilibrage se mesure avant et après avec la même série.
 
 ## À faire avant le multijoueur
 
@@ -83,3 +96,5 @@ Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScrip
 - 2026-12-11 : jouabilité, point 2a — encerclement (Paul l'accepte malgré sa ressemblance avec l'ancienne usure hors territoire) : un lieu dont la zone ne touche que des terres ennemies (ni eau, ni terre de personne, ni bord, aucune terre à son maître, à un allié ou à un royaume en paix avec lui) ne recrute plus, perd un homme toutes les 3 s (pas pendant une bataille devant lui), ne reçoit plus les colonnes de son maître (levée refusée, colonne qui arrive renvoyée ailleurs) et, vide, passe sans bataille au royaume qui tient le plus de terres autour. Pas pendant la trêve ; neutres et fortins en chantier non concernés. Recalculé chaque seconde (`sim/encircle.ts`, `lieux.encircle`). Affiché : chaîne autour du lieu, « ⛓ » et temps restant, ligne dans le panneau, annonces (une par lieu et par minute). Bots : plus de renfort vers un de leurs lieux encerclés. Mesures (`docs/mesures/jouabilite-2a-encerclement.txt`) : 74 à 202 encerclements commencés par partie mais 4 à 6 lieux tombés ainsi, aucun château ; durée des parties inchangée.
 - 2026-12-11 : jouabilité, point 2b — ban (Paul accepte une deuxième source d'hommes) : toutes les 240 s par royaume (le premier à la fin de la trêve), un château libre lève 100 hommes qui ne sortent d'aucune garnison (touche V, puis clic droit sur un lieu neutre ou ennemi). La colonne ne vise qu'un lieu, se disperse 90 s après son arrivée ou 150 s après son départ (ou sans cible), et ses survivants gardent le lieu pris. Vue de tous avec une bannière et une flèche, départ annoncé à tous. Bots : dès qu'il est prêt, vers le lieu le plus prenable que 100 hommes suffisent à prendre, un lieu déjà attaqué devant (`lieux.ban`, `lieux.botBan`, `sim/ban.ts`). Mesures (`docs/mesures/jouabilite-2b-ban.txt`) : 80 à 94 bans par partie, environ 50 lieux pris par eux, aucun château ; durée des parties inchangée (6 à 7 survivants à 45 min).
 - 2026-12-11 : audit des bugs (aucune règle ne change). Bots : une colonne sans ordre (plus aucun lieu, ou tous ses lieux encerclés) part vers le lieu le plus prenable — avant, elle restait plantée et un royaume sans lieu n'était jamais éliminé (2 « survivants » sur 8 à 45 min sur fleuve 1 et archipel 3) ; pas de paix avec un royaume que leurs colonnes vont attaquer (colonnes renvoyées par un pacte : 240 → 110 par partie) ; pas de neutre déjà en bataille avec un autre. Client : infobulle et fiche du placement placées dans le repère de la page (elles étaient 44 px trop haut, sur l'objet survolé) ; placement toujours en temps réel (à ×4, il durait 5 s) ; bilans de bataille superposés décalés. Contrôle d'invariants sur 9 parties (5 cartes, 14 à 20 joueurs, 3 difficultés) : rien d'autre.
+- 2026-12-11 : boussole d'équilibrage écrite (section du même nom) après la partie de Paul : les parties ne finissent pas, les colosses sont trop solides. Ordre : outils de mesure, petits correctifs d'interface, équilibrage (trêve, taille, empilement, améliorations ; règles proposées avant d'être codées), puis terrain et catapulte.
+- 2026-12-11 : outils de mesure (point 1) — `npm run sim` joue aussi des séries en parallèle (`seeds=`, `games=`, `jobs=`, plusieurs cartes), chaque partie dans son processus. Relevé compact par partie (`server/src/releve.ts`) : CSV toutes les 30 s, survivants à 10/20/30/45 min, éliminations (minute, par qui), plus grand royaume, plus long combat sur un même lieu, plus forte garnison ; résumé par série avec la cible de la boussole. Sorties rattachées au commit (décision de Paul) : `docs/mesures/sim/<date>-<commit court>/`, suffixe `-modifie` si l'arbre n'est pas commité.
