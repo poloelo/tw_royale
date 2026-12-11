@@ -53,14 +53,17 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
       if (dragging && down.button === 0) h.onBoxDrag(box(p));
     }
     const inside = (e.target === canvas || dragging) && p.x >= 0 && p.y >= 0 && p.x <= cam.w && p.y <= cam.h && !h.blocked(p.x, p.y);
-    h.onHover(inside ? cam.toWorld(p.x, p.y) : null, inside ? p : null);
+    const w = cam.toWorld(p.x, p.y), over = inside && cam.onMap(w); // hors-carte : rien à survoler
+    h.onHover(over ? w : null, over ? p : null);
   });
   window.addEventListener('pointerup', (e) => {
     if (!down) return;
     const p = local(e);
     if (!dragging) {
-      if (down.button === 0) h.onLeftClick(cam.toWorld(p.x, p.y), e.shiftKey);
-      else if (down.button === 2) h.onRightClick(cam.toWorld(p.x, p.y));
+      const w = cam.toWorld(p.x, p.y);
+      // hors-carte : un clic ne construit rien et n'envoie aucune armée
+      if (cam.onMap(w) && down.button === 0) h.onLeftClick(w, e.shiftKey);
+      else if (cam.onMap(w) && down.button === 2) h.onRightClick(w);
     } else if (down.button === 0) {
       const b = box(p);
       h.onBoxDrag(null);
