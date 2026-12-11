@@ -73,6 +73,8 @@ export function stepLieux(world: World, dt: number) {
       const lost = (b.garrison - cap) * CONFIG.lieux.desertion.perSecond * dt;
       b.garrison -= lost;
       world.stats.deserted = (world.stats.deserted ?? 0) + lost;
+      const by = (world.stats.desertedAt ??= {}); // par lieu, pour le journal des mesures
+      by[b.id] = (by[b.id] ?? 0) + lost;
       continue;
     }
     const rate = productionRate(b);

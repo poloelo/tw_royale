@@ -203,7 +203,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number> };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }

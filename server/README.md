@@ -30,6 +30,7 @@ npm run sim -- games=6 seed=10 map=montagnes difficulty=hard bots=20
 | `jobs=` | parties en même temps (par défaut, un par cœur du processeur) |
 | `every=30` | une ligne du CSV toutes les N secondes de jeu |
 | `out=` | autre dossier de sortie |
+| `log=full` | journal complet de chaque partie (par défaut) ; `log=off` pour s'en passer |
 
 C'est le **processeur** qui travaille (un cœur par partie), pas la carte graphique. Une partie de 45 min dure de l'ordre
 d'une à deux minutes de calcul. Si le PC rame pendant ce temps, baisse `jobs`.
@@ -42,6 +43,10 @@ chaque série à un commit :
 - `<carte>-s<graine>.csv` : une ligne toutes les 30 s — en vie, lieux neutres, colonnes, plus grand royaume (lieux,
   % de la terre, hommes), plus forte garnison du moment ;
 - `<carte>-s<graine>.txt` : le tableau de jouabilité complet de la partie ;
+- le journal complet (`log=full`, par défaut ; environ 1,5 Mo par partie) : `<carte>-s<graine>-royaumes.csv` (chaque
+  royaume toutes les 10 s), `-evenements.jsonl` (levées, batailles, prises, châteaux, bans, diplomatie, éliminations,
+  désertions) et `-decisions-bots.jsonl` (l'état d'esprit de chaque bot toutes les 30 s) ; chaque champ est décrit dans
+  `docs/mesures/README.md` ;
 - `resume-<cartes>-s<graines>.txt` et `.csv` : pour chaque partie, la durée, les survivants à 10, 20, 30 et 45 min,
   chaque élimination (minute, qui, par qui), le plus grand royaume à 10, 20, 30 et 45 min, le plus long combat sur un
   même lieu (assauts à moins de 60 s d'écart), la plus forte garnison ; en tête, la cible de la boussole d'équilibrage

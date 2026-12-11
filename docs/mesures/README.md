@@ -1,0 +1,150 @@
+# Mesures
+
+`npm run sim` (voir `server/README.md`) écrit ses sorties dans `sim/<date>-<commit court>/` (suffixe `-modifie` si
+l'arbre n'était pas commité). Les autres fichiers de ce dossier sont des relevés plus anciens, un par étape.
+
+Pour chaque partie `<carte>-s<graine>` :
+
+| Fichier | Contenu |
+|---|---|
+| `<carte>-s<graine>.txt` | tableau de jouabilité (`server/src/jouabilite.ts`) |
+| `<carte>-s<graine>.csv` | relevé compact : le plus gros royaume toutes les 30 s (`server/src/releve.ts`) |
+| `<carte>-s<graine>-royaumes.csv` | chaque royaume en vie, toutes les 10 s |
+| `<carte>-s<graine>-evenements.jsonl` | une ligne JSON par événement |
+| `<carte>-s<graine>-decisions-bots.jsonl` | l'état d'esprit de chaque bot, toutes les 30 s |
+
+Et pour la série : `resume-<cartes>-s<graines>.txt` / `.csv`.
+
+Les trois derniers fichiers forment le **journal complet** (`server/src/journal.ts`). Il est écrit par défaut (`log=full`) ;
+`log=off` s'en passe. Il ne change rien à la partie : même graine, même partie, avec ou sans journal. Taille : environ
+1,5 Mo par partie de 45 min à 14 joueurs.
+
+Conventions communes : `minute` = minutes de jeu depuis la fin du placement (la trêve commence à 0), à 0,01 près.
+Les royaumes sont nommés par le nom de leur seigneur ; `neutre` pour un lieu sans maître. Les lieux sont désignés par
+leur numéro (`lieu`, `chateau`, `depuis`), le même d'un fichier à l'autre ; `sorte` : `village`, `bourg`, `ville`,
+`castle` (château), `fortin`.
+
+## `-royaumes.csv`
+
+Séparateur `;`, virgule décimale. Une ligne par royaume en vie, toutes les 10 s.
+
+| Champ | Sens |
+|---|---|
+| `minute` | minute de jeu |
+| `royaume` | nom du royaume |
+| `lieux` | lieux tenus (châteaux et fortins compris) |
+| `chateaux` | châteaux tenus (un lieu qui s’élève en château ne compte qu’à la fin du chantier) |
+| `hommes_garnison` | hommes dans ses lieux |
+| `hommes_colonnes` | hommes dans ses colonnes en marche ou en bataille |
+| `recrues_min` | recrues par minute à cet instant : production des lieux qui recrutent (pas pleins, pas en bataille, pas encerclés) |
+| `allies` | alliés, séparés par `\|` |
+| `pactes` | royaumes liés par un pacte de non-agression en cours, séparés par `\|` |
+| `trahisons` | compteur permanent de trahisons |
+| `rang` | rang parmi les royaumes en vie : par lieux, puis par hommes |
+
+## `-evenements.jsonl`
+
+Une ligne JSON par événement, toujours avec `minute` et `type`. Types :
+
+**`levee`** : une levée décidée (par un bot), écrite au pas où elle part.
+- `royaume` ; `depuis` : lieux de départ ; `colonnes` : colonnes réellement parties ; `part` : pourcentage levé ; `hommes` : hommes partis.
+- `cible` : `{lieu, sorte, maitre}` (maître au moment de l'ordre) ; `{colonne}` pour une interception ; `{site}` pour un fortin.
+- `engin` : présent et vrai si un engin de siège part avec la colonne.
+- `raison` : la phrase du bot qui l'a décidée.
+- `refusee` : présent si la levée n'est pas partie, avec le message du jeu (par exemple, cible devenue un royaume pendant la trêve).
+
+**`bataille`** : une bataille terminée, si plus de 50 hommes s'y sont engagés en tout. Les plus petites sont comptées dans `petites_batailles`.
+- `lieu` et `sorte` : le lieu défendu ; `sorte: "colonnes"` et `lieu: null` pour deux colonnes qui se battent hors d'un lieu.
+- `debut` (minute), `duree_s`.
+- `attaquant`, `defenseur` : le défenseur est le camp de la garnison.
+- `hommes_attaquant`, `hommes_defenseur` : `{avant, apres}`.
+  - `avant` : plus fort effectif vu dans la bataille (renforts compris).
+  - `apres` : survivants (bilan du jeu pour le vainqueur, 0 pour le vaincu ; sans vainqueur, dernier effectif vu).
+- `remparts` : niveau des remparts au début (0, 1 ou 2).
+- `engin` : un engin a frappé le lieu au début de la bataille.
+- `gagnant` : royaume, ou `aucun` (bataille arrêtée par un traité ou faute de combattants).
+- `pris` : le lieu a changé de maître à la fin de la bataille.
+
+**`petites_batailles`** : par minute, les batailles de 50 hommes ou moins (hors châteaux).
+- `de_la_minute`, `nombre`, `hommes` (engagés en tout), `seuil`.
+
+**`chateau_attaque`** : toute bataille devant un château, quelle que soit sa taille. Mêmes champs que `bataille`, plus :
+- `chateau`, `maitre`.
+- `garnison` : défenseurs au plus fort.
+- `assaillant`, `hommes_engages` : attaquants au plus fort.
+- `resultat` : `pris`, `tenu` ou `sans issue`.
+
+**`prise`** : un lieu change de maître.
+- `lieu`, `sorte`, `ancien_maitre`, `nouveau_maitre`.
+- `garnison` : hommes qui le tiennent.
+- `par: "encerclement"` s'il est tombé ainsi.
+- Les lieux qui passent au vainqueur quand un royaume tombe ne sont pas listés un par un : voir `elimination`.
+
+**`chateau_construit`** : un bourg ou une ville est devenu château (fin du chantier). Champs : `chateau`, `royaume`.
+
+**`chateau_perdu`** : un château pris à un royaume. Champs : `chateau`, `ancien_maitre`, `nouveau_maitre`, `devient` (la sorte qu'il prend : `ville`).
+
+**`ban`** : un ban terminé.
+- `royaume`, `depart` (minute).
+- `cible` : `{lieu, sorte, maitre}`.
+- `resultat` : `pris` si la cible est au royaume quand le ban se disperse ou meurt, sinon `echec`.
+
+**`diplomatie`** : champ `action`, avec `qui` et `avec`.
+- Propositions et réponses, avec la `raison` du bot :
+  - `propose_pacte`, `propose_alliance` : proposition envoyée.
+  - `accepte_pacte`, `accepte_alliance`.
+  - `refus` : `proposition` (`pacte` ou `alliance`) et `raison` (celle donnée au demandeur).
+  - `rupture` : `traite` (`pacte` ou `alliance`) ; `avec` : la liste des alliés quittés.
+- Ce que le jeu constate :
+  - `pacte` : conclu, avec `duree_s`.
+  - `alliance` : conclue.
+  - `fin_pacte` : expiré.
+  - `trahison` : compteur augmenté ; `traite`, et `avec` en liste.
+  - `fin_alliances` : toutes les alliances tombent, avec `qui` en liste.
+
+**`elimination`** :
+- `royaume`, `par` (ou `null`), `cause` (texte du jeu).
+- `lieux`, `hommes` : ce qu'il avait à la seconde d'avant (garnisons et colonnes).
+- `lieux_passes` : lieux passés au vainqueur avec le dernier château.
+
+**`desertion`** : par lieu et par minute, les hommes partis au-dessus du plafond (seulement si au moins 1). Champs : `de_la_minute`, `lieu`, `sorte`, `maitre`, `hommes`.
+
+## `-decisions-bots.jsonl`
+
+Toutes les 30 s, une ligne par bot en vie. Ce qu'il pense d'après la dernière vue qu'il a perçue (sa vision, ses délais), calculé sans rien changer à ses décisions (`SeigneurBot.explain`).
+
+| Champ | Sens |
+|---|---|
+| `minute`, `royaume` | |
+| `cible` | royaume visé en priorité : `{royaume, pourquoi, encore_s}`, ou `null` |
+| `leader` | royaume que le bot considère comme leader (nettement plus de lieux que la moyenne), ou `null` |
+| `hommes_en_garnison` | hommes dans ses lieux |
+| `hommes_reunissables` | ce que ses lieux libres pourraient lever en gardant leur part de défense |
+| `ordres_en_attente` | `true` s'il a encore des ordres à envoyer (il ne réfléchit pas à nouveau avant) |
+| `attaques` | les 3 meilleures attaques envisagées (voir ci-dessous) |
+| `chateau` | le château ennemi le plus proche (voir ci-dessous) |
+
+Les **3 meilleures attaques** sont classées comme le bot les classe : le plus petit `score` (besoin × distance, cibles préférées devant). Elles excluent les lieux en paix, la trêve et les lieux vers lesquels assez d'hommes sont déjà en route. Champs :
+- `id`, `sorte`, `maitre`, `distance`.
+- `besoin` : hommes à envoyer, défense et marge comprises, moins ceux déjà en route.
+- `reunissables` : ce qu'une levée ordinaire pourrait réunir (ses 5 lieux les plus proches, en Normal).
+- `score`.
+- `verdict` :
+  - `retenue (meilleur score)` ;
+  - `moins bonne que <sorte> <id>` ;
+  - `pas assez d’hommes` ;
+  - `levée envoyée il y a moins de 8 s` ;
+  - `abandonnée après N essais` ;
+  - `neutre déjà attaqué par un autre`.
+
+Le **château ennemi le plus proche** est celui d'un royaume qui n'est pas en paix avec le bot, s'il y en a un. Champs :
+- `id`, `maitre`, `distance`.
+- `garnison` (estimée), `defense`, `force` (garnison × défense).
+- `besoin`, et `besoin_avec_engin` (`null` sans engin prêt à portée).
+- `reunissables` : ce qu'une grande levée pourrait réunir.
+- `en_route` : hommes déjà en marche vers lui.
+- `dernier_chateau` : c'est le dernier château de son maître.
+- `decision` :
+  - `attaque possible (grande levée)` ;
+  - `attend la prochaine grande levée (N s)` ;
+  - `renonce : …`, avec la raison : paix, trêve, hors de portée, pas assez d'hommes, essais récents sans succès.

@@ -59,7 +59,7 @@ export async function runBatch(args: Record<string, string>) {
   const jobs = Math.max(1, Number(args.jobs ?? availableParallelism()));
   const dir = outputDir(args);
   mkdirSync(dir, { recursive: true });
-  const pass = ['bots', 'difficulty', 'size', 'minutes', 'every'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
+  const pass = ['bots', 'difficulty', 'size', 'minutes', 'every', 'log'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
   const games = maps.flatMap((map) => seeds.map((seed) => ({ map, seed, label: gameLabel(map, seed, bots, difficulty) })));
   const sim = fileURLToPath(new URL('./sim.ts', import.meta.url));
   console.log(`${games.length} parties (${maps.join(', ')} ; graines ${seeds.join(', ')} ; ${bots} joueurs, ${difficulty}), ${Math.min(jobs, games.length)} à la fois → ${dir}`);

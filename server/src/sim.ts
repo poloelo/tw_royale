@@ -1,5 +1,5 @@
 // Partie sans affichage entre bots :
-//   npm run sim -- [bots=14] [seed=1] [map=random] [size=] [difficulty=normal] [minutes=45] [log=logs/partie.jsonl] [cmds=1] [every=30]
+//   npm run sim -- [bots=14] [seed=1] [map=random] [size=] [difficulty=normal] [minutes=45] [log=full|off] [trace=logs/partie.jsonl] [cmds=1] [every=30]
 //                  [out=dossier] [csv=partie.csv] [rapport=partie.txt]
 // Plusieurs parties en parallèle (un processus par partie, voir server/README.md) :
 //   npm run sim -- seeds=1-8 map=archipel [jobs=4] [out=mesures/lot]
@@ -7,7 +7,8 @@
 // sans `size`, taille équilibrée pour le nombre de joueurs ; « random » : type tiré de la graine.
 // En fin de partie, le tableau de jouabilité de la refonte « Lieux » (jouabilite.ts) ; sans survivant unique, la partie
 // s'arrête à `lieux.safetyMinutes` et on classe par lieux. (L'ancien relevé, control.ts, est débranché.)
-// `log` écrit un journal JSON Lines (une ligne = un objet) : début de partie, événements, instantanés
+// `log=full` (par défaut) écrit le journal complet (journal.ts, champs : docs/mesures/README.md) ; `log=off` s'en passe.
+// `trace=<chemin>` écrit une trace brute JSON Lines (une ligne = un objet) : début de partie, événements, instantanés
 // réguliers de chaque joueur, et avec `cmds=1` chaque commande des bots (et ses refus).
 // Chaque partie écrit son relevé compact (releve.ts, CSV : une ligne toutes les `every` s) et son tableau, par défaut
 // dans docs/mesures/sim/<date>-<commit court>/ (`out=` pour un autre dossier, `csv=` / `rapport=` pour un fichier).
@@ -15,6 +16,7 @@ import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { CONFIG, PERSONALITY_NAMES, createGame, gameOptionsFromArgs, isLieu, NEUTRAL, type Personality } from '@tdr/shared';
 import { Jouabilite } from './jouabilite';
+import { Journal } from './journal';
 import { Releve } from './releve';
 import { gameLabel, outputDir, runBatch } from './lot';
 
@@ -36,7 +38,10 @@ function runOne() {
   const releve = new Releve(game, Number(args.every ?? 30));
 
   // ---- journal --------------------------------------------------------------
-  const logPath = args.log ? resolve(process.env.INIT_CWD ?? process.cwd(), args.log) : null;
+  // trace brute (ancien `log=<chemin>`) : chaque événement, et les ordres des bots avec `cmds=1`
+  const logPath = args.trace ? resolve(process.env.INIT_CWD ?? process.cwd(), args.trace) : null;
+  // journal complet de la partie (server/src/journal.ts) : `log=full` par défaut, `log=off` pour s'en passer
+  const journal = (args.log ?? 'full') === 'off' ? null : new Journal(game);
   if (logPath) mkdirSync(dirname(logPath), { recursive: true });
   const out = logPath ? createWriteStream(logPath) : null;
   const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -44,7 +49,10 @@ function runOne() {
   const log = (type: string, data: object) => out?.write(JSON.stringify({ t: w.tick, min: nowMin(), type, ...data }) + '\n');
   const logCmds = args.cmds === '1';
   const snapEvery = Math.round(Number(args.every ?? 30) * CONFIG.tickRate);
-  if (logCmds) runner.onCommand = (bot, cmd) => log('cmd', { bot, cmd });
+  runner.onCommand = (bot, cmd) => {
+    if (logCmds) log('cmd', { bot, cmd });
+    journal?.onCommand(bot, cmd);
+  };
 
   function snapshot() {
     for (const p of w.players.values()) {
@@ -76,6 +84,7 @@ function runOne() {
     match.step();
     table.tick(performance.now() - ta);
     releve.tick();
+    journal?.tick();
     if (w.tick === w.placementEnds) {
       for (const p of w.players.values()) log('castle', { player: p.id, x: Math.round(p.stats.castleSpot?.x ?? -1), y: Math.round(p.stats.castleSpot?.y ?? -1) });
     }
@@ -103,12 +112,14 @@ function runOne() {
   mkdirSync(dirname(csvPath), { recursive: true });
   mkdirSync(dirname(reportPath), { recursive: true });
   writeFileSync(csvPath, releve.csv());
+  const journalFiles = journal?.write(csvPath.replace(/\.csv$/, '')) ?? [];
   writeFileSync(reportPath, `Tableau de jouabilité (${game.map}, graine ${seed}, ${n} joueurs, ${opts.difficulty})\n${table.report()}\n`);
   if (worker) process.send!(resume);
   say(`\n=== Tableau de jouabilité (${game.map}, graine ${seed}, ${n} bots) ===`);
   say(table.report());
   say(`(${((Date.now() - t0) / 1000).toFixed(1)} s de calcul)`);
   say(`Relevé et tableau : ${csvPath.replace(/\.csv$/, '')}.csv / .txt`);
+  if (journalFiles.length) say(`Journal : ${journalFiles.join(', ')}`);
   const byPers = new Map<string, { alive: number; total: number }>();
   for (const p of w.players.values()) {
     const k = PERSONALITY_NAMES[pers.get(p.id) as Personality];
