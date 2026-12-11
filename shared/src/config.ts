@@ -730,6 +730,11 @@ export const CONFIG = {
     /** Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a
      *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
      *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
+    /** Menaces sur mes lieux (client, affichage seulement : rien que ce qu'on voit). Une colonne ennemie vue menace un de
+     *  mes lieux si elle l'attaque, ou si elle marche vers lui (cap mesuré sur `headingSeconds` s, à `coneDeg` degrés
+     *  près ou en le frôlant) et l'atteint en `seconds` s au plus à son allure, ou si, arrêtée, elle est à moins de
+     *  `near` u. Allure en dessous de `minSpeed` u/s : arrêtée. */
+    threat: { seconds: 60, coneDeg: 20, near: 220, headingSeconds: 2, minSpeed: 4 },
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */

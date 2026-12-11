@@ -34,6 +34,7 @@ import { SelectionPanel } from './ui/panel';
 import { PlayersPanel } from './ui/players';
 import { KingdomCard } from './ui/fiche';
 import { LinksBlock } from './ui/liens';
+import { Headings, threatLine, threatsOn, type Threat } from './ui/threats';
 import { Relations } from './ui/relations';
 import { bindTips } from './ui/tips';
 import { createUiState, type Box } from './ui/state';
@@ -60,6 +61,9 @@ export class GameClient {
   private fiche!: KingdomCard;
   private links!: LinksBlock;
   private relations: Relations;
+  /** Cap des colonnes vues et menaces sur mes lieux (affichage seulement). */
+  private headings = new Headings();
+  private threats = new Map<EntityId, Threat>();
   /** Annonces de propositions reçues encore affichées (clé de l'annonce). */
   private offerToasts = new Set<string>();
   private guide: Guide;
@@ -219,6 +223,9 @@ export class GameClient {
     return players.find((o) => o.id === this.me)?.allies.includes(p) ?? false;
   };
 
+  /** Peut m'attaquer : ni moi, ni allié, ni pacte de non-agression. */
+  private isFoe = (p: PlayerId) => !this.isFriend(p) && !this.buffer.latest?.players.find((o) => o.id === p)?.nap;
+
   private layout() {
     const { width, height } = this.app.screen;
     this.cam.resize(width, height);
@@ -232,6 +239,8 @@ export class GameClient {
     this.colors = displayColors(view.players);
     this.patterns = new Map(view.players.map((p) => [p.id, p.pattern]));
     this.buffer.push(view);
+    this.headings.update(view);
+    this.threats = this.spectate || !view.me.alive ? new Map() : threatsOn(view, this.me, this.headings, this.isFoe);
     this.memory.update(view, visionCircles(view.buildings, view.armies, this.isFriend));
     if (view.phase === 'placement' && !this.placeFit) {
       // placement : toute la carte
@@ -519,7 +528,7 @@ export class GameClient {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
-      previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility,
+      previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility, threats: this.threats,
     };
     this.renderer.render(scene, this.ui, now);
     this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive);
@@ -609,6 +618,7 @@ export class GameClient {
       const b = pick.b;
       const last = this.memory.seen.get(b.id)?.garrison ?? null;
       let html = this.tooltip.lieu(b, this.me, last !== null && last >= 0 ? last : null);
+      if (b.owner === this.me && !this.spectate) html += `<br>${threatLine(this.threats.get(b.id))}`;
       if (!this.spectate && (this.ui.picked.length || this.ui.columns.length)) {
         const src = this.sources(view, b.id), cols = this.colSources(view);
         const sent = this.sentBy(src) + this.colMen(cols);

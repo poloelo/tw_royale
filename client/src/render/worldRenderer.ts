@@ -1,7 +1,7 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type EntityId, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
   roadLines,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
@@ -16,6 +16,7 @@ import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
 import { drawBlason, shieldPoly } from './blason';
+import { threatLabel, type Threat } from '../ui/threats';
 
 export interface Scene {
   view: WorldView;
@@ -35,7 +36,14 @@ export interface Scene {
   showFertility: boolean;
   /** Passage UI : relation d'un royaume avec moi, pour le liseré de relation sur la carte. */
   relationOf?(p: PlayerId): string;
+  /** Menaces sur mes lieux (colonnes ennemies vues qui les attaquent ou marchent vers eux). */
+  threats?: Map<EntityId, Threat>;
 }
+
+/** Menaces sur mes lieux : anneau vermillon, bord de l'étiquette (rouge sombre ; plus vif si elles dépassent sa défense). */
+const THREAT_RING = 0xd8402a;
+const THREAT_BG = 0x5a2414;
+const THREAT_STRONG = 0x9a1c10;
 
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
 /** Ban (jouabilité 2b) : or de sa bannière et de sa flèche d'annonce. */
@@ -237,6 +245,12 @@ export class WorldRenderer {
         const R = b.r + 5, f = Math.min(1, b.garrison / b.cap);
         g.circle(b.x, b.y, R).stroke({ width: 4 / z, color: INK, alpha: 0.35 });
         if (f > 0) g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, f) * Math.PI * 2).stroke({ width: 3 / z, color: f >= 1 ? 0xfff1c8 : lighten(s.colorOf(b.owner), 0.2), alpha: 0.95 });
+      }
+      const threat = b.owner === s.me ? s.threats?.get(b.id) : undefined;
+      if (threat) {
+        // menacé : anneau vermillon qui bat, plus épais si les ennemis dépassent sa défense
+        const R = b.r * (b.kind === 'castle' ? 1.5 : 1) + 12, pulse = 0.75 + 0.25 * Math.sin(now / 180);
+        g.circle(b.x, b.y, R).stroke({ width: (threat.strong ? 5 : 3.5) / Math.max(z, 0.5), color: THREAT_RING, alpha: pulse });
       }
       if (b.encircled) {
         // encerclé : une chaîne de maillons sombres autour du lieu
@@ -807,6 +821,9 @@ export class WorldRenderer {
         const left = b.encircled.left;
         L.add(`⛓ ${left !== undefined ? formatTime(left, 1) : 'encerclé'}`, p.x, p.y - b.r * z - (castle ? 30 : 14), mine ? 0xff9a7a : 0xe8d8c0, 12, mine ? 92 : 62, 0x2a2020);
       }
+      // menace sur un de mes lieux : hommes ennemis en vue et temps avant l'arrivée (rouge vif s'ils dépassent sa défense)
+      const threat = mine ? s.threats?.get(b.id) : undefined;
+      if (threat) L.add(threatLabel(threat), p.x, p.y - (castle ? b.r * 1.75 * z + 36 : b.r * z + 28), 0xffffff, 12, 94, threat.strong ? THREAT_STRONG : THREAT_BG);
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       // nouveau château en chantier (visible de tous : un château décide de la survie d'un royaume)
