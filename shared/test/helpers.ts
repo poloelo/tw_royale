@@ -1,6 +1,14 @@
 import { afterEach, beforeEach } from 'vitest';
 import { CONFIG, Match, T, addTown, generateTerrain, townRadius, type Game, type Terrain, type TownKind } from '../src';
 
+/** Pour les tests qui ne portent pas sur l'influence des châteaux : influence fixe (`kinds.castle.influence`), comme
+ *  avant le point 1b de la jouabilité. À appeler en tête de fichier ; rétablie après chaque test. */
+export function fixedCastleInfluence() {
+  const C = CONFIG.lieux.castleInfluence, saved = { ...C };
+  beforeEach(() => { C.base = CONFIG.lieux.kinds.castle.influence; });
+  afterEach(() => { Object.assign(C, saved); });
+}
+
 /** Partie montée par `createGame` : joue le placement (bots compris) jusqu'au début de la partie. */
 export function playPlacement(g: Game) {
   while (g.match.world.phase === 'placement') { g.runner.tick(); g.match.step(); }

@@ -5,9 +5,10 @@ import {
   CONFIG, generateResources, buildCheck, cartLoad, createBuilding, generateTerrain, incomeOf, isBuildableTerrain,
   spawnArmy, territory, territoryAt, typeAt, T,
 } from '../src';
-import { flatTerrain, playingMatch, run, freeEconomy, testTown } from './helpers';
+import { fixedCastleInfluence, flatTerrain, playingMatch, run, freeEconomy, testTown } from './helpers';
 
 freeEconomy();
+fixedCastleInfluence();
 
 const ctxOf = (m: ReturnType<typeof playingMatch>) => ({ terrain: m.world.terrain, buildings: m.world.buildings.values(), territory: territory(m.world), resources: m.world.resources });
 

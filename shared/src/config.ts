@@ -597,6 +597,9 @@ export const CONFIG = {
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
     startGarrison: 30,
+    /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux et fortins
+     *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
+    castleInfluence: { base: 300, perLieu: 20 },
     /** Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. */
     fertilityFactor: [0.8, 1.25] as [number, number],
     /** Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`,

@@ -5,7 +5,10 @@ import {
   CONFIG, Match, NEUTRAL, addLieu, buildView, lieuDefense, productionRate, territory, territoryAt, type Building, type PlayerId, type StructureKind,
   type TargetRef,
 } from '../src';
-import { flatTerrain, run } from './helpers';
+import { fixedCastleInfluence, flatTerrain, run } from './helpers';
+
+// les fortins se bâtissent dans son territoire : ces scénarios gardent l'influence fixe du château
+fixedCastleInfluence();
 
 const S = CONFIG.lieux.structures, F = CONFIG.lieux.fortin;
 

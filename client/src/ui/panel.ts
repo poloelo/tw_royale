@@ -4,7 +4,7 @@
 // Avant le passage UI : panneau de droite. Ses lieux choisis (sources d'envoi : hommes, part, ce qui
 // partirait ; un seul : ses aménagements, avec les boutons pour en bâtir), ou l'élément cliqué : un lieu (garnison,
 // plafond, production, défense, aménagements) ou une colonne (maître, effectif, cible).
-import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, caserneMult, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
+import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 import { deName, mmss } from './relations';
 
@@ -70,11 +70,11 @@ export class SelectionPanel {
       const prod = free.filter((b) => b.garrison < (b.cap ?? Infinity)).reduce((s, b) => s + (b.production ?? 0), 0);
       const one = picked.length === 1 ? picked[0] : null;
       const title = one ? `${BUILDING_DEFS[one.kind].name}<span class="who">à vous</span>` : `${picked.length} lieux choisis`;
-      let body = one ? this.lieuRows(one) + this.works(one, true) : `${bar('Hommes', men, cap, 'Garnisons des lieux choisis, face à la somme de leurs plafonds.')}<div class="row" title="Recrues par seconde des lieux choisis (un lieu plein ou en bataille ne recrute pas)."><span>Recrues</span><b>+${f1(prod)}/s</b></div>`;
+      let body = one ? this.lieuRows(one, view.me.lieux) + this.works(one, true) : `${bar('Hommes', men, cap, 'Garnisons des lieux choisis, face à la somme de leurs plafonds.')}<div class="row" title="Recrues par seconde des lieux choisis (un lieu plein ou en bataille ne recrute pas)."><span>Recrues</span><b>+${f1(prod)}/s</b></div>`;
       body += `<div class="send"><div class="row big" title="Hommes qui partiront à la prochaine levée (clic droit sur une cible)."><span>Levée ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
       body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Part : <span class="kc">1</span>–<span class="kc">4</span> ou Maj + molette.</div></div>`;
-      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}`).join()}|${pct}|${this.wait}|${this.ui.withEngine}`, `<h3>${title}</h3>${body}`);
+      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}`).join()}|${pct}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
     }
     const sel = this.ui.selected;
     if (!sel) return this.hide();
@@ -97,11 +97,12 @@ export class SelectionPanel {
     const b = view.buildings.find((o) => o.id === sel.id);
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
     const who = b.owner === me ? '<span class="who">à vous</span>' : b.owner === NEUTRAL ? '<span class="who">neutre</span>' : `<span class="who link" data-lord="${b.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(b.owner))} ›</span>`;
-    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b)}${this.works(b, b.owner === me)}
+    const ownerLieux = view.players.find((p) => p.id === b.owner)?.lieux ?? 0;
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
       ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
   }
 
-  private lieuRows(b: WorldView['buildings'][number]): string {
+  private lieuRows(b: WorldView['buildings'][number], ownerLieux: number): string {
     const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
     const name = BUILDING_DEFS[b.kind].name.toLowerCase();
     let s = '';
@@ -116,6 +117,11 @@ export class SelectionPanel {
     const def = b.defense ?? k.defense, rem = rempartsMult(b), cap = CONFIG.lieux.defenseCap;
     const defParts = b.build ? 'fortin en chantier : ×1' : `${name} ${f2(k.defense)}${rem !== 1 ? ` × remparts ${f2(rem)}` : ''} · au plus ×${f1(cap)}`;
     s += `<div class="row" title="Chaque homme de la garnison compte pour autant d’attaquants : défense de la sorte de lieu × remparts, ×${f1(cap)} au plus."><span>Défense</span><b>×${f2(def)}</b></div><div class="calc">${defParts}</div>`;
+    if (b.kind === 'castle' && b.owner !== NEUTRAL) {
+      // jouabilité 1b : l'influence du château suit le nombre de lieux de son maître
+      const C = CONFIG.lieux.castleInfluence, max = CONFIG.lieux.kinds.castle.influence, r = castleReach(ownerLieux);
+      s += `<div class="row" title="Portée de la zone du château sur le terrain : ${C.base} u + ${C.perLieu} u par lieu de son royaume, ${max} u au plus. Plus le royaume s’étend, plus ses châteaux couvrent loin."><span>Influence</span><b>${r} u</b></div><div class="calc">${C.base} + ${C.perLieu} × ${ownerLieux} lieu${ownerLieux > 1 ? 'x' : ''}${r >= max ? ` · au plus ${max}` : ''}</div>`;
+    }
     if (b.build) s += `<div class="row warn">Fortin en chantier : encore ${b.build} s (défense ×1, pas de terres)</div>`;
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';
     if (b.stale) s += '<div class="row"><span class="muted">Hors de votre vue : garnison inconnue</span></div>';

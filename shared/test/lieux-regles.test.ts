@@ -2,7 +2,7 @@
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, addLieu, createGame, isLieu, lieuSites, productionRate, startSpots, type Building, type PlayerId, type TargetRef,
+  CONFIG, Match, NEUTRAL, addLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
 import { flatTerrain, playPlacement, run } from './helpers';
 
@@ -260,6 +260,22 @@ describe('trêve', () => {
     const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }] });
     expect(m.world.truceEnds).toBe(CONFIG.lieux.truce * CONFIG.tickRate);
     expect(m.world.phase).toBe('play');
+  });
+});
+
+describe('influence du château (jouabilité 1b)', () => {
+  it('petite au départ, elle grandit avec les lieux de son maître, jusqu’au plafond', () => {
+    const C = CONFIG.lieux.castleInfluence, max = CONFIG.lieux.kinds.castle.influence;
+    expect(castleReach(1)).toBe(C.base + C.perLieu);
+    expect(castleReach(100)).toBe(max);
+    const m = new Match(3, [{ id: 'p0', name: 'P0', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 1000, y: 1000 }] });
+    const at = { x: 1000 + castleReach(1) + 60, y: 1000 };
+    expect(territoryAt(territory(m.world), at.x, at.y)).toBeNull();
+    // des villages loin du château (leur propre zone n'atteint pas le point)
+    for (let i = 0; i < 5; i++) addLieu(m.world, 'p0', 'village', 3000, 600 + i * 300);
+    markTerritoryDirty(m.world);
+    expect(castleReach(6)).toBeGreaterThan(at.x - 1000 + 20);
+    expect(territoryAt(territory(m.world), at.x, at.y)).toBe('p0');
   });
 });
 

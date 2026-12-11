@@ -2,9 +2,10 @@
 // systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, allied, armySpeed, createBuilding, fieldCost, incomeOf, kingdomPowers, sizeSpeed, spawnArmy, orderArmy, Match, offerPact, acceptPact, breakPact, colorDistance, routeGold } from '../src';
-import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
+import { fixedCastleInfluence, flatTerrain, playingMatch, run, freeEconomy } from './helpers';
 
 freeEconomy();
+fixedCastleInfluence();
 
 const castleOf = (m: Match, pid: string) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 

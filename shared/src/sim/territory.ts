@@ -8,7 +8,7 @@
 // une case qui n'est pas à son maître (orphelin), du château le plus influent, comme un village. Ce qui dépend d'un
 // château part avec lui, et les bâtiments posés sur les cases gagnées par un village partent avec le village (siege.ts).
 import { CONFIG } from '../config';
-import { NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
+import { LIEU_KINDS, NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
 import { fieldOf, propagate, seedsOf, spreadOf, territoryCosts, type Spread, type TerritoryCosts } from './passages';
 import type { World } from './state';
 
@@ -32,12 +32,18 @@ export interface TerritoryGrid {
   homes: Map<EntityId, EntityId>;
 }
 
-/** Rayon d'influence d'un bâtiment (0 : aucun). */
-export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null; buildLeft?: number; build?: number }): number {
+/** Influence d'un château dont le maître a `lieux` lieux (`lieux.castleInfluence`). */
+export function castleReach(lieux: number): number {
+  const C = CONFIG.lieux.castleInfluence;
+  return Math.min(CONFIG.lieux.kinds.castle.influence, C.base + C.perLieu * Math.max(0, lieux));
+}
+
+/** Rayon d'influence d'un bâtiment (0 : aucun). `reach` : rayon déjà calculé (château selon les lieux de son maître). */
+export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null; buildLeft?: number; build?: number; reach?: number }): number {
   // lieux de la refonte : rayon d'influence de leur sorte (un lieu neutre n'a pas de zone : voir computeTerritory) ;
   // un fortin en chantier n'en a pas encore
   const lieu = (CONFIG.lieux.kinds as Record<string, { influence: number } | undefined>)[b.kind];
-  if (lieu) return b.kind === 'fortin' && ((b.buildLeft ?? 0) > 0 || (b.build ?? 0) > 0) ? 0 : lieu.influence;
+  if (lieu) return b.kind === 'fortin' && ((b.buildLeft ?? 0) > 0 || (b.build ?? 0) > 0) ? 0 : b.reach ?? lieu.influence;
   const R = CONFIG.territory.radius[b.kind] ?? 0;
   // ville de passage prise : sa zone couvre le gué ou le col qu'elle tient
   if (b.kind === 'village' && b.town === 'passage') return CONFIG.towns.passage.zone;
@@ -49,7 +55,7 @@ export function territoryRadius(b: { kind: BuildingKind; level: number; town?: T
  *  sources n'ont pas d'identifiant (−1). */
 export interface TerritoryShape {
   id?: EntityId; owner: PlayerId; kind: BuildingKind; x: number; y: number; level: number; town?: TownKind | null;
-  buildLeft?: number; build?: number;
+  buildLeft?: number; build?: number; reach?: number;
 }
 
 /** Château achevé (pas un chantier). */
@@ -212,9 +218,13 @@ export function markTerritoryDirty(world: World) {
 export function territory(world: World): TerritoryGrid {
   const c = cache.get(world);
   if (c && !c.dirty) return c.grid;
-  // refonte : pas de sous-zones (on prend les lieux un par un)
+  // refonte : pas de sous-zones (on prend les lieux un par un) ; l'influence d'un château suit le nombre de lieux de
+  // son maître (jouabilité, point 1b)
   const costs = territoryCosts(world.terrain);
-  const grid = computeTerritory(world.buildings.values(), (p) => !!world.players.get(p)?.alive, costs, (c?.grid.version ?? 0) + 1, costs.cache, false);
+  const lieux = new Map<PlayerId, number>();
+  for (const b of world.buildings.values()) if ((LIEU_KINDS as readonly string[]).includes(b.kind) && b.owner !== NEUTRAL) lieux.set(b.owner, (lieux.get(b.owner) ?? 0) + 1);
+  const shapes = [...world.buildings.values()].map((b): TerritoryShape => (b.kind === 'castle' && b.owner !== NEUTRAL ? { id: b.id, owner: b.owner, kind: b.kind, x: b.x, y: b.y, level: b.level, buildLeft: b.buildLeft, reach: castleReach(lieux.get(b.owner) ?? 0) } : b));
+  const grid = computeTerritory(shapes, (p) => !!world.players.get(p)?.alive, costs, (c?.grid.version ?? 0) + 1, costs.cache, false);
   cache.set(world, { grid, dirty: false });
   return grid;
 }
