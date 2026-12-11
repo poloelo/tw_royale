@@ -36,6 +36,8 @@ export interface Scene {
 }
 
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
+/** Ban (jouabilité 2b) : or de sa bannière et de sa flèche d'annonce. */
+const BAN_GOLD = 0xe0b040;
 const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
 const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8 } as const;
 /** Routes : terre battue, nettement plus sombre que le sable des rives (écart OKLab avec le sable, une fois posée
@@ -258,6 +260,21 @@ export class WorldRenderer {
         ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
       } else if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+      if (a.ban) {
+        // ban : flèche d'annonce dorée vers le lieu visé (vue de tous) et une bannière au-dessus de la colonne
+        const { tx, ty } = a.ban, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), zz = Math.max(z, 0.15);
+        if (d > a.r + 30 && a.battle === undefined) {
+          const ux = dx / d, uy = dy / d, x0 = a.x + ux * (a.r + 14), y0 = a.y + uy * (a.r + 14), x1 = tx - ux * 34, y1 = ty - uy * 34;
+          dashedLine(ag, [x0, y0, x1, y1], 18 / zz, 14 / zz);
+          ag.stroke({ width: 3.5 / z, color: BAN_GOLD, alpha: 0.75, cap: 'round' });
+          const hl = 18 / Math.max(z, 0.25), hw = 9 / Math.max(z, 0.25);
+          ag.poly([x1 + ux * hl, y1 + uy * hl, x1 - uy * hw, y1 + ux * hw, x1 + uy * hw, y1 - ux * hw], true).fill({ color: BAN_GOLD, alpha: 0.85 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+        }
+        const k = Math.max(1, 0.8 / Math.max(z, 0.3)), px = a.x - a.r - 6 * k, py = a.y + a.r * 0.5, h = 34 * k, wv = 3 * Math.sin(now / 260);
+        ag.moveTo(px, py).lineTo(px, py - h).stroke({ width: 2.2 * k, color: INK, alpha: 0.9, cap: 'round' });
+        ag.poly([px, py - h, px - 20 * k, py - h + 6 * k + wv * k * 0.3, px, py - h + 13 * k], true).fill({ color: BAN_GOLD, alpha: a.approx ? 0.7 : 1 }).stroke({ width: 1.2 * k, color: INK, alpha: 0.85 });
+        ag.circle(px - 7 * k, py - h + 6.5 * k, 2.6 * k).fill({ color: s.colorOf(a.owner) });
+      }
       if (a.engine) {
         // engin de siège : flèche d'annonce rouge vers ce qu'il vise (vue de tous), et l'engin derrière la colonne
         const { tx, ty } = a.engine, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
@@ -661,7 +678,7 @@ export class WorldRenderer {
     const g = this.previewG;
     const z = this.cam.zoom;
     g.clear();
-    if (ui.tool.type === 'none' || !s.previewPos) return;
+    if (ui.tool.type === 'none' || ui.tool.type === 'ban' || !s.previewPos) return;
     // refonte (étape 3) : l'outil fortin ; l'ancien outil de construction suit le même chemin
     const kind = ui.tool.type === 'fortin' ? 'fortin' : ui.tool.kind;
     const ok = s.previewError === null;

@@ -27,7 +27,7 @@ import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
 import { PlacementUi } from './ui/placement';
-import { Hud, engineState, type HudCallbacks } from './ui/hud';
+import { Hud, banState, engineState, type HudCallbacks } from './ui/hud';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
@@ -118,7 +118,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
@@ -163,6 +163,53 @@ export class GameClient {
     if (st.picked) { this.ui.withEngine = !this.ui.withEngine; return; }
     this.ui.withEngine = false;
     this.toasts.show(st.why, 'quiet', 3500);
+  }
+
+  /** Ban (touche V, bouton) : viser un lieu au clic droit, ou dire pourquoi on ne peut pas. */
+  private toggleBan() {
+    const v = this.buffer.latest;
+    if (!v || this.spectate) return;
+    if (this.ui.tool.type === 'ban') { this.setTool({ type: 'none' }); return; }
+    const st = banState(v);
+    if (!st.ready) { this.toasts.show(st.why, 'quiet', 3500); return; }
+    this.setTool({ type: 'ban' });
+    this.toasts.show(`Ban : clic droit sur un lieu neutre ou ennemi (${CONFIG.lieux.ban.men} hommes) · Échap pour annuler`, 'quiet', 3000);
+  }
+
+  /** Château d'où partirait le ban vers `target` : un château libre choisi, sinon le plus proche. */
+  private banCastle(view: WorldView, target: Vec): BuildingView | null {
+    const free = view.buildings.filter((b) => b.owner === this.me && b.kind === 'castle' && b.battle === undefined && !b.encircled);
+    const picked = free.filter((b) => this.ui.picked.includes(b.id));
+    const pool = picked.length ? picked : free;
+    return pool.length ? pool.reduce((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) <= Math.hypot(b.x - target.x, b.y - target.y) ? a : b)) : null;
+  }
+
+  /** Lieu visé par le ban sous la souris (neutre ou ennemi). */
+  private banTarget(view: WorldView, w: Vec): BuildingView | null {
+    const t = this.targetAt(view, w);
+    return t?.t === 'building' && t.b.owner !== this.me ? t.b : null;
+  }
+
+  private sendBan(view: WorldView, w: Vec) {
+    const t = this.banTarget(view, w);
+    if (!t) { this.toasts.show('Le ban vise un lieu neutre ou ennemi', 'quiet', 2500); return; }
+    const c = this.banCastle(view, t);
+    if (!c) { this.toasts.show(banState(view).why || 'Aucun château libre', 'quiet', 3000); return; }
+    this.host.send({ t: 'ban', from: c.id, target: { t: 'building', id: t.id } });
+    this.setTool({ type: 'none' });
+    this.renderer.effects.ring(t.x, t.y, 6, 50, 0xe0b040, 600);
+  }
+
+  /** Infobulle du ban sur un lieu : ce que donnerait le ban, d'où il part. */
+  private banTip(view: WorldView, b: BuildingView): string {
+    const B = CONFIG.lieux.ban, c = this.banCastle(view, b);
+    if (!c) return `${this.tooltip.lieu(b, this.me, null)}<hr><span class="err">${banState(view).why || 'Aucun château libre'}</span>`;
+    const last = this.memory.seen.get(b.id)?.garrison ?? null;
+    const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
+    let html = this.tooltip.lieu(b, this.me, last !== null && last >= 0 ? last : null);
+    if (b.owner !== NEUTRAL && this.isFriend(b.owner)) return html + '<hr><span class="muted">Lieu allié : le ban ne le vise pas.</span>';
+    html += this.tooltip.levyLine(b, this.me, B.men, 1, this.travelTime(), g, this.meetMods([c], b, B.men));
+    return html + `<br><span class="muted">Ban depuis votre château le plus proche${this.ui.picked.includes(c.id) ? ' (choisi)' : ''} ; il se disperse ${B.afterArrival} s après son arrivée.</span>`;
   }
   /** Même camp : soi-même ou allié. */
   private isFriend = (p: PlayerId) => {
@@ -310,6 +357,18 @@ export class GameClient {
           this.toasts.show(mine ? 'Votre engin de siège part avec la colonne' : `⚠ ${this.nameOf(ev.owner)} lance un engin de siège${aimed ? ` contre votre ${this.lieuName(tgt.kind).toLowerCase()}` : ''}`, aimed ? 'error big' : mine ? 'quiet' : '', 5000, () => this.goTo(ev.x, ev.y));
           break;
         }
+        case 'banOut': {
+          // annoncé à tous : un ban part d'un château
+          const mine = ev.owner === this.me, aimed = ev.targetOwner === this.me;
+          fx.ring(ev.x, ev.y, 12, 110, 0xe0b040, 1200);
+          const what = this.lieuName(ev.kind).toLowerCase();
+          this.toasts.show(mine ? `Votre ban part : ${CONFIG.lieux.ban.men} hommes vers ${ev.targetOwner === NEUTRAL ? `un ${what} neutre` : `le ${what} de ${this.nameOf(ev.targetOwner)}`}` : `⚑ ${this.nameOf(ev.owner)} lève le ban${aimed ? ` contre votre ${what}` : ''}`, aimed ? 'error big' : 'quiet', aimed ? 5000 : 2500, () => this.goTo(ev.x, ev.y));
+          break;
+        }
+        case 'banEnd':
+          fx.ring(ev.x, ev.y, 8, 60, 0xe0b040, 800);
+          if (ev.owner === this.me) this.toasts.show(`Votre ban se disperse (${ev.count} hommes rentrent chez eux)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
+          break;
         case 'engineStrike':
           fx.ring(ev.x, ev.y, 14, 130, 0xd94a2a, 1400);
           fx.text(ev.x, ev.y - 40, `Engin : −${ev.killed}${ev.walls ? ', remparts abattus' : ''}`, 0xffb9a3, 16, 2500);
@@ -381,9 +440,9 @@ export class GameClient {
     if (id !== undefined) this.ui.selected = { t: 'building', id };
   }
 
-  private setTool(t: { type: 'none' } | { type: 'fortin' }) {
+  private setTool(t: { type: 'none' } | { type: 'fortin' } | { type: 'ban' }) {
     this.ui.tool = t;
-    document.body.classList.toggle('placing', t.type === 'fortin');
+    document.body.classList.toggle('placing', t.type === 'fortin' || t.type === 'ban');
   }
 
   /** Emplacement d'un fortin vu du client (mêmes règles que la simulation) : null s'il est bon. Près d'un emplacement
@@ -485,6 +544,15 @@ export class GameClient {
   private updatePlannedPaths(view: WorldView, now: number) {
     const h = this.ui.hover;
     const site = this.ui.tool.type === 'fortin' && h ? { t: 'site' as const, x: Math.round(h.x / 10) * 10, y: Math.round(h.y / 10) * 10 } : null;
+    if (this.ui.tool.type === 'ban') {
+      // ban : la route du château d'où il partirait
+      const bt = h ? this.banTarget(view, h) : null, c = bt ? this.banCastle(view, bt) : null;
+      const key = bt && c ? `ban${bt.id}|${c.id}` : '';
+      if (key === this.pathKey) return;
+      this.pathKey = key;
+      this.ui.plannedPaths = bt && c ? [this.nav.path(c, bt)].filter((p): p is Vec[] => !!p) : [];
+      return;
+    }
     const t = site ?? (h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null);
     if (!t) { this.ui.plannedPaths = []; this.pathKey = ''; return; }
     const dest = t.t === 'site' ? t : t.t === 'army' ? t.a : t.b;
@@ -513,6 +581,10 @@ export class GameClient {
     } else if (this.ui.spotHover >= 0) { this.ui.spotHover = -1; this.placement.hover(null, this.me, null); }
     if (!s || !w) return this.tooltip.hide();
     if (this.ui.tool.type === 'fortin') return this.tooltip.show(s.x, s.y, this.fortinTip(view, w));
+    if (this.ui.tool.type === 'ban') {
+      const bt = this.banTarget(view, w);
+      if (bt) return this.tooltip.show(s.x, s.y, this.banTip(view, bt));
+    }
     const pick = this.pick(view, armies, w);
     if (pick?.t === 'army') {
       const a = pick.a;
@@ -626,6 +698,7 @@ export class GameClient {
     // outil fortin : un clic sur un de ses lieux ou une de ses colonnes les choisit encore ; ailleurs, on pose
     const ownPick = p && !this.spectate && (p.t === 'army' ? p.a.owner === this.me : p.b.owner === this.me && isLieuView(p.b));
     if (this.ui.tool.type === 'fortin' && !ownPick) return this.placeFortin(w, shift);
+    if (this.ui.tool.type === 'ban' && p?.t === 'building' && isLieuView(p.b) && p.b.owner !== this.me) return this.sendBan(view, w);
     const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
     if (p?.t === 'army' && p.a.owner === this.me && !this.spectate) {
       // une de mes colonnes : choisie pour un nouvel ordre
@@ -676,6 +749,7 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'fortin') return this.placeFortin(w, false);
+    if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
     if (!this.ui.picked.length && !this.ui.columns.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
@@ -700,6 +774,8 @@ export class GameClient {
       if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
     } else if (code === 'KeyE' && !this.spectate) {
       this.toggleEngine();
+    } else if (code === 'KeyV' && !this.spectate) {
+      this.toggleBan();
     } else if (code === 'KeyB' && !this.spectate) {
       this.setTool(this.ui.tool.type === 'fortin' ? { type: 'none' } : { type: 'fortin' });
     } else if (code === 'Escape') {

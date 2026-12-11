@@ -49,6 +49,8 @@ export interface Player {
   naps: Map<PlayerId, number>;
   /** Trahisons (pacte rompu, alliance quittée) : compteur permanent, visible de tous. */
   betrayals: number;
+  /** Ban (jouabilité 2b) : tick à partir duquel le prochain est prêt (absent : la fin de la trêve). */
+  banAt?: number;
   /** Royaumes avec qui ce joueur ouvre le commerce (fermé par défaut) ; les caravanes ne circulent qu'entre deux
    *  royaumes qui l'ont ouvert tous les deux. */
   tradeOpen: Set<PlayerId>;
@@ -160,6 +162,8 @@ export interface Army {
   source: EntityId | null;
   /** Colonne : elle emmène un engin de siège. */
   engine?: boolean;
+  /** Colonne du ban (jouabilité 2b) : elle se disperse au tick `until`. */
+  ban?: { until: number };
 }
 
 export interface World {
@@ -197,7 +201,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -309,7 +313,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 }, encircled: 0, encircleTaken: 0 },
+    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 }, encircled: 0, encircleTaken: 0, bans: 0, banTaken: 0, banCastles: 0 },
   };
 }
 

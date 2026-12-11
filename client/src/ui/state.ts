@@ -1,7 +1,7 @@
 import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
 
 /** Outil en cours : aucun, placement d'un fortin (étape 3), ou ancien outil de construction (débranché). */
-export type Tool = { type: 'none' } | { type: 'fortin' } | { type: 'build'; kind: 'castle' | BuildableKind };
+export type Tool = { type: 'none' } | { type: 'fortin' } | { type: 'ban' } | { type: 'build'; kind: 'castle' | BuildableKind };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 /** Cadre de sélection en cours (coordonnées écran). */
 export type Box = { x0: number; y0: number; x1: number; y1: number };

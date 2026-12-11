@@ -603,6 +603,15 @@ export const CONFIG = {
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
     encircle: { lossEvery: 3 },
+    /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
+     *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
+     *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
+     *  survivants y restent en garnison. Vue de tous et annoncée. */
+    ban: { every: 240, men: 100, afterArrival: 90, lifeMax: 150 },
+    /** Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus
+     *  prenable à leur portée que le ban suffit à prendre (estimation comme une attaque, colonnes en route déduites) ;
+     *  un lieu déjà attaqué sans succès compte × `triedBias`. */
+    botBan: { triedBias: 0.5 },
     /** Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. */
     fertilityFactor: [0.8, 1.25] as [number, number],
     /** Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`,

@@ -90,8 +90,8 @@ export class SelectionPanel {
         : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}`
         : t?.t === 'site' ? (a.holding && a.count < CONFIG.lieux.fortin.cost ? `attend des renforts pour bâtir un fortin (${a.count} / ${CONFIG.lieux.fortin.cost})` : 'va bâtir un fortin') : '';
       const who = mine ? '<span class="who">à vous</span>' : `<span class="who link" data-lord="${a.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(a.owner))} ›</span>`;
-      return this.render(`a|${a.id}|${a.count}|${state}|${goal}`, `<h3>Colonne · ${a.approx ? '~' : ''}${a.count}${who}</h3>
-        <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}${a.engine ? '<div class="row warn">Emmène un engin de siège</div>' : ''}
+      return this.render(`a|${a.id}|${a.count}|${state}|${goal}|${a.ban?.left}`, `<h3>Colonne · ${a.approx ? '~' : ''}${a.count}${who}</h3>
+        <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}${a.engine ? '<div class="row warn">Emmène un engin de siège</div>' : ''}${a.ban ? `<div class="row warn">⚑ Ban : se disperse dans ${a.ban.left} s</div>` : ''}
         ${mine ? `<div class="hint">${a.battle !== undefined ? 'Elle se bat : pas de nouvel ordre avant la fin de la bataille.' : '<b>Clic droit</b> sur un lieu ou une colonne ennemie : nouvel ordre, elle part de là où elle est.'} Elle ne se bat qu’à l’arrivée ou contre la colonne qu’elle vise ; deux colonnes ennemies qui se croisent passent.</div>` : ''}`);
     }
     const b = view.buildings.find((o) => o.id === sel.id);

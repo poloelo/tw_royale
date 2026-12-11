@@ -194,9 +194,15 @@ export class Tooltip {
 
   /** Colonne (refonte) : maître, effectif, état. */
   column(a: ArmyView, me: string): string {
-    if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}${this.engineNote(a)}`;
+    if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}${this.engineNote(a)}${this.banNote(a)}`;
     const state = a.battle !== undefined ? ' — en bataille' : a.sieging !== null ? ' — attend devant un lieu en bataille' : '';
-    return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}${this.engineNote(a)}`;
+    return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}${this.engineNote(a)}${this.banNote(a)}`;
+  }
+
+  /** Colonne du ban : ce qu'elle est, quand elle se disperse. */
+  private banNote(a: ArmyView): string {
+    if (!a.ban) return '';
+    return `<br><span class="warn">⚑ Ban</span> <span class="muted">: vu de tous ; il ne sert qu’à attaquer et se disperse dans ${a.ban.left} s (${CONFIG.lieux.ban.afterArrival} s après son arrivée au plus). S’il prend le lieu, ses survivants y restent.</span>`;
   }
 
   /** Une colonne qui emmène un engin de siège : ce qu'il fera, et pourquoi tout le monde la voit. */

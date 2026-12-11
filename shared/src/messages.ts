@@ -16,6 +16,8 @@ export type Command =
    *  les mêmes remparts y passent au niveau 2). Le coût est pris dans la garnison. */
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
   | { t: 'engine'; at: EntityId }
+  /** Ban (jouabilité 2b) : une colonne de `lieux.ban.men` hommes part du château `from` vers un lieu. */
+  | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
   | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
   /** Placement (jouabilité) : choisir l'emplacement de départ n° `spot` (on peut en changer jusqu'à la fin). */
@@ -116,6 +118,9 @@ export type GameEvent =
   | { e: 'engineOut'; army: EntityId; owner: PlayerId; x: number; y: number; tx: number; ty: number; target: EntityId | null }
   | { e: 'engineStrike'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; killed: number; walls: number }
   | { e: 'engineLost'; x: number; y: number; owner: PlayerId }
+  /** Ban (jouabilité 2b), annoncé à tous : il part d'un château vers un lieu ; il se disperse (`count` hommes). */
+  | { e: 'banOut'; army: EntityId; owner: PlayerId; x: number; y: number; target: EntityId; kind: BuildingKind; tx: number; ty: number; targetOwner: PlayerId }
+  | { e: 'banEnd'; x: number; y: number; owner: PlayerId; count: number }
   /** Il ne reste que des alliés : les alliances tombent (un seul vainqueur), sans compter comme trahison. */
   | { e: 'alliancesEnd'; players: PlayerId[] };
 
@@ -196,6 +201,8 @@ export interface ArmyView {
   source?: EntityId;
   /** Elle emmène un engin de siège : vue de tous, avec le point qu'elle vise (flèche d'annonce). */
   engine?: { tx: number; ty: number };
+  /** Colonne du ban : vue de tous, avec le lieu qu'elle vise et les secondes avant qu'elle se disperse. */
+  ban?: { tx: number; ty: number; left: number };
 }
 
 /** Charrette de grain (vue si dans la vision). */
@@ -356,6 +363,8 @@ export interface MeView {
   /** Propositions reçues (secondes restantes) et envoyées. */
   offers: { kind: OfferKind; from: PlayerId; left: number }[];
   offersSent: { kind: OfferKind; to: PlayerId }[];
+  /** Ban (jouabilité 2b) : secondes avant le prochain (0 : prêt). */
+  banIn?: number;
 }
 
 /** Emplacement de départ pendant le placement : qui l'a pris, et ce qu'on en montre au survol. */

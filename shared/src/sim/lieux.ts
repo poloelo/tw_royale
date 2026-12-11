@@ -127,6 +127,8 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
  * Sans lieu où rentrer, elle s'arrête.
  */
 export function homeward(world: World, a: Army) {
+  // le ban ne rentre nulle part : il se disperse (jouabilité 2b)
+  if (a.ban) { dissolveBan(world, a); return; }
   a.sieging = null;
   let dest: Building | null = null;
   const src = a.source !== null ? world.buildings.get(a.source) : undefined;
@@ -144,6 +146,13 @@ export function homeward(world: World, a: Army) {
   if (!dest || !path) { a.path = []; a.target = null; return; }
   a.path = path.slice(1);
   a.target = { t: 'building', id: dest.id };
+}
+
+/** Le ban se disperse (jouabilité 2b) : ses hommes rentrent chez eux, ils ne vont dans aucun lieu. */
+export function dissolveBan(world: World, a: Army) {
+  if (a.dead) return;
+  a.dead = true;
+  world.events.push({ e: 'banEnd', x: Math.round(a.x), y: Math.round(a.y), owner: a.owner, count: a.count });
 }
 
 /**
@@ -165,10 +174,11 @@ export function settleLieuBattle(world: World, bt: Battle) {
     for (const a of att) by.set(a.owner, (by.get(a.owner) ?? 0) + a.count);
     let best = att[0].owner;
     for (const [o, n] of by) if (n > by.get(best)!) best = o;
-    let n = 0;
+    let n = 0, ban = false;
     for (const a of att) {
-      if (a.owner === best) { n += a.count; a.dead = true; } else homeward(world, a);
+      if (a.owner === best) { n += a.count; a.dead = true; ban ||= !!a.ban; } else homeward(world, a);
     }
+    if (ban) { world.stats.banTaken++; if (L.kind === 'castle') world.stats.banCastles++; }
     takeLieu(world, L, best, n);
     return;
   }

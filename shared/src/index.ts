@@ -35,6 +35,7 @@ export * from './sim/view';
 export * from './sim/lieux';
 export * from './sim/placement';
 export * from './sim/encircle';
+export * from './sim/ban';
 export * from './sim/structures';
 export * from './sim/works';
 export * from './sim/columns';

@@ -13,6 +13,7 @@ import { maturity } from './trade';
 import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
 import { truceLeft } from './endgame';
+import { banLeft, banLeftOf } from './ban';
 export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
@@ -72,6 +73,7 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   }
   if (a.battle !== null) v.battle = a.battle;
   if (a.engine) v.engine = engineAim(world, a);
+  if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
   return v;
 }
 
@@ -121,6 +123,9 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;
+    // le ban aussi : son départ est annoncé à tous, sa dispersion à son maître et à qui la voit
+    case 'banOut': return true;
+    case 'banEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     // diplomatie : les liens et les trahisons sont publics
     case 'nap': case 'napEnd': case 'betrayal': return true;
   }
@@ -166,8 +171,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     if (a.owner === pid) inArmies += a.count;
     const friend = allied(world, a.owner, pid);
     if (friend || !vision || armyVisible(world, vision, a.x, a.y, a.r, a.count)) armies.push(armyView(world, a, a.owner === pid));
-    else if (a.engine) {
-      // colonne avec un engin, hors de vue : vue de tous, à travers le brouillard, effectif arrondi
+    else if (a.engine || a.ban) {
+      // colonne avec un engin, ou du ban, hors de vue : vue de tous, à travers le brouillard, effectif arrondi
       armies.push({ ...armyView(world, a, false), count: bucketCount(a.count), approx: true });
     }
     else if (typeAt(world.terrain, a.x, a.y) !== T.forest && vision.sees(a.x, a.y, a.r + CONFIG.fog.farExtra)) {
@@ -202,6 +207,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       tradeOpen: [...p.tradeOpen],
       passageOpen: [...p.passage],
       offers: spectator ? [] : offersFor(world, pid),
+      banIn: spectator ? 0 : banLeft(world, pid),
       offersSent: spectator ? [] : [
         ...(p.pactTo !== null ? [{ kind: 'pact' as const, to: p.pactTo }] : []),
         ...world.offers.filter((f) => f.from === pid).map((f) => ({ kind: f.kind, to: f.to })),

@@ -16,7 +16,7 @@ import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
 import { truceLeft } from './endgame';
-import { garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
+import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
@@ -33,7 +33,7 @@ const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont at
  * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. Un
  * emplacement de fortin proche d'un autre déjà visé par ses colonnes devient celui-là (elles s'y rejoignent).
  */
-function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number; y: number; to: Target } | string {
+export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number; y: number; to: Target } | string {
   if (target?.t === 'site') {
     for (const a of world.armies.values()) {
       if (a.dead || a.owner !== pid || a.target?.t !== 'point') continue;
@@ -112,6 +112,7 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     const a = world.armies.get(id);
     if (!a || a.dead || a.owner !== pid) { err ??= 'Cette colonne n’est pas à vous'; continue; }
     if (target.t === 'army' && target.id === a.id) continue;
+    if (a.ban && (target.t !== 'building' || world.buildings.get(target.id)?.owner === pid)) { err ??= 'Le ban ne vise qu’un lieu neutre ou ennemi'; continue; }
     if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
     const path = world.nav.findPath(a, dest);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
@@ -202,7 +203,7 @@ export function resolveColumns(world: World) {
           const k = free.battle === null && aims(free, busy) ? sideOf(world, busy) : null;
           if (k !== null) joinBattle(world, world.battles.get(busy.battle!)!, k, free);
         }
-        if (a.owner === b.owner && a.battle === null && b.battle === null && sameDestination(a, b)) {
+        if (a.owner === b.owner && a.battle === null && b.battle === null && !a.ban && !b.ban && sameDestination(a, b)) {
           if (a.count >= b.count) merge(a, b); else merge(b, a);
         }
         continue;
@@ -243,6 +244,8 @@ function arrive(world: World, a: Army, L: Building) {
     homeward(world, a);
     return;
   }
+  // le ban ne renforce pas : devant un de ses lieux (pris en route), il se disperse (jouabilité 2b)
+  if (L.owner === a.owner && a.ban) { dissolveBan(world, a); return; }
   // un de ses lieux : la colonne y entre (renfort), même pendant une bataille
   if (L.owner === a.owner) {
     storeEngine(a, L);
@@ -268,6 +271,8 @@ function arrive(world: World, a: Army, L: Building) {
     homeward(world, a);
     return;
   }
+  // le ban arrive : il se dispersera `ban.afterArrival` s plus tard au plus
+  if (a.ban) a.ban.until = Math.min(a.ban.until, world.tick + Math.round(CONFIG.lieux.ban.afterArrival * CONFIG.tickRate));
   if (bt) {
     const gk = garrisonSide(bt)!, ak = gk === 0 ? 1 : 0;
     // les assaillants sont des nôtres : on rejoint leur camp ; sinon on attend devant le lieu la fin de la bataille
@@ -279,6 +284,7 @@ function arrive(world: World, a: Army, L: Building) {
   engineStrike(world, a, L);
   // lieu vide : pris sans combat
   if (L.garrison < 1) {
+    if (a.ban) { world.stats.banTaken++; if (L.kind === 'castle') world.stats.banCastles++; }
     takeLieu(world, L, a.owner, a.count);
     a.dead = true;
     return;

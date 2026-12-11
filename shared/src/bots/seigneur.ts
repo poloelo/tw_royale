@@ -154,6 +154,8 @@ export class SeigneurBot implements Bot {
 
     const defend = this.defend(view, mine, free, inbound);
     if (defend) return [defend];
+    const ban = this.ban(view, mine, inbound);
+    if (ban) return [ban];
     const works = this.works(view, mine, free);
     if (works) return [works];
     const attack = this.attack(view, mine, free, inbound);
@@ -278,6 +280,34 @@ export class SeigneurBot implements Bot {
     this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
     this.log(`attaque ${t.kind} ${t.id} (${t.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
     return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
+  }
+
+  /** Ban (jouabilité 2b) : dès qu'il est prêt, vers le lieu le plus prenable qu'il suffit à prendre, un lieu déjà
+   *  attaqué sans succès devant. */
+  private ban(view: WorldView, mine: Lieu[], inbound: Map<EntityId, number>): Command | null {
+    if ((view.me.banIn ?? 1) > 0 || view.truce > 0) return null;
+    const castles = mine.filter((b) => b.kind === 'castle' && b.battle === undefined && !b.encircled);
+    if (!castles.length) return null;
+    const leader = this.leader !== this.id ? this.leader : null;
+    let best: { b: Lieu; c: Lieu; score: number } | null = null;
+    for (const b of view.buildings) {
+      if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
+      const c = castles.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
+      const d = dist(c, b);
+      if (d > this.limits.reach) continue;
+      const need = this.need(b, d) - (inbound.get(b.id) ?? 0);
+      if (need > CONFIG.lieux.ban.men) continue;
+      let score = Math.max(1, need) * (1 + d / 800);
+      if (b.owner === leader) score *= this.limits.leaderBias;
+      if (b.owner === this.focusOn?.pid) score *= CONFIG.lieux.botDiplo.focusBias;
+      if ((this.tries.get(b.id)?.n ?? 0) > 0) score *= CONFIG.lieux.botBan.triedBias;
+      if (!best || score < best.score) best = { b, c, score };
+    }
+    if (!best) return null;
+    this.note('ban');
+    this.sentTo.set(best.b.id, this.now);
+    this.log(`lève le ban vers ${best.b.kind} ${best.b.id} (${best.b.owner})`);
+    return { t: 'ban', from: best.c.id, target: { t: 'building', id: best.b.id } };
   }
 
   /** Hommes à envoyer avec un engin : défense de la sorte (sans remparts), garnison à l'arrivée moins `engine.kill`. */

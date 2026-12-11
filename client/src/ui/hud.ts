@@ -1,6 +1,6 @@
 // Barre du haut et barre du bas. Passage UI : la barre du haut dit d'un regard ce que j'ai (mon blason et mon rang,
 // mes lieux et châteaux, mes hommes face à mon plafond avec une barre, mes recrues par seconde, où sont mes hommes) ;
-// la barre du bas ce que je peux faire (part envoyée 1–4, fortin B, engin E, chacun avec sa touche en petite case, son
+// la barre du bas ce que je peux faire (part envoyée 1–4, fortin B, engin E, ban V, chacun avec sa touche en petite case, son
 // état et une infobulle), et le résumé de ce qui partirait.
 import { CONFIG, engineWaitView, fortinRoomView, isLieuKind, type Command, type WorldView } from '@tdr/shared';
 import { blasonSvg } from '../render/blason';
@@ -18,6 +18,8 @@ export interface HudCallbacks {
   setPercent?(pct: number): void;
   /** Bouton de l'engin de siège (touche E) : l'emmener avec la prochaine levée, ou dire pourquoi on ne peut pas. */
   toggleEngine?(): void;
+  /** Bouton du ban (touche V) : choisir sa cible (clic droit sur un lieu), ou dire pourquoi on ne peut pas. */
+  toggleBan?(): void;
   /** Ancien panneau d'un royaume (débranché). */
   openKingdom?: (p: string) => void;
 }
@@ -55,6 +57,17 @@ export function engineState(view: WorldView, ui: UiState): { ready: number; pick
   return { ready: 0, picked: 0, sub: 'à bâtir', why: `Aucun engin : bâtissez-le dans un de vos châteaux (choisissez-le, bouton « Engin de siège » du panneau, ${CONFIG.lieux.engine.cost} hommes, ${CONFIG.lieux.engine.buildSeconds} s).` };
 }
 
+/** État du ban (jouabilité 2b), pour le bouton (touche V). */
+export function banState(view: WorldView): { ready: boolean; sub: string; why: string } {
+  const B = CONFIG.lieux.ban;
+  const castles = view.buildings.filter((b) => b.owner === view.me.id && b.kind === 'castle');
+  if (!castles.length) return { ready: false, sub: 'sans château', why: 'Le ban part d’un de vos châteaux : vous n’en avez plus.' };
+  const left = view.me.banIn ?? 0;
+  if (left > 0) return { ready: false, sub: `dans ${mmss(left)}`, why: view.truce > 0 ? `Le premier ban est prêt à la fin de la trêve (encore ${mmss(left)}).` : `Prochain ban dans ${mmss(left)} (un toutes les ${B.every / 60} min).` };
+  if (!castles.some((b) => b.battle === undefined && !b.encircled)) return { ready: false, sub: 'châteaux pris', why: 'Vos châteaux se battent ou sont encerclés : le ban ne peut pas partir.' };
+  return { ready: true, sub: 'prêt', why: '' };
+}
+
 export class Hud {
   private blason = el('span', 'me-blason');
   private rank = el('span', 'muted rank');
@@ -72,6 +85,7 @@ export class Hud {
   private selInfo = el('span', 'sel-info');
   private fortinBtn = el('button', 'btn tool-btn');
   private engineBtn = el('button', 'btn tool-btn engine-btn');
+  private banBtn = el('button', 'btn tool-btn ban-btn');
   private menBox = el('span', 'stat men-box');
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
@@ -116,7 +130,8 @@ export class Hud {
     });
     this.fortinBtn.onclick = () => cb.selectTool({ type: 'fortin' });
     this.engineBtn.onclick = () => cb.toggleEngine?.();
-    bar.append(el('span', 'sep'), this.fortinBtn, this.engineBtn, el('span', 'sep'));
+    this.banBtn.onclick = () => cb.toggleBan?.();
+    bar.append(el('span', 'sep'), this.fortinBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
     const sel = el('span', 'sel-box');
     sel.append(this.selInfo, el('span', 'muted help', '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
     bar.append(sel);
@@ -175,6 +190,13 @@ export class Hud {
     this.engineBtn.classList.toggle('active', ui.withEngine && eng.picked > 0);
     this.engineBtn.classList.toggle('dim', eng.picked === 0);
     const E = CONFIG.lieux.engine;
+    // ban
+    const ban = banState(view), B = CONFIG.lieux.ban;
+    const bh = `${key('V')}<span class="name">Ban</span><span class="sub ${ban.ready ? 'ok' : 'off'}">${ui.tool.type === 'ban' ? 'visez un lieu' : ban.sub}</span>`;
+    if (this.banBtn.innerHTML !== bh) this.banBtn.innerHTML = bh;
+    this.banBtn.classList.toggle('active', ui.tool.type === 'ban');
+    this.banBtn.classList.toggle('dim', !ban.ready);
+    this.banBtn.title = `Ban (touche V, puis clic droit sur un lieu neutre ou ennemi) : ${B.men} hommes qui ne sortent d’aucune garnison partent d’un de vos châteaux libres (celui choisi, sinon le plus proche). Il ne sert qu’à attaquer : il se disperse ${B.afterArrival} s après son arrivée devant le lieu, ou ${B.lifeMax} s après son départ ; s’il prend le lieu, ses survivants y restent. Tout le monde le voit venir. Un toutes les ${B.every / 60} min, le premier à la fin de la trêve.${ban.why ? ` — ${ban.why}` : ''}`;
     this.engineBtn.title = `Engin de siège (touche E) : la prochaine levée vers un lieu l’emmène depuis le château choisi qui en a un de prêt. La colonne marche moins vite (×${String(E.slow).replace('.', ',')}) et tout le monde la voit venir ; à l’arrivée, l’engin abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison avant la bataille.${eng.why ? ` — ${eng.why}` : ''}`;
   }
 }
