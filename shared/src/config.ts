@@ -653,8 +653,10 @@ export const CONFIG = {
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
-     *  château est éliminé : protéger ses arrières a un prix. */
-    raise: { cost: 120, perCastle: 80, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
+     *  château est éliminé : protéger ses arrières a un prix.
+     *  D2 (Paul, 2026-12-11) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
+     *  pendant `lostWait` s après en avoir perdu un. */
+    raise: { cost: 120, perCastle: 80, perLost: 60, lostWait: 180, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },

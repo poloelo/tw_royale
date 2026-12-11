@@ -696,8 +696,8 @@ export class SeigneurBot implements Bot {
     const castles = mine.filter((b) => b.kind === 'castle').length;
     if (mine.some((b) => b.raise !== undefined)) return null;
     const want = mine.length < B.minLieux ? 1 : 2 + Math.floor((mine.length - B.minLieux) / B.perLieux);
-    if (castles >= want) return null;
-    const cost = R.cost + R.perCastle * Math.max(0, castles - 1);
+    if (castles >= want || (view.me.raiseIn ?? 0) > 0) return null;
+    const cost = view.me.nextCastle;
     let best: { b: Lieu; front: number } | null = null;
     for (const b of free) {
       if (!R.kinds.includes(b.kind) || b.encircled || b.garrison < cost) continue;

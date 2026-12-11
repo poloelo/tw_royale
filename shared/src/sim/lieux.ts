@@ -120,6 +120,8 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
   const loser = world.players.get(from), winner = world.players.get(by);
   if (loser) loser.killedBy = by; // dernier preneur connu (celui qui l'élimine, le cas échéant)
   if (b.kind === 'castle') {
+    // D2 : chaque château perdu rend le suivant plus cher, et en bloque un nouveau un temps
+    if (loser && from !== NEUTRAL) { loser.castlesLost = (loser.castlesLost ?? 0) + 1; loser.castleLostAt = world.tick; }
     if (loser && loser.castleId === b.id) {
       const other = [...world.buildings.values()].find((o) => o.kind === 'castle' && o.owner === from);
       loser.castleId = other?.id ?? null;

@@ -43,11 +43,20 @@ export function buildStructure(world: World, pid: PlayerId, at: EntityId, slot: 
   return null;
 }
 
-/** Coût d'un nouveau château pour ce royaume : `raise.cost` + `raise.perCastle` par château tenu en plus du premier. */
+/** Coût d'un nouveau château pour ce royaume : `raise.cost` + `raise.perCastle` par château tenu en plus du premier
+ *  + `raise.perLost` par château perdu depuis le début de la partie (D2). */
 export function raiseCost(world: World, pid: PlayerId): number {
+  const R = CONFIG.lieux.raise;
   let n = 0;
   for (const b of world.buildings.values()) if (b.kind === 'castle' && b.owner === pid) n++;
-  return CONFIG.lieux.raise.cost + CONFIG.lieux.raise.perCastle * Math.max(0, n - 1);
+  return R.cost + R.perCastle * Math.max(0, n - 1) + R.perLost * (world.players.get(pid)?.castlesLost ?? 0);
+}
+
+/** Secondes avant de pouvoir élever un château après en avoir perdu un (`raise.lostWait`, D2) ; 0 : possible. */
+export function raiseWait(world: World, pid: PlayerId): number {
+  const at = world.players.get(pid)?.castleLostAt;
+  if (at === undefined) return 0;
+  return Math.max(0, Math.ceil((at + CONFIG.lieux.raise.lostWait * CONFIG.tickRate - world.tick) / CONFIG.tickRate));
 }
 
 /** Pourquoi ce lieu ne peut pas devenir un château (null : il peut). */
@@ -57,6 +66,8 @@ export function raiseError(world: World, pid: PlayerId, b: Building | undefined,
   if (!R.kinds.includes(b.kind as never)) return 'Seuls un bourg ou une ville peuvent devenir un château';
   if (truceLeft(world) > 0) return `Après la trêve (encore ${truceLeft(world)} s)`;
   if (b.raise) return 'Château déjà en chantier';
+  const wait = raiseWait(world, pid);
+  if (wait > 0) return `Château perdu il y a moins de ${Math.round(R.lostWait / 60)} min : encore ${wait} s`;
   if (b.encircled) return 'Lieu encerclé';
   if (lieuBattle(world, b.id)) return 'Lieu en bataille : ses hommes se battent';
   if (b.garrison < cost) return `Pas assez d’hommes : il en faut ${cost}`;

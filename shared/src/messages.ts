@@ -356,9 +356,12 @@ export interface MeView {
   maxArmies: number;
   campaign: number;
   inArmies: number;
-  /** Châteaux possédés et prix du prochain. */
+  /** Châteaux possédés et prix du prochain (en hommes, `lieux.raise`) ; secondes avant de pouvoir en élever un après
+   *  une perte (0 : possible) ; châteaux perdus depuis le début. */
   castles: number;
   nextCastle: number;
+  raiseIn?: number;
+  castlesLost?: number;
   rank: number | null;
   cause: string | null;
   survivedTicks: number;

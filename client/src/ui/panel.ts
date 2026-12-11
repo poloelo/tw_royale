@@ -39,9 +39,12 @@ export class SelectionPanel {
   private key = '';
   /** Secondes avant que l'engin de siège ne soit disponible. */
   private wait = 0;
-  /** Mes châteaux (coût d'un nouveau) et secondes de trêve restantes. */
-  private castles = 0;
+  /** Secondes de trêve restantes. */
   private truce = 0;
+  /** Prix d'un nouveau château, attente après une perte (s), châteaux perdus (D2). */
+  private nextCastle = 0;
+  private raiseIn = 0;
+  private lost = 0;
 
   /** `openLord` : ouvrir la fiche du maître d'un lieu ou d'une colonne. */
   constructor(private ui: UiState, private send: (cmd: Command) => void, private nameOf: (p: string) => string, private openLord: (p: PlayerId) => void = () => {}) {
@@ -64,8 +67,10 @@ export class SelectionPanel {
   update(view: WorldView) {
     const me = view.me.id;
     this.wait = engineWaitView(view);
-    this.castles = view.buildings.filter((b) => b.kind === 'castle' && b.owner === me).length;
     this.truce = view.truce;
+    this.nextCastle = view.me.nextCastle;
+    this.raiseIn = view.me.raiseIn ?? 0;
+    this.lost = view.me.castlesLost ?? 0;
     const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === me);
     if (picked.length !== this.ui.picked.length) this.ui.picked = picked.map((b) => b.id);
     if (picked.length > 1 || (picked.length === 1 && this.ui.selected?.id === picked[0].id && this.ui.selected.t === 'building')) {
@@ -158,13 +163,14 @@ export class SelectionPanel {
     if (!R.kinds.includes(b.kind as never)) return '';
     if (b.raise !== undefined) return `<div class="works"><div class="sub">Nouveau château <span class="warn">chantier ${mmss(b.raise)}</span></div></div>`;
     if (!mine) return '';
-    const cost = R.cost + R.perCastle * Math.max(0, this.castles - 1);
+    const cost = this.nextCastle;
     let why = '';
     if (this.truce > 0) why = `après la trêve (encore ${mmss(this.truce)})`;
+    else if (this.raiseIn > 0) why = `château perdu il y a moins de ${Math.round(R.lostWait / 60)} min (encore ${mmss(this.raiseIn)})`;
     else if (b.encircled) why = 'lieu encerclé';
     else if (b.battle !== undefined) why = 'lieu en bataille';
     else if (b.garrison < cost) why = `il faut ${cost} hommes dans le lieu (il y en a ${b.garrison})`;
-    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier.`;
+    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier, plus ${R.perLost} par château perdu depuis le début (${this.lost} perdu${this.lost > 1 ? 's' : ''}) ; impossible pendant ${Math.round(R.lostWait / 60)} min après une perte.`;
     return `<div class="works"><div class="sub" title="${tip}">Nouveau château</div><div class="wrow"><button class="btn work wide" data-raise="${b.id}" title="${tip}" ${why ? 'disabled' : ''}><span class="wn">Élever en château</span><span class="wc">${cost} hommes · ${R.buildSeconds} s</span></button>`
       + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : 'votre royaume tient tant qu’il lui reste un château'}</div></div></div>`;
   }

@@ -14,6 +14,7 @@ import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
 import { truceLeft } from './endgame';
 import { banLeft, banLeftOf } from './ban';
+import { raiseCost, raiseWait } from './works';
 export { powers } from './economy';
 import { armyVisible, computeVision, type Vision } from './visibility';
 import { T, typeAt } from '../world/terrain';
@@ -202,7 +203,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       castleId: p.castleId, home: p.home ?? undefined, soldiers: Math.floor(men), inArmies,
       lieux: lieux.get(pid) ?? 0, men: Math.floor(men),
       reserve: 0, reserveCap: 0, production: 0, campaign: 0, maxArmies: 0,
-      castles: spectator ? 0 : castles, nextCastle: 0,
+      castles: spectator ? 0 : castles, nextCastle: spectator ? 0 : raiseCost(world, pid), raiseIn: spectator ? 0 : raiseWait(world, pid),
+      castlesLost: p.castlesLost ?? 0,
       rank: p.rank, cause: p.cause,
       survivedTicks: p.eliminatedTick ?? world.tick,
       tradeOpen: [...p.tradeOpen],

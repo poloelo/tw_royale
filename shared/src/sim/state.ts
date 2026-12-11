@@ -51,6 +51,10 @@ export interface Player {
   betrayals: number;
   /** Ban (jouabilité 2b) : tick à partir duquel le prochain est prêt (absent : la fin de la trêve). */
   banAt?: number;
+  /** Châteaux achevés pris à ce royaume (D2) et tick de la dernière perte : un nouveau château coûte plus cher, et
+   *  aucun ne s'élève pendant `lieux.raise.lostWait` s après une perte. */
+  castlesLost?: number;
+  castleLostAt?: number;
   /** Royaumes avec qui ce joueur ouvre le commerce (fermé par défaut) ; les caravanes ne circulent qu'entre deux
    *  royaumes qui l'ont ouvert tous les deux. */
   tradeOpen: Set<PlayerId>;

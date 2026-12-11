@@ -2,7 +2,7 @@
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, addLieu, applyCommand, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
+  CONFIG, Match, NEUTRAL, addLieu, applyCommand, takeLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
 import { flatTerrain, playPlacement, run } from './helpers';
 
@@ -179,6 +179,27 @@ describe('lieux : prise', () => {
     const v2 = addLieu(m.world, 'p0', 'bourg', 2000, 2400);
     v2.garrison = R.cost;
     expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v2.id })).toMatch(new RegExp(String(R.cost + R.perCastle)));
+  });
+
+  it('un château perdu bloque un nouveau château 3 min, puis le rend plus cher (D2)', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600]]);
+    const R = CONFIG.lieux.raise;
+    const second = addLieu(m.world, 'p0', 'castle', 2000, 600);
+    const v = addLieu(m.world, 'p0', 'ville', 2000, 2000);
+    v.garrison = 1000;
+    // p1 prend le second château de p0 : il devient une ville, p0 a perdu un château
+    takeLieu(m.world, second, 'p1', 50);
+    expect(second.kind).toBe(CONFIG.lieux.castleTaken.becomes);
+    expect(m.world.players.get('p0')!.castlesLost).toBe(1);
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toMatch(/Château perdu/);
+    expect(m.world.players.get('p1')!.castlesLost ?? 0).toBe(0);
+    run(m, R.lostWait - 5);
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toMatch(/encore/);
+    run(m, 6);
+    v.garrison = 1000;
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toBeNull();
+    // un seul château tenu : coût de base plus un château perdu
+    expect(v.garrison).toBe(1000 - R.cost - R.perLost);
   });
 });
 
