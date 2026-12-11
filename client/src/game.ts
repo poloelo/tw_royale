@@ -267,7 +267,7 @@ export class GameClient {
     this.guide.update(view);
     this.placement.update(view, this.me);
     this.players.update(view);
-    this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p));
+    this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p), view.buildings);
     if ((!this.overShown && !view.me.alive && !view.spectator) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;

@@ -9,6 +9,7 @@ import { formatTime, modColor, modLabel } from '../ui/dom';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
+import { InkFlow } from './inkFlow';
 import { Labels, type Box } from './labels';
 import { darken, drawArmy, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
@@ -77,7 +78,7 @@ export class WorldRenderer {
   /** Au-dessus du brouillard : flèches des grandes marches, lignes diplomatiques (Tab). */
   private overG = new Graphics();
   readonly politics = new PoliticalMap();
-  private politicsSprite: Sprite;
+  private ink: InkFlow;
   /** Frontières des royaumes (contour net de la couleur du royaume), redessinées au changement de territoire ou de zoom. */
   private bordersG = new Graphics();
   private bordersKey = '';
@@ -109,10 +110,9 @@ export class WorldRenderer {
     this.navH = terrain.h;
     this.terrain = new TerrainMesh(terrain);
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
-    this.politicsSprite = new Sprite(this.politics.texture);
-    this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
+    this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -197,7 +197,7 @@ export class WorldRenderer {
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
-    this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
+    this.ink.update(z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6));
     this.drawBorders(view.phase !== 'placement', view.me.id, s.relationOf, s.colorOf(s.me));
     this.drawTakeaway(s, ui);
 

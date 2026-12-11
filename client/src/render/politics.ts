@@ -2,7 +2,7 @@
 // chacun leur zone). Les frontières sont des contours vectoriels continus (marching squares lissés) ; le remplissage
 // léger est peint le long de ces mêmes contours. Les sous-frontières séparent les sous-zones de deux châteaux d'un
 // même royaume (ce qui partirait avec chacun). Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
-import { Texture } from 'pixi.js';
+import { BufferImageSource, Texture } from 'pixi.js';
 import { CONFIG, NEUTRAL, makeNoise2D, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
 /** Points de contrôle (en largeur, en hauteur) de la boîte d'un nom de royaume, pour savoir s'il tient dans sa zone. */
@@ -227,6 +227,16 @@ export class PoliticalMap {
   private kingdom: Int16Array;
   private zone: Int32Array;
   private lords: PlayerId[] = [];
+  /** Encre qui coule : l'image d'avant le dernier changement, le retard de l'encre sur chaque case (0 à
+   *  `flow.maxDelay` s, en octets) et l'heure du changement (s, horloge de la page). Voir `inkFlow.ts`. */
+  private prevBig = document.createElement('canvas');
+  readonly prevTexture: Texture;
+  readonly delayTexture: Texture;
+  private delayBytes: Uint8Array;
+  changedAt = -1e9;
+  /** Maître de chaque case au dernier dessin, et maître de chaque lieu (pour savoir d'où part l'encre). */
+  private lordOfCell: (PlayerId | null)[] = [];
+  private lieuOwner = new Map<number, PlayerId>();
 
   constructor() {
     this.n = Math.ceil(CONFIG.world.size / CONFIG.territory.cell);
@@ -241,16 +251,62 @@ export class PoliticalMap {
     this.texture.source.scaleMode = 'linear';
     this.flatTexture = Texture.from(this.canvas);
     this.flatTexture.source.scaleMode = 'linear';
+    this.prevBig.width = this.prevBig.height = this.big.width;
+    this.prevTexture = Texture.from(this.prevBig);
+    this.prevTexture.source.scaleMode = 'linear';
+    this.delayBytes = new Uint8Array(this.n * this.n * 4);
+    this.delayTexture = new Texture({ source: new BufferImageSource({
+      resource: this.delayBytes, width: this.n, height: this.n, format: 'rgba8unorm', alphaMode: 'no-premultiply-alpha', scaleMode: 'linear',
+    }) });
+    this.lordOfCell = new Array(this.n * this.n).fill(null);
+  }
+
+  /**
+   * Retard de l'encre sur chaque case qui change de maître : distance au lieu qui vient de changer de main le plus
+   * proche (à défaut, au lieu le plus proche du nouveau ou de l'ancien maître), divisée par la vitesse du front. Une
+   * case encore en train de se couvrir garde le retard qui lui reste.
+   */
+  private computeDelays(newLord: (PlayerId | null)[], buildings: readonly BuildingView[], now: number) {
+    const F = CONFIG.politics.flow, n = this.n, cell = CONFIG.territory.cell, d = this.delayBytes;
+    const moved = buildings.filter((b) => this.lieuOwner.get(b.id) !== b.owner && b.owner !== NEUTRAL);
+    const prevElapsed = now - this.changedAt;
+    for (let c = 0; c < n * n; c++) {
+      const old = this.lordOfCell[c], cur = newLord[c];
+      // retard restant de l'ancien changement (0 si fini)
+      let delay = Math.max(0, (d[c * 4] / 255) * F.maxDelay - prevElapsed);
+      if (old !== cur) {
+        const x = ((c % n) + 0.5) * cell, y = (Math.floor(c / n) + 0.5) * cell;
+        let best = Infinity;
+        for (const b of moved) best = Math.min(best, Math.hypot(b.x - x, b.y - y));
+        if (best === Infinity) for (const b of buildings) if (b.owner === cur || b.owner === old) best = Math.min(best, Math.hypot(b.x - x, b.y - y));
+        delay = best === Infinity ? 0 : best / F.speedU;
+      }
+      d[c * 4] = Math.round(255 * Math.min(1, delay / F.maxDelay));
+      d[c * 4 + 3] = 255;
+    }
+    for (const b of buildings) this.lieuOwner.set(b.id, b.owner);
+    this.lordOfCell = newLord;
+    this.delayTexture.source.update();
   }
 
   /** Version du territoire déjà dessinée (pas de recalcul inutile). */
   private drawn = -1;
 
   /** Repeint seulement quand la version du territoire change (et au passage du placement à la partie). */
-  update(t: TerritoryGrid | null, players: PlayerView[], colorOf: (p: PlayerId) => number) {
+  update(t: TerritoryGrid | null, players: PlayerView[], colorOf: (p: PlayerId) => number, buildings: readonly BuildingView[] = []) {
     const P = CONFIG.politics, n = this.n, cell = CONFIG.territory.cell;
     if ((t?.version ?? -1) === this.drawn) return;
     this.drawn = t?.version ?? -1;
+    // encre qui coule : on garde l'image d'avant et on note d'où part l'encre
+    const now = performance.now() / 1000;
+    const pctx = this.prevBig.getContext('2d')!;
+    pctx.clearRect(0, 0, this.prevBig.width, this.prevBig.height);
+    pctx.drawImage(this.big, 0, 0);
+    this.prevTexture.source.update();
+    const newLord: (PlayerId | null)[] = new Array(n * n).fill(null);
+    if (t) for (let c = 0; c < n * n; c++) if (t.owner[c] >= 0) newLord[c] = t.ids[t.owner[c]];
+    this.computeDelays(newLord, buildings, now);
+    this.changedAt = now;
     const byId = new Map(players.map((p) => [p.id, p]));
     this.kingdom.fill(-1);
     this.zone.fill(-1);

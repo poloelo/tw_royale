@@ -557,6 +557,12 @@ export const CONFIG = {
     /** Grain du papier qui retire du pigment (tuile en pixels de texture, opacité retirée au plus). */
     grainTile: 128,
     grainAlpha: 0.35,
+    /** Encre qui coule : à chaque changement du territoire, l'encre part des lieux qui ont changé de main et recouvre
+     *  les cases gagnées (ou se retire des cases perdues). Vitesse du front (u/s), retard au plus (s), bord du front
+     *  bruité (échelle et amplitude du bruit, u). Derrière le front, l'encre est humide : teinte du royaume assombrie
+     *  (× wetDark) et presque opaque (wetAlpha), puis elle sèche en `drySeconds` jusqu'à la tache d'encre. Filet foncé
+     *  du front (largeur u, assombrissement). */
+    flow: { speedU: 420, maxDelay: 4, noiseU: 140, noiseAmpU: 160, drySeconds: 6, wetDark: 0.45, wetAlpha: 0.85, rimU: 22, rimDark: 0.35 },
     /** Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. */
     wobbleU: 7,
     wobbleScale: 90,
