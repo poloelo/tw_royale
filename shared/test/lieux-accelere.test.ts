@@ -2,11 +2,12 @@
 // chaque lieu, territoire réduit), et une dernière à la fin, avec le vainqueur.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, createGame } from '../src';
-import { flatTerrain } from './helpers';
+import { flatTerrain, playPlacement } from './helpers';
 
 describe('accéléré', () => {
   it('note les lieux et le territoire toutes les quelques secondes', () => {
     const g = createGame({ seed: 1, bots: 6, map: 'archipel', difficulty: 'normal' });
+    playPlacement(g);
     const secs = 60;
     for (let i = 0; i < secs * CONFIG.tickRate; i++) { g.runner.tick(); g.match.step(); }
     const r = g.match.replay.replay;

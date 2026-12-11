@@ -1,5 +1,5 @@
 // Écran d'accueil : une seule page, les réglages de la partie et un aperçu de la carte.
-import { CONFIG, MAP_NAMES, MAP_TYPES, lieuSites, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, resolveMapType, scaleWorld, startSpots, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, MAP_TYPES, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, placementLayout, resolveMapType, scaleWorld, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
 import { renderTerrain } from '../render/terrainImage';
 import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
 
@@ -81,8 +81,8 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     const keep = CONFIG.world.size;
     scaleWorld(s.players, type, size);
     const t = generateTerrain(s.seed, type);
-    const spots = startSpots(t, s.players, s.seed);
-    const towns = lieuSites(t, spots, s.seed);
+    // placement : les emplacements proposés (N + quelques-uns) ; chacun choisit le sien au début de la partie
+    const { offered: spots, sites: towns } = placementLayout(t, s.players, s.seed);
     CONFIG.world.size = keep;
     const ctx = $<HTMLCanvasElement>('m-canvas').getContext('2d')!;
     ctx.drawImage(renderTerrain(t, 260, 130), 0, 0, 260, 260);
@@ -96,18 +96,18 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
       ctx.fill();
       ctx.lineWidth = 0.8; ctx.strokeStyle = '#1c160f'; ctx.stroke();
     }
-    spots.forEach((p, i) => {
-      const mine = i === 0 && s.mode === 'play';
+    // emplacements à choisir : petits écus vides
+    for (const p of spots) {
+      const x = p.x * k, y = p.y * k;
       ctx.beginPath();
-      ctx.arc(p.x * k, p.y * k, mine ? 6 : 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = mine ? '#3b82f6' : `hsl(${(i * 47) % 360} 70% 45%)`;
+      ctx.moveTo(x - 4, y - 4.5); ctx.lineTo(x + 4, y - 4.5); ctx.lineTo(x + 4, y + 0.5); ctx.quadraticCurveTo(x + 4, y + 4, x, y + 5.5); ctx.quadraticCurveTo(x - 4, y + 4, x - 4, y + 0.5); ctx.closePath();
+      ctx.fillStyle = '#ece0c6';
       ctx.fill();
-      ctx.lineWidth = mine ? 2.5 : 1;
-      ctx.strokeStyle = mine ? '#fff' : '#1c160f';
-      ctx.stroke();
-    });
+      ctx.lineWidth = 1.2; ctx.strokeStyle = '#1c160f'; ctx.stroke();
+    }
     // densité : distance moyenne au plus proche voisin, placée sur l'échelle Serré / Équilibré / Espacé
-    const nn = meanNearest(spots), D = CONFIG.mapSize.density;
+    // (sur N emplacements : la densité de la partie, pas celle du choix offert)
+    const nn = meanNearest(spots.slice(0, s.players)), D = CONFIG.mapSize.density;
     const pos = Math.max(0, Math.min(1, (landNearest(nn, type) - (D.tight - 120)) / (D.loose + 120 - (D.tight - 120))));
     $('m-dmark').style.left = `${(pos * 100).toFixed(1)}%`;
     const placed = spots.length < s.players ? ` · <b class="warn">${spots.length}/${s.players} châteaux placés</b>` : '';

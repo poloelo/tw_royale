@@ -19,6 +19,8 @@ export interface GameOptions {
   /** Taille de carte (u) ; absente : équilibrée pour le nombre de joueurs. */
   size?: number;
   difficulty?: Difficulty;
+  /** Phase de placement avant la partie (`lieux.placement`) ; par défaut oui. */
+  placement?: boolean;
 }
 
 export interface Game {
@@ -35,12 +37,13 @@ export function createGame(o: GameOptions): Game {
   const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(o.bots)));
   const map = resolveMapType(o.map ?? 'continent', o.seed);
   const players = n + (o.human ? 1 : 0);
-  // la carte : taille choisie (sinon équilibrée), puis le terrain ; les châteaux partent des emplacements de l'aperçu du menu
+  // la carte : taille choisie (sinon équilibrée), puis le terrain ; chacun choisit son château parmi les emplacements
+  // de l'aperçu du menu (placement)
   scaleWorld(players, map, o.size);
   const terrain = generateTerrain(o.seed, map);
   const specs = botSpecs(n, o.seed);
   const h = o.human;
-  const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain);
+  const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain, { placement: o.placement ?? true });
   const bots = makeBots(specs, terrain, o.seed, o.difficulty ?? 'normal');
   if (h?.auto) bots.push(new SeigneurBot(h.id, terrain, o.seed * 7 + 1, h.auto));
   return { match, runner: new BotRunner(match, bots), bots, terrain, specs, map, players };

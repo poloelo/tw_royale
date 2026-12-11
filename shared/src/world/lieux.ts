@@ -16,8 +16,9 @@ import { crossings } from './towns';
 export type NeutralLieuKind = 'village' | 'bourg' | 'ville';
 export interface LieuSite { x: number; y: number; kind: NeutralLieuKind }
 
-/** Lieux neutres d'une carte, dans l'ordre où ils sont posés. */
-export function lieuSites(terrain: Terrain, spots: Spot[], seed: number): LieuSite[] {
+/** Lieux neutres d'une carte, dans l'ordre où ils sont posés. `players` : nombre de joueurs (par défaut un par
+ *  emplacement ; avec le placement, il y a plus d'emplacements que de joueurs et le total suit les joueurs). */
+export function lieuSites(terrain: Terrain, spots: Spot[], seed: number, players = spots.length): LieuSite[] {
   const L = CONFIG.lieux, size = terrain.size, rng = new Rng((seed * 7919) ^ 0x11e0);
   const out: LieuSite[] = [];
   const placed: Spot[] = [...spots];
@@ -61,7 +62,7 @@ export function lieuSites(terrain: Terrain, spots: Spot[], seed: number): LieuSi
   }
 
   // 2. les autres lieux : villes d'abord (places disputées), puis bourgs et villages
-  const total = Math.round(L.perPlayer * Math.max(1, spots.length));
+  const total = Math.round(L.perPlayer * Math.max(1, players));
   const villages = Math.max(0, Math.round(total * L.mix.village) - startVillages);
   const bourgs = Math.round(total * L.mix.bourg);
   const villes = Math.max(0, total - startVillages - villages - bourgs);

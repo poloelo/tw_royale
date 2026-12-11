@@ -1,5 +1,10 @@
 import { afterEach, beforeEach } from 'vitest';
-import { CONFIG, Match, T, addTown, generateTerrain, townRadius, type Terrain, type TownKind } from '../src';
+import { CONFIG, Match, T, addTown, generateTerrain, townRadius, type Game, type Terrain, type TownKind } from '../src';
+
+/** Partie montée par `createGame` : joue le placement (bots compris) jusqu'au début de la partie. */
+export function playPlacement(g: Game) {
+  while (g.match.world.phase === 'placement') { g.runner.tick(); g.match.step(); }
+}
 
 /**
  * Pour les tests de règles qui ne portent pas sur l'or : pas d'entretien ni de recrutement payant, trésor sans plafond

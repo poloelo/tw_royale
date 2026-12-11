@@ -25,6 +25,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target, cmd.engine === true);
   if (cmd.t === 'engine') return buildEngine(world, pid, cmd.at);
   if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
+  if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
   // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
   if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);

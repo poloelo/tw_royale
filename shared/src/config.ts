@@ -647,8 +647,15 @@ export const CONFIG = {
      *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
      *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, offerToastSeconds: 20 },
-    /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
+    /** Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. */
     truce: 150,
+    /** Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit
+     *  un emplacement parmi ceux de N + `extraSpots` joueurs (chacun avec ses villages de départ ; sans eux, écarté s'il
+     *  en reste au moins N) ; on peut changer d'avis. À la fin, qui n'a pas choisi reçoit le meilleur emplacement restant : score = fertilité + `waterBonus` si
+     *  l'eau est à moins de `waterReach` u + `lieuBonus` par lieu neutre à moins de `near` u. Les bots choisissent un à
+     *  un, à un moment tiré dans `botDelay` s, le meilleur restant selon le même score plus un goût personnel (au plus
+     *  `botTaste`). Infos au survol : lieux à moins de `near` u, distance à l'eau et au gué (jusqu'à `infoReach` u). */
+    placement: { seconds: 20, extraSpots: 4, near: 650, waterReach: 400, waterBonus: 0.25, lieuBonus: 0.03, botDelay: [3, 15] as [number, number], botTaste: 0.15, infoReach: 1500 },
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
     safetyMinutes: 45,
     /** Pourcentages d'envoi proposés (clavier, molette ; les bots s'en tiennent aux mêmes). */

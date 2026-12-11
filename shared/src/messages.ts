@@ -18,6 +18,8 @@ export type Command =
   | { t: 'engine'; at: EntityId }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
   | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
+  /** Placement (jouabilité) : choisir l'emplacement de départ n° `spot` (on peut en changer jusqu'à la fin). */
+  | { t: 'pickSpot'; spot: number }
   | { t: 'placeCastle'; x: number; y: number }
   | { t: 'build'; kind: BuildableKind; x: number; y: number }
   | { t: 'upgrade'; id: EntityId }
@@ -350,11 +352,26 @@ export interface MeView {
   offersSent: { kind: OfferKind; to: PlayerId }[];
 }
 
+/** Emplacement de départ pendant le placement : qui l'a pris, et ce qu'on en montre au survol. */
+export interface SpotView {
+  x: number;
+  y: number;
+  by: PlayerId | null;
+  fertility: number;
+  /** Lieux neutres à moins de `lieux.placement.near` u. */
+  lieux: { village: number; bourg: number; ville: number };
+  /** Distance à l'eau et au gué le plus proche (u, plafonnées à `lieux.placement.infoReach`). */
+  water: number;
+  ford: number;
+}
+
 export interface WorldView {
   tick: number;
   phase: GamePhase;
   /** Ticks restants pour placer son château. */
   placementLeft: number;
+  /** Placement : les emplacements de départ (vide ensuite). */
+  spots: SpotView[];
   /** Spectateur : aucun royaume, toute la carte visible. */
   spectator: boolean;
   me: MeView;

@@ -139,12 +139,12 @@ export class Hud {
     this.where.title = 'Où sont vos hommes. Un lieu plein (à son plafond) ne recrute plus : levez-en des hommes.';
     const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);
     const rank = alive.findIndex((p) => p.id === me.id);
-    this.rank.innerHTML = me.alive && rank >= 0 ? `· ${rank + 1}<sup>${rank === 0 ? 'er' : 'e'}</sup> sur ${alive.length}` : '';
+    this.rank.innerHTML = me.alive && rank >= 0 && view.phase !== 'placement' ? `· ${rank + 1}<sup>${rank === 0 ? 'er' : 'e'}</sup> sur ${alive.length}` : '';
     const truce = view.phase === 'play' && view.truce > 0;
     setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}` : '');
     this.truce.classList.toggle('hidden', !truce);
     this.truce.title = `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous.`;
-    setText(this.time, formatTime(view.tick, CONFIG.tickRate));
+    setText(this.time, view.phase === 'placement' ? 'placement' : formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''}`);
     for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);
     // lieux choisis : combien partiraient

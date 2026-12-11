@@ -83,6 +83,12 @@ export function blasonShapes(k: number): BlasonShapes {
 /** Couleur des pièces : la couleur du royaume assombrie, comme le motif de sa zone sur la carte. */
 const charge = (c: number) => (Math.round(((c >> 16) & 255) * 0.5) << 16) | (Math.round(((c >> 8) & 255) * 0.5) << 8) | Math.round((c & 255) * 0.5);
 
+/** Contour de l'écu (PixiJS), largeur `w`, centré en (x, y) : liste plate de coordonnées. */
+export function shieldPoly(x: number, y: number, w: number): number[] {
+  const ox = x - w / 2, oy = y - (w * 1.2) / 2;
+  return SHIELD.flatMap(([u, v]) => [ox + u * w, oy + v * w]);
+}
+
 /** Écu (PixiJS) de largeur `w`, centré en (x, y). */
 export function drawBlason(g: Graphics, x: number, y: number, w: number, color: number, pattern: number, alpha = 1) {
   const h = w * 1.2, ox = x - w / 2, oy = y - h / 2;

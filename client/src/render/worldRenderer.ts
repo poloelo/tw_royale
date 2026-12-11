@@ -13,6 +13,7 @@ import { darken, drawArmy, drawBuilding, drawEngine, drawStructures, INK, lighte
 import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
+import { drawBlason, shieldPoly } from './blason';
 
 export interface Scene {
   view: WorldView;
@@ -58,6 +59,8 @@ export class WorldRenderer {
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
+  /** Placement : emplacements de départ (écus vides ou pris). */
+  private spotsG = new Graphics();
   /** Aperçu de construction : cases que le bâtiment gagnerait (même propagation que le territoire), recalculées au
    *  plus toutes les `politics.previewEvery` s quand la souris bouge. */
   private costs: TerritoryCosts;
@@ -100,7 +103,7 @@ export class WorldRenderer {
     this.politicsSprite = new Sprite(this.politics.texture);
     this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
+    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -267,8 +270,37 @@ export class WorldRenderer {
     this.drawOver(s);
     this.effects.draw(now);
     this.drawPreview(s, ui);
+    this.drawSpots(s, ui);
     this.drawLabels(s, ui);
     this.drawNames(s);
+  }
+
+  /** Placement : un écu par emplacement de départ. Libre : écu vide (parchemin, trait d'encre) ; pris : blason de qui
+   *  l'a pris, plus pâle ; le mien : anneau blanc. Survolé : le cercle des lieux comptés autour et un trait vers chacun. */
+  private drawSpots(s: Scene, ui: UiState) {
+    const g = this.spotsG, z = this.cam.zoom, spots = s.view.spots;
+    g.clear();
+    if (s.view.phase !== 'placement' || !spots.length) return;
+    const w = Math.max(44, 30 / z);
+    const hov = spots[ui.spotHover];
+    if (hov) {
+      const R = CONFIG.lieux.placement.near;
+      g.circle(hov.x, hov.y, R).fill({ color: 0xfff6d8, alpha: 0.08 }).stroke({ width: 2 / z, color: 0xfff6d8, alpha: 0.8 });
+      for (const b of s.view.buildings) {
+        if (b.owner !== NEUTRAL || Math.hypot(b.x - hov.x, b.y - hov.y) > R) continue;
+        g.moveTo(hov.x, hov.y).lineTo(b.x, b.y);
+      }
+      g.stroke({ width: 1.5 / z, color: 0xfff6d8, alpha: 0.55 });
+    }
+    spots.forEach((sp, i) => {
+      const mine = sp.by === s.me, over = i === ui.spotHover, k = over ? 1.15 : 1;
+      if (mine) g.circle(sp.x, sp.y, w * 0.95).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3 / z, color: 0xffffff });
+      if (sp.by === null) {
+        g.poly(shieldPoly(sp.x, sp.y, w * k)).fill({ color: 0xece0c6, alpha: over ? 0.95 : 0.75 }).stroke({ width: Math.max(2 / z, w * 0.07), color: INK, alpha: 0.95 });
+        // une croix discrète : « à prendre »
+        g.moveTo(sp.x, sp.y - w * 0.22).lineTo(sp.x, sp.y + w * 0.22).moveTo(sp.x - w * 0.18, sp.y - w * 0.02).lineTo(sp.x + w * 0.18, sp.y - w * 0.02).stroke({ width: Math.max(1.5 / z, w * 0.05), color: INK, alpha: 0.5 });
+      } else drawBlason(g, sp.x, sp.y, w * k, s.colorOf(sp.by), s.patternOf(sp.by), mine ? 1 : 0.6);
+    });
   }
 
   /** Routes émergentes (cellules reliées à leurs voisines, plus pâles en s'effaçant), caravanes et convois de grain. */

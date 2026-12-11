@@ -186,6 +186,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     phase: world.phase,
     spectator,
     placementLeft: Math.max(0, world.placementEnds - world.tick),
+    spots: world.phase === 'placement' ? world.spots.map((s) => ({ ...s, lieux: { ...s.lieux } })) : [],
     me: {
       id: pid, gold: 0, goldCap: 0, goldLost: 0, castleBans: [], income: 0, breakdown: zero, fieldCost: 0, alive: p.alive,
       castleId: p.castleId, home: p.home ?? undefined, soldiers: Math.floor(men), inArmies,

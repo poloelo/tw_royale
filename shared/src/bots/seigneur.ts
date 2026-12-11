@@ -19,6 +19,7 @@ import { CONFIG, type Difficulty, type LieuBotLimits } from '../config';
 import type { BattleView, BuildingView, Command, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { engineError, engineWaitView } from '../sim/engines';
+import { spotScore } from '../sim/placement';
 import { maxLevel, structureCost } from '../sim/structures';
 import { fortinRoomView, fortinSiteErrorView } from '../sim/works';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
@@ -59,8 +60,15 @@ export class SeigneurBot implements Bot {
   /** Plus grand nombre de lieux vu pour chaque royaume. */
   private peak = new Map<PlayerId, number>();
 
+  /** Placement : moment du choix (s depuis le début du placement), goût pour chaque emplacement, tirage à part (le
+   *  reste de la partie garde ses tirages). */
+  private pickAt: number | null = null;
+  private taste: number[] = [];
+  private placeRng: Rng;
+
   constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
+    this.placeRng = new Rng((seed * 31) ^ 0x9a1ace);
     this.limits = CONFIG.lieux.bots[difficulty];
     this.human = new HumanLayer(id, this.rng, difficulty, (p) => p === id);
   }
@@ -70,12 +78,37 @@ export class SeigneurBot implements Bot {
 
   think(raw: WorldView): Command[] {
     this.now = raw.tick / CONFIG.tickRate;
+    if (raw.phase === 'placement') return this.place(raw);
     if (!raw.me.alive || raw.phase !== 'play') return [];
     if (!this.started) { this.human.learn(raw); this.started = true; }
     for (const b of raw.buildings) if (b.owner !== this.id && b.owner !== NEUTRAL && b.garrison >= 0) this.seen.set(b.id, { g: b.garrison, t: this.now });
     const view = this.human.perceive(raw);
     if (!this.human.busy) this.human.plan(this.decide(view), view);
     return this.human.release(view, this.now);
+  }
+
+  // ------------------------------------------------------------------ placement
+
+  /** Placement : à un moment tiré dans `placement.botDelay` s, le meilleur emplacement restant (score commun plus un
+   *  goût personnel tiré pour chaque emplacement) ; une fois choisi, il n'en change plus. */
+  private place(view: WorldView): Command[] {
+    const P = CONFIG.lieux.placement;
+    if (!view.spots.length || view.spots.some((s) => s.by === this.id)) return [];
+    if (this.pickAt === null) {
+      this.pickAt = P.botDelay[0] + this.placeRng.next() * (P.botDelay[1] - P.botDelay[0]);
+      this.taste = view.spots.map(() => this.placeRng.next() * P.botTaste);
+    }
+    const elapsed = P.seconds - view.placementLeft / CONFIG.tickRate;
+    if (elapsed < this.pickAt) return [];
+    let best = -1, score = -Infinity;
+    view.spots.forEach((s, i) => {
+      if (s.by !== null) return;
+      const v = spotScore(s) + (this.taste[i] ?? 0);
+      if (v > score) { score = v; best = i; }
+    });
+    if (best < 0) return [];
+    this.note('placement');
+    return [{ t: 'pickSpot', spot: best }];
   }
 
   // ------------------------------------------------------------------ estimations

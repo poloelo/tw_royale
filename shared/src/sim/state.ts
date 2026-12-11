@@ -1,5 +1,5 @@
 // État du monde. Aucune dépendance au réseau ni au rendu.
-import type { GameEvent, VictoryKind } from '../messages';
+import type { GameEvent, SpotView, VictoryKind } from '../messages';
 import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, StructureKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
@@ -165,6 +165,8 @@ export interface World {
   tick: number;
   phase: GamePhase;
   placementEnds: number;
+  /** Emplacements de départ du placement (jouabilité ; vide sans placement). */
+  spots: SpotView[];
   /** Fin de la trêve du début (tick). */
   truceEnds: number;
   rng: Rng;
@@ -284,6 +286,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     tick: 0,
     phase: 'placement',
     placementEnds: 0,
+    spots: [],
     truceEnds: 0,
     rng: new Rng(seed ^ 0xabcdef),
     terrain,

@@ -48,7 +48,7 @@ export class PlayersPanel {
     this.key = key;
     this.last = now;
     const ranking = kingdomRanking(view);
-    const leader = ranking[0]?.lord.id ?? null;
+    const leader = view.phase === 'placement' ? null : ranking[0]?.lord.id ?? null;
     const max = Math.max(1, ranking[0]?.power ?? 1);
     const myIdx = ranking.findIndex((r) => r.lord.id === view.me.id);
     const row = (r: KingdomRow, i: number) => {

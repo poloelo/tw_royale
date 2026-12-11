@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, addLieu, createGame, isLieu, lieuSites, productionRate, startSpots, type Building, type PlayerId, type TargetRef,
 } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, playPlacement, run } from './helpers';
 
 /** Partie à deux (ou plus) sur terrain plat : un château par joueur, sans neutres, sans trêve. */
 function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
@@ -266,6 +266,7 @@ describe('trêve', () => {
 describe('génération des lieux', () => {
   it('lieux espacés, sur terre accessible, avec des villages près de chaque départ', () => {
     const g = createGame({ seed: 2, bots: 14, map: 'archipel' });
+    playPlacement(g);
     const w = g.match.world;
     const lieux = [...w.buildings.values()].filter(isLieu);
     for (const a of lieux) for (const b of lieux) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(CONFIG.lieux.spacing - 1); // positions arrondies

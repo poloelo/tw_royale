@@ -35,9 +35,11 @@ export interface UiState {
   withEngine: boolean;
   /** Lieux neutres mis en évidence au début (guide) et consigne. */
   guide: EntityId[];
+  /** Placement : emplacement de départ survolé (−1 : aucun). */
+  spotHover: number;
 }
 
 export const createUiState = (): UiState => ({
   tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
-  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false,
+  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false, spotHover: -1,
 });

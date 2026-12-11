@@ -431,3 +431,18 @@ Interface seulement : aucune règle ne change (partie de contrôle identique, le
 - **Infobulles** (`client/src/ui/tips.ts`) : tout élément de l'interface qui porte un `title` l'affiche vite, dans une bulle au style du jeu.
 - L'ancien panneau de diplomatie (`ui/diplomacy.ts`) n'est plus monté (fichier gardé pour ses petites fonctions).
 - Test : `shared/test/ui-relations.test.ts`. Captures avant / après : `docs/captures/avant-*.jpg`, `docs/captures/apres-*.jpg`.
+
+## 11. Jouabilité (après le passage UI)
+
+Demande de Paul : le choix du château, un « gros coup », puis les engins et les alliances. Chaque système proposé en 5 règles au plus, puis un point par commit, mesuré sur archipel 1, 2, 3 et fleuve 1 ; arrêt après les points 1 et 2 pour un test en jouant. Contradictions avec CLAUDE.md signalées et acceptées par Paul : la phase de placement revient, le ban est une deuxième source d'hommes, l'encerclement ressemble à l'ancienne usure hors territoire.
+
+- **Mesures** (`server/src/jouabilite.ts`) : survivants à 25, 35 et 45 min et moment du survivant unique ; sièges (suite d'assauts sur un même lieu, au plus 60 s entre deux ; le plus long, la médiane, combien dépassent 3 min) ; lieux pris 3 fois ou plus ; part de la terre tenue par le plus grand royaume à 3 min ; lieux au bord de l'eau (à moins de 150 u) pris à un royaume, face aux autres. Référence : `docs/mesures/jouabilite-reference.txt`.
+- **1a. Placement** (`shared/src/sim/placement.ts`, `lieux.placement`) :
+  1. 20 s avant la partie, carte entière visible, rien ne bouge ; la trêve de 150 s commence après (la partie commence au tick 0, le placement est aux ticks négatifs).
+  2. Emplacements pour N + 4 joueurs (`placementLayout`, mêmes que l'aperçu du menu), chacun avec ses villages de départ ; un emplacement qui n'a pas tous ses villages n'est pas proposé s'il en reste au moins N.
+  3. Clic sur un écu vide pour le prendre (commande `pickSpot`), on peut changer d'avis ; les écus pris portent le blason de qui les a pris ; au survol, fertilité (recrues ×), lieux à moins de 650 u (cercle et traits), distance à l'eau et au gué.
+  4. Les bots choisissent un à un, à un moment tiré entre 3 et 15 s, le meilleur restant : fertilité + 0,25 si l'eau est à moins de 400 u + 0,03 par lieu autour, plus un goût personnel (au plus 0,15).
+  5. Qui n'a pas choisi au bout de 20 s reçoit le meilleur restant (même score, sans goût).
+  
+  Effet de bord : les lieux neutres sont comptés pour N joueurs mais les emplacements libres gardent leur place, il en reste moins (archipel 1 : 100 au lieu de 118 ; archipel 2 et 3, fleuve 1 : −16 à −20). Mesures : `docs/mesures/jouabilite-1a-placement.txt`. Test : `shared/test/lieux-placement.test.ts`.
+

@@ -26,6 +26,7 @@ import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
+import { PlacementUi } from './ui/placement';
 import { Hud, engineState, type HudCallbacks } from './ui/hud';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
@@ -62,6 +63,9 @@ export class GameClient {
   /** Annonces de propositions reçues encore affichées (clé de l'annonce). */
   private offerToasts = new Set<string>();
   private guide: Guide;
+  private placement: PlacementUi;
+  /** Placement : carte entière montrée une fois. */
+  private placeFit = false;
   private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {};
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
@@ -117,6 +121,7 @@ export class GameClient {
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
+    this.placement = new PlacementUi((p) => this.nameOf(p), (p) => this.blasonOf(p, 14));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
       onRightClick: (w) => this.rightClick(w),
@@ -179,7 +184,13 @@ export class GameClient {
     this.patterns = new Map(view.players.map((p) => [p.id, p.pattern]));
     this.buffer.push(view);
     this.memory.update(view, visionCircles(view.buildings, view.armies, this.isFriend));
-    if (!this.centered) {
+    if (view.phase === 'placement' && !this.placeFit) {
+      // placement : toute la carte
+      this.placeFit = true;
+      const S = CONFIG.world.size, { width, height } = this.app.screen;
+      this.cam.centerOn(S / 2, S / 2, (0.92 * Math.min(width, height - 120)) / S);
+    }
+    if (!this.centered && view.phase !== 'placement') {
       this.centered = true;
       const c = view.buildings.find((b) => b.id === view.me.castleId);
       if (c) {
@@ -205,6 +216,7 @@ export class GameClient {
     this.links.update(view);
     this.fiche.update(view);
     this.guide.update(view);
+    this.placement.update(view, this.me);
     this.players.update(view);
     this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p));
     if ((!this.overShown && !view.me.alive && !view.spectator) || (!this.endShown && view.phase === 'over')) {
@@ -473,6 +485,12 @@ export class GameClient {
 
   private updateTooltip(view: WorldView, armies: ArmyView[]) {
     const s = this.ui.hoverScreen, w = this.ui.hover;
+    if (view.phase === 'placement') {
+      // placement : la fiche de l'emplacement survolé remplace l'infobulle
+      this.ui.spotHover = w ? this.spotAt(view, w) : -1;
+      this.placement.hover(view.spots[this.ui.spotHover] ?? null, this.me, s);
+      if (this.ui.spotHover >= 0) return this.tooltip.hide();
+    } else if (this.ui.spotHover >= 0) { this.ui.spotHover = -1; this.placement.hover(null, this.me, null); }
     if (!s || !w) return this.tooltip.hide();
     if (this.ui.tool.type === 'fortin') return this.tooltip.show(s.x, s.y, this.fortinTip(view, w));
     const pick = this.pick(view, armies, w);
@@ -564,9 +582,26 @@ export class GameClient {
     return best;
   }
 
+  /** Placement : emplacement sous la souris (dans son écu, agrandi de loin comme au rendu), ou −1. */
+  private spotAt(view: WorldView, w: Vec): number {
+    const R = Math.max(44, 30 / this.cam.zoom) * 0.7;
+    let best = -1, d = R;
+    view.spots.forEach((s, i) => { const e = Math.hypot(s.x - w.x, s.y - w.y); if (e < d) { d = e; best = i; } });
+    return best;
+  }
+
   private leftClick(w: Vec, shift: boolean) {
     const view = this.buffer.latest;
     if (!view) return;
+    if (view.phase === 'placement') {
+      // placement : un clic sur un écu vide le choisit (on peut changer d'avis jusqu'à la fin)
+      const i = this.spotAt(view, w), s = view.spots[i];
+      if (!s || this.spectate) return;
+      if (s.by !== null && s.by !== this.me) { this.toasts.show(`Emplacement déjà pris par ${this.nameOf(s.by)}`, 'quiet', 2000); return; }
+      this.host.send({ t: 'pickSpot', spot: i });
+      this.renderer.effects.ring(s.x, s.y, 10, 80, 0xfff1c8, 500);
+      return;
+    }
     const p = this.pick(view, this.displayed, w);
     // outil fortin : un clic sur un de ses lieux ou une de ses colonnes les choisit encore ; ailleurs, on pose
     const ownPick = p && !this.spectate && (p.t === 'army' ? p.a.owner === this.me : p.b.owner === this.me && isLieuView(p.b));
@@ -619,7 +654,7 @@ export class GameClient {
 
   private rightClick(w: Vec) {
     const view = this.buffer.latest;
-    if (!view || this.spectate || !view.me.alive) return;
+    if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'fortin') return this.placeFortin(w, false);
     if (!this.ui.picked.length && !this.ui.columns.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);

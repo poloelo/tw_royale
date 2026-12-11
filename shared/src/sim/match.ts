@@ -15,6 +15,7 @@ import { assignColors } from './colors';
 import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
+import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
 import { stepWorks } from './works';
 import { stepEngines } from './engines';
@@ -31,28 +32,30 @@ export class Match {
   private pending: { pid: PlayerId; cmd: Command }[] = [];
 
   /** `spots` : château de départ de chaque joueur, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
-   *  l'aperçu du menu). `neutrals: false` : pas de lieux neutres (tests). La partie commence aussitôt (pas de
-   *  placement) ; la trêve dure `lieux.truce` s. */
-  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean; spots?: Spot[] | false } = {}) {
+   *  l'aperçu du menu). `neutrals: false` : pas de lieux neutres (tests). `placement: true` (createGame) : d'abord le
+   *  placement (`lieux.placement`) parmi N + `extraSpots` emplacements, aux ticks négatifs ; sinon la partie commence
+   *  aussitôt. La trêve dure `lieux.truce` s à partir du tick 0. */
+  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean; spots?: Spot[] | false; placement?: boolean } = {}) {
     const w = (this.world = createWorld(seed, terrain));
     w.placementEnds = 0;
     w.truceEnds = Math.round(CONFIG.lieux.truce * CONFIG.tickRate);
     players.forEach((p) => this.addPlayer(p));
+    const placing = opts.placement === true && opts.spots === undefined && spotPhaseTicks() > 0;
+    if (placing) {
+      const L = placementLayout(w.terrain, players.length, seed);
+      if (opts.neutrals !== false) for (const s of L.sites) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
+      this.replay = new ReplayRecorder(w);
+      w.spots = startSpotsInfo(w, L.offered);
+      w.tick = -spotPhaseTicks();
+      w.phase = 'placement';
+      return;
+    }
     const spots = opts.spots === false ? [] : opts.spots ?? startSpots(w.terrain, players.length, seed);
-    players.forEach((p, i) => {
-      const s = spots[i];
-      if (!s) return;
-      const c = addLieu(w, p.id, 'castle', s.x, s.y);
-      c.garrison = CONFIG.lieux.startGarrison;
-      const pl = w.players.get(p.id)!;
-      pl.castleId = c.id;
-      pl.home = { x: s.x, y: s.y };
-      pl.stats.castleSpot = { x: s.x, y: s.y };
-    });
+    players.forEach((p, i) => { if (spots[i]) placeStartCastle(w, p.id, spots[i].x, spots[i].y); });
     if (opts.neutrals !== false) for (const s of lieuSites(w.terrain, spots, seed)) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
+    this.replay = new ReplayRecorder(w);
     assignColors(w);
     w.phase = 'play';
-    this.replay = new ReplayRecorder(w);
     this.replay.record(w);
   }
 
@@ -79,6 +82,19 @@ export class Match {
     if (w.phase === 'over') return;
     w.tick++;
     w.events = [];
+    if (w.phase === 'placement') {
+      // placement : rien ne bouge, seuls les choix d'emplacement comptent
+      for (const { pid, cmd } of this.pending) {
+        const err = cmd.t === 'pickSpot' ? (w.players.has(pid) ? pickSpot(w, pid, cmd.spot) : 'Spectateur') : 'Attendez la fin du placement';
+        if (err) w.events.push({ e: 'error', player: pid, msg: err });
+      }
+      this.pending = [];
+      if (w.tick >= w.placementEnds) {
+        finishPlacement(w);
+        this.replay.record(w);
+      }
+      return;
+    }
     for (const { pid, cmd } of this.pending) {
       const err = applyCommand(w, pid, cmd);
       if (err) w.events.push({ e: 'error', player: pid, msg: err });
