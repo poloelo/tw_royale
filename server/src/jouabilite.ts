@@ -40,6 +40,10 @@ export class Jouabilite {
   private walledAssaults = 0;
   private walledTaken = 0;
   private fortinsTaken = 0;
+  /** Châteaux pris à un royaume (minute de chaque prise). */
+  private castlesTaken: number[] = [];
+  /** Diplomatie (étape 4) : pactes de non-agression conclus, alliances conclues, trahisons, chute générale. */
+  private diplo = { naps: 0, pacts: 0, betrayals: 0, napEnds: 0, endAt: -1 };
 
   constructor(private g: Game) {}
 
@@ -71,6 +75,7 @@ export class Jouabilite {
         const m = this.minute(); this.takes[m] = (this.takes[m] ?? 0) + 1;
         if (this.walled.delete(e.id)) this.walledTaken++;
         if (e.kind === 'fortin') this.fortinsTaken++;
+        if (e.kind === 'castle' && e.from !== NEUTRAL) this.castlesTaken.push(w.tick / this.minuteTicks);
       } else if (e.e === 'built') {
         const k = `${e.kind} ${e.level}`;
         this.built.set(k, (this.built.get(k) ?? 0) + 1);
@@ -88,6 +93,11 @@ export class Jouabilite {
         this.assaultRanks.push({ rank: 1 + ranked.filter((r) => r.n > n).length, alive: ranked.length });
       } else if (e.e === 'combat') this.battles.push(e.a.count + e.b.count);
       else if (e.e === 'intercept') this.interceptions++;
+      else if (e.e === 'nap') this.diplo.naps++;
+      else if (e.e === 'napEnd') this.diplo.napEnds++;
+      else if (e.e === 'pact') this.diplo.pacts++;
+      else if (e.e === 'betrayal') this.diplo.betrayals++;
+      else if (e.e === 'alliancesEnd') this.diplo.endAt = w.tick / this.minuteTicks;
       else if (e.e === 'eliminated') {
         const h = this.halfAt.get(e.player);
         this.agony.set(e.player, h === undefined ? 0 : (w.tick - h) / CONFIG.tickRate / 60);
@@ -140,9 +150,9 @@ export class Jouabilite {
   private worksReport(): string[] {
     const w = this.g.match.world, st = w.stats;
     const n = (k: string) => this.built.get(k) ?? 0;
-    let men = st.fortins * CONFIG.lieux.fortin.cost;
+    let men = st.fortins * CONFIG.lieux.fortin.cost + st.engines.built * CONFIG.lieux.engine.cost;
     for (const [k, v] of this.built) {
-      if (k.startsWith('fortin')) continue;
+      if (k.startsWith('fortin') || k.startsWith('engine')) continue;
       const [kind, level] = k.split(' ');
       men += v * structureCost(kind as 'remparts', Number(level));
     }
@@ -150,6 +160,12 @@ export class Jouabilite {
     out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')}, tour de guet ${n('tour 1')} ; fortins ${st.fortins} (détruits en chantier ${st.fortinsLost}, pris achevés ${this.fortinsTaken}) ; hommes payés ${men}`);
     const at = this.builtAt.sort((a, b) => a - b);
     if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
+    const en = st.engines;
+    const ct = this.castlesTaken;
+    out.push(`Châteaux pris : ${ct.length}${ct.length ? ` (${ct.slice(0, 12).map(f1).join(' · ')}${ct.length > 12 ? ' …' : ''} min)` : ''}`);
+    out.push(`Engins de siège : bâtis ${en.built}, partis ${en.launched}, arrivés ${en.arrived}, détruits avec leur colonne ${en.lost}`);
+    const dp = this.diplo;
+    out.push(`Diplomatie : pactes de non-agression ${dp.naps} (expirés ${dp.napEnds}), alliances ${dp.pacts}, trahisons ${dp.betrayals}${dp.endAt >= 0 ? ` ; tout tombe à ${f1(dp.endAt)} min` : ''}`);
     out.push(`Assauts contre un lieu à remparts : ${this.walledAssaults}, dont tombés ${this.walledTaken} ; niveaux perdus à la prise : ${st.structuresLost}`);
     const standing = new Map<string, number>();
     let lieux = 0, equipped = 0, fortins = 0;

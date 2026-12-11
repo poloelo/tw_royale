@@ -16,6 +16,8 @@ import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
 import { stepRoads } from './roads';
 import { stepWorks } from './works';
+import { stepEngines } from './engines';
+import { stepTreaties } from './treaties';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
 
@@ -57,7 +59,7 @@ export class Match {
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
       alive: true, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: 0, castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null, home: null,
+      rank: null, allies: new Set(), naps: new Map(), betrayals: 0, tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: 0, castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null, home: null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, townsTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
     });
   }
@@ -83,6 +85,8 @@ export class Match {
     stepBattles(w, dt);
     stepLieux(w, dt);
     stepWorks(w, dt);
+    stepEngines(w, dt);
+    stepTreaties(w);
     stepRoads(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     checkEliminations(w);

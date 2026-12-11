@@ -1,7 +1,7 @@
 // Refonte « Lieux », étape 1 : le bot minimal (bots/seigneur.ts). Il prend les neutres qu'il peut battre avec de la
 // marge, garde une part de ses hommes dans chaque lieu et n'envoie que des levées aux pourcentages de l'interface.
 import { describe, expect, it } from 'vitest';
-import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, type Command } from '../src';
+import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, type Command } from '../src';
 import { flatTerrain } from './helpers';
 
 function botMatch() {
@@ -57,10 +57,28 @@ describe('bot minimal', () => {
     const enemy = addLieu(w, 'e', 'village', 1150, 600); // à moins de botWorks.front du château
     enemy.garrison = 60;
     castle.garrison = 200;
-    for (let i = 0; i < 130 * CONFIG.tickRate; i++) { enemy.garrison = 60; r.tick(); m.step(); }
+    for (let i = 0; i < (CONFIG.lieux.truce + 40) * CONFIG.tickRate; i++) { enemy.garrison = 60; r.tick(); m.step(); }
     const works = cmds.filter((c) => c.t === 'structure');
     expect(works.length).toBeGreaterThan(0);
     expect(works[0]).toMatchObject({ t: 'structure', at: castle.id, kind: 'remparts' });
     expect(castle.structures.some((s) => s?.kind === 'remparts')).toBe(true);
+  });
+
+  it('accepte la paix d’un royaume loyal, la refuse à un traître (étape 4)', () => {
+    const t = flatTerrain();
+    const m = new Match(5, [
+      { id: 'b', name: 'Bot', isBot: true, personality: 'seigneur' },
+      { id: 'e', name: 'Loyal', isBot: false },
+      { id: 'f', name: 'Traître', isBot: false },
+    ], t, { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 4200, y: 4200 }, { x: 600, y: 4200 }] });
+    const r = new BotRunner(m, [new SeigneurBot('b', t, 4, 'seigneur', 'normal')]);
+    const w = m.world;
+    w.players.get('f')!.betrayals = CONFIG.lieux.botDiplo.trust;
+    offerNap(w, 'e', 'b');
+    offerNap(w, 'f', 'b');
+    for (let i = 0; i < 20 * CONFIG.tickRate; i++) { r.tick(); m.step(); }
+    expect(napLeft(w, 'b', 'e')).toBeGreaterThan(0);
+    expect(napLeft(w, 'b', 'f')).toBe(0);
+    expect(w.offers.some((o) => o.from === 'f')).toBe(false); // refusée, pas laissée sans réponse
   });
 });

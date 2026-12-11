@@ -20,7 +20,12 @@ import { garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
+import { engineStrike, launchEngine, storeEngine } from './engines';
+import { atPeace, napMessage } from './treaties';
 import { arriveSite, fortinSiteError } from './works';
+
+/** Vitesse d'une colonne : celle des armées, × `engine.slow` si elle emmène un engin de siège. */
+export const columnSpeed = (world: World, a: Army) => armySpeed(world, a.x, a.y, a.count) * (a.engine ? CONFIG.lieux.engine.slow : 1);
 
 const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont attaquables encore ${truceLeft(world)} s`;
 
@@ -42,6 +47,7 @@ function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number
     const b = world.buildings.get(target.id);
     if (!b || !isLieu(b)) return 'Cible inconnue';
     if (b.owner !== pid && b.owner !== NEUTRAL && allied(world, b.owner, pid)) return 'Lieu allié';
+    if (b.owner !== pid && b.owner !== NEUTRAL && atPeace(world, b.owner, pid)) return napMessage(world, b.owner);
     if (b.owner !== pid && b.owner !== NEUTRAL && truceLeft(world) > 0) return truceMessage(world);
     return to(b);
   }
@@ -49,6 +55,7 @@ function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number
     const a = world.armies.get(target.id);
     if (!a || a.dead) return 'Colonne introuvable';
     if (allied(world, a.owner, pid)) return 'Colonne amie';
+    if (atPeace(world, a.owner, pid)) return napMessage(world, a.owner);
     if (truceLeft(world) > 0) return truceMessage(world);
     return to(a);
   }
@@ -59,13 +66,13 @@ function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number
  * Levée : chaque lieu de `from` (à soi, hors bataille) envoie `pct` % de ses hommes (arrondi en dessous) vers `target`,
  * en une colonne. Renvoie un message si rien n'est parti.
  */
-export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number, target: TargetRef): string | null {
+export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number, target: TargetRef, engine = false): string | null {
   if (!Array.isArray(from) || from.length === 0) return 'Choisissez au moins un de vos lieux';
   if (!Number.isFinite(pct)) return 'Part invalide';
   const share = Math.max(1, Math.min(100, pct)) / 100;
   const dest = levyTarget(world, pid, target);
   if (typeof dest === 'string') return dest;
-  let sent = 0, err: string | null = null;
+  let sent = 0, err: string | null = null, engines = 0;
   for (const id of new Set(from)) {
     const b = world.buildings.get(id);
     if (!b || b.owner !== pid || !isLieu(b)) { err ??= 'Ce lieu n’est pas à vous'; continue; }
@@ -83,8 +90,11 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     a.target = { ...dest.to };
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
     world.events.push({ e: 'levied', owner: pid, x: Math.round(b.x), y: Math.round(b.y), army: a.id, count: n });
+    // l'engin de siège part avec la colonne de son château, si on le demande (vers un lieu seulement)
+    if (engine && target.t === 'building' && launchEngine(world, a, b, dest.x, dest.y, target.id)) engines++;
     sent++;
   }
+  if (sent > 0 && engine && engines === 0) world.events.push({ e: 'error', player: pid, msg: target.t === 'building' ? 'Aucun engin prêt dans les lieux choisis : la levée part sans' : 'L’engin ne part que vers un lieu' });
   return sent > 0 ? null : err ?? 'Rien à envoyer';
 }
 
@@ -115,7 +125,7 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
 
 /** Point où viser une colonne : le premier de sa route que le chasseur atteint avant elle, sinon sa position. */
 export function interceptPoint(world: World, hunter: Army, prey: Army): { x: number; y: number } {
-  const vh = armySpeed(world, hunter.x, hunter.y, hunter.count), vp = armySpeed(world, prey.x, prey.y, prey.count);
+  const vh = columnSpeed(world, hunter), vp = columnSpeed(world, prey);
   const step = CONFIG.lieux.interceptStep;
   let px = prey.x, py = prey.y, along = 0;
   for (const next of prey.path) {
@@ -146,7 +156,7 @@ export function moveColumns(world: World, dt: number) {
         a.repathAt = world.tick + every;
       }
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
-    let budget = armySpeed(world, a.x, a.y, a.count) * dt;
+    let budget = columnSpeed(world, a) * dt;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
       const d = Math.hypot(next.x - a.x, next.y - a.y);
@@ -166,6 +176,7 @@ const aims = (a: Army, b: Army) => a.target?.t === 'army' && a.target.id === b.i
 
 function merge(into: Army, from: Army) {
   setCount(into, into.count + from.count);
+  if (from.engine) { into.engine = true; from.engine = false; }
   from.dead = true;
 }
 
@@ -199,6 +210,8 @@ export function resolveColumns(world: World) {
       const hunter = aims(a, b) && a.battle === null ? a : aims(b, a) && b.battle === null ? b : null;
       if (!hunter || truceLeft(world) > 0) continue;
       const prey = hunter === a ? b : a;
+      // pacte de non-agression conclu en route : on ne l'attaque pas, on rentre
+      if (atPeace(world, hunter.owner, prey.owner)) { homeward(world, hunter); continue; }
       engage(world, hunter, prey);
       if (hunter.battle === null) continue;
       world.stats.interceptions++;
@@ -225,6 +238,7 @@ function arrive(world: World, a: Army, L: Building) {
   const bt = lieuBattle(world, L.id);
   // un de ses lieux : la colonne y entre (renfort), même pendant une bataille
   if (L.owner === a.owner) {
+    storeEngine(a, L);
     L.garrison += a.count;
     a.dead = true;
     if (bt) refreshBattle(world, bt);
@@ -233,6 +247,12 @@ function arrive(world: World, a: Army, L: Building) {
   // lieu d'un allié : on l'aide s'il se bat, sinon on rentre
   if (L.owner !== NEUTRAL && allied(world, L.owner, a.owner)) {
     if (bt) joinBattle(world, bt, garrisonSide(bt)!, a); else homeward(world, a);
+    return;
+  }
+  // lieu d'un royaume avec qui l'on a conclu la non-agression en route : on rentre
+  if (L.owner !== NEUTRAL && atPeace(world, L.owner, a.owner)) {
+    world.events.push({ e: 'error', player: a.owner, msg: `${napMessage(world, L.owner)} : la colonne rentre` });
+    homeward(world, a);
     return;
   }
   // lieu passé à un seigneur en route, pendant la trêve : on rentre
@@ -244,11 +264,12 @@ function arrive(world: World, a: Army, L: Building) {
   if (bt) {
     const gk = garrisonSide(bt)!, ak = gk === 0 ? 1 : 0;
     // les assaillants sont des nôtres : on rejoint leur camp ; sinon on attend devant le lieu la fin de la bataille
-    if (allied(world, bt.sides[ak].owner, a.owner)) { a.sieging = null; joinBattle(world, bt, ak, a); }
+    if (allied(world, bt.sides[ak].owner, a.owner)) { a.sieging = null; engineStrike(world, a, L); joinBattle(world, bt, ak, a); }
     else { a.sieging = L.id; a.path = []; }
     return;
   }
   a.sieging = null;
+  engineStrike(world, a, L);
   // lieu vide : pris sans combat
   if (L.garrison < 1) {
     takeLieu(world, L, a.owner, a.count);

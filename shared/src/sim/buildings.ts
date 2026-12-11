@@ -70,7 +70,7 @@ export function createBuilding(world: World, owner: PlayerId, kind: BuildingKind
   const b: Building = {
     id: world.nextId++, owner, kind, x, y, r: CONFIG.buildings[kind].radius, level: 0,
     garrison: 0, fertility: 1, resource: null, shotAcc: 0, alertAt: -1e9, town: null, garrison0: 0,
-    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0, prodMult: 1, structures: [],
+    builtTick: world.tick, grain: 0, cartReady: 0, siege: null, siegeAlertAt: -1e9, raidedBy: null, buildLeft: 0, consolidUntil: 0, prodMult: 1, structures: [], engine: null,
   };
   if (kind === 'field') {
     b.fertility = fertilityAt(world.terrain, x, y);

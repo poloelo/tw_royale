@@ -9,7 +9,7 @@ import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { Labels, type Box } from './labels';
-import { darken, drawArmy, drawBuilding, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawArmy, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
@@ -226,6 +226,20 @@ export class WorldRenderer {
         ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
       } else if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+      if (a.engine) {
+        // engin de siège : flèche d'annonce rouge vers ce qu'il vise (vue de tous), et l'engin derrière la colonne
+        const { tx, ty } = a.engine, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+        if (d > a.r + 30) {
+          const ux = dx / d, uy = dy / d, x0 = a.x + ux * (a.r + 14), y0 = a.y + uy * (a.r + 14), x1 = tx - ux * 34, y1 = ty - uy * 34;
+          const pulse = 0.65 + 0.3 * Math.sin(now / 220);
+          dashedLine(ag, [x0, y0, x1, y1], 26 / Math.max(z, 0.15), 14 / Math.max(z, 0.15));
+          ag.stroke({ width: 5 / z, color: 0xd94a2a, alpha: pulse, cap: 'round' });
+          const hl = 22 / Math.max(z, 0.25), hw = 11 / Math.max(z, 0.25);
+          ag.poly([x1 + ux * hl, y1 + uy * hl, x1 - uy * hw, y1 + ux * hw, x1 + uy * hw, y1 - ux * hw], true).fill({ color: 0xd94a2a, alpha: pulse }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+        }
+        const hx = Math.cos(a.heading ?? 0), hy = Math.sin(a.heading ?? 0);
+        drawEngine(ag, a.x - hx * (a.r + 16), a.y - hy * (a.r + 16) + 6, Math.max(1, 0.9 / Math.max(z, 0.3)), a.approx ? 0.7 : 1);
+      }
     }
     this.drawBattles(s, now);
 

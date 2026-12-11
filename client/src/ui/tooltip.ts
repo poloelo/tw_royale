@@ -158,24 +158,29 @@ export class Tooltip {
     if (fortinWorks) s += `<br><span class="warn">Fortin en chantier : ${Math.ceil(b.build!)} s. Pris avant, il est détruit.</span>`;
     const built = (b.structures ?? []).filter((x) => x);
     if (built.length) s += built.map((x) => `<br>${slotText(x)}`).join('');
+    if (b.kind === 'castle' && b.engine !== undefined) s += `<br><b>Engin de siège</b> ${b.engine > 0 ? `<span class="warn">en chantier : ${b.engine} s</span>` : 'prêt à partir'}`;
     if (b.battle !== undefined) s += '<br><span class="err">⚔ En bataille : ne produit plus et ne lève pas</span>';
     return s;
   }
 
   /** Estimation d'une levée vers un lieu : renfort, ou force envoyée contre la défense (garnison × défense, plus ce
    *  qu'il produit pendant la marche). `garrison` : connue, ou dernière vue (null si inconnue). */
-  levyLine(b: BuildingView, me: string, sent: number, sources: number, travel: number, garrison: number | null, mods: PositionMod[]): string {
+  levyLine(b: BuildingView, me: string, sent: number, sources: number, travel: number, garrison: number | null, mods: PositionMod[], engine = false): string {
     const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
     if (!k || sent < 1) return '';
     const cols = `${sources} colonne${sources > 1 ? 's' : ''}`;
     if (b.owner === me) return `<hr>Renfort : <b>+${sent}</b> hommes (${cols}, ≈ ${Math.round(travel)} s)`;
     const grow = b.owner === NEUTRAL || b.battle ? 0 : (b.production ?? k.production) * travel;
-    const def = (b.defense ?? k.defense);
+    // avec l'engin de siège : remparts abattus (défense de la sorte seule) et une part de la garnison tuée à l'arrivée
+    const E = CONFIG.lieux.engine;
+    const def = engine ? Math.min(CONFIG.lieux.defenseCap, k.defense) : (b.defense ?? k.defense);
     const eff = Math.round(sent * positionMult(1, mods));
     let s = `<hr>Envoi : <b>${sent}</b> hommes (${cols}, ≈ ${Math.round(travel)} s de marche)`;
     if (mods.length) s += `<br>À l’arrivée ${mods.map((q) => `${q.kind === 'ford' ? 'sur un gué' : 'en montagne'} (${modLabel(q)})`).join(', ')} : force ${eff}`;
     if (garrison === null) return s + '<br><span class="muted">Garnison inconnue : approchez-vous pour la voir.</span>';
-    const g = Math.min(b.cap ?? k.cap, garrison + grow);
+    const g0 = Math.min(b.cap ?? k.cap, garrison + grow);
+    const g = engine ? g0 - Math.floor(g0 * E.kill) : g0;
+    if (engine) s += `<br>Avec l’engin : remparts abattus, ${Math.floor(g0 * E.kill)} hommes tués avant la bataille ; marche ×${String(E.slow).replace('.', ',')}, vue de tous`;
     const force = Math.round(g * def);
     s += `<br>Défense : ${Math.round(g)}${grow >= 1 ? ` (dont +${Math.round(grow)} produits en route)` : ''} × ${String(def).replace('.', ',')} = <b>${force}</b> → ${verdict(eff, force)}`;
     return s;
@@ -189,9 +194,16 @@ export class Tooltip {
 
   /** Colonne (refonte) : maître, effectif, état. */
   column(a: ArmyView, me: string): string {
-    if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}`;
+    if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}${this.engineNote(a)}`;
     const state = a.battle !== undefined ? ' — en bataille' : a.sieging !== null ? ' — attend devant un lieu en bataille' : '';
-    return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}`;
+    return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}${this.engineNote(a)}`;
+  }
+
+  /** Une colonne qui emmène un engin de siège : ce qu'il fera, et pourquoi tout le monde la voit. */
+  private engineNote(a: ArmyView): string {
+    if (!a.engine) return '';
+    const E = CONFIG.lieux.engine;
+    return `<br><span class="err">Engin de siège</span> <span class="muted">: vu de tous, marche ×${String(E.slow).replace('.', ',')} ; à l’arrivée, il abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison. Détruit si sa colonne périt : interceptez-la.</span>`;
   }
 
   army(a: ArmyView, me: string): string {

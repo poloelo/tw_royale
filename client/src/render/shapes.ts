@@ -214,6 +214,12 @@ const WALL = 0xa89780, WOOD = 0x8a5a32, SCAFFOLD = 0x6b4a2a;
  * Unités du monde ; `z` (zoom) ne sert qu'aux traits fins.
  */
 export function drawStructures(g: Graphics, b: BuildingView, z: number) {
+  // engin de siège qui attend dans un château (ou son chantier), en bas à gauche
+  if (b.kind === 'castle' && b.engine !== undefined) {
+    const x = b.x - b.r - 16, y = b.y + b.r * 0.55;
+    drawEngine(g, x, y, 1, b.engine > 0 ? 0.5 : 1);
+    if (b.engine > 0) arcDone(g, x, y, 18, 1 - b.engine / CONFIG.lieux.engine.buildSeconds, z);
+  }
   for (const s of b.structures ?? []) {
     if (!s) continue;
     const works = s.next > 0, lv = Math.max(s.level, s.next);
@@ -255,4 +261,15 @@ export function drawStructures(g: Graphics, b: BuildingView, z: number) {
 /** Avancement d'un chantier : arc doré autour de l'ouvrage. */
 function arcDone(g: Graphics, x: number, y: number, R: number, done: number, z: number) {
   g.moveTo(x, y - R).arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / Math.max(z, 0.3), color: 0xf0c060, alpha: 0.95 });
+}
+
+/** Engin de siège (trébuchet) : châssis sur roues, montant, bras et contrepoids, à l'encre. */
+export function drawEngine(g: Graphics, x: number, y: number, k = 1, alpha = 1) {
+  const W = 14 * k, H = 4 * k;
+  g.rect(x - W, y - H / 2, W * 2, H).fill({ color: WOOD, alpha }).stroke({ width: 1.4 * k, color: INK, alpha: 0.9 });
+  for (const dx of [-W * 0.65, W * 0.65]) g.circle(x + dx, y + H / 2 + 2 * k, 3.4 * k).fill({ color: 0x5a3a20, alpha }).stroke({ width: 1.2 * k, color: INK, alpha: 0.9 });
+  g.poly([x - 6 * k, y - H / 2, x, y - 16 * k, x + 6 * k, y - H / 2], false).stroke({ width: 2 * k, color: INK, alpha });
+  g.moveTo(x - 15 * k, y - 22 * k).lineTo(x + 10 * k, y - 11 * k).stroke({ width: 2.4 * k, color: 0x6e4a2a, alpha });
+  g.rect(x + 7 * k, y - 11 * k, 7 * k, 6 * k).fill({ color: 0x4a4038, alpha }).stroke({ width: 1.1 * k, color: INK, alpha: 0.9 });
+  g.circle(x - 15 * k, y - 22 * k, 2.2 * k).fill({ color: 0x8a8070, alpha }).stroke({ width: 1 * k, color: INK, alpha: 0.9 });
 }

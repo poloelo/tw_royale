@@ -267,3 +267,19 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #buildbar.sendbar .btn.fortin-btn { width: 96px; height: 44px; }
 #buildbar.sendbar .btn.fortin-btn .name { font-size: 13px; }
 body.placing #game, body.placing canvas { cursor: crosshair; }
+
+/* Refonte « Lieux », étape 4 : diplomatie (à droite de la liste des royaumes) et trahisons */
+#diplo { position: fixed; top: calc(var(--top-h) + 10px); left: 250px; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 2; }
+#diplo .title { color: var(--text); font-weight: 600; font-size: 13px; margin: 2px 0 4px; display: flex; align-items: center; gap: 4px; }
+#diplo .title .x { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 2px; }
+#diplo .r { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+#diplo .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
+#diplo .offer { display: grid; grid-template-columns: 12px 1fr; gap: 4px 6px; align-items: start; margin-bottom: 6px; }
+#diplo .offer .btns { grid-column: 2; }
+#diplo .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#diplo button { background: #4a3b28; border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 4px 6px; cursor: pointer; font: inherit; font-size: 11px; }
+#diplo button:hover:not(:disabled) { border-color: #a88a5a; }
+#diplo button:disabled { opacity: .4; cursor: default; }
+.betray { color: #ff9a8a; font-size: 11px; font-weight: 700; cursor: help; }
+#players .link { font-size: 11px; cursor: help; }
+body.spectate #diplo { display: none; }

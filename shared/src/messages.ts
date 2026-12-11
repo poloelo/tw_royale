@@ -11,10 +11,11 @@ export type TargetRef = { t: 'building' | 'army'; id: EntityId } | { t: 'site'; 
 export type Command =
   /** Levée (refonte) : chaque lieu de `from` envoie `pct` % de ses hommes, en une colonne, vers `target` (un lieu : le
    *  prendre, ou le renforcer s'il est à soi ; une colonne ennemie : l'intercepter). */
-  | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef }
+  | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef; engine?: boolean }
   /** Aménagement (refonte, étape 3) : `kind` dans l'emplacement `slot` de son lieu `at` (remplace ce qui s'y trouve ;
    *  les mêmes remparts y passent au niveau 2). Le coût est pris dans la garnison. */
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
+  | { t: 'engine'; at: EntityId }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
   | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
   | { t: 'placeCastle'; x: number; y: number }
@@ -31,6 +32,11 @@ export type Command =
   | { t: 'pact'; to: PlayerId | null }
   | { t: 'acceptPact'; from: PlayerId }
   | { t: 'breakPact' }
+  /** Refonte (étape 4) : proposer ou renouveler un pacte de non-agression ; le rompre (trahison) ; quitter son
+   *  alliance (trahison). L'alliance se propose avec `pact`, et l'on répond aux deux avec `answer`. */
+  | { t: 'nap'; to: PlayerId }
+  | { t: 'breakNap'; with: PlayerId }
+  | { t: 'leaveAlliance' }
   /** Ouvre ou ferme le commerce avec un royaume (les caravanes ne circulent que s'il est ouvert des deux côtés). */
   | { t: 'trade'; with: PlayerId; open: boolean }
   /** Propose un échange commercial (ouvre son commerce) ou demande le droit de passage sur ses terres. */
@@ -40,7 +46,7 @@ export type Command =
   /** Ouvre ou ferme ses terres et ses routes à un royaume. */
   | { t: 'passage'; with: PlayerId; open: boolean };
 
-export type OfferKind = 'pact' | 'trade' | 'passage';
+export type OfferKind = 'pact' | 'trade' | 'passage' | 'nap';
 
 // ---- Événements ------------------------------------------------------------
 
@@ -74,7 +80,11 @@ export type GameEvent =
   /** Un royaume ouvre ou ferme son commerce avec un autre. */
   | { e: 'trade'; from: PlayerId; to: PlayerId; open: boolean }
   /** Proposition d'échange ou demande de passage, et réponse. */
-  | { e: 'offer'; kind: 'trade' | 'passage'; from: PlayerId; to: PlayerId }
+  | { e: 'offer'; kind: 'trade' | 'passage' | 'nap'; from: PlayerId; to: PlayerId }
+  /** Refonte (étape 4) : pacte de non-agression conclu, expiré ; trahison (pacte rompu ou alliance quittée). */
+  | { e: 'nap'; a: PlayerId; b: PlayerId; seconds: number }
+  | { e: 'napEnd'; a: PlayerId; b: PlayerId }
+  | { e: 'betrayal'; player: PlayerId; with: PlayerId[]; kind: 'nap' | 'alliance' }
   | { e: 'offerAnswer'; kind: OfferKind; from: PlayerId; to: PlayerId; accept: boolean; reason?: string }
   /** Un royaume ouvre ou ferme ses terres à un autre. */
   | { e: 'passage'; from: PlayerId; to: PlayerId; open: boolean }
@@ -94,8 +104,12 @@ export type GameEvent =
   /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
   | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
-  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin'; level: number; x: number; y: number; owner: PlayerId }
+  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine'; level: number; x: number; y: number; owner: PlayerId }
   | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
+  /** Engin de siège (étape 4), annoncé à tous : il part (vers `tx`, `ty`), il frappe un lieu, il est détruit. */
+  | { e: 'engineOut'; army: EntityId; owner: PlayerId; x: number; y: number; tx: number; ty: number; target: EntityId | null }
+  | { e: 'engineStrike'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; killed: number; walls: number }
+  | { e: 'engineLost'; x: number; y: number; owner: PlayerId }
   /** Il ne reste que des alliés : les alliances tombent (un seul vainqueur), sans compter comme trahison. */
   | { e: 'alliancesEnd'; players: PlayerId[] };
 
@@ -150,6 +164,8 @@ export interface BuildingView {
   /** Lieu : ses emplacements d'aménagement (null : vide ; `level` actif, `next` en chantier pour `left` s). Visibles de
    *  tous, comme le lieu. */
   structures?: ({ kind: StructureKind; level: number; next: number; left: number } | null)[];
+  /** Château : engin de siège (s de chantier restantes, 0 : prêt), visible de tous. */
+  engine?: number;
 }
 
 export interface ArmyView {
@@ -170,6 +186,8 @@ export interface ArmyView {
   /** Colonne du joueur : sa cible et son lieu de départ. */
   target?: TargetRef;
   source?: EntityId;
+  /** Elle emmène un engin de siège : vue de tous, avec le point qu'elle vise (flèche d'annonce). */
+  engine?: { tx: number; ty: number };
 }
 
 /** Charrette de grain (vue si dans la vision). */
@@ -270,6 +288,10 @@ export interface PlayerView {
   power: number;
   /** Lieux possédés (visibles de tous sur la carte politique). */
   lieux: number;
+  /** Trahisons (refonte) : pactes rompus et alliances quittées, pour toute la partie. */
+  betrayals: number;
+  /** Secondes restantes du pacte de non-agression entre ce royaume et moi (absent : aucun). */
+  nap?: number;
 }
 
 export interface IncomeView {

@@ -12,6 +12,8 @@ export interface HudCallbacks {
   setSpeed?(speed: number): void;
   /** Part d'envoi choisie (bouton de la barre du bas). */
   setPercent?(pct: number): void;
+  /** Emmener l'engin de siège avec la prochaine levée (bouton de la barre du bas, touche E). */
+  toggleEngine?(): void;
   /** Ancien panneau d'un royaume (débranché jusqu'à l'étape 4). */
   openKingdom?: (p: string) => void;
 }
@@ -26,6 +28,7 @@ export class Hud {
   private pcts = new Map<number, HTMLButtonElement>();
   private selInfo = el('span', 'sel-info');
   private fortinBtn = el('button', 'btn fortin-btn');
+  private engineBtn = el('button', 'btn fortin-btn engine-btn hidden', '<span class="key">E</span><span class="name">Avec l’engin</span>');
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
     const top = document.getElementById('topbar')!;
@@ -60,7 +63,9 @@ export class Hud {
       this.pcts.set(p, b);
     });
     this.fortinBtn.onclick = () => cb.selectTool({ type: 'fortin' });
-    bar.append(this.fortinBtn, this.selInfo, el('span', 'muted help', 'Clic : un lieu ou une colonne · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
+    this.engineBtn.onclick = () => cb.toggleEngine?.();
+    this.engineBtn.title = `La prochaine levée vers un lieu emmène l’engin de siège prêt d’un château choisi (touche E) : la colonne marche moins vite (×${String(CONFIG.lieux.engine.slow).replace('.', ',')}) et tout le monde la voit venir. À l’arrivée, l’engin abat les remparts et tue ${Math.round(CONFIG.lieux.engine.kill * 100)} % de la garnison avant la bataille.`;
+    bar.append(this.fortinBtn, this.engineBtn, this.selInfo, el('span', 'muted help', 'Clic : un lieu ou une colonne · Maj + clic ou cadre : plusieurs · <b>clic droit</b> sur un lieu ou une colonne : envoyer · glisser au clic droit : carte'));
   }
 
   update(view: WorldView, ui: UiState) {
@@ -87,7 +92,11 @@ export class Hud {
       picked.length ? `${picked.length} lieu${picked.length > 1 ? 'x' : ''} choisi${picked.length > 1 ? 's' : ''} → ${n} homme${n > 1 ? 's' : ''}${free.length < picked.length ? ` (${picked.length - free.length} en bataille, ne lève pas)` : ''}` : '',
       cols.length ? `${cols.length} colonne${cols.length > 1 ? 's' : ''} (${cn} homme${cn > 1 ? 's' : ''})` : '',
     ].filter(Boolean);
+    const engines = picked.filter((b) => b.kind === 'castle' && b.engine === 0).length;
+    if (engines && ui.withEngine) parts.push(`avec l’engin de siège`);
     setText(this.selInfo, parts.join(' · '));
+    this.engineBtn.classList.toggle('hidden', engines === 0);
+    this.engineBtn.classList.toggle('active', ui.withEngine && engines > 0);
     const room = fortinRoomView(view);
     const F = CONFIG.lieux.fortin;
     const html = `<span class="key">B</span><span class="name">Fortin</span><span class="cost">${room.have}/${room.max}</span>`;

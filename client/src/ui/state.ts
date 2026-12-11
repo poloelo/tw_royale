@@ -31,11 +31,13 @@ export interface UiState {
   showFertility: boolean;
   /** Royaume sélectionné (ancien panneau diplomatique, débranché jusqu'à l'étape 4). */
   kingdom: PlayerId | null;
+  /** La prochaine levée emmène l'engin de siège prêt d'un château choisi (touche E). */
+  withEngine: boolean;
   /** Lieux neutres mis en évidence au début (guide) et consigne. */
   guide: EntityId[];
 }
 
 export const createUiState = (): UiState => ({
   tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
-  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [],
+  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false,
 });

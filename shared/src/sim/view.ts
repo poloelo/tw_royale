@@ -2,6 +2,7 @@
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
+import { napLeft } from './treaties';
 import { fieldIncome, fieldSupplied, sendingBlocked } from './buildings';
 import type { PositionMod } from './combat';
 import { garrisonSide, isLieu, lieuCap, lieuDefense, lieuxCount, productionRate } from './lieux';
@@ -43,6 +44,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (bt !== undefined) v.battle = bt;
     if (b.structures.some((s) => s)) v.structures = b.structures.map((s) => (s ? { kind: s.kind, level: s.level, next: s.next, left: Math.ceil(s.left) } : null));
     else if (b.owner !== NEUTRAL) v.structures = b.structures.map(() => null);
+    if (b.engine !== null) v.engine = Math.ceil(b.engine);
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -68,7 +70,16 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
     if (a.source !== null) v.source = a.source;
   }
   if (a.battle !== null) v.battle = a.battle;
+  if (a.engine) v.engine = engineAim(world, a);
   return v;
+}
+
+/** Point visé par une colonne qui emmène un engin (annoncé à tous) : sa cible, sinon le bout de sa route. */
+function engineAim(world: World, a: Army): { tx: number; ty: number } {
+  const t = a.target;
+  const o = t?.t === 'building' ? world.buildings.get(t.id) : t?.t === 'army' ? world.armies.get(t.id) : t?.t === 'point' ? t : undefined;
+  const end = o ?? a.path[a.path.length - 1] ?? a;
+  return { tx: Math.round(end.x), ty: Math.round(end.y) };
 }
 
 /** Propositions reçues : pactes (`pactTo`), échanges et demandes de passage. */
@@ -105,6 +116,10 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'spotted': return e.owner === pid;
     case 'built': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
+    case 'engineOut': case 'engineStrike': case 'engineLost': return true;
+    // diplomatie : les liens et les trahisons sont publics
+    case 'nap': case 'napEnd': case 'betrayal': return true;
   }
 }
 
@@ -147,6 +162,10 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     if (a.owner === pid) inArmies += a.count;
     const friend = allied(world, a.owner, pid);
     if (friend || !vision || armyVisible(world, vision, a.x, a.y, a.r, a.count)) armies.push(armyView(world, a, a.owner === pid));
+    else if (a.engine) {
+      // colonne avec un engin, hors de vue : vue de tous, à travers le brouillard, effectif arrondi
+      armies.push({ ...armyView(world, a, false), count: bucketCount(a.count), approx: true });
+    }
     else if (typeAt(world.terrain, a.x, a.y) !== T.forest && vision.sees(a.x, a.y, a.r + CONFIG.fog.farExtra)) {
       // de loin : position et effectif arrondi seulement
       armies.push({ id: a.id, owner: a.owner, count: bucketCount(a.count), x: Math.round(a.x / 10) * 10, y: Math.round(a.y / 10) * 10, r: r1(a.r), holding: a.path.length === 0, sieging: null, approx: true });
@@ -190,6 +209,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
         passageForMe: o.passage.has(pid),
         pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
         traitor: o.alive && world.tick < o.traitorUntil,
+        betrayals: o.betrayals,
+        ...(napLeft(world, o.id, pid) > 0 && o.id !== pid ? { nap: Math.ceil(napLeft(world, o.id, pid) / CONFIG.tickRate) } : {}),
         power: lieux.get(o.id) ?? 0,
         lieux: lieux.get(o.id) ?? 0,
       };
@@ -216,7 +237,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
 function spectatorPlayer(pid: PlayerId): Player {
   return {
     id: pid, name: 'Spectateur', isBot: false, color: 0xffffff, alive: false, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-    rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, home: null, personality: null,
+    rank: null, allies: new Set(), naps: new Map(), betrayals: 0, tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, home: null, personality: null,
     stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, townsTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
   };
 }

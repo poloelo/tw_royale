@@ -14,15 +14,25 @@ import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
 import { buildStructure } from './works';
+import { buildEngine } from './engines';
+import { answerTreaty, breakNap, leaveAlliance, offerAlliance, offerNap } from './treaties';
 
 /** Refonte (docs/rework.md) : la levée, le changement d'ordre des colonnes et les aménagements ; la diplomatie revient à l'étape 4. */
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Éliminé';
   if (world.phase !== 'play') return 'La partie est finie';
-  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target);
+  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target, cmd.engine === true);
+  if (cmd.t === 'engine') return buildEngine(world, pid, cmd.at);
   if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
+  // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
+  if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);
+  if (cmd.t === 'breakNap') return breakNap(world, pid, cmd.with);
+  if (cmd.t === 'pact') return offerAlliance(world, pid, cmd.to);
+  if (cmd.t === 'leaveAlliance' || cmd.t === 'breakPact') return leaveAlliance(world, pid);
+  if (cmd.t === 'answer' && (cmd.kind === 'nap' || cmd.kind === 'pact')) return answerTreaty(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
+  if (cmd.t === 'acceptPact') return answerTreaty(world, pid, 'pact', cmd.from, true);
   return 'Ordre indisponible';
 }
 
@@ -85,7 +95,7 @@ export function applyOldCommand(world: World, pid: PlayerId, cmd: Command): stri
     case 'offer':
       return makeOffer(world, pid, cmd.kind, cmd.to);
     case 'answer':
-      return answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
+      return cmd.kind === 'nap' ? 'Ordre indisponible' : answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
     case 'passage':
       return setPassage(world, pid, cmd.with, cmd.open);
     case 'move': case 'split': case 'recall': case 'hold': {

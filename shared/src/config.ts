@@ -8,7 +8,7 @@ import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 /** `slots` : emplacements d'aménagement (remparts, caserne, tour de guet). */
 export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
-export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number }
+export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number }
 
 export interface BuildingStats {
   cost: number;
@@ -632,8 +632,16 @@ export const CONFIG = {
      *  `cost` hommes pris sur la colonne à l'arrivée (le reste forme sa garnison), `buildSeconds` s de chantier (défense
      *  ×1, pas d'influence ; pris, il est détruit). Un fortin pour `per` lieux possédés (hors fortins). */
     fortin: { cost: 40, buildSeconds: 30, spacing: 200, per: 3 },
+    /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
+     *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
+     *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
+     *  et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt. */
+    engine: { from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
+    /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
+     *  valables `offerSeconds` s. Alliances : `pacts.maxMembers` royaumes au plus. */
+    diplomacy: { napSeconds: 300, offerSeconds: 60 },
     /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
-    truce: 90,
+    truce: 150,
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
     safetyMinutes: 45,
     /** Pourcentages d'envoi proposés (clavier, molette ; les bots s'en tiennent aux mêmes). */
@@ -646,10 +654,27 @@ export const CONFIG = {
      *  préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux
      *  ou plus. Rythme, attention et délais de réaction : `bots.human`. */
     bots: {
-      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85, worksEvery: 60 },
-      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7, worksEvery: 30 },
-      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6, worksEvery: 20 },
+      easy: { margin: 1.6, keep: 0.4, castleKeep: 0.5, reach: 900, leaderBias: 0.85, worksEvery: 60, sources: 3, focus: 60, engines: false, diploEvery: 60, betray: 0 },
+      normal: { margin: 1.3, keep: 0.3, castleKeep: 0.4, reach: 1100, leaderBias: 0.7, worksEvery: 30, sources: 5, focus: 150, engines: true, diploEvery: 30, betray: 0.15 },
+      hard: { margin: 1.15, keep: 0.25, castleKeep: 0.35, reach: 1300, leaderBias: 0.6, worksEvery: 20, sources: 6, focus: 240, engines: true, diploEvery: 20, betray: 0.3 },
     } as Record<Difficulty, LieuBotLimits>,
+    /** Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`).
+     *  - Une levée part des `sources` lieux libres les plus proches de la cible au plus.
+     *  - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur
+     *    cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué
+     *    `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double :
+     *    ses lieux × `finishBias` (on achève).
+     *  - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son
+     *    plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner
+     *    au moins `engineGain` × les hommes nécessaires.
+     *  - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à
+     *    `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une
+     *    alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à
+     *    moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader
+     *    quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste
+     *    plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou
+     *    plus, est trahi avec la probabilité `betray` à chaque décision. */
+    botDiplo: { focusBias: 0.6, castleBias: 0.5, finishAt: 3, finishBias: 0.5, betrayAbove: 1.5, tries: 3, triesReset: 180, engineDefense: 1.25, engineGain: 0.25, trust: 2, napReach: 1000, maxNaps: 1, napAlive: 6 },
     /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
      *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
      *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à

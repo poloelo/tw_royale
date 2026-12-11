@@ -9,7 +9,8 @@ import { fertilityAt } from '../world/terrain';
 import { spawnArmy } from './armies';
 import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
-import { allied, type Army, type Battle, type Building, type World } from './state';
+import { dissolveIfStuck } from './treaties';
+import { type Army, type Battle, type Building, type World } from './state';
 import { caserneMult, fortinWorks, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
 
@@ -100,6 +101,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
     return;
   }
   world.stats.structuresLost += loseLevels(b);
+  b.engine = null; // un engin qui attendait dans le château (ou son chantier) est perdu
   b.owner = by;
   b.garrison = garrison;
   markTerritoryDirty(world);
@@ -214,10 +216,7 @@ export function checkLastStanding(world: World) {
     world.events.push({ e: 'victory', players: world.winners, how: 'kingdom' });
     return;
   }
-  if (alive.every((a) => alive.every((b) => allied(world, a.id, b.id)))) {
-    for (const p of alive) leavePacts(world, p.id);
-    world.events.push({ e: 'alliancesEnd', players: alive.map((p) => p.id) });
-  }
+  dissolveIfStuck(world);
 }
 
 /** Classement par nombre de lieux (puis par hommes) des royaumes en vie : limite de sécurité des mesures. */

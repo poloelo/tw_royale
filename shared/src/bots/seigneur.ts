@@ -11,9 +11,14 @@
 // - Chantiers (étape 3, `lieux.botWorks`), de temps en temps après la trêve : remparts aux lieux du front et près des
 //   gués, caserne à l'arrière, fortin près d'un gué de son territoire face à un autre royaume. Mêmes commandes et même
 //   vue qu'un humain.
+// - Étape 4 (`lieux.botDiplo`) : un royaume cible suivi jusqu'au bout (`focus` s), un lieu manqué plusieurs fois laissé
+//   un temps ; engins de siège bâtis dans un château et emmenés contre les lieux bien défendus ; diplomatie (pactes de
+//   non-agression avec les voisins qui ne sont pas la cible, alliance contre le leader, jamais avec un traître ni le
+//   leader ; un partenaire devenu leader peut être trahi). Jamais d'attaque contre un royaume en paix avec lui.
 import { CONFIG, type Difficulty, type LieuBotLimits } from '../config';
 import type { BattleView, BuildingView, Command, WorldView } from '../messages';
 import { Rng } from '../rng';
+import { engineError, engineWaitView } from '../sim/engines';
 import { maxLevel, structureCost } from '../sim/structures';
 import { fortinRoomView, fortinSiteErrorView } from '../sim/works';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
@@ -40,6 +45,19 @@ export class SeigneurBot implements Bot {
   private now = 0;
   /** Dernier ordre de chantier (s). */
   private lastWorks = -1e9;
+  /** Dernière décision diplomatique (s). */
+  private lastDiplo = -1e9;
+  /** Royaume cible et jusqu'à quand (s). */
+  private focusOn: { pid: PlayerId; until: number } | null = null;
+  /** Levées vers chaque lieu qui n'est pas à nous (nombre, première). */
+  private tries = new Map<EntityId, { n: number; t: number }>();
+  /** Royaumes en paix avec nous (alliés ou pacte de non-agression), et le leader, recalculés à chaque décision. */
+  private peace = new Set<PlayerId>();
+  private leader: PlayerId | null = null;
+  /** Propositions déjà répondues (genre:royaume → quand). */
+  private answered = new Map<string, number>();
+  /** Plus grand nombre de lieux vu pour chaque royaume. */
+  private peak = new Map<PlayerId, number>();
 
   constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
@@ -90,6 +108,12 @@ export class SeigneurBot implements Bot {
   private decide(view: WorldView): Command[] {
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
     if (!mine.length) return [];
+    this.leader = this.leaderOf(view);
+    const self = view.players.find((p) => p.id === this.id);
+    this.peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
+    if (this.focusOn && (this.now > this.focusOn.until || this.peace.has(this.focusOn.pid) || !view.players.some((p) => p.id === this.focusOn!.pid && p.alive))) this.focusOn = null;
+    const diplo = this.diplomacy(view, mine);
+    if (diplo) return [diplo];
     const free = mine.filter((b) => b.battle === undefined && b.garrison >= 1);
     // hommes déjà en route vers chaque cible
     const inbound = new Map<EntityId, number>();
@@ -106,9 +130,11 @@ export class SeigneurBot implements Bot {
   }
 
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
-  private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[]): { from: EntityId[]; pct: number } | null {
-    const near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b) > 0)
-      .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, 3);
+  private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu): { from: EntityId[]; pct: number } | null {
+    let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b) > 0)
+      .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, this.limits.sources);
+    // une source imposée (le château de l'engin) passe en tête
+    if (first) near = [first, ...near.filter((b) => b.id !== first.id)].slice(0, this.limits.sources);
     for (const pct of CONFIG.lieux.sendPercents) {
       const from: EntityId[] = [];
       let sum = 0;
@@ -118,15 +144,23 @@ export class SeigneurBot implements Bot {
         if (n < 1) continue;
         from.push(b.id);
         sum += n;
-        if (sum >= need) return { from, pct };
+        if (sum >= need && (!first || from[0] === first.id)) return { from, pct };
       }
     }
     return null;
   }
 
-  private levy(from: EntityId[], pct: number, target: EntityId): Command {
+  private levy(from: EntityId[], pct: number, target: EntityId, engine = false): Command {
     this.sentTo.set(target, this.now);
-    return { t: 'levy', from, pct, target: { t: 'building', id: target } };
+    return { t: 'levy', from, pct, target: { t: 'building', id: target }, ...(engine ? { engine: true } : {}) };
+  }
+
+  /** Le royaume qui tient nettement plus de lieux que la moyenne (`leaderAbove`), s'il y en a un. */
+  private leaderOf(view: WorldView): PlayerId | null {
+    const alive = view.players.filter((p) => p.alive);
+    const mean = alive.reduce((s, p) => s + p.lieux, 0) / Math.max(1, alive.length);
+    const top = alive.reduce((m, p) => (p.lieux > (m?.lieux ?? -1) ? p : m), null as (typeof alive)[number] | null);
+    return top && top.lieux >= CONFIG.lieux.leaderAbove * mean ? top.id : null;
   }
 
   /** Un de nos lieux se bat et perd : renforts des voisins. */
@@ -149,30 +183,75 @@ export class SeigneurBot implements Bot {
 
   /** Le lieu le plus prenable : besoin × distance, les lieux du leader devant. */
   private attack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
-    const alive = view.players.filter((p) => p.alive);
-    const mean = alive.reduce((s, p) => s + p.lieux, 0) / Math.max(1, alive.length);
-    const top = alive.reduce((m, p) => (p.lieux > (m?.lieux ?? -1) ? p : m), null as (typeof alive)[number] | null);
-    const leader = top && top.id !== this.id && top.lieux >= CONFIG.lieux.leaderAbove * mean ? top.id : null;
-    let best: { b: Lieu; need: number; score: number; plan: { from: EntityId[]; pct: number } } | null = null;
+    const D = CONFIG.lieux.botDiplo;
+    const leader = this.leader !== this.id ? this.leader : null;
+    // engins prêts dans nos châteaux libres
+    if (!this.focusOn && leader && view.truce <= 0 && !this.peace.has(leader)
+      && view.buildings.some((b) => b.owner === leader && isLieu(b) && mine.some((m) => dist(m, b) <= this.limits.reach))) {
+      this.focusOn = { pid: leader, until: this.now + this.limits.focus };
+      this.log(`prend le leader ${leader} pour cible`);
+    }
+    const lieuxOf = new Map(view.players.map((p) => [p.id, p.lieux]));
+    for (const p of view.players) this.peak.set(p.id, Math.max(this.peak.get(p.id) ?? 0, p.lieux));
+    const engines = this.limits.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
+    let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
     for (const b of view.buildings) {
-      if (!isLieu(b) || b.owner === this.id) continue;
+      if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if (b.owner !== NEUTRAL && view.truce > 0) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
+      const tr = this.tries.get(b.id);
+      if (tr && this.now - tr.t > D.triesReset) this.tries.delete(b.id);
+      else if (tr && tr.n >= D.tries) continue;
       let d = Infinity;
       for (const m of mine) d = Math.min(d, dist(m, b));
       if (d > this.limits.reach) continue;
       const need = this.need(b, d) - (inbound.get(b.id) ?? 0);
       if (need <= 0) continue;
-      let score = need * (1 + d / 800);
-      if (b.owner === leader) score *= this.limits.leaderBias;
+      let bias = 1;
+      if (b.owner === leader) bias *= this.limits.leaderBias;
+      if (b.owner === this.focusOn?.pid) bias *= D.focusBias * (b.kind === 'castle' ? D.castleBias : 1);
+      if (b.owner !== NEUTRAL && (lieuxOf.get(b.owner) ?? 0) <= D.finishAt && (this.peak.get(b.owner) ?? 0) >= 2 * D.finishAt) bias *= D.finishBias;
+      let score = need * (1 + d / 800) * bias, engine = false, plan: { from: EntityId[]; pct: number } | null = null;
+      // avec un engin : plus de remparts, 30 % de la garnison en moins, mais une marche plus lente
+      const def = b.defense ?? CONFIG.lieux.kinds[b.kind].defense;
+      if (engines.length && def >= D.engineDefense) {
+        const e = engines.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
+        const ed = dist(e, b);
+        if (ed <= this.limits.reach) {
+          const needE = this.needWithEngine(b, ed) - (inbound.get(b.id) ?? 0);
+          if (needE <= need * (1 - D.engineGain)) {
+            const sE = needE * (1 + ed / 800) * bias;
+            if (!best || sE < best.score) {
+              const pE = this.plan(b, needE, free, e);
+              if (pE) { score = sE; engine = true; plan = pE; }
+            }
+          }
+        }
+      }
       if (best && score >= best.score) continue;
-      const plan = this.plan(b, need, free);
-      if (plan) best = { b, need, score, plan };
+      plan ??= this.plan(b, need, free);
+      if (plan) best = { b, score, plan, engine };
     }
     if (!best) return null;
-    this.note(best.b.owner === NEUTRAL ? 'neutre' : best.b.owner === leader ? 'leader' : 'ennemi');
-    this.log(`attaque ${best.b.kind} ${best.b.id} (${best.b.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)`);
-    return this.levy(best.plan.from, best.plan.pct, best.b.id);
+    const t = best.b;
+    this.note(t.owner === NEUTRAL ? 'neutre' : t.owner === leader ? 'leader' : t.owner === this.focusOn?.pid ? 'cible' : 'ennemi');
+    if (best.engine) this.note('engin');
+    if (t.owner !== NEUTRAL && !this.focusOn) {
+      this.focusOn = { pid: t.owner, until: this.now + this.limits.focus };
+      this.log(`prend ${t.owner} pour cible`);
+    }
+    const tr = this.tries.get(t.id);
+    this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
+    this.log(`attaque ${t.kind} ${t.id} (${t.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
+    return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
+  }
+
+  /** Hommes à envoyer avec un engin : défense de la sorte (sans remparts), garnison à l'arrivée moins `engine.kill`. */
+  private needWithEngine(b: Lieu, d: number): number {
+    const stats = CONFIG.lieux.kinds[b.kind];
+    const travel = d / (CONFIG.speed.base * CONFIG.lieux.engine.slow);
+    const g = b.owner === NEUTRAL ? b.garrison : Math.min(stats.cap, this.garrisonOf(b) + stats.production * travel);
+    return Math.ceil(g * (1 - CONFIG.lieux.engine.kill) * stats.defense * this.limits.margin) + 1;
   }
 
   /** Un lieu plein sans cible envoie la moitié de ses hommes vers notre lieu le plus proche de l'ennemi. */
@@ -192,7 +271,7 @@ export class SeigneurBot implements Bot {
   /** Distance au lieu le plus proche d'un autre royaume (neutres exclus). */
   private frontDist(view: WorldView, p: Vec): number {
     let d = Infinity;
-    for (const o of view.buildings) if (isLieu(o) && o.owner !== this.id && o.owner !== NEUTRAL) d = Math.min(d, dist(o, p));
+    for (const o of view.buildings) if (isLieu(o) && o.owner !== this.id && o.owner !== NEUTRAL && !this.peace.has(o.owner)) d = Math.min(d, dist(o, p));
     return d;
   }
 
@@ -204,7 +283,7 @@ export class SeigneurBot implements Bot {
   private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
     // le fortin d'abord : il est rare (un pour `fortin.per` lieux) et ne se pose que face à un gué disputé
-    const order = this.fortinOrder(view, mine, free) ?? this.structureOrder(view, free);
+    const order = this.fortinOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
     return order;
   }
@@ -277,5 +356,104 @@ export class SeigneurBot implements Bot {
     this.note('fortin');
     this.log(`fortin en ${Math.round(site.x)},${Math.round(site.y)}`);
     return { t: 'levy', from: p.from, pct: p.pct, target: { t: 'site', x: Math.round(site.x), y: Math.round(site.y) } };
+  }
+
+  /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */
+  private engineOrder(view: WorldView, free: Lieu[]): Command | null {
+    if (!this.limits.engines) return null;
+    const wait = engineWaitView(view);
+    if (wait > 0) return null;
+    // un engin à la fois : en chantier, prêt ou en route
+    if (view.buildings.some((b) => b.owner === this.id && b.engine !== undefined && b.engine !== null)) return null;
+    if (view.armies.some((a) => a.owner === this.id && a.engine)) return null;
+    const W = CONFIG.lieux.botWorks, D = CONFIG.lieux.botDiplo, E = CONFIG.lieux.engine;
+    for (const b of free) {
+      if (b.kind !== 'castle' || engineError(b, this.id, wait, b.battle !== undefined)) continue;
+      const cap = b.cap ?? CONFIG.lieux.kinds.castle.cap;
+      if (b.garrison - E.cost < W.spare * cap) continue;
+      const hard = view.buildings.some((o) => isLieu(o) && o.owner !== this.id && o.owner !== NEUTRAL && !this.peace.has(o.owner)
+        && (o.defense ?? CONFIG.lieux.kinds[o.kind].defense) >= D.engineDefense && dist(o, b) <= this.limits.reach);
+      if (!hard) continue;
+      this.note('engin bâti');
+      this.log(`engin de siège au château ${b.id}`);
+      return { t: 'engine', at: b.id };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ diplomatie
+
+  /** Répond aux propositions reçues, puis, de temps en temps, trahit un partenaire devenu leader ou propose un traité. */
+  private diplomacy(view: WorldView, mine: Lieu[]): Command | null {
+    const D = CONFIG.lieux.botDiplo;
+    const players = new Map(view.players.map((p) => [p.id, p]));
+    const self = players.get(this.id);
+    if (!self) return null;
+    for (const [k, t] of this.answered) if (this.now - t > 30) this.answered.delete(k);
+    const alive = view.players.filter((p) => p.alive).length;
+    const late = alive <= D.napAlive && alive < view.players.length;
+    // réponses
+    for (const o of view.me.offers) {
+      if (o.kind !== 'nap' && o.kind !== 'pact') continue;
+      const key = `${o.kind}:${o.from}`;
+      if (this.answered.has(key)) continue;
+      this.answered.set(key, this.now);
+      const p = players.get(o.from);
+      if (!p) continue;
+      let why: string | null = null;
+      if (p.id === this.leader) why = 'Vous êtes déjà trop puissant';
+      else if (p.betrayals >= D.trust) why = 'Vous avez trahi trop souvent';
+      else if (o.kind === 'nap' && p.id === this.focusOn?.pid) why = 'Nos armées sont déjà en marche contre vous';
+      else if (o.kind === 'nap' && late) why = 'L’heure n’est plus aux traités';
+      else if (o.kind === 'pact' && (this.leader === null || this.leader === this.id)) why = 'Nous n’avons pas d’ennemi commun';
+      this.note(why ? 'refuse' : o.kind === 'nap' ? 'accepte paix' : 'accepte alliance');
+      this.log(`${why ? 'refuse' : 'accepte'} ${o.kind} de ${o.from}${why ? ` : ${why}` : ''}`);
+      return { t: 'answer', kind: o.kind, from: o.from, accept: !why, ...(why ? { reason: why } : {}) };
+    }
+    if (view.truce > 0 || this.now - this.lastDiplo < this.limits.diploEvery) return null;
+    this.lastDiplo = this.now;
+    const leader = this.leader !== this.id ? this.leader : null;
+    // trahison : un allié ou un partenaire devenu leader
+    if (leader && (players.get(leader)?.lieux ?? 0) >= CONFIG.lieux.botDiplo.betrayAbove * self.lieux && this.rng.next() < this.limits.betray) {
+      if (self.allies.includes(leader)) {
+        this.note('trahit');
+        this.log(`quitte l'alliance : ${leader} est devenu trop puissant`);
+        return { t: 'leaveAlliance' };
+      }
+      if ((players.get(leader)?.nap ?? 0) > 0) {
+        this.note('trahit');
+        this.log(`rompt la paix avec ${leader}, devenu trop puissant`);
+        return { t: 'breakNap', with: leader };
+      }
+    }
+    if (view.me.offersSent.length) return null;
+    const lieuxOf = (pid: PlayerId) => view.buildings.filter((b) => isLieu(b) && b.owner === pid);
+    const near = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => a.some((x) => b.some((y) => dist(x, y) <= D.napReach));
+    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !this.peace.has(p.id);
+    // alliance contre le leader : le plus fort de ses voisins, si nous sommes aussi ses voisins
+    if (leader && self.allies.length + 1 < CONFIG.pacts.maxMembers) {
+      const theirs = lieuxOf(leader);
+      if (near(mine, theirs)) {
+        const pick = view.players.filter((p) => ok(p) && p.allies.length + self.allies.length + 2 <= CONFIG.pacts.maxMembers && near(lieuxOf(p.id), theirs))
+          .sort((a, b) => b.lieux - a.lieux)[0];
+        if (pick) {
+          this.note('propose alliance');
+          this.log(`propose l'alliance à ${pick.id} contre ${leader}`);
+          return { t: 'pact', to: pick.id };
+        }
+      }
+    }
+    // paix sur nos arrières : avec le plus fort voisin qui n'est pas notre cible, quand nous en avons une
+    const naps = view.players.filter((p) => (p.nap ?? 0) > 0).length;
+    if (this.focusOn && naps < D.maxNaps && !late) {
+      const pick = view.players.filter((p) => ok(p) && p.id !== this.focusOn!.pid && near(mine, lieuxOf(p.id)))
+        .sort((a, b) => b.lieux - a.lieux)[0];
+      if (pick) {
+        this.note('propose paix');
+        this.log(`propose la paix à ${pick.id}`);
+        return { t: 'nap', to: pick.id };
+      }
+    }
+    return null;
   }
 }

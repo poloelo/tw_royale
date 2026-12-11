@@ -77,7 +77,7 @@ La cause est à la base : le joueur joue deux jeux à la fois (gestionnaire d'é
    - Un seul vainqueur.
 8. **Début et fin.**
    - Les 3 neutres les plus faciles sont mis en évidence, avec la consigne « Prends les villages autour de toi ».
-   - Trêve de 90 s : seuls les neutres sont attaquables.
+   - Trêve de 150 s (90 s jusqu'à l'étape 4) : seuls les neutres sont attaquables.
    - Éliminé sans lieu **ni** colonne. Victoire au dernier debout ; limite de 45 min pour les mesures, classement par nombre de lieux.
    - Accéléré de fin (≈ 20 s, relevé toutes les 5 s).
 9. **Ambiance.** Blason unique par royaume (couleur et motif), vocabulaire médiéval, parchemin.
@@ -379,3 +379,34 @@ Pour chacune, une proposition par défaut, à valider ou corriger.
   - Une caserne au château, à la ville ou au bourg de l'arrière (aucun autre royaume à moins de 1000 u).
   - Ils ne bâtissent pas de tour de guet.
 - Tableau de jouabilité : chantiers achevés par sorte, hommes payés, assauts contre des lieux à remparts, niveaux perdus, ce qui tient à la fin. Mesures : `docs/mesures/lieux-etape3.txt`.
+
+## 8. Étape 4 — fait
+
+Paul a demandé d'enchaîner les étapes 4 et 5 sans s'arrêter entre les deux (un commit par étape, un seul rapport à la fin).
+
+- Engin de siège (`sim/engines.ts`, réglages `lieux.engine`) :
+  - bâti dans un château à partir de la minute 10 : 80 hommes de la garnison, 45 s de chantier, un par château à la fois (bouton du panneau du château) ;
+  - il part avec une levée depuis ce château si on le demande (bouton « Avec l'engin » ou touche E, puis clic droit) et ralentit sa colonne (× 0,6) ;
+  - visible de tous, même dans le brouillard, avec une flèche rouge vers sa cible et une annonce ;
+  - à l'arrivée sur un lieu ennemi ou neutre : tous les niveaux de remparts tombent et 30 % de la garnison meurt avant la bataille, puis l'engin est consommé ;
+  - détruit si sa colonne périt (bataille perdue, interception). Un château pris perd son engin. Une colonne qui rentre dans un de ses châteaux sans engin l'y dépose ;
+  - l'estimation au survol en tient compte (défense sans remparts, garnison − 30 %, marche plus lente).
+- Diplomatie (`sim/treaties.ts`, réglages `lieux.diplomacy`, alliances de `pacts.ts`) :
+  - pacte de non-agression de 5 min entre deux royaumes : ni lieux ni colonnes de l'autre ne peuvent être visés ; il expire seul (sans trahison), on le renouvelle en le reproposant ; une colonne déjà en route vers l'autre rentre chez elle ;
+  - alliance (3 royaumes au plus) : vision partagée, même camp en bataille, pas d'attaque entre alliés ;
+  - trahison : rompre un pacte de non-agression ou quitter son alliance ajoute 1 au compteur du royaume (🗡 à côté de son nom, pour toute la partie) ;
+  - un seul vainqueur : quand plus personne ne peut attaquer personne, alliances et pactes tombent sans trahison ;
+  - client : panneau du royaume (clic sur son nom dans le classement) avec propositions, rupture et lien du moment ; propositions reçues avec Accepter / Refuser ; 🤝 et 🕊 dans le classement.
+- Bots (`bots/seigneur.ts`, réglages `lieux.bots` par difficulté et `lieux.botDiplo`) :
+  - une levée part de 5 lieux au plus (Facile 3, Difficile 6) ;
+  - cible : le leader s'il est à portée, sinon le royaume de leur première attaque, suivi pendant 150 s (Facile 60, Difficile 240), son château en priorité ; un royaume tombé à 3 lieux après en avoir tenu le double est achevé en priorité ; un lieu manqué 3 fois est laissé 3 min ;
+  - engins (pas en Facile) : un à la fois, bâti dans un château qui garde 30 % de son plafond quand un lieu bien défendu (défense ≥ 1,25) est à portée ; emmené quand il fait économiser au moins 25 % des hommes nécessaires ;
+  - diplomatie, une décision toutes les 30 s (Facile 60, Difficile 20) : refus de tout au leader et aux royaumes à 2 trahisons ou plus ; pacte de non-agression accepté d'un royaume qui n'est pas leur cible, proposé au plus fort voisin qui n'est pas leur cible (un à la fois) ; alliance proposée au plus fort voisin du leader, acceptée s'il y a un leader ; plus de pacte de non-agression quand il ne reste que 6 royaumes après des éliminations ;
+  - trahison : un allié ou un partenaire devenu leader, avec 1,5 fois leurs lieux, est trahi avec une probabilité de 15 % à chaque décision (Facile jamais, Difficile 30 %).
+- Tableau de jouabilité : châteaux pris, engins (bâtis, partis, arrivés, détruits), diplomatie (pactes, alliances, trahisons, chute générale).
+- Réglages (un paramètre à la fois, 3 graines archipel et 1 fleuve, détail dans `docs/mesures/lieux-etape4.txt`) :
+  - gardé : trêve 90 → 150 s. Première élimination entre 5 et 12 min pour 2 graines sur 4 avec les réglages finaux (contre 0 sur 4 avec les bots complets et la trêve à 90 s) ; les bots complets prennent un château de départ vide dès la fin de la trêve ;
+  - essayés et annulés : plafond du château 250 → 160 (fins à peine plus proches, éliminations plus tôt), 7 neutres par joueur au lieu de 9 (fins plus lointaines), plafond de défense 2 → 1,6 (minutes sans prise) ;
+  - règle de bot gardée : plus de pacte de non-agression à 6 royaumes ou moins après des éliminations (les fins se figeaient en pactes croisés).
+- Repères (réglages finaux) : pas de survivant unique à 45 min (4, 7, 7, 7 en vie) ; agonie médiane 0,7 à 2,6 min ; des prises chaque minute ; le royaume le plus attaqué est au milieu ou parmi les forts, jamais le leader (2 fois sur 4 à l'étape 3). Ce qui retient la fin : des royaumes de 20 à 35 lieux qui s'échangent des villages sans fin (50 à 70 prises par minute), des châteaux à 250 hommes × 2 que seul un engin entame, et des alliances de deux qui s'équilibrent.
+- Tests : `lieux-engine` (bâti à partir de la minute 10, une colonne qui l'emmène, remparts et 30 % de la garnison, détruit avec sa colonne, perdu avec son château), `lieux-diplomatie` (pacte qui protège puis expire sans trahison, rupture et départ d'alliance comptés, colonne qui rentre, tout tombe quand personne ne peut se battre), `lieux-bot` (paix acceptée d'un royaume loyal, refusée à un traître).

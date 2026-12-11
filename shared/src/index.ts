@@ -44,3 +44,5 @@ export * from './bots/strategic';
 export * from './bots/seigneur';
 export * from './bots/setup';
 export * from './game';
+export * from './sim/engines';
+export * from './sim/treaties';

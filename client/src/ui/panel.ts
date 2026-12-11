@@ -1,7 +1,7 @@
 // Refonte « Lieux » (étapes 2 et 3) : panneau de droite. Ses lieux choisis (sources d'envoi : hommes, part, ce qui
 // partirait ; un seul : ses aménagements, avec les boutons pour en bâtir), ou l'élément cliqué : un lieu (garnison,
 // plafond, production, défense, aménagements) ou une colonne (maître, effectif, cible).
-import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, maxLevel, structureCost, type BuildingView, type Command, type StructureKind, type WorldView } from '@tdr/shared';
+import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, engineError, engineWaitView, maxLevel, structureCost, type BuildingView, type Command, type StructureKind, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 
 /** Ancien calcul (réserve) : gardé pour les fichiers débranchés. */
@@ -33,10 +33,14 @@ export function slotText(s: NonNullable<BuildingView['structures']>[number]): st
 export class SelectionPanel {
   private root = document.getElementById('panel')!;
   private key = '';
+  /** Secondes avant que l'engin de siège ne soit disponible. */
+  private wait = 0;
 
   constructor(private ui: UiState, private send: (cmd: Command) => void, private nameOf: (p: string) => string) {
     // boutons d'aménagement : au pointerdown (le panneau se redessine souvent, un clic pourrait tomber entre deux)
     this.root.addEventListener('pointerdown', (e) => {
+      const eng = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-engine]');
+      if (eng && !eng.disabled) { e.preventDefault(); this.send({ t: 'engine', at: Number(eng.dataset.engine) }); return; }
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-kind]');
       if (!btn || btn.disabled) return;
       e.preventDefault();
@@ -46,6 +50,7 @@ export class SelectionPanel {
 
   update(view: WorldView) {
     const me = view.me.id;
+    this.wait = engineWaitView(view);
     const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === me);
     if (picked.length !== this.ui.picked.length) this.ui.picked = picked.map((b) => b.id);
     if (picked.length > 1 || (picked.length === 1 && this.ui.selected?.id === picked[0].id && this.ui.selected.t === 'building')) {
@@ -60,7 +65,7 @@ export class SelectionPanel {
       body += `<div class="send"><div class="row"><span>Envoi ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
       body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Une colonne part de chaque lieu. Part : <b>1</b>–<b>4</b> ou Maj + molette.</div></div>`;
-      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}`).join()}|${pct}`, `<h3>${title}</h3>${body}`);
+      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}`).join()}|${pct}|${this.wait}`, `<h3>${title}</h3>${body}`);
     }
     const sel = this.ui.selected;
     if (!sel) return this.hide();
@@ -82,7 +87,7 @@ export class SelectionPanel {
     const b = view.buildings.find((o) => o.id === sel.id);
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
     const who = b.owner === me ? 'à vous' : b.owner === NEUTRAL ? 'neutre' : `de ${this.nameOf(b.owner)}`;
-    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}`, `<h3>${BUILDING_DEFS[b.kind].name} · ${who}</h3>${this.lieuRows(b)}${this.works(b, b.owner === me)}
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}`, `<h3>${BUILDING_DEFS[b.kind].name} · ${who}</h3>${this.lieuRows(b)}${this.works(b, b.owner === me)}
       ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
   }
 
@@ -111,6 +116,24 @@ export class SelectionPanel {
       s += '</div>';
     });
     if (mine) s += `<div class="hint">Payé en hommes de la garnison ; actif après ${CONFIG.lieux.structures.buildSeconds} s de chantier. Un nouvel aménagement remplace celui de l’emplacement. Lieu pris : chacun perd un niveau.</div>`;
+    return s + '</div>' + this.engine(b, mine);
+  }
+
+  /** Engin de siège d'un château : son état, et le bouton pour le bâtir (le sien). */
+  private engine(b: BuildingView, mine: boolean): string {
+    if (b.kind !== 'castle') return '';
+    const E = CONFIG.lieux.engine;
+    const state = b.engine === undefined ? '<span class="muted">aucun</span>' : b.engine > 0 ? `<span class="warn">chantier ${b.engine} s</span>` : '<b>prêt</b>';
+    if (!mine && b.engine === undefined) return '';
+    let s = `<div class="works"><div class="row"><span>Engin de siège</span><span>${state}</span></div>`;
+    if (mine) {
+      if (b.engine === 0) s += `<div class="hint">Il part avec la prochaine levée de ce château si vous choisissez <b>Avec l’engin</b> (touche <b>E</b>). Colonne ×${String(E.slow).replace('.', ',')}, vue de tous ; à l’arrivée, il abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison.</div>`;
+      else if (b.engine === undefined) {
+        const why = engineError({ ...b, engine: null }, b.owner, this.wait, b.battle !== undefined);
+        s += `<div class="btns"><button class="btn work" data-engine="${b.id}" title="${why ?? `Engin de siège : ${E.buildSeconds} s de chantier ; abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison du lieu qu’il atteint`}" ${why ? 'disabled' : ''}>Engin de siège <span class="cost">${E.cost}</span></button></div>`;
+        if (this.wait > 0) s += `<div class="hint">Disponible à la ${Math.round(E.from / 60)}e minute (encore ${Math.floor(this.wait / 60)}:${String(this.wait % 60).padStart(2, '0')}).</div>`;
+      }
+    }
     return s + '</div>';
   }
 

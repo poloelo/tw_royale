@@ -29,6 +29,7 @@ import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
 import { PlayersPanel } from './ui/players';
+import { DiplomacyPanel } from './ui/diplomacy';
 import { createUiState, type Box } from './ui/state';
 import { Toasts } from './ui/toasts';
 import { Alerts } from './ui/alerts';
@@ -49,6 +50,7 @@ export class GameClient {
   private hud: Hud;
   private panel: SelectionPanel;
   private players: PlayersPanel;
+  private diplo!: DiplomacyPanel;
   private guide: Guide;
   private endActions: { replay?: () => void; menu?: () => void } = {};
   private animator = new ArmyAnimator();
@@ -85,6 +87,7 @@ export class GameClient {
       const c = this.buffer.latest?.buildings.find((b) => b.kind === 'castle' && b.owner === lord)
         ?? this.buffer.latest?.buildings.find((b) => isLieuView(b) && b.owner === lord);
       if (c) { this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35)); this.ui.selected = { t: 'building', id: c.id }; }
+      if (!this.spectate && this.diplo) this.diplo.lord = lord;
     };
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
@@ -96,8 +99,9 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => { this.ui.withEngine = !this.ui.withEngine; }, ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p));
+    this.diplo = new DiplomacyPanel((cmd) => host.send(cmd), (p) => this.nameOf(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
@@ -158,6 +162,7 @@ export class GameClient {
     this.handleEvents(view);
     this.hud.update(view, this.ui);
     this.panel.update(view);
+    if (!this.spectate) this.diplo.update(view);
     this.guide.update(view);
     this.players.update(view);
     this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p));
@@ -217,14 +222,58 @@ export class GameClient {
           break;
         case 'built':
           fx.ring(ev.x, ev.y, 10, 60, 0xf0c060, 900);
-          if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
+          if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
           break;
         case 'fortinLost':
           fx.ring(ev.x, ev.y, 12, 90, this.colorOf(ev.by), 900);
           if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} a détruit votre fortin en chantier`, 'error', 3500, () => this.goTo(ev.x, ev.y));
           break;
+        case 'engineOut': {
+          // annoncé à tous : un engin de siège part
+          const mine = ev.owner === this.me;
+          const tgt = ev.target !== null ? view.buildings.find((b) => b.id === ev.target) : undefined;
+          const aimed = tgt && tgt.owner === this.me;
+          fx.ring(ev.x, ev.y, 12, 110, 0xd94a2a, 1200);
+          this.toasts.show(mine ? 'Votre engin de siège part avec la colonne' : `⚠ ${this.nameOf(ev.owner)} lance un engin de siège${aimed ? ` contre votre ${this.lieuName(tgt.kind).toLowerCase()}` : ''}`, aimed ? 'error big' : mine ? 'quiet' : '', 5000, () => this.goTo(ev.x, ev.y));
+          break;
+        }
+        case 'engineStrike':
+          fx.ring(ev.x, ev.y, 14, 130, 0xd94a2a, 1400);
+          fx.text(ev.x, ev.y - 40, `Engin : −${ev.killed}${ev.walls ? ', remparts abattus' : ''}`, 0xffb9a3, 16, 2500);
+          if (ev.owner === this.me || ev.by === this.me) this.toasts.show(ev.owner === this.me ? `L’engin de ${this.nameOf(ev.by)} frappe votre ${this.lieuName(ev.kind).toLowerCase()} : ${ev.killed} hommes tués${ev.walls ? ', remparts abattus' : ''}` : `Votre engin frappe : ${ev.killed} hommes tués${ev.walls ? ', remparts abattus' : ''}`, ev.owner === this.me ? 'error' : 'quiet', 4000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'engineLost':
+          fx.ring(ev.x, ev.y, 10, 80, 0x8a5a32, 1000);
+          this.toasts.show(ev.owner === this.me ? 'Votre engin de siège est détruit avec sa colonne' : `L’engin de siège de ${this.nameOf(ev.owner)} est détruit`, ev.owner === this.me ? 'error' : 'quiet', 3500, () => this.goTo(ev.x, ev.y));
+          break;
+        // diplomatie (étape 4)
+        case 'offer':
+          if (ev.to === this.me && ev.kind === 'nap') this.toasts.show(`🕊 ${this.nameOf(ev.from)} vous propose la non-agression`, '', 6000, () => { this.diplo.lord = ev.from; });
+          break;
+        case 'pactOffer':
+          if (ev.to === this.me) this.toasts.show(`🤝 ${this.nameOf(ev.from)} vous propose l’alliance`, '', 6000, () => { this.diplo.lord = ev.from; });
+          break;
+        case 'offerAnswer':
+          if (ev.from === this.me && (ev.kind === 'nap' || ev.kind === 'pact')) this.toasts.show(`${this.nameOf(ev.to)} ${ev.accept ? 'accepte' : 'refuse'} ${ev.kind === 'nap' ? 'la non-agression' : 'l’alliance'}${ev.reason ? ` : « ${ev.reason} »` : ''}`, ev.accept ? '' : 'quiet', 3500);
+          break;
+        case 'nap':
+          if (ev.a === this.me || ev.b === this.me) this.toasts.show(`🕊 Non-agression avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)} pour ${Math.round(ev.seconds / 60)} min`, '', 3500);
+          break;
+        case 'napEnd':
+          if (ev.a === this.me || ev.b === this.me) this.toasts.show(`La non-agression avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)} a expiré`, 'quiet', 3500);
+          break;
+        case 'pact':
+          if (ev.a === this.me || ev.b === this.me) this.toasts.show(`🤝 Alliance avec ${this.nameOf(ev.a === this.me ? ev.b : ev.a)}`, '', 3500);
+          else this.toasts.show(`${this.nameOf(ev.a)} et ${this.nameOf(ev.b)} s’allient`, 'quiet', 3000);
+          break;
+        case 'betrayal': {
+          const victim = ev.with.includes(this.me);
+          const what = ev.kind === 'nap' ? 'rompt la non-agression avec' : 'quitte son alliance avec';
+          this.toasts.show(ev.player === this.me ? `Vous ${ev.kind === 'nap' ? 'rompez la non-agression' : 'quittez votre alliance'} : une trahison de plus` : `🗡 ${this.nameOf(ev.player)} ${what} ${ev.with.map((p) => (p === this.me ? 'vous' : this.nameOf(p))).join(', ')}`, victim ? 'error big' : 'quiet', victim ? 5000 : 3000);
+          break;
+        }
         case 'alliancesEnd':
-          this.toasts.show('Il ne reste que des alliés : les alliances tombent, un seul vainqueur.', 'big');
+          this.toasts.show('Plus personne ne peut attaquer personne : alliances et pactes tombent. Un seul vainqueur.', 'big');
           break;
         case 'victory':
           this.toasts.show(`Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');
@@ -385,7 +434,8 @@ export class GameClient {
         else if (b.owner !== this.me && b.owner !== NEUTRAL && view.truce > 0) html += `<hr><span class="warn">🕊 Trêve : lieu inattaquable encore ${view.truce} s</span>`;
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
-          html += this.tooltip.levyLine(b, this.me, sent, src.length + cols.length, this.travelTime(), g, this.meetMods([...src, ...cols], b, sent));
+          const engine = this.ui.withEngine && src.some((o) => o.kind === 'castle' && o.engine === 0);
+          html += this.tooltip.levyLine(b, this.me, sent, src.length + cols.length, this.travelTime() / (engine ? CONFIG.lieux.engine.slow : 1), g, this.meetMods([...src, ...cols], b, sent), engine);
         }
       }
       return this.tooltip.show(s.x, s.y, html);
@@ -511,7 +561,10 @@ export class GameClient {
     const from = this.ui.picked.filter((id) => !(t.t === 'building' && id === t.b.id));
     const armies = this.ui.columns.filter((id) => !(t.t === 'army' && id === t.a.id));
     if (!from.length && !armies.length) { this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
-    if (from.length) this.host.send({ t: 'levy', from, pct: this.ui.sendPercent, target });
+    // l'engin de siège part avec la levée si on l'a demandé (touche E), vers un lieu, depuis un château qui en a un de prêt
+    const engine = this.ui.withEngine && target.t === 'building' && view.buildings.some((b) => from.includes(b.id) && b.kind === 'castle' && b.engine === 0);
+    if (from.length) this.host.send(engine ? { t: 'levy', from, pct: this.ui.sendPercent, target, engine } : { t: 'levy', from, pct: this.ui.sendPercent, target });
+    if (engine) this.ui.withEngine = false;
     // mes colonnes choisies : nouvel ordre, elles partent de là où elles sont
     if (armies.length) this.host.send({ t: 'redirect', armies, target });
     const dest = t.t === 'army' ? t.a : t.b;
@@ -523,6 +576,8 @@ export class GameClient {
     if (code.startsWith('Digit')) {
       const P = CONFIG.lieux.sendPercents, d = Number(code.slice(5));
       if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
+    } else if (code === 'KeyE' && !this.spectate) {
+      this.ui.withEngine = !this.ui.withEngine;
     } else if (code === 'KeyB' && !this.spectate) {
       this.setTool(this.ui.tool.type === 'fortin' ? { type: 'none' } : { type: 'fortin' });
     } else if (code === 'Escape') {
