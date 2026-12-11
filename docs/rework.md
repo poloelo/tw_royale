@@ -615,3 +615,12 @@ Pourquoi le surcoût est un mur pour les bots : ils n'élèvent un château que 
 Décision de Paul (2026-12-11) : D2 adoucie à +20 hommes et 90 s (`451a18a`), D1 et D1 bis pas faits pour l'instant. Mesure de confirmation (`-451a18a`) : parties identiques à la variante « +20, 90 s » à l'octet près. Archipel 7/8 victoires, 4/8 dans 25-35 min (24,1 ; 20,0 ; 27,4 ; 25,0 ; 20,2 ; 29,6 ; 32,9 ; graine 6 sans vainqueur à 45 min), médiane 25,0. Fleuve 8/8, 3/8 dans 25-35 min (22,6 ; 25,2 ; 23,5 ; 18,5 ; 17,9 ; 20,8 ; 25,8 ; 32,8), médiane 23,1. Sur les 16 parties, 9,9 éliminations en moyenne avant 10 min (la plupart entre 3 et 5 min), 1,9 de 10 à 20 min, 1,0 de 20 à 30 min. Cible (5/8 par carte dans 25-35) pas encore atteinte.
 
 Les journaux bruts (`*-evenements.jsonl`, `*-decisions-bots.jsonl`, `*-royaumes.csv`) restent écrits sur le disque mais git les ignore depuis ce commit ; ceux des mesures précédentes ont été retirés de l'index (l'historique les garde).
+
+## 19. Début de partie et royaumes éclatés (étude, aucune règle ne change)
+
+Demande de Paul (2026-12-11) : regarder le début de partie, et les royaumes éclatés en morceaux qui nuisent à la lisibilité. Mesures sur `-451a18a` (journal) et `-0b2b989` (même partie à l'octet près, plus l'éclatement).
+
+Début : 137 des 207 éliminations des 16 parties tombent avant 6 min, 95 avant 4 min (la trêve finit à 2,5 min). Le château éliminé avait une garnison médiane de 43 hommes, soit 9 % des hommes du royaume (480 en médiane, 9 lieux) ; l'assaillant venait avec 158 hommes. Après 6 min, un château qui tombe a 147 hommes (royaume de 1 930). Les bots vident leur château pour prendre les neutres pendant la trêve, puis les châteaux voisins (à environ 850 u) se prennent dans les 30 s qui suivent sa fin, et le preneur reçoit tous les lieux du vaincu.
+
+Éclatement (relevé, `PIECES_MINUTES`) : un morceau = des cases de terre d'un même royaume qui se touchent ; « par l'eau » relie deux morceaux séparés par au plus 4 cases d'eau (200 u, une rivière). Royaume médian, par l'eau : 1 à 2 morceaux à 3-5 min, 3 à 4,5 de 10 à 30 min ; le plus éclaté 6 à 7 ; le plus grand royaume 3 à 5. Hors du morceau principal : 5 à 11 % du territoire (par l'eau). Sans relier par l'eau, 4 à 7,5 morceaux et 23 à 41 % hors du principal : une bonne part du découpage vient des rivières et des bras de mer. Ce sont donc surtout de petites enclaves autour d'un royaume d'un seul tenant.
+
