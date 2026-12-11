@@ -49,6 +49,7 @@ function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number
     if (b.owner !== pid && b.owner !== NEUTRAL && allied(world, b.owner, pid)) return 'Lieu allié';
     if (b.owner !== pid && b.owner !== NEUTRAL && atPeace(world, b.owner, pid)) return napMessage(world, b.owner);
     if (b.owner !== pid && b.owner !== NEUTRAL && truceLeft(world) > 0) return truceMessage(world);
+    if (b.owner === pid && b.encircled) return 'Lieu encerclé : vos colonnes ne peuvent plus y entrer';
     return to(b);
   }
   if (target?.t === 'army') {
@@ -236,6 +237,12 @@ export function resolveColumns(world: World) {
 function arrive(world: World, a: Army, L: Building) {
   if (!isLieu(L)) { homeward(world, a); return; }
   const bt = lieuBattle(world, L.id);
+  // un de ses lieux encerclé : elle n'y entre pas, elle rentre ailleurs (jouabilité 2a)
+  if (L.owner === a.owner && L.encircled) {
+    world.events.push({ e: 'error', player: a.owner, msg: 'Lieu encerclé : la colonne ne peut pas y entrer, elle rentre' });
+    homeward(world, a);
+    return;
+  }
   // un de ses lieux : la colonne y entre (renfort), même pendant une bataille
   if (L.owner === a.owner) {
     storeEngine(a, L);

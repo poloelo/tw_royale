@@ -199,7 +199,8 @@ export class SeigneurBot implements Bot {
   /** Un de nos lieux se bat et perd : renforts des voisins. */
   private defend(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     for (const b of mine) {
-      if (b.battle === undefined || this.now - (this.sentTo.get(b.id) ?? -1e9) < 15) continue;
+      // un lieu encerclé ne reçoit plus de renfort (jouabilité 2a)
+      if (b.battle === undefined || b.encircled || this.now - (this.sentTo.get(b.id) ?? -1e9) < 15) continue;
       const bt = view.battles.find((x: BattleView) => x.id === b.battle);
       if (!bt) continue;
       const [us, them] = bt.a.lieu === b.id ? [bt.a, bt.b] : [bt.b, bt.a];
@@ -292,7 +293,9 @@ export class SeigneurBot implements Bot {
     const others = view.buildings.filter((b) => isLieu(b) && b.owner !== this.id);
     if (!others.length || mine.length < 2) return null;
     const front = (m: Lieu) => { let d = Infinity; for (const o of others) d = Math.min(d, dist(m, o)); return d; };
-    const head = mine.reduce((a, b) => (front(b) < front(a) ? b : a));
+    const open = mine.filter((b) => !b.encircled);
+    if (!open.length) return null;
+    const head = open.reduce((a, b) => (front(b) < front(a) ? b : a));
     const full = free.find((b) => b.id !== head.id && b.cap !== undefined && b.garrison >= CONFIG.lieux.regroupAt * b.cap && front(b) > front(head) + 100);
     if (!full || this.now - (this.sentTo.get(head.id) ?? -1e9) < 10) return null;
     this.note('regroupe');

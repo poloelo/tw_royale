@@ -74,7 +74,7 @@ export class SelectionPanel {
       body += `<div class="send"><div class="row big" title="Hommes qui partiront à la prochaine levée (clic droit sur une cible)."><span>Levée ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
       body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Part : <span class="kc">1</span>–<span class="kc">4</span> ou Maj + molette.</div></div>`;
-      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}`).join()}|${pct}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
+      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}:${b.encircled?.left}`).join()}|${pct}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
     }
     const sel = this.ui.selected;
     if (!sel) return this.hide();
@@ -98,7 +98,7 @@ export class SelectionPanel {
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
     const who = b.owner === me ? '<span class="who">à vous</span>' : b.owner === NEUTRAL ? '<span class="who">neutre</span>' : `<span class="who link" data-lord="${b.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(b.owner))} ›</span>`;
     const ownerLieux = view.players.find((p) => p.id === b.owner)?.lieux ?? 0;
-    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}|${b.encircled?.by}:${b.encircled?.left}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
       ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
   }
 
@@ -121,6 +121,11 @@ export class SelectionPanel {
       // jouabilité 1b : l'influence du château suit le nombre de lieux de son maître
       const C = CONFIG.lieux.castleInfluence, max = CONFIG.lieux.kinds.castle.influence, r = castleReach(ownerLieux);
       s += `<div class="row" title="Portée de la zone du château sur le terrain : ${C.base} u + ${C.perLieu} u par lieu de son royaume, ${max} u au plus. Plus le royaume s’étend, plus ses châteaux couvrent loin."><span>Influence</span><b>${r} u</b></div><div class="calc">${C.base} + ${C.perLieu} × ${ownerLieux} lieu${ownerLieux > 1 ? 'x' : ''}${r >= max ? ` · au plus ${max}` : ''}</div>`;
+    }
+    if (b.encircled) {
+      // jouabilité 2a : encerclé
+      const E = CONFIG.lieux.encircle, left = b.encircled.left;
+      s += `<div class="row err" title="Sa zone ne touche que des terres ennemies (ni eau, ni terre libre, ni terre à son royaume ou à un allié). Il ne recrute plus, perd un homme toutes les ${E.lossEvery} s, et les colonnes de son maître n’y entrent plus. Vide, il passe sans bataille à ${this.nameOf(b.encircled.by)}. Pour le libérer : reprendre un lieu voisin.">⛓ Encerclé par ${this.nameOf(b.encircled.by)}</div><div class="calc">ne recrute plus · −1 homme / ${E.lossEvery} s · plus de renforts${left !== undefined ? ` · passe à lui dans ${mmss(left)}` : ''}</div>`;
     }
     if (b.build) s += `<div class="row warn">Fortin en chantier : encore ${b.build} s (défense ×1, pas de terres)</div>`;
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';

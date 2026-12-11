@@ -15,6 +15,7 @@ import { assignColors } from './colors';
 import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
+import { stepEncirclement } from './encircle';
 import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
 import { stepWorks } from './works';
@@ -105,6 +106,7 @@ export class Match {
     resolveColumns(w);
     stepBattles(w, dt);
     stepLieux(w, dt);
+    stepEncirclement(w, dt);
     stepWorks(w, dt);
     stepEngines(w, dt);
     stepTreaties(w);

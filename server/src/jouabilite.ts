@@ -65,6 +65,8 @@ export class Jouabilite {
   private waterside: Set<number> | null = null;
   /** Lieux présents au départ (les fortins bâtis ensuite ne comptent pas pour les bords de l'eau). */
   private initial = new Set<number>();
+  /** Châteaux tombés par encerclement. */
+  private encircleCastles = 0;
   /** Part de la terre tenue par le plus grand royaume à `SHARE_MINUTE` min. */
   private share: { pct: number; who: PlayerId } | null = null;
 
@@ -111,6 +113,8 @@ export class Jouabilite {
         if (this.walled.delete(e.id)) this.walledTaken++;
         if (e.kind === 'fortin') this.fortinsTaken++;
         if (e.kind === 'castle' && e.from !== NEUTRAL) this.castlesTaken.push(w.tick / this.minuteTicks);
+      } else if (e.e === 'encircleFall') {
+        if (e.kind === 'castle') this.encircleCastles++;
       } else if (e.e === 'built') {
         const k = `${e.kind} ${e.level}`;
         this.built.set(k, (this.built.get(k) ?? 0) + 1);
@@ -181,6 +185,8 @@ export class Jouabilite {
     const other = this.initial.size - ws.size, otherChanged = changed.length - wsChanged;
     const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b));
     out.push(`Lieux au bord de l'eau (< ${WATERSIDE} u) : ${ws.size} sur ${this.initial.size} au départ ; pris à un royaume ${wsChanged} (${pct(wsChanged, ws.size)} %), ailleurs ${otherChanged} sur ${other} (${pct(otherChanged, other)} %)`);
+    const st = w.stats;
+    out.push(`Encerclements : ${st.encircled} commencés, ${st.encircleTaken} lieux tombés ainsi (dont ${this.encircleCastles} châteaux)`);
     return out;
   }
 

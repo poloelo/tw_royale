@@ -600,6 +600,9 @@ export const CONFIG = {
     /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux et fortins
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
+    /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
+     *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
+    encircle: { lossEvery: 3 },
     /** Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. */
     fertilityFactor: [0.8, 1.25] as [number, number],
     /** Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`,

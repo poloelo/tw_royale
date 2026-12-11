@@ -45,6 +45,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.structures.some((s) => s)) v.structures = b.structures.map((s) => (s ? { kind: s.kind, level: s.level, next: s.next, left: Math.ceil(s.left) } : null));
     else if (b.owner !== NEUTRAL) v.structures = b.structures.map(() => null);
     if (b.engine !== null) v.engine = Math.ceil(b.engine);
+    if (b.encircled) v.encircled = { by: b.encircled.by, left: Math.ceil(b.garrison * CONFIG.lieux.encircle.lossEvery) };
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -111,6 +112,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'convoyLooted': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
     case 'lieuTaken': case 'alliancesEnd': return true;
+    case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'spotted': return e.owner === pid;
@@ -142,7 +145,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       // lieux : toujours visibles (place, sorte, maître) ; la garnison d'un neutre est connue (fixe), celle d'un
       // royaume seulement en vue
       const bv = buildingView(world, b, false, world.tick);
-      buildings.push(b.owner === NEUTRAL ? bv : { ...bv, garrison: -1, stale: true });
+      // hors de vue : l'encerclement se voit, pas le temps qu'il lui reste (il dirait la garnison)
+      buildings.push(b.owner === NEUTRAL ? bv : { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) });
     } else if (b.kind === 'town') {
       // ville libre : toujours visible, avec sa garnison (connue de tous)
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);

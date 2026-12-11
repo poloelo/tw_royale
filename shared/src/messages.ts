@@ -108,6 +108,10 @@ export type GameEvent =
   /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
   | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine'; level: number; x: number; y: number; owner: PlayerId }
   | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
+  /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
+  | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
+  | { e: 'encircleEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }
+  | { e: 'encircleFall'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Engin de siège (étape 4), annoncé à tous : il part (vers `tx`, `ty`), il frappe un lieu, il est détruit. */
   | { e: 'engineOut'; army: EntityId; owner: PlayerId; x: number; y: number; tx: number; ty: number; target: EntityId | null }
   | { e: 'engineStrike'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; killed: number; walls: number }
@@ -168,6 +172,8 @@ export interface BuildingView {
   structures?: ({ kind: StructureKind; level: number; next: number; left: number } | null)[];
   /** Château : engin de siège (s de chantier restantes, 0 : prêt), visible de tous. */
   engine?: number;
+  /** Lieu encerclé (visible de tous) : par qui, et dans combien de secondes il passe à lui (garnison connue seulement). */
+  encircled?: { by: PlayerId; left?: number };
 }
 
 export interface ArmyView {

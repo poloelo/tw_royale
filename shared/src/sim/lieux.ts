@@ -67,7 +67,7 @@ export function stepLieux(world: World, dt: number) {
   for (const bt of world.battles.values()) for (const s of bt.sides) if (s.garrison !== null) fighting.add(s.garrison);
   for (const b of world.buildings.values()) {
     const rate = productionRate(b);
-    if (rate <= 0 || fighting.has(b.id)) continue;
+    if (rate <= 0 || fighting.has(b.id) || b.encircled) continue; // encerclé : ne recrute plus
     const cap = lieuCap(b);
     if (b.garrison >= cap) continue;
     const before = b.garrison;
@@ -104,6 +104,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
   b.engine = null; // un engin qui attendait dans le château (ou son chantier) est perdu
   b.owner = by;
   b.garrison = garrison;
+  b.encircled = null;
   markTerritoryDirty(world);
   const loser = world.players.get(from), winner = world.players.get(by);
   if (loser) loser.killedBy = by; // dernier preneur connu (celui qui l'élimine, le cas échéant)
@@ -129,11 +130,12 @@ export function homeward(world: World, a: Army) {
   a.sieging = null;
   let dest: Building | null = null;
   const src = a.source !== null ? world.buildings.get(a.source) : undefined;
-  if (src && src.owner === a.owner) dest = src;
+  // un lieu encerclé ne reçoit plus personne (jouabilité 2a) : on rentre au plus proche des autres
+  if (src && src.owner === a.owner && !src.encircled) dest = src;
   else {
     let bd = Infinity;
     for (const b of world.buildings.values()) {
-      if (b.owner !== a.owner || !isLieu(b)) continue;
+      if (b.owner !== a.owner || !isLieu(b) || b.encircled) continue;
       const d = Math.hypot(b.x - a.x, b.y - a.y);
       if (d < bd) { bd = d; dest = b; }
     }

@@ -194,6 +194,15 @@ export class WorldRenderer {
         g.circle(b.x, b.y, R).stroke({ width: 4 / z, color: INK, alpha: 0.35 });
         if (f > 0) g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, f) * Math.PI * 2).stroke({ width: 3 / z, color: f >= 1 ? 0xfff1c8 : lighten(s.colorOf(b.owner), 0.2), alpha: 0.95 });
       }
+      if (b.encircled) {
+        // encerclé : une chaîne de maillons sombres autour du lieu
+        const R = b.r + 9, n = 16;
+        for (let k = 0; k < n; k++) {
+          const a0 = (k / n) * Math.PI * 2, x = b.x + Math.cos(a0) * R, y = b.y + Math.sin(a0) * R;
+          g.ellipse(x, y, (k % 2 ? 2.2 : 4.2) / Math.max(z, 0.5), (k % 2 ? 4.2 : 2.2) / Math.max(z, 0.5));
+        }
+        g.stroke({ width: 1.8 / Math.max(z, 0.5), color: 0x2a2420, alpha: 0.95 });
+      }
       if (ui.picked.includes(b.id)) {
         // lieu choisi comme source d'envoi : double anneau clair
         g.circle(b.x, b.y, b.r + 11).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 11 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
@@ -737,6 +746,11 @@ export class WorldRenderer {
         const big = castle || focus || b.kind === 'ville';
         L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : 'pill');
       } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
+      // encerclement (jouabilité 2a) : chaîne et temps avant qu'il passe à celui qui l'encercle
+      if (b.encircled && (!far || mine || b.encircled.by === s.me)) {
+        const left = b.encircled.left;
+        L.add(`⛓ ${left !== undefined ? formatTime(left, 1) : 'encerclé'}`, p.x, p.y - b.r * z - (castle ? 30 : 14), mine ? 0xff9a7a : 0xe8d8c0, 12, mine ? 92 : 62, 0x2a2020);
+      }
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)

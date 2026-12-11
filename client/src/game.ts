@@ -66,6 +66,8 @@ export class GameClient {
   private placement: PlacementUi;
   /** Placement : carte entière montrée une fois. */
   private placeFit = false;
+  /** Dernière annonce d'encerclement de chaque lieu (ms). */
+  private encircleToast = new Map<string, number>();
   private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {};
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
@@ -276,6 +278,24 @@ export class GameClient {
         case 'built':
           fx.ring(ev.x, ev.y, 10, 60, 0xf0c060, 900);
           if (ev.owner === this.me) this.toasts.show(ev.kind === 'fortin' ? 'Fortin achevé : il défend et gagne des terres' : ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
+          break;
+        case 'encircled': {
+          // jouabilité 2a : au plus une annonce par lieu et par minute (la frontière bouge souvent)
+          const key = `enc${ev.id}`, now = performance.now();
+          if (now - (this.encircleToast.get(key) ?? -1e9) < 60000) break;
+          this.encircleToast.set(key, now);
+          const what = this.lieuName(ev.kind).toLowerCase();
+          if (ev.owner === this.me) this.toasts.show(`⛓ Votre ${what} est encerclé par ${this.nameOf(ev.by)} : il ne recrute plus, perd un homme toutes les ${CONFIG.lieux.encircle.lossEvery} s et ne reçoit plus de renforts. Reprenez un lieu voisin pour le libérer.`, 'error', 6000, () => this.goTo(ev.x, ev.y, ev.id));
+          else if (ev.by === this.me) this.toasts.show(`⛓ Vous encerclez le ${what} de ${this.nameOf(ev.owner)} : vidé, il passera à vous`, 'quiet', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        }
+        case 'encircleEnd':
+          if (ev.owner === this.me && this.encircleToast.has(`enc${ev.id}`)) this.toasts.show(`Votre ${this.lieuName(ev.kind).toLowerCase()} n’est plus encerclé`, 'quiet', 2500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'encircleFall':
+          fx.ring(ev.x, ev.y, 12, 110, this.colorOf(ev.by), 1000);
+          if (ev.owner === this.me) this.toasts.show(`⛓ Votre ${this.lieuName(ev.kind).toLowerCase()} encerclé est tombé, vide, aux mains de ${this.nameOf(ev.by)}`, 'error', 4000, () => this.goTo(ev.x, ev.y, ev.id));
+          else if (ev.by === this.me) this.toasts.show(`⛓ Le ${this.lieuName(ev.kind).toLowerCase()} encerclé de ${this.nameOf(ev.owner)} passe à vous`, 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
           break;
         case 'fortinLost':
           fx.ring(ev.x, ev.y, 12, 90, this.colorOf(ev.by), 900);

@@ -120,6 +120,8 @@ export interface Building {
   structures: (Structure | null)[];
   /** Château : engin de siège (s de chantier restantes, 0 : prêt ; null : aucun). */
   engine: number | null;
+  /** Lieu encerclé (jouabilité 2a) : par qui ; null ou absent : libre. */
+  encircled?: { by: PlayerId } | null;
 }
 
 /** Aménagement d'un lieu : `level` actif (0 : pas encore), `next` en chantier (0 : aucun), `left` s de travaux. */
@@ -195,7 +197,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -307,7 +309,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 } },
+    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 }, encircled: 0, encircleTaken: 0 },
   };
 }
 
