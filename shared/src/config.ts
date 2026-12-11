@@ -540,7 +540,10 @@ export const CONFIG = {
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
   politics: {
     /** Opacité du remplissage de la zone (et de la bordure sur la minimap). */
-    alpha: 0.16,
+    alpha: 0.05,
+    /** Liseré d'aquarelle à l'intérieur de la frontière (unités du monde) et son opacité ; le motif n'y est peint que là. */
+    bandU: 60,
+    bandAlpha: 0.3,
     border: 0.75,
     minimapAlpha: 0.3,
     /** Frontières (pixels à l'écran) : liseré du royaume, trait sombre de la frontière exacte. */

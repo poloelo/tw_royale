@@ -269,10 +269,23 @@ export class PoliticalMap {
       }
     };
     const css = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
+    // liseré d'aquarelle le long de la frontière, à l'intérieur (cartes coloriées à la main), sur un aplat très léger
+    const band = (style: string | CanvasPattern, part: number) => {
+      B.save();
+      B.clip('evenodd');
+      B.lineWidth = 2 * P.bandU * part * sc;
+      B.lineJoin = 'round';
+      B.strokeStyle = style;
+      B.stroke();
+      B.restore();
+    };
     this.lords.forEach((_, k) => {
       path(this.borders[k].loops);
       B.fillStyle = css(lordCol[k], P.alpha);
       B.fill('evenodd');
+      // deux passes : large et pâle, puis étroite, pour que la couleur s'estompe vers l'intérieur
+      band(css(lordCol[k], P.bandAlpha / 2), 1);
+      band(css(lordCol[k], P.bandAlpha), 0.4);
     });
     // motif propre à chaque royaume (celui de son seigneur) : distingue deux voisins de couleurs proches
     this.lords.forEach((lord, k) => {
@@ -282,8 +295,7 @@ export class PoliticalMap {
       const fill = B.createPattern(tile, 'repeat');
       if (!fill) return;
       path(this.borders[k].loops);
-      B.fillStyle = fill;
-      B.fill('evenodd');
+      band(fill, 0.4);
     });
     this.texture.source.update();
     this.flatTexture.source.update();

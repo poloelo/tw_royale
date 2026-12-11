@@ -1,7 +1,11 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import { INK_COLOR, NEUTRAL_COLOR, PARCHMENT_COLOR } from '@tdr/shared';
 
 /** Pointe de l'écusson sous le texte, en part de la hauteur de l'étiquette. */
 export const SHIELD_TIP = 0.55;
+/** Encre et vélin des cartouches de garnison : ceux de la carte. */
+const INK = INK_COLOR;
+const VELLUM = PARCHMENT_COLOR;
 
 /** Une étiquette demandée pour cette image (coordonnées écran). */
 interface Req {
@@ -71,9 +75,11 @@ export class Labels {
         const { x0, y0, x1 } = box, yb = r.y + h / 2, xm = (x0 + x1) / 2;
         g.moveTo(x0, y0).lineTo(x1, y0).lineTo(x1, yb).quadraticCurveTo(x1, yb + tip * 0.75, xm, yb + tip)
           .quadraticCurveTo(x0, yb + tip * 0.75, x0, yb).closePath()
-          .fill({ color: r.badge, alpha: 0.9 }).stroke({ width: 1.5, color: 0x22170d, alpha: 0.9 });
+          .fill({ color: VELLUM, alpha: 0.96 }).stroke({ width: 1, color: INK, alpha: 0.9 });
       } else if (r.badge !== null) {
-        g.roundRect(box.x0, box.y0, w, h, h / 2).fill({ color: r.badge, alpha: 0.88 }).stroke({ width: 1.5, color: 0x22170d, alpha: 0.9 });
+        // cartouche : vélin, filet d'encre, trait de la couleur du maître dessous
+        g.rect(box.x0, box.y0, w, h).fill({ color: VELLUM, alpha: 0.96 }).stroke({ width: 1, color: INK, alpha: 0.9 });
+        g.rect(box.x0, box.y1 - 3, w, 3).fill({ color: r.badge, alpha: 1 });
       }
       let t = this.pool[used];
       if (!t) {
@@ -83,9 +89,12 @@ export class Labels {
         this.texts.addChild(t);
       }
       if (t.text !== r.text) t.text = r.text;
-      if (t.style.fill !== r.color) t.style.fill = r.color;
+      // sur vélin, le chiffre est à l'encre (gris s'il n'est qu'un souvenir)
+      const onVellum = r.badge !== null && r.shape !== 'banner';
+      const fill = onVellum ? (r.color === 0xffffff ? INK : NEUTRAL_COLOR) : r.color;
+      if (t.style.fill !== fill) t.style.fill = fill;
       if (t.style.fontSize !== r.size) t.style.fontSize = r.size;
-      const sw = r.badge !== null ? 2.5 : 4;
+      const sw = r.badge !== null ? (r.shape === 'banner' ? 2.5 : 0) : 4;
       if ((t.style.stroke as { width: number }).width !== sw) t.style.stroke = { color: 0x22170d, width: sw, join: 'round' };
       t.position.set(Math.round(r.shape === 'banner' && r.badge !== null ? r.x - 2 : r.x), Math.round(r.y));
       t.visible = true;
