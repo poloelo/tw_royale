@@ -187,16 +187,17 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
 
 /**
  * Une colonne sans cible rentre à son lieu de départ, ou au plus proche des lieux de son royaume si on le lui a pris.
- * Sans lieu où rentrer, elle s'arrête.
+ * `nearest` : elle va directement au plus proche de ses lieux (colonne visée morte : elle reste près du front, décision
+ * de Paul du 2026-12-11). Sans lieu où rentrer, elle s'arrête.
  */
-export function homeward(world: World, a: Army) {
+export function homeward(world: World, a: Army, nearest = false) {
   // le ban ne rentre nulle part : il se disperse (jouabilité 2b)
   if (a.ban) { dissolveBan(world, a); return; }
   a.sieging = null;
   let dest: Building | null = null;
   const src = a.source !== null ? world.buildings.get(a.source) : undefined;
   // un lieu encerclé ne reçoit plus personne (jouabilité 2a) : on rentre au plus proche des autres
-  if (src && src.owner === a.owner && !src.encircled) dest = src;
+  if (!nearest && src && src.owner === a.owner && !src.encircled) dest = src;
   else {
     let bd = Infinity;
     for (const b of world.buildings.values()) {

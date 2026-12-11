@@ -9,7 +9,8 @@
 // - Devant un lieu où d'autres se battent : elle rejoint son camp (alliés compris), ou attend la fin de la bataille.
 // - Une colonne qui en vise une autre lui coupe la route : elle marche vers le premier point de sa route qu'elle peut
 //   atteindre avant elle (à vol d'oiseau, à leurs vitesses du moment), sinon droit sur elle.
-// - Sans cible (colonne visée détruite, lieu disparu), elle rentre à son lieu de départ.
+// - Colonne visée détruite : elle entre dans le plus proche de ses lieux. Lieu visé disparu : elle rentre à son lieu de
+//   départ.
 import { CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
@@ -153,7 +154,7 @@ export function moveColumns(world: World, dt: number) {
     const t = a.target;
     if (t?.t === 'army') {
       const o = world.armies.get(t.id);
-      if (!o || o.dead) homeward(world, a);
+      if (!o || o.dead) homeward(world, a, true);
       else if (world.tick >= a.repathAt) {
         const p = world.nav.findPath(a, interceptPoint(world, a, o));
         if (p) a.path = p.slice(1);

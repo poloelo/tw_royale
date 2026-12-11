@@ -59,7 +59,7 @@ La cause est à la base : le joueur joue deux jeux à la fois (gestionnaire d'é
    - On ne se bat qu'à l'arrivée, ou en visant une colonne ennemie : deux colonnes qui se croisent passent.
    - Sur un lieu, la garnison est un camp, avec la défense du lieu (base × remparts, au plus ×2). Les suivants rejoignent leur camp. La production s'arrête pendant la bataille.
    - Lieu pris : les survivants forment la garnison, et les structures perdent un niveau.
-   - Interception : poursuite, puis bataille au contact ; le vainqueur reprend son ordre.
+   - Interception : poursuite, puis bataille au contact. Quand la colonne visée meurt (battue, ou tuée ailleurs), la colonne qui la visait entre dans le plus proche des lieux de son maître (décision de Paul du 2026-12-11 ; avant : son lieu de départ).
 4. **Structures**, payées en hommes de la garnison, construites en 20 s :
    - remparts (30 puis 60, ×1,3 puis ×1,6) ;
    - caserne (40, production +50 %) ;
