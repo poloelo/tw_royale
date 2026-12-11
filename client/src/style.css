@@ -65,7 +65,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #overlay .cause { font-size: 16px; margin: 10px 0; }
 #overlay table { width: 100%; border-collapse: collapse; margin: 10px 0; }
 #overlay td { padding: 3px 6px; border-bottom: 1px solid var(--line); }
-#overlay button { margin-top: 8px; background: #7a5c30; color: var(--text); border: 1px solid #c9a25a; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+#overlay button, #replay button { margin-top: 8px; background: #7a5c30; color: var(--text); border: 1px solid #c9a25a; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
 
 @keyframes fade { 0% { opacity: 0; transform: translateY(-6px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -283,3 +283,17 @@ body.placing #game, body.placing canvas { cursor: crosshair; }
 .betray { color: #ff9a8a; font-size: 11px; font-weight: 700; cursor: help; }
 #players .link { font-size: 11px; cursor: help; }
 body.spectate #diplo { display: none; }
+
+/* Blasons des royaumes (refonte, étape 5) */
+svg.blason { display: inline-block; flex: none; vertical-align: -3px; margin-right: 5px; overflow: visible; }
+#diplo svg.blason { margin-right: 6px; }
+
+/* L'accéléré de fin de partie (étape 5) */
+#replay { position: fixed; inset: 0; background: rgba(20,14,8,0.82); display: flex; align-items: center; justify-content: center; z-index: 20; }
+#replay .card { background: #2c2318; border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; text-align: center; }
+#replay h2 { margin: 0 0 6px; font-size: 26px; }
+#replay canvas { display: block; width: min(640px, 70vh); height: min(640px, 70vh); margin: 8px auto; border: 1px solid var(--line); border-radius: 4px; }
+#replay .rp-head { font-size: 18px; }
+#replay .rp-bar { height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; margin: 4px auto 8px; width: min(640px, 70vh); }
+#replay .rp-bar i { display: block; height: 100%; background: #e8c46a; border-radius: 2px; }
+#replay .end-actions { margin-top: 10px; }

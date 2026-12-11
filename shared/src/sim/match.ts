@@ -10,6 +10,7 @@ import { lieuSites } from '../world/lieux';
 import { startSpots, type Spot } from '../world/spots';
 import type { Terrain } from '../world/terrain';
 import { stepBattles } from './battles';
+import { ReplayRecorder } from './replay';
 import { assignColors } from './colors';
 import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
@@ -25,6 +26,8 @@ export interface PlayerSpec { id: PlayerId; name: string; isBot: boolean; person
 
 export class Match {
   readonly world: World;
+  /** L'accéléré de fin de partie (étape 5). */
+  readonly replay: ReplayRecorder;
   private pending: { pid: PlayerId; cmd: Command }[] = [];
 
   /** `spots` : château de départ de chaque joueur, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
@@ -49,6 +52,8 @@ export class Match {
     if (opts.neutrals !== false) for (const s of lieuSites(w.terrain, spots, seed)) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
     assignColors(w);
     w.phase = 'play';
+    this.replay = new ReplayRecorder(w);
+    this.replay.record(w);
   }
 
   addPlayer(spec: PlayerSpec) {
@@ -91,6 +96,7 @@ export class Match {
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     checkEliminations(w);
     checkLastStanding(w);
+    this.replay.record(w);
   }
 
   viewFor(pid: PlayerId, events?: GameEvent[]): WorldView {

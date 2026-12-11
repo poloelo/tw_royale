@@ -46,3 +46,4 @@ export * from './bots/setup';
 export * from './game';
 export * from './sim/engines';
 export * from './sim/treaties';
+export * from './sim/replay';

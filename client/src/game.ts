@@ -20,6 +20,7 @@ import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
+import { showReplay } from './ui/replay';
 import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
@@ -52,7 +53,7 @@ export class GameClient {
   private players: PlayersPanel;
   private diplo!: DiplomacyPanel;
   private guide: Guide;
-  private endActions: { replay?: () => void; menu?: () => void } = {};
+  private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {};
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
   private debugLabels: boolean;
@@ -64,6 +65,7 @@ export class GameClient {
   private panKeys: (dt: number) => void;
   private me: PlayerId;
   private colors = new Map<PlayerId, number>();
+  private patterns = new Map<PlayerId, number>();
   private names = new Map<PlayerId, string>();
   private lastFog = 0;
   private lastPathCalc = 0;
@@ -75,7 +77,7 @@ export class GameClient {
   private boxEl = el('div', 'select-box hidden');
 
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; onReplay?: () => void; onMenu?: () => void } = {}) {
-    this.endActions = { replay: opts.onReplay, menu: opts.onMenu };
+    this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined };
     this.me = me;
     this.spectate = !!opts.spectate;
     document.body.classList.toggle('spectate', this.spectate);
@@ -123,6 +125,7 @@ export class GameClient {
   }
 
   private colorOf(p: PlayerId) { return p === NEUTRAL ? 0x8c8070 : this.colors.get(p) ?? 0x999999; }
+  private patternOf(p: PlayerId) { return p === NEUTRAL ? -1 : this.patterns.get(p) ?? -1; }
   private nameOf(p: PlayerId) { return p === NEUTRAL ? 'neutre' : this.names.get(p) ?? p; }
   /** Même camp : soi-même ou allié. */
   private isFriend = (p: PlayerId) => {
@@ -143,6 +146,7 @@ export class GameClient {
   private onSnapshot(view: WorldView) {
     for (const p of view.players) this.names.set(p.id, p.name);
     this.colors = displayColors(view.players);
+    this.patterns = new Map(view.players.map((p) => [p.id, p.pattern]));
     this.buffer.push(view);
     this.memory.update(view, visionCircles(view.buildings, view.armies, this.isFriend));
     if (!this.centered) {
@@ -357,7 +361,7 @@ export class GameClient {
     const placing = this.ui.tool.type === 'fortin' && this.ui.hover;
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
-      colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p),
+      colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility,
     };
     this.renderer.render(scene, this.ui, now);

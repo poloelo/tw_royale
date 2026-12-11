@@ -640,6 +640,9 @@ export const CONFIG = {
     /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
      *  valables `offerSeconds` s. Alliances : `pacts.maxMembers` royaumes au plus. */
     diplomacy: { napSeconds: 300, offerSeconds: 60 },
+    /** L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire
+     *  avec une case sur `stride`), rejouées en `seconds` s environ. */
+    replay: { every: 5, seconds: 20, stride: 2 },
     /** Trêve du début (s) : seuls les lieux neutres sont attaquables. */
     truce: 150,
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */

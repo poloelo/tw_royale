@@ -21,9 +21,9 @@ const MAP_DESC: Record<MapType | 'random', string> = {
   plaines: 'Peu d’obstacles : la guerre ouverte.',
 };
 const DIFF: [Difficulty, string, string][] = [
-  ['easy', 'Facile', 'Bots lents à se décider, prudents, attaques plus tardives.'],
-  ['normal', 'Normal', 'Les bots des parties de contrôle.'],
-  ['hard', 'Difficile', 'Bots précis et agressifs, attaques plus tôt.'],
+  ['easy', 'Facile', 'Seigneurs rivaux lents à se décider, prudents, sans engin de siège ni trahison.'],
+  ['normal', 'Normal', 'Les rivaux des parties de référence.'],
+  ['hard', 'Difficile', 'Rivaux précis et agressifs, plus prompts à trahir.'],
 ];
 
 const seg = (name: string, items: [string, string, string?][], value: string) =>
@@ -39,17 +39,17 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
   root.innerHTML = `
     <div class="menu-card">
       <h1>Châteaux</h1>
-      <div class="sub">Bâtissez, conquérez, négociez : le dernier royaume debout l’emporte.</div>
+      <div class="sub">Prenez des villes, fortifiez vos châteaux, faites et défaites des alliances : le dernier royaume debout l’emporte.</div>
       <div class="menu-body">
         <div class="menu-form">
           <label class="f"><span>Nom</span><input id="m-name" maxlength="18" value=""></label>
-          <label class="f"><span>Joueurs</span><input id="m-players" type="range" min="${PLAYERS.min}" max="${PLAYERS.max}" step="1"><b id="m-players-out"></b></label>
-          <div class="f"><span>Taille</span><div class="row"><input id="m-size" type="range" min="${CONFIG.mapSize.min}" max="${CONFIG.mapSize.max}" step="100"><b id="m-size-out"></b><button type="button" id="m-balance" title="Ajuster la taille de la carte au nombre de joueurs (densité équilibrée)">Équilibrer</button></div></div>
-          <div class="f"><span>Bots</span>${seg('difficulty', DIFF.map(([v, l, t]) => [v, l, t]), s.difficulty)}</div>
+          <label class="f"><span>Seigneurs</span><input id="m-players" type="range" min="${PLAYERS.min}" max="${PLAYERS.max}" step="1"><b id="m-players-out"></b></label>
+          <div class="f"><span>Taille</span><div class="row"><input id="m-size" type="range" min="${CONFIG.mapSize.min}" max="${CONFIG.mapSize.max}" step="100"><b id="m-size-out"></b><button type="button" id="m-balance" title="Ajuster la taille de la carte au nombre de seigneurs (densité équilibrée)">Équilibrer</button></div></div>
+          <div class="f"><span>Rivaux</span>${seg('difficulty', DIFF.map(([v, l, t]) => [v, l, t]), s.difficulty)}</div>
           <div class="f top"><span>Carte</span><div>${seg('map', [['random', 'Aléatoire'], ...MAP_TYPES.map((t) => [t, MAP_NAMES[t]] as [string, string])], s.map)}<div class="hint" id="m-map-desc"></div></div></div>
           <div class="f top"><span>Graine</span><div><div class="row"><input id="m-seed" inputmode="numeric" placeholder="Aléatoire"><button type="button" id="m-new">Nouvelle carte</button></div>
             ${last ? `<div class="hint">Dernière partie : graine <b>${last.seed}</b> (${MAP_NAMES[last.map] ?? last.map}) · <a id="m-last">rejouer cette carte</a></div>` : ''}</div></div>
-          <div class="f"><span>Mode</span>${seg('mode', [['play', 'Jouer'], ['watch', 'Regarder', 'Spectateur : rien que des bots, toute la carte visible']], s.mode)}</div>
+          <div class="f"><span>Mode</span>${seg('mode', [['play', 'Jouer'], ['watch', 'Regarder', 'Spectateur : les seigneurs rivaux entre eux, toute la carte visible']], s.mode)}</div>
           <details id="m-more"><summary>Plus d’options</summary>
             <div class="f"><span>Vitesse</span>${seg('speed', [['1', '×1'], ['2', '×2'], ['4', '×4']], String(s.speed))}</div>
             <label class="chk"><input type="checkbox" id="m-fps"> Afficher le compteur d’images/s</label>
@@ -126,7 +126,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     $<HTMLButtonElement>('m-balance').disabled = s.size === null;
     $('m-map-desc').textContent = MAP_DESC[s.map];
     $<HTMLButtonElement>('m-start').textContent = s.mode === 'watch' ? 'Regarder la partie' : 'Lancer la partie';
-    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} joueurs${s.mode === 'play' ? ' dont vous (point bleu cerclé)' : ''}, carte ${size} × ${size}</span>`;
+    $('m-cap').innerHTML = `${MAP_NAMES[type]}${s.map === 'random' ? ' <span class="muted">(tiré au hasard)</span>' : ''} · graine <b>${s.seed}</b><br><span class="muted">${s.players} seigneurs${s.mode === 'play' ? ' dont vous (point bleu cerclé)' : ''}, carte ${size} × ${size}</span>`;
     // aperçu en direct : redessiné pendant qu'on bouge un curseur (calcul de quelques dizaines de ms)
     $('m-wait').classList.remove('hidden');
     clearTimeout(timer);

@@ -1,4 +1,4 @@
-import type { Command, PlayerId, Terrain, WorldView } from '@tdr/shared';
+import type { Command, PlayerId, Replay, Terrain, WorldView } from '@tdr/shared';
 
 export interface HostInfo { seed: number; playerId: PlayerId; terrain: Terrain }
 
@@ -9,4 +9,6 @@ export interface GameHost {
   send(cmd: Command): void;
   start(): void;
   stop(): void;
+  /** L'accéléré de la partie jusqu'ici (étape 5), si la source le garde. */
+  replay?(): Replay | null;
 }

@@ -8,6 +8,8 @@ import type { World } from './state';
 
 /** Nombre de motifs de zone (0 = uni, puis rayures, points, hachures, damier…). */
 export const PATTERN_COUNT = 8;
+/** Nom héraldique de chaque motif, sur le blason du royaume (refonte, étape 5). */
+export const PATTERN_NAMES = ['plein', 'barré', 'bandé', 'semé', 'fretté', 'échiqueté', 'fascé', 'palé'] as const;
 
 function oklab(c: number): [number, number, number] {
   const lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };

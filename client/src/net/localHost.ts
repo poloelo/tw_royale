@@ -34,6 +34,9 @@ export class LocalHost implements GameHost {
     return { seed: this.seed, playerId: this.me, terrain: this.terrain };
   }
 
+  /** L'accéléré noté par la simulation. */
+  replay() { return this.match.replay.replay; }
+
   send(cmd: Command) {
     if (this.me === ME) this.match.queueCommand(ME, cmd);
   }

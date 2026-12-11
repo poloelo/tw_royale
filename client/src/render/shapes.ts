@@ -2,6 +2,7 @@
 // bien visible (toits, bannières, liserés). Les villes libres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
 import { CONFIG, INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
+import { drawBlason } from './blason';
 
 export const INK = INK_COLOR;
 const STONE = 0xcfc4ae;
@@ -31,7 +32,8 @@ function tower(g: Graphics, x: number, y: number, r: number, roof: number, alpha
   g.poly([x - r * 1.25, y - r * 0.55, x, y - r * 2.1, x + r * 1.25, y - r * 0.55]).fill({ color: roof, alpha }).stroke(line);
 }
 
-export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1, tick = 0) {
+/** `pattern` : motif du blason du propriétaire (−1 : pas de blason), peint sur le donjon d'un château. */
+export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1, tick = 0, pattern = -1) {
   const line = { width: 2.4, color: INK, alpha };
   const thin = { width: 1.4, color: INK, alpha };
   const { x, y, r } = b;
@@ -49,6 +51,7 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       g.roundRect(x - h * 0.16, y + h * 0.05, h * 0.32, h * 0.32, 4).fill({ color: INK, alpha });
       for (const [dx, dy] of [[-1, -0.75], [1, -0.75], [-1, 0.9], [1, 0.9]]) tower(g, x + dx * h, y + dy * h * 0.9, r * 0.2, color, alpha);
       banner(g, x, y - h * 1.85, r * 0.55, color, alpha);
+      if (pattern >= 0) drawBlason(g, x, y - h * 0.5, h * 0.62, color, pattern, alpha);
       for (let l = 0; l <= b.level; l++) g.star(x - (b.level * 7) + l * 14, y + h * 0.62, 5, 4.5, 2).fill({ color: 0xf6e6a8, alpha }).stroke({ width: 1, color: INK, alpha });
       break;
     }
@@ -181,7 +184,7 @@ export interface ArmyDisplay extends ArmyView {
  * Armée : formation souple orientée dans le sens de la marche, soldats qui flottent légèrement.
  * Halo clair et trait d'encre pour qu'elle ressorte toujours sur la carte.
  */
-export function drawArmy(g: Graphics, a: Pick<ArmyDisplay, 'x' | 'y' | 'r' | 'count'> & Partial<Pick<ArmyDisplay, 'heading' | 'moving' | 'id'>>, color: number, alpha = 1, time = 0) {
+export function drawArmy(g: Graphics, a: Pick<ArmyDisplay, 'x' | 'y' | 'r' | 'count'> & Partial<Pick<ArmyDisplay, 'heading' | 'moving' | 'id'>>, color: number, alpha = 1, time = 0, pattern = -1) {
   const heading = a.heading ?? 0, moving = a.moving ?? 0;
   g.circle(a.x, a.y, a.r + 3).fill({ color: 0xfff8e6, alpha: 0.35 * alpha });
   g.circle(a.x, a.y, a.r).fill({ color, alpha: 0.18 * alpha }).stroke({ width: 2, color: INK, alpha: 0.65 * alpha });
@@ -204,6 +207,8 @@ export function drawArmy(g: Graphics, a: Pick<ArmyDisplay, 'x' | 'y' | 'r' | 'co
     const tx = a.x + cos * (a.r + 7), ty = a.y + sin * (a.r + 7);
     g.poly([tx + cos * 6, ty + sin * 6, tx - sin * 5, ty + cos * 5, tx + sin * 5, ty - cos * 5]).fill({ color: INK, alpha: 0.55 * moving * alpha });
   }
+  // bannière de la colonne : le blason de son royaume, à gauche
+  if (pattern >= 0) drawBlason(g, a.x - a.r - 5, a.y - a.r * 0.35, Math.max(9, a.r * 0.7), color, pattern, alpha);
 }
 
 const WALL = 0xa89780, WOOD = 0x8a5a32, SCAFFOLD = 0x6b4a2a;

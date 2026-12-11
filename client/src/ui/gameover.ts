@@ -1,4 +1,5 @@
 import { CONFIG, type WorldView } from '@tdr/shared';
+import { blasonSvg } from '../render/blason';
 import { formatTime, hex } from './dom';
 import type { MatchJournal } from './journal';
 
@@ -14,7 +15,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   else {
     const worst = [...j.lostTo].sort((a, b) => b[1] - a[1])[0];
     out.push(`Vous avez tenu jusqu’à ${j.peakLieux} lieu${j.peakLieux > 1 ? 'x' : ''} ; ${j.lieuxLost} vous ont été pris${worst ? `, dont ${worst[1]} par ${nameOf(worst[0])}` : ''}.`);
-    if (j.neutrals < CONFIG.lieux.guide.count) out.push('Peu de neutres pris au début : ce sont eux qui font grandir la production avant les premières attaques.');
+    if (j.neutrals < CONFIG.lieux.guide.count) out.push('Peu de neutres pris au début : ce sont eux qui donnent des recrues avant les premières guerres.');
     else if (j.firstNeutralTick !== null && j.firstNeutralTick > 2 * 60 * CONFIG.tickRate) out.push('Votre premier lieu neutre n’a été pris qu’après 2 min : les voisins ont grandi plus vite.');
     if (j.assaults >= 5) out.push(`${j.assaults} assauts reçus : gardez des hommes dans vos lieux de frontière, et renforcez (clic droit sur votre lieu) celui qui est attaqué.`);
   }
@@ -22,7 +23,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   return out;
 }
 
-export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void, actions: { replay?: () => void; menu?: () => void } = {}) {
+export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void, actions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {}) {
   const root = document.getElementById('overlay')!;
   const won = view.winners.includes(view.me.id);
   const over = view.phase === 'over';
@@ -38,11 +39,13 @@ export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p:
       ${view.victory && HOW[view.victory] ? `<div class="muted">${HOW[view.victory]}</div>` : ''}
       ${spect ? '' : `<div>Votre rang : <b>${view.me.rank ?? '—'}</b> / ${view.players.length} · survie ${playTime(view.me.survivedTicks)}${!won && view.me.cause ? ` · ${view.me.cause}` : ''}</div>
       <div class="why"><b>${won ? 'Pourquoi vous avez gagné' : 'Pourquoi vous avez perdu'}</b>${why.map((w) => `<p>${w}</p>`).join('')}</div>`}
-      <table><tr class="muted"><td>Rang</td><td>Joueur</td><td>${over ? 'Fin' : 'État'}</td></tr>${ranking.map((p) => `<tr class="${p.id === view.me.id ? 'me' : ''}"><td>${p.rank ?? '…'}</td><td><span class="sw" style="background:${hex(p.color)}"></span>${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}</td><td>${view.winners.includes(p.id) ? 'vainqueur' : p.alive ? 'en vie' : 'éliminé'}</td></tr>`).join('')}</table>
-      <div class="end-actions"><button id="restart" title="Mêmes réglages, même carte">Rejouer</button> <button id="to-menu">Menu</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}</div>
+      <table><tr class="muted"><td>Rang</td><td>Seigneur</td><td>${over ? 'Fin' : 'État'}</td></tr>${ranking.map((p) => `<tr class="${p.id === view.me.id ? 'me' : ''}"><td>${p.rank ?? '…'}</td><td>${blasonSvg(p.color, p.pattern, 14)} ${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}</td><td>${view.winners.includes(p.id) ? 'vainqueur' : p.alive ? 'en vie' : 'éliminé'}</td></tr>`).join('')}</table>
+      <div class="end-actions">${actions.rewatch ? `<button id="rewatch" title="La carte de toute la partie en ${CONFIG.lieux.replay.seconds} s">${over ? 'Revoir la partie' : 'Revoir jusqu’ici'} (accéléré)</button> ` : ''}<button id="restart" title="Mêmes réglages, même carte">Rejouer</button> <button id="to-menu">Accueil</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}</div>
     </div>`;
   root.classList.remove('hidden');
   root.querySelector<HTMLButtonElement>('#restart')!.onclick = () => (actions.replay ? actions.replay() : location.reload());
   root.querySelector<HTMLButtonElement>("#to-menu")!.onclick = () => (actions.menu ? actions.menu() : (location.href = location.pathname));
+  const rw = root.querySelector<HTMLButtonElement>('#rewatch');
+  if (rw && actions.rewatch) rw.onclick = actions.rewatch;
   root.querySelector<HTMLButtonElement>('#watch')!.onclick = () => { root.classList.add('hidden'); onClose(); };
 }

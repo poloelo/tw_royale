@@ -19,7 +19,7 @@ export const structureName = (kind: StructureKind, level: number) => `${STRUCTUR
 export function structureEffect(kind: StructureKind, level: number): string {
   const S = CONFIG.lieux.structures;
   if (kind === 'remparts') return `défense ×${f2(S.remparts.defense[Math.max(0, level - 1)])} (au plus ×${f1(CONFIG.lieux.defenseCap)} en tout)`;
-  if (kind === 'caserne') return `production +${Math.round((S.caserne.production - 1) * 100)} %`;
+  if (kind === 'caserne') return `recrues +${Math.round((S.caserne.production - 1) * 100)} %`;
   return `vue à ${S.tour.vision} u, alerte quand une colonne ennemie approche`;
 }
 
@@ -61,7 +61,7 @@ export class SelectionPanel {
       const prod = picked.reduce((s, b) => s + (b.production ?? 0), 0);
       const one = picked.length === 1 ? picked[0] : null;
       const title = one ? `${BUILDING_DEFS[one.kind].name} · à vous` : `${picked.length} lieux choisis`;
-      let body = one ? this.lieuRows(one) + this.works(one, true) : `<div class="row"><span>Hommes</span><b>${men}</b></div><div class="row"><span>Production</span><b>+${f1(prod)}/s</b></div>`;
+      let body = one ? this.lieuRows(one) + this.works(one, true) : `<div class="row"><span>Hommes</span><b>${men}</b></div><div class="row"><span>Recrues</span><b>+${f1(prod)}/s</b></div>`;
       body += `<div class="send"><div class="row"><span>Envoi ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
       body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Une colonne part de chaque lieu. Part : <b>1</b>–<b>4</b> ou Maj + molette.</div></div>`;
@@ -95,7 +95,7 @@ export class SelectionPanel {
     const k = CONFIG.lieux.kinds[b.kind as keyof typeof CONFIG.lieux.kinds];
     let s = '';
     s += `<div class="row"><span>Garnison</span><b>${b.garrison >= 0 ? b.garrison : '?'}${b.cap ? ` / ${b.cap}` : ''}</b></div>`;
-    if (b.owner !== NEUTRAL) s += `<div class="row"><span>Production</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${b.garrison >= (b.cap ?? Infinity) ? ' (plafond)' : ''}</b></div>`;
+    if (b.owner !== NEUTRAL) s += `<div class="row"><span>Recrues</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${b.garrison >= (b.cap ?? Infinity) ? ' (plafond)' : ''}</b></div>`;
     else s += `<div class="row"><span>Une fois pris</span><b>+${f1(k.production * (b.prodMult ?? 1))}/s</b></div>`;
     s += `<div class="row"><span>Défense</span><b>×${String(Math.round((b.defense ?? k.defense) * 100) / 100).replace(".", ",")}</b></div>`;
     if (b.prodMult !== undefined) s += `<div class="row"><span>Terres</span><b>×${f1(b.prodMult)}</b></div>`;

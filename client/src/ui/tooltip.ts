@@ -150,7 +150,7 @@ export class Tooltip {
     if (b.garrison >= 0) s += `<br>Garnison : <b>${b.garrison}</b> / ${b.cap ?? k.cap}`;
     else s += `<br>Garnison : <b>?</b> <span class="muted">(hors de vue${last !== null ? ` ; vue la dernière fois : ${last}` : ''})</span>`;
     if (b.owner === NEUTRAL) s += `<br>Une fois pris : +${f(k.production * (b.prodMult ?? 1))} homme/s, plafond ${k.cap}`;
-    else s += `<br>Production : <b>+${f(b.production ?? k.production * (b.prodMult ?? 1))}/s</b>${b.garrison >= (b.cap ?? k.cap) ? ' <span class="muted">(plafond atteint : arrêtée)</span>' : ''}`;
+    else s += `<br>Recrues : <b>+${f(b.production ?? k.production * (b.prodMult ?? 1))}/s</b>${b.garrison >= (b.cap ?? k.cap) ? ' <span class="muted">(plafond atteint : plus de recrues)</span>' : ''}`;
     const walls = rempartsMult(b);
     const fortinWorks = b.kind === 'fortin' && (b.build ?? 0) > 0;
     const parts = fortinWorks ? ' <span class="warn">(fortin en chantier)</span>' : walls > 1 ? ` <span class="muted">(${f(k.defense)} × remparts ${f(walls)}${k.defense * walls > CONFIG.lieux.defenseCap ? `, plafond ×${f(CONFIG.lieux.defenseCap)}` : ''})</span>` : '';

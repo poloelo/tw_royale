@@ -22,6 +22,8 @@ export interface Scene {
   debugLabels: boolean;
   me: PlayerId;
   colorOf(p: PlayerId): number;
+  /** Motif du blason d'un royaume (−1 : aucun, neutres). */
+  patternOf(p: PlayerId): number;
   nameOf(p: PlayerId): string;
   /** Résultat de la vérification de l'aperçu de construction (null = ok). */
   previewError: string | null;
@@ -154,7 +156,7 @@ export class WorldRenderer {
     for (const b of view.buildings) {
       // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
       if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-      drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100);
+      drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner));
       drawStructures(g, b, z);
       if (b.build) {
         // chantier (fortin ; château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
@@ -220,7 +222,7 @@ export class WorldRenderer {
     ag.clear();
     for (const a of s.armies) {
       if (a.owner === s.me) ag.circle(a.x, a.y, a.r + 3).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.9 });
-      drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000);
+      drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000, s.patternOf(a.owner));
       if (ui.columns.includes(a.id)) {
         // colonne choisie pour un nouvel ordre : double anneau clair, comme un lieu choisi
         ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });

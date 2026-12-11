@@ -54,7 +54,7 @@ export class Hud {
     const bar = document.getElementById('buildbar')!;
     bar.classList.add('sendbar');
     if (spectate) { bar.append(el('span', 'muted', 'Glisser au clic droit : déplacer la carte · molette : zoom')); return; }
-    bar.append(el('span', 'label', 'Envoyer'));
+    bar.append(el('span', 'label', 'Lever'));
     CONFIG.lieux.sendPercents.forEach((p, i) => {
       const b = el('button', 'btn pct', `<span class="key">${i + 1}</span><span class="name">${p} %</span>`);
       b.title = `Chaque lieu choisi envoie ${p} % de ses hommes (touche ${i + 1}).`;

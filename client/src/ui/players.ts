@@ -1,4 +1,6 @@
 import { PERSONALITY_NAMES, type Command, type PlayerView, type WorldView } from '@tdr/shared';
+import { blasonSvg } from '../render/blason';
+import { blasonTitle } from './diplomacy';
 import { hex } from './dom';
 import { betrayalBadge } from './diplomacy';
 
@@ -52,7 +54,7 @@ export class PlayersPanel {
       const pers = this.debug && l.personality ? ` <span class="pers">${PERSONALITY_NAMES[l.personality]}</span>` : '';
       const badge = (l.id === leader ? ' <span class="leader" title="Le plus de lieux">👑</span>' : '') + betrayalBadge(l.betrayals)
         + (mine?.allies.includes(l.id) ? ' <span class="link" title="Votre allié">🤝</span>' : l.nap ? ` <span class="link" title="Non-agression : encore ${Math.ceil(l.nap / 60)} min">🕊</span>` : '');
-      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : centrer la carte sur son château et ouvrir la diplomatie"><span class="rk">${i + 1}</span><span class="sw" style="background:${hex(l.color)}"></span>`
+      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : centrer la carte sur son château et ouvrir la diplomatie"><span class="rk">${i + 1}</span>${blasonSvg(l.color, l.pattern, 14, blasonTitle(l))}`
         + `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${pers}</span><span class="muted">${r.power}</span>`
         + `<div class="bar" title="${r.power} lieu${r.power > 1 ? 'x' : ''}"><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
     };
