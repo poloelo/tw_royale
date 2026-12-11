@@ -572,7 +572,9 @@ export class GameClient {
   }
 
   private updateTooltip(view: WorldView, armies: ArmyView[]) {
-    const s = this.ui.hoverScreen, w = this.ui.hover;
+    // la souris est notée dans le repère du canevas ; l'infobulle et la fiche sont placées dans celui de la page
+    const hs = this.ui.hoverScreen, cr = hs ? this.app.canvas.getBoundingClientRect() : null;
+    const s = hs && cr ? { x: hs.x + cr.left, y: hs.y + cr.top } : null, w = this.ui.hover;
     if (view.phase === 'placement') {
       // placement : la fiche de l'emplacement survolé remplace l'infobulle
       this.ui.spotHover = w ? this.spotAt(view, w) : -1;

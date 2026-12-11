@@ -1,7 +1,7 @@
 // Refonte « Lieux », étape 1 : le bot minimal (bots/seigneur.ts). Il prend les neutres qu'il peut battre avec de la
 // marge, garde une part de ses hommes dans chaque lieu et n'envoie que des levées aux pourcentages de l'interface.
 import { describe, expect, it } from 'vitest';
-import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, type Command } from '../src';
+import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, spawnArmy, takeLieu, type Command } from '../src';
 import { flatTerrain } from './helpers';
 
 function botMatch() {
@@ -80,5 +80,36 @@ describe('bot minimal', () => {
     expect(napLeft(w, 'b', 'e')).toBeGreaterThan(0);
     expect(napLeft(w, 'b', 'f')).toBe(0);
     expect(w.offers.some((o) => o.from === 'f')).toBe(false); // refusée, pas laissée sans réponse
+  });
+
+  it('sans lieu, lance sa dernière colonne sur un lieu prenable (audit : sinon il n’est jamais éliminé)', () => {
+    const { m, r, cmds } = botMatch();
+    const w = m.world;
+    w.truceEnds = 0;
+    const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
+    takeLieu(w, castle, 'e', 50);
+    const col = spawnArmy(w, 'b', 30, 900, 900);
+    const v = addLieu(w, NEUTRAL, 'village', 1300, 900);
+    for (let i = 0; i < 40 * CONFIG.tickRate && v.owner === NEUTRAL; i++) { r.tick(); m.step(); }
+    expect(cmds.some((c) => c.t === 'redirect' && c.armies.includes(col.id))).toBe(true);
+    expect(v.owner).toBe('b');
+    expect(w.players.get('b')!.alive).toBe(true);
+  });
+
+  it('refuse la paix d’un royaume que ses colonnes vont attaquer (audit)', () => {
+    const { m, r, cmds } = botMatch();
+    const w = m.world;
+    w.truceEnds = 0;
+    const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
+    castle.garrison = 0; // pas d'attaque à lui : pas de royaume cible
+    const target = addLieu(w, 'e', 'village', 3000, 600);
+    const col = spawnArmy(w, 'b', 40, 700, 600);
+    col.target = { t: 'building', id: target.id };
+    col.path = w.nav.findPath(col, target)!.slice(1);
+    expect(offerNap(w, 'e', 'b')).toBeNull();
+    for (let i = 0; i < 20 * CONFIG.tickRate; i++) { castle.garrison = 0; r.tick(); m.step(); }
+    const ans = cmds.find((c) => c.t === 'answer' && c.kind === 'nap');
+    expect(ans && ans.t === 'answer' && ans.accept).toBe(false);
+    expect(napLeft(w, 'b', 'e')).toBe(0);
   });
 });

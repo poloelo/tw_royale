@@ -140,13 +140,16 @@ export class SeigneurBot implements Bot {
 
   private decide(view: WorldView): Command[] {
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
-    if (!mine.length) return [];
+    if (!mine.length) return this.idleColumns(view);
     this.leader = this.leaderOf(view);
     const self = view.players.find((p) => p.id === this.id);
     this.peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
     if (this.focusOn && (this.now > this.focusOn.until || this.peace.has(this.focusOn.pid) || !view.players.some((p) => p.id === this.focusOn!.pid && p.alive))) this.focusOn = null;
     const diplo = this.diplomacy(view, mine);
     if (diplo) return [diplo];
+    // une colonne restée sans ordre (tous nos lieux encerclés : elle ne peut rentrer nulle part)
+    const idle = this.idleColumns(view);
+    if (idle.length) return idle;
     const free = mine.filter((b) => b.battle === undefined && b.garrison >= 1);
     // hommes déjà en route vers chaque cible
     const inbound = new Map<EntityId, number>();
@@ -162,6 +165,27 @@ export class SeigneurBot implements Bot {
     if (attack) return [attack];
     const regroup = this.regroup(view, mine, free);
     return regroup ? [regroup] : [];
+  }
+
+  /** Une colonne sans ordre (sans cible ni trajet : plus aucun lieu, ou aucun où rentrer) va au lieu le plus prenable,
+   *  le plus proche si aucun ne l'est. Sans cela, elle resterait plantée, et un royaume sans lieu ne serait jamais
+   *  éliminé. */
+  private idleColumns(view: WorldView): Command[] {
+    const self = view.players.find((p) => p.id === this.id);
+    const peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
+    const a = view.armies.find((o) => o.owner === this.id && o.battle === undefined && !o.target && (o.path?.length ?? 0) === 0);
+    if (!a) return [];
+    let best: { b: Lieu; score: number } | null = null;
+    for (const b of view.buildings) {
+      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0)) continue;
+      const d = dist(a, b), need = this.need(b, d);
+      const score = (need <= a.count ? 0 : 1e9) + need * (1 + d / 800);
+      if (!best || score < best.score) best = { b, score };
+    }
+    if (!best) return [];
+    this.note('colonne sans ordre');
+    this.log(`colonne sans ordre : sa colonne ${a.id} part vers ${best.b.kind} ${best.b.id}`);
+    return [{ t: 'redirect', armies: [a.id], target: { t: 'building', id: best.b.id } }];
   }
 
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
@@ -235,6 +259,8 @@ export class SeigneurBot implements Bot {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if (b.owner !== NEUTRAL && view.truce > 0) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
+      // un neutre que d'autres sont en train de prendre : on n'y va pas (il ne sera plus neutre à l'arrivée)
+      if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
       const tr = this.tries.get(b.id);
       if (tr && this.now - tr.t > D.triesReset) this.tries.delete(b.id);
       else if (tr && tr.n >= D.tries) continue;
@@ -292,6 +318,7 @@ export class SeigneurBot implements Bot {
     let best: { b: Lieu; c: Lieu; score: number } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
+      if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
       const c = castles.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
       const d = dist(c, b);
       if (d > this.limits.reach) continue;
@@ -458,6 +485,13 @@ export class SeigneurBot implements Bot {
     for (const [k, t] of this.answered) if (this.now - t > 30) this.answered.delete(k);
     const alive = view.players.filter((p) => p.alive).length;
     const late = alive <= D.napAlive && alive < view.players.length;
+    // royaumes dont nos colonnes vont attaquer un lieu : pas de paix avec eux (les colonnes devraient rentrer)
+    const marching = new Set<PlayerId>();
+    for (const a of view.armies) {
+      if (a.owner !== this.id || a.target?.t !== 'building') continue;
+      const id = a.target.id, b = view.buildings.find((o) => o.id === id);
+      if (b && b.owner !== this.id && b.owner !== NEUTRAL) marching.add(b.owner);
+    }
     // réponses
     for (const o of view.me.offers) {
       if (o.kind !== 'nap' && o.kind !== 'pact') continue;
@@ -469,7 +503,7 @@ export class SeigneurBot implements Bot {
       let why: string | null = null;
       if (p.id === this.leader) why = 'Vous êtes déjà trop puissant';
       else if (p.betrayals >= D.trust) why = 'Vous avez trahi trop souvent';
-      else if (o.kind === 'nap' && p.id === this.focusOn?.pid) why = 'Nos armées sont déjà en marche contre vous';
+      else if (o.kind === 'nap' && (p.id === this.focusOn?.pid || marching.has(p.id))) why = 'Nos armées sont déjà en marche contre vous';
       else if (o.kind === 'nap' && late) why = 'L’heure n’est plus aux traités';
       else if (o.kind === 'pact' && (this.leader === null || this.leader === this.id)) why = 'Nous n’avons pas d’ennemi commun';
       this.note(why ? 'refuse' : o.kind === 'nap' ? 'accepte paix' : 'accepte alliance');
@@ -512,7 +546,7 @@ export class SeigneurBot implements Bot {
     // paix sur nos arrières : avec le plus fort voisin qui n'est pas notre cible, quand nous en avons une
     const naps = view.players.filter((p) => (p.nap ?? 0) > 0).length;
     if (this.focusOn && naps < D.maxNaps && !late) {
-      const pick = view.players.filter((p) => ok(p) && p.id !== this.focusOn!.pid && near(mine, lieuxOf(p.id)))
+      const pick = view.players.filter((p) => ok(p) && p.id !== this.focusOn!.pid && !marching.has(p.id) && near(mine, lieuxOf(p.id)))
         .sort((a, b) => b.lieux - a.lieux)[0];
       if (pick) {
         this.note('propose paix');

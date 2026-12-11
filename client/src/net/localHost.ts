@@ -46,7 +46,8 @@ export class LocalHost implements GameHost {
     this.last = performance.now();
     this.timer = window.setInterval(() => {
       const now = performance.now();
-      this.acc += (now - this.last) * this.speed;
+      // le placement se joue toujours en temps réel : à ×4, il ne durerait que 5 s
+      this.acc += (now - this.last) * (this.match.world.phase === 'placement' ? 1 : this.speed);
       this.last = now;
       let steps = 0;
       const events: WorldView['events'] = [];

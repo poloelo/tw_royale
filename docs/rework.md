@@ -462,4 +462,13 @@ Demande de Paul : le choix du château, un « gros coup », puis les engins et l
   5. Vue de tous, à travers le brouillard (effectif arrondi de loin), avec une bannière dorée et une flèche vers le lieu visé ; son départ est annoncé à tous (« ⚑ X lève le ban », en grand si c'est contre moi), sa dispersion à son maître.
 
   Les batailles durent quelques secondes : les 90 s après l'arrivée ne comptent vraiment que pour un ban qui attend devant un lieu où d'autres se battent. Bots (`lieux.botBan`) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus prenable à leur portée que 100 hommes suffisent à prendre (colonnes en route déduites ; un lieu déjà attaqué compte double). Mesures : 80 à 94 bans par partie, 43 à 54 lieux pris par lui, aucun château ; survivants à 45 min 6 / 7 / 7 / 7 (avant : 6 / 8 / 6 / 8), sièges et lieux repris dans le bruit des graines. Mesures : `docs/mesures/jouabilite-2b-ban.txt`. Test : `shared/test/lieux-ban.test.ts`.
+- **Audit des bugs** (après 2b, aucune règle ne change). Contrôle d'invariants chaque seconde sur 9 parties (archipel, fleuve, continent, montagnes, plaines ; 14 à 20 joueurs ; Facile, Normal, Difficile) : garnisons et effectifs valides, batailles cohérentes, royaumes en vie avec un lieu ou une colonne, vue qui se construit. Trouvé et corrigé :
+  1. Bot sans lieu (ou dont tous les lieux sont encerclés) : sa colonne sans ordre restait plantée pour toujours, et le royaume n'était jamais éliminé. Elle part maintenant vers le lieu le plus prenable (`idleColumns`). Fleuve 1 : 3 survivants à 45 min au lieu de 8, dont 2 qui n'avaient plus de lieu.
+  2. Bot qui accepte ou propose la paix à un royaume que ses colonnes vont attaquer : elles faisaient demi-tour (240 par partie, 110 après).
+  3. Bot qui vise un neutre déjà en bataille avec un autre (il ne sera plus neutre à l'arrivée).
+  4. Client : l'infobulle et la fiche du placement étaient placées avec les coordonnées du canevas dans celles de la page, 44 px trop haut, sur l'objet survolé.
+  5. Client : le placement suivait la vitesse choisie (5 s à ×4) ; il est toujours en temps réel.
+  6. Client : les bilans de bataille d'un même endroit se superposaient ; ils s'empilent.
+
+  Remarques sans correction : pendant la trêve, la moitié des colonnes des bots visent un neutre qu'un autre prendra avant elles (ils ne voient pas où vont les colonnes des autres, comme un humain) ; les couleurs des bots sont recalculées à la fin du placement (écus vus pendant le placement d'une autre couleur). Mesures : `docs/mesures/audit-bots.txt`.
 
