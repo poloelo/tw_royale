@@ -8,6 +8,7 @@ export * from './world/terrain';
 export * from './world/spots';
 export * from './world/towns';
 export * from './world/nav';
+export * from './world/roadLines';
 export * from './world/lieux';
 export * from './sim/state';
 export * from './sim/spatial';

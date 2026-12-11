@@ -152,20 +152,40 @@ export class NavGrid {
     return true;
   }
 
-  /** String pulling glouton : depuis chaque point, va le plus loin possible en ligne droite. */
-  smooth(pts: Vec[], cells: number[]): Vec[] {
+  /** Coût d'un trajet en ligne droite (longueur × coût des cellules traversées), Infinity s'il touche un obstacle
+   *  (avec `margin`, s'il le frôle). */
+  lineCost(a: Vec, b: Vec, margin = true): number {
+    const t = this.terrain;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(len / (this.cell * 0.4)));
+    const nx = len > 0 ? -(b.y - a.y) / len : 0, ny = len > 0 ? (b.x - a.x) / len : 0;
+    const off = this.cell * 0.4; // marge latérale : on ne frôle pas les obstacles
+    let sum = 0;
+    for (let s = 0; s <= steps; s++) {
+      const x = a.x + ((b.x - a.x) * s) / steps;
+      const y = a.y + ((b.y - a.y) * s) / steps;
+      const c = this.cost(cellIndex(t, x, y));
+      if (!Number.isFinite(c)) return Infinity;
+      if (margin && (!Number.isFinite(this.cost(cellIndex(t, x + nx * off, y + ny * off))) || !Number.isFinite(this.cost(cellIndex(t, x - nx * off, y - ny * off))))) return Infinity;
+      if (s > 0) sum += c * (len / steps);
+    }
+    return sum;
+  }
+
+  /**
+   * String pulling glouton : depuis chaque point, va le plus loin possible en ligne droite, tant que la ligne ne coûte
+   * pas plus que le trajet qu'elle remplace (à `roads.smoothSlack` près). Une route reste donc suivie quand la couper
+   * coûterait plus de temps : les colonnes empruntent les routes, qui s'en renforcent (routes émergentes).
+   */
+  smooth(pts: Vec[], _cells: number[]): Vec[] {
     if (pts.length <= 2) return pts;
+    const prefix = [0];
+    for (let k = 1; k < pts.length; k++) prefix.push(prefix[k - 1] + this.lineCost(pts[k - 1], pts[k], false));
     const out: Vec[] = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
-      let maxCost = Math.max(this.cost(cells[i]), this.cost(cells[i + 1]));
       let j = i + 1;
-      while (j + 1 < pts.length) {
-        const m = Math.max(maxCost, this.cost(cells[j + 1]));
-        if (!this.lineClear(pts[i], pts[j + 1], m)) break;
-        maxCost = m;
-        j++;
-      }
+      while (j + 1 < pts.length && this.lineCost(pts[i], pts[j + 1]) <= (prefix[j + 1] - prefix[i]) * CONFIG.roads.smoothSlack) j++;
       out.push(pts[j]);
       i = j;
     }

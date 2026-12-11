@@ -110,6 +110,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #players .krow .km::before { content: '👥'; font-size: 9px; margin-right: 2px; }
 #players .krow .bar { grid-column: 3 / 6; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
 #players .krow .bar i { display: block; height: 100%; opacity: .85; }
+#players .title { display: flex; align-items: center; gap: 4px; }
+#players .title > span:first-child { flex: 1; }
+#players .pbtns button, #players .pfold { background: #4a3b28; color: var(--text); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; font-family: inherit; }
+#players .pbtns button { font-size: 11px; line-height: 1; padding: 2px 6px; margin-left: 2px; }
+#players.closed { width: auto; padding: 0; border: none; background: none; overflow: visible; }
+#players .pfold { font-size: 12px; padding: 4px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 #players .gap { margin-top: 4px; font-size: 11px; }
 #players .traitor { color: #e0605a; font-size: 10px; font-weight: 600; }
 #players .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }

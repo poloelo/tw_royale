@@ -660,7 +660,7 @@ export class GameClient {
   // ---- interactions ------------------------------------------------------
 
   private pick(view: WorldView, armies: ArmyView[], w: Vec): Pick {
-    const tol = 6 / this.cam.zoom;
+    const P = CONFIG.lieux.pick, z = this.cam.zoom, tol = P.tolerance / z;
     let best: Pick = null, bestD = Infinity;
     // une colonne bouge : marge un peu plus large pour la saisir au vol
     for (const a of armies) {
@@ -670,7 +670,11 @@ export class GameClient {
     if (best) return best;
     const visible = new Set(view.buildings.map((b) => b.id));
     for (const b of [...view.buildings, ...this.memory.ghosts(view)]) {
-      const d = Math.hypot(b.x - w.x, b.y - w.y) - b.r;
+      // de loin, un lieu se dessine plus petit que sa pastille : on le saisit sur au moins `minRadius` px, et sur la
+      // pastille de garnison dessinée dessous (le chiffre est souvent ce qu'on vise)
+      const dx = w.x - b.x, dy = w.y - b.y;
+      let d = Math.hypot(dx, dy) - Math.max(b.r, P.minRadius / z);
+      if (isLieuView(b) && Math.abs(dx) <= P.labelHalfWidth / z && dy >= 0 && dy <= b.r + P.labelBelow / z) d = Math.min(d, 0);
       if (d <= tol && d < bestD) { bestD = d; best = { t: 'building', b, ghost: !visible.has(b.id) }; }
     }
     return best;

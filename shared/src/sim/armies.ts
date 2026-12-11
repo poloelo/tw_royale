@@ -117,7 +117,7 @@ export function moveArmies(world: World, dt: number) {
       const step = Math.min(d, budget);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
-      noteMove(world, nx, ny, step);
+      noteMove(world, a.x, a.y, nx, ny);
       a.x = nx;
       a.y = ny;
       budget -= step;

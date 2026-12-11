@@ -486,6 +486,9 @@ export const CONFIG = {
     speed: 1.4,
     /** Mise à jour des routes toutes les N s. */
     refresh: 1,
+    /** Lissage des trajets : une ligne droite remplace un bout de trajet si elle ne coûte pas plus de ce facteur × son
+     *  coût (temps de marche). Une route n'est donc coupée que si c'est plus court en temps. */
+    smoothSlack: 1.02,
   },
 
   /** Convois (grain des champs, caravanes des marchés) : une armée ennemie à moins de N du convoi le pille. */
@@ -662,6 +665,12 @@ export const CONFIG = {
      *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
      *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, offerToastSeconds: 20 },
+    /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
+     *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
+    pick: { minRadius: 14, tolerance: 8, labelHalfWidth: 24, labelBelow: 32 },
+    /** Dessin des routes (client) : axe des bandes de route simplifié (écart toléré `simplify` cellule) puis lissé
+     *  `smooth` fois (Chaikin) ; bouts de moins de `minCells` cellules non dessinés. */
+    roadDraw: { smooth: 3, minCells: 3, simplify: 0.9 },
     /** Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. */
     truce: 150,
     /** Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit

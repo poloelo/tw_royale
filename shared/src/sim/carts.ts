@@ -89,8 +89,8 @@ export function stepCarts(world: World, dt: number) {
     const step = cartSpeed(world, c.x, c.y) * dt;
     c.dist += step;
     const pt = pointAt(c, c.back ? c.length - c.dist : c.dist);
+    noteMove(world, c.x, c.y, pt.x, pt.y);
     c.x = pt.x; c.y = pt.y;
-    noteMove(world, c.x, c.y, step);
     const thief = findThief(world, hash, c.x, c.y, [c.owner]);
     if (thief) {
       world.carts.delete(c.id);

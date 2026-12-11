@@ -472,3 +472,17 @@ Demande de Paul : le choix du château, un « gros coup », puis les engins et l
 
   Remarques sans correction : pendant la trêve, la moitié des colonnes des bots visent un neutre qu'un autre prendra avant elles (ils ne voient pas où vont les colonnes des autres, comme un humain) ; les couleurs des bots sont recalculées à la fin du placement (écus vus pendant le placement d'une autre couleur). Mesures : `docs/mesures/audit-bots.txt`.
 
+
+## 12. Boussole d'équilibrage (après la partie de Paul)
+
+Les parties ne finissent pas : les colosses sont trop solides. Boussole écrite dans le `CLAUDE.md`. Ordre : outils de mesure, petits correctifs d'interface, équilibrage (règles proposées avant d'être codées), puis terrain et catapulte.
+
+- **1. Outils de mesure** (`server/README.md`) : `npm run sim -- seeds=1-8 map=archipel` joue une série en parallèle (un processus par partie, un cœur chacun). Relevé compact (`server/src/releve.ts`) : CSV toutes les 30 s, survivants à 10/20/30/45 min, éliminations (minute, par qui), plus grand royaume, plus long combat sur un même lieu, plus forte garnison ; résumé par série avec la cible (un seul survivant entre 25 et 35 min, aucun combat de plus de 5 min sur un même lieu). Sorties dans `docs/mesures/sim/<date>-<commit court>/`. Référence au commit af4ec16 (archipel 1 à 8) : 0 partie sur 8 dans la cible ; 6,5 survivants à 45 min (médiane) ; plus long combat sur un même lieu 10,8 à 17,2 min, presque toujours un village de frontière (50 à 110 assauts) ; plus forte garnison 312 à 1453 hommes (un village de plafond 60 gonflé par les renforts).
+- **2. Interface** :
+  1. Classement des royaumes repliable (le premier et moi) et fermable (un bouton « 👑 Royaumes » le rouvre), gardé d'une partie à l'autre.
+  2. Zone de clic d'un lieu : au moins 14 px à l'écran même de loin, plus 8 px autour, et la pastille de garnison dessinée dessous (`lieux.pick`). Avant, de loin, un village faisait 3 à 6 px et sa pastille était hors de la zone.
+  3. Routes. Deux défauts de génération et un de dessin.
+     - Une cellule recevait du trafic au prorata de la longueur traversée : une marche en biais qui ne fait qu'en effleurer le coin y laissait presque rien, et la route avait des trous (tirets, points isolés). Chaque entrée dans une cellule compte maintenant un passage (`noteMove`).
+     - Le lissage des trajets coupait en ligne droite dès qu'une cellule du trajet était hors route, sans regarder le temps de marche : chaque paire de lieux avait sa corde droite, et les routes ne s'attiraient pas (toile d'araignée, voies parallèles). Une ligne droite ne remplace plus un bout de trajet que si elle ne coûte pas plus de temps (`roads.smoothSlack`) : les colonnes suivent les routes, qui se renforcent et se rejoignent en grands axes.
+     - Dessin : on trace l'axe des bandes de route (amincissement, une cellule de large), simplifié puis lissé, au lieu de relier chaque cellule à ses voisines (`shared/src/world/roadLines.ts`, `lieux.roadDraw`) : plus de triangles, d'échelles ni de points isolés.
+     - Effet sur les règles : les colonnes prennent plus souvent la route (temps de marche plus proche de l'optimal) ; mesures avant et après dans `docs/mesures/sim/`.

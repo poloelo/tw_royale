@@ -2,6 +2,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
+  roadLines,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime, modColor, modLabel } from '../ui/dom';
@@ -95,11 +96,13 @@ export class WorldRenderer {
   private lastSeen = new Map<number, number>();
   private navW: number;
   private navCell: number;
+  private navH: number;
 
   constructor(terrain: Terrain, private cam: Camera) {
     this.costs = territoryCosts(terrain);
     this.navW = terrain.w;
     this.navCell = terrain.cell;
+    this.navH = terrain.h;
     this.terrain = new TerrainMesh(terrain);
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.politicsSprite = new Sprite(this.politics.texture);
@@ -331,33 +334,30 @@ export class WorldRenderer {
 
   /** Routes émergentes (cellules reliées à leurs voisines, plus pâles en s'effaçant), caravanes et convois de grain. */
   private roadsKey: number[] | null = null;
+  private roadsSum = 0;
   private drawRoutes(s: Scene, now: number, ui: UiState) {
     const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
     const roads = s.view.roads;
-    if (roads !== this.roadsKey) {
-      // reconstruit seulement quand la liste change (une fois par seconde au plus)
-      this.roadsKey = roads;
+    // reconstruit seulement quand la liste change (une fois par seconde au plus) : axe des bandes de route, lissé
+    // (roadLines : pas de points isolés, de triangles ni d'échelles)
+    const sum = roads.reduce((h, r) => (h * 31 + r) | 0, roads.length);
+    if (roads !== this.roadsKey && sum !== this.roadsSum) {
+      this.roadsSum = sum;
       g.clear();
-      const W = this.navW, c = this.navCell, lvl = new Map<number, number>();
-      for (const r of roads) lvl.set(r >> 2, r & 3);
+      const c = this.navCell, lines = roadLines(roads, this.navW, this.navH, c, CONFIG.lieux.roadDraw.smooth, CONFIG.lieux.roadDraw.minCells, CONFIG.lieux.roadDraw.simplify);
       for (const level of [1, 2, 3]) {
         const width = c * (level === 3 ? 0.62 : level === 2 ? 0.5 : 0.38), alpha = level === 3 ? 0.95 : level === 2 ? 0.8 : 0.5;
         let any = false;
-        for (const [k, l] of lvl) {
-          if (l !== level) continue;
-          const i = k % W, j = (k - i) / W, x = (i + 0.5) * c, y = (j + 0.5) * c;
-          let linked = false;
-          for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-            const n = k + dj * W + di;
-            if (i + di < 0 || i + di >= W || !lvl.has(n)) continue;
-            g.moveTo(x, y).lineTo(x + di * c, y + dj * c);
-            linked = true; any = true;
-          }
-          if (!linked) { g.circle(x, y, width / 2); any = true; }
+        for (const l of lines) {
+          if (l.level !== level) continue;
+          g.moveTo(l.pts[0].x, l.pts[0].y);
+          for (let k = 1; k < l.pts.length; k++) g.lineTo(l.pts[k].x, l.pts[k].y);
+          any = true;
         }
         if (any) g.stroke({ width, color: ROAD_COLOR, alpha, cap: 'round', join: 'round' });
       }
     }
+    this.roadsKey = roads;
     cg.clear();
     // liens commerciaux du royaume sélectionné : lignes dorées entre marchés, plus épaisses et plus vives en mûrissant
     const k = ui.kingdom;
