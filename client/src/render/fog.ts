@@ -28,9 +28,10 @@ function inkWash(px: number): HTMLCanvasElement {
     for (let x = 0; x < px; x++) {
       const n = octaves[0](x, y) * 0.45 + octaves[1](x, y) * 0.3 + octaves[2](x, y) * 0.17 + octaves[3](x, y) * 0.08;
       const k = (y * px + x) * 4;
-      img.data[k] = 46 + n * 26;
-      img.data[k + 1] = 36 + n * 20;
-      img.data[k + 2] = 28 + n * 14;
+      const [r, g, b] = CONFIG.fog.washRgb, v = CONFIG.fog.washVary;
+      img.data[k] = r + n * v;
+      img.data[k + 1] = g + n * v;
+      img.data[k + 2] = b + n * v;
       img.data[k + 3] = Math.round((0.8 + n * 0.17) * 255);
     }
   }

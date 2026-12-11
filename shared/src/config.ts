@@ -408,8 +408,17 @@ export const CONFIG = {
     /** Tranches d'effectif affichées de loin (~20, ~50…). */
     buckets: [20, 50, 100, 200, 500, 1000, 2000],
     /** Opacité du voile hors vision (le terrain reste lisible). */
-    shade: 0.3,
+    shade: 0.24,
+    /** Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte)
+     *  et variation de cette couleur par taches (0 à 255). */
+    washRgb: [226, 214, 188] as [number, number, number],
+    washVary: 18,
   },
+
+  /** Rendu du terrain (affichage seulement). Montagnes : roche assombrie (× rockDark), ombrage par la pente
+   *  (intensité, bornes), courbes de niveau et liseré à l'encre (opacités) ; relief des autres terres (intensité, bornes : faible, pour ne pas salir les plaines) ;
+   *  part de la teinte du papier mêlée à tout le terrain. */
+  terrainLook: { rockDark: 0.74, rockShade: 85, shadeMin: 0.42, shadeMax: 1.45, hillShade: 14, hillMin: 0.93, hillMax: 1.07, contourAlpha: 0.45, mountainEdgeAlpha: 0.55, paperMix: 0.05 },
 
   /** Couleurs des joueurs : attribution selon le voisinage (fin du placement). */
   colors: {
