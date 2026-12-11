@@ -624,3 +624,18 @@ Début : 137 des 207 éliminations des 16 parties tombent avant 6 min, 95 avant 
 
 Éclatement (relevé, `PIECES_MINUTES`) : un morceau = des cases de terre d'un même royaume qui se touchent ; « par l'eau » relie deux morceaux séparés par au plus 4 cases d'eau (200 u, une rivière). Royaume médian, par l'eau : 1 à 2 morceaux à 3-5 min, 3 à 4,5 de 10 à 30 min ; le plus éclaté 6 à 7 ; le plus grand royaume 3 à 5. Hors du morceau principal : 5 à 11 % du territoire (par l'eau). Sans relier par l'eau, 4 à 7,5 morceaux et 23 à 41 % hors du principal : une bonne part du découpage vient des rivières et des bras de mer. Ce sont donc surtout de petites enclaves autour d'un royaume d'un seul tenant.
 
+### Trêve des châteaux (décision de Paul, `23ab434`)
+
+Règle : jusqu'à `lieux.castleTruce` (360 s) de partie, aucun château d'un royaume n'est attaquable ; les villages, bourgs et villes le sont dès la fin de la trêve (150 s). Levée et ban vers un château refusés, colonne qui arrive sur un château (devenu château en route) renvoyée, pas de chute d'un château encerclé. Bandeau « 🏰 Trêve des châteaux » avec compte à rebours après la trêve, ligne au survol d'un château. Bots : pas d'attaque, de ban ni de grande levée contre un château avant la fin (la vue donne `castleTruce`).
+
+Mesures (`-23ab434` contre `-0b2b989`, archipel et fleuve 1-8) :
+
+| | archipel : victoires, dans 25-35 min, médiane | fleuve : victoires, dans 25-35 min, médiane |
+|---|---|---|
+| D2 +20 / 90 s | 7/8, 4/8, 25,0 | 8/8, 3/8, 23,1 |
+| + trêve des châteaux 6 min | 8/8, 6/8, 28,8 | 8/8, 3/8, 27,0 |
+
+Fleuve : 22,5 ; 22,9 ; 23,3 ; 26,2 ; 27,8 ; 32,2 ; 37,1 ; 37,6. Archipel : 22,1 ; 22,6 ; 27,3 ; 27,8 ; 29,7 ; 30,5 ; 32,6 ; 33,3.
+
+Éliminations : aucune avant 6 min (137 avant), 61 sur 208 entre 6 et 7 min, mais de royaumes déjà réduits à 3 lieux et 69 hommes en médiane (avant : 9 lieux, 480 hommes). Éliminations par partie 0-10 min 7,5 (9,9), 10-20 min 3,4 (1,9), 20-30 min 1,7 (1,0). Châteaux pris après 10 min 16,2 par partie (9,9). Plus long combat sur un même lieu 7,4 min en médiane (5,5) : seule 1 partie sur 16 reste sous 5 min (6 avant). Éclatement un peu plus fort au milieu de partie (par l'eau, royaume médian 4,5 à 5,3 morceaux de 15 à 30 min, plus grand royaume 18 % hors du morceau principal à 15 min).
+
