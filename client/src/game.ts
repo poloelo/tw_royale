@@ -293,10 +293,10 @@ export class GameClient {
           fx.ring(ev.x, ev.y, 12, 110, this.colorOf(ev.by), 1000);
           const what = this.lieuName(ev.kind);
           if (ev.by === this.me) {
-            this.toasts.show(`${what} pris${ev.kind === 'ville' ? 'e' : ''} ! ${ev.garrison} homme${ev.garrison > 1 ? 's' : ''} y restent`, ev.kind === 'castle' ? 'big' : '', 2500);
+            this.toasts.show(`${what} pris${ev.kind === 'ville' ? 'e' : ''} ! ${ev.garrison} homme${ev.garrison > 1 ? 's' : ''} y restent${ev.kind === 'castle' ? ' ; il devient une ville' : ''}`, ev.kind === 'castle' ? 'big' : '', 2500);
             this.ui.picked = this.ui.picked.filter((id) => id !== ev.id);
           } else if (ev.from === this.me) {
-            this.toasts.show(`${this.nameOf(ev.by)} a pris votre ${what.toLowerCase()} !`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+            this.toasts.show(`${this.nameOf(ev.by)} a pris votre ${what.toLowerCase()} !${ev.kind === 'castle' ? ' Il devient une ville.' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
             this.ui.picked = this.ui.picked.filter((id) => id !== ev.id);
           }
           break;

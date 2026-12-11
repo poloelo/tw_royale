@@ -509,3 +509,7 @@ Mesures (`docs/mesures/sim/2026-12-11-fa3ca33` avant, `-a687809` après ; média
 | fleuve, sans château élevé | 14 9,5 7 6 5,5 5,5 5,5 5,5 5,5 5,5 | 6,8 · 1,8 · 0,5 · 0,0 | 23,1 | 552 |
 
 Les petits tombent plus tôt (avant 10 min), puis tout se fige dès 15 min : chaque survivant tient 2 à 4 châteaux, surtout ceux de ses victimes (graines 1 et 3, archipel), et en perdre un ne le fait plus tomber. Aucun survivant unique, aucun combat sur un même lieu sous 5 min.
+
+## 14. Château pris devenu ville (piste a, décision de Paul)
+
+Après le changement 1, chaque survivant tenait 2 à 4 châteaux dès 10 min, surtout ceux de ses victimes : en perdre un ne le faisait plus tomber. Désormais un château pris devient une ville (`lieux.castleTaken`) : plafond, production et défense d'une ville, un seul emplacement, où il garde son meilleur aménagement (après la perte d'un niveau, comme toute prise). Le preneur garde la ville et sa garnison ; pour tenir un château de plus, il faut l'élever (`lieux.raise`). Annonce : « Château pris ! … ; il devient une ville ».

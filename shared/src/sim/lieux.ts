@@ -121,8 +121,27 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
     else if (b.kind === 'castle') winner.stats.castlesTaken++;
   }
   world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
+  if (b.kind !== 'castle') return;
+  demoteCastle(world, b);
   // son dernier château pris, le royaume tombe : tout passe au vainqueur (Paul, 2026-12-11)
-  if (b.kind === 'castle' && loser?.alive && world.phase === 'play' && !hasCastle(world, from)) fallKingdom(world, from, by, b);
+  if (loser?.alive && world.phase === 'play' && !hasCastle(world, from)) fallKingdom(world, from, by, b);
+}
+
+/** Un château pris devient une ville (`lieux.castleTaken`) : il garde son meilleur aménagement, son maître le désigne
+ *  comme château principal seulement s'il en tient un autre. */
+function demoteCastle(world: World, b: Building) {
+  const kind = CONFIG.lieux.castleTaken.becomes;
+  b.kind = kind;
+  b.r = CONFIG.buildings[kind].radius;
+  const kept = b.structures.filter((s) => s !== null)
+    .sort((x, y) => (y!.level + (y!.next > 0 ? 1 : 0)) - (x!.level + (x!.next > 0 ? 1 : 0)) || (x!.kind === 'remparts' ? -1 : 1));
+  b.structures = Array.from({ length: slotsFor(kind) }, (_, i) => kept[i] ?? null);
+  const owner = world.players.get(b.owner);
+  if (owner && owner.castleId === b.id) {
+    const other = [...world.buildings.values()].find((o) => o.kind === 'castle' && o.owner === b.owner);
+    owner.castleId = other?.id ?? null;
+  }
+  world.stats.castlesDemoted = (world.stats.castlesDemoted ?? 0) + 1;
 }
 
 /** Le royaume tient-il encore un château achevé ? */

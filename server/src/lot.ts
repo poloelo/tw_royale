@@ -117,7 +117,7 @@ function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { 
   out.push(`Éliminations par partie : ${buckets.map(([a, b]) => `${a}-${b} min ${f1(rs.reduce((n, r) => n + r.eliminations.filter((e) => e.min >= a && e.min < b).length, 0) / Math.max(1, rs.length))}`).join(', ')}`);
   out.push(`Plus long combat sur un même lieu (médiane des parties) : ${f1(median(rs.map((r) => r.longestFight.seconds)) / 60)} min ; plus forte garnison (médiane) : ${Math.round(median(rs.map((r) => r.maxGarrison.men)))}`);
   const mean = (f: (r: Resume) => number) => f1(rs.reduce((n, r) => n + f(r), 0) / Math.max(1, rs.length));
-  out.push(`Par partie (moyenne) : royaumes tombés avec leur dernier château ${mean((r) => r.castles.kingdomFalls)}, châteaux élevés ${mean((r) => r.castles.raised)}, bans ${mean((r) => r.castles.bans)}, châteaux pris par un ban ${mean((r) => r.castles.banCastles)}`);
+  out.push(`Par partie (moyenne) : royaumes tombés avec leur dernier château ${mean((r) => r.castles.kingdomFalls)}, châteaux élevés ${mean((r) => r.castles.raised)}, châteaux pris devenus villes ${mean((r) => r.castles.demoted ?? 0)}, bans ${mean((r) => r.castles.bans)}, châteaux pris par un ban ${mean((r) => r.castles.banCastles)}`);
   if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
   out.push('');
   for (const r of rs) {
@@ -125,7 +125,7 @@ function summaryText(rs: (Resume & { label: string })[], failed: string[], o: { 
     out.push(`  survivants : ${RELEVE_MINUTES.map((m) => `${m} min ${r.survivors[m] ?? '-'}`).join(', ')} ; courbe (${CURVE_STEP} min) : ${r.curve.join(' ')}`);
     out.push(`  plus grand royaume : ${RELEVE_MINUTES.map((m) => (r.biggest[m] ? `${m} min ${r.biggest[m].lieux} lieux (${f1(r.biggest[m].land)} % de la terre)` : `${m} min -`)).join(', ')}`);
     out.push(`  plus long combat sur un même lieu : ${f1(r.longestFight.seconds / 60)} min (${r.longestFight.kind}, ${r.longestFight.assaults} assauts, dès ${f1(r.longestFight.atMin)} min) ; plus forte garnison : ${r.maxGarrison.men} (${r.maxGarrison.kind}, ${f1(r.maxGarrison.atMin)} min)`);
-    out.push(`  royaumes tombés avec leur dernier château ${r.castles.kingdomFalls}, châteaux élevés ${r.castles.raised}, bans ${r.castles.bans}, châteaux pris par un ban ${r.castles.banCastles}`);
+    out.push(`  royaumes tombés avec leur dernier château ${r.castles.kingdomFalls}, châteaux élevés ${r.castles.raised}, châteaux pris devenus villes ${r.castles.demoted ?? 0}, bans ${r.castles.bans}, châteaux pris par un ban ${r.castles.banCastles}`);
     out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
   }
   return out.join('\n') + '\n';

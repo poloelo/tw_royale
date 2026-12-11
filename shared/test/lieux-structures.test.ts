@@ -115,7 +115,9 @@ describe('aménagements', () => {
     levy(m, 'p0', [a], 100, at(c));
     run(m, 120);
     expect(c.owner).toBe('p0');
-    expect(c.structures).toEqual([{ kind: 'remparts', level: 1, next: 0, left: 0 }, null]);
+    // un château pris devient une ville : un emplacement, le meilleur aménagement restant
+    expect(c.kind).toBe('ville');
+    expect(c.structures).toEqual([{ kind: 'remparts', level: 1, next: 0, left: 0 }]);
     // chantier en cours au moment de la prise : perdu
     const v = addLieu(m.world, 'p1', 'village', 1500, 850);
     v.garrison = 40;

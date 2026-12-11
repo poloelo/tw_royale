@@ -106,18 +106,25 @@ describe('lieux : prise', () => {
     expect(m.world.events.some((e) => e.e === 'kingdomFell') || m.world.players.get('p1')!.cause?.startsWith('Dernier château')).toBe(true);
   });
 
-  it('un royaume qui garde un autre château survit à la prise du premier', () => {
+  it('un royaume qui garde un autre château survit à la prise du premier, qui devient une ville', () => {
     const m = lieuxMatch([[600, 600], [1100, 600]]);
     const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
     const c2 = addLieu(m.world, 'p1', 'castle', 3000, 3000);
     c2.garrison = 20;
     a.garrison = 200;
     b.garrison = 10;
-    levy(m, 'p0', [a], 50, at(b));
+    b.structures = [{ kind: 'caserne', level: 1, next: 0, left: 0 }, { kind: 'remparts', level: 2, next: 0, left: 0 }];
+    expect(m.world.players.get('p1')!.castleId).toBe(b.id);
+    levy(m, 'p0', [a], 80, at(b));
     run(m, 30);
     expect(b.owner).toBe('p0');
     expect(m.world.players.get('p1')!.alive).toBe(true);
     expect(c2.owner).toBe('p1');
+    // le château pris devient une ville : un seul emplacement, il garde son meilleur aménagement (un niveau perdu)
+    expect(b.kind).toBe('ville');
+    expect(b.structures).toEqual([{ kind: 'remparts', level: 1, next: 0, left: 0 }]);
+    expect(m.world.players.get('p1')!.castleId).toBe(c2.id);
+    expect(m.world.players.get('p0')!.castleId).toBe(a.id);
   });
 
   it('un bourg ou une ville devient un château après la trêve, contre des hommes et un chantier', () => {

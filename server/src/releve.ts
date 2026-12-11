@@ -35,7 +35,7 @@ export interface Resume {
   longestFight: { seconds: number; kind: string; assaults: number; atMin: number };
   maxGarrison: { men: number; kind: string; atMin: number };
   /** Royaumes tombés avec leur dernier château, châteaux élevés (commencés), bans partis et châteaux pris par un ban. */
-  castles: { kingdomFalls: number; raised: number; bans: number; banCastles: number };
+  castles: { kingdomFalls: number; raised: number; demoted: number; bans: number; banCastles: number };
   computeSeconds: number;
 }
 
@@ -172,7 +172,7 @@ export class Releve {
       ...meta, minutes: this.min(), single, winner: single && alive[0] ? alive[0].name : '-',
       survivors: Object.fromEntries(this.survivors), curve: this.curve, eliminations: this.eliminations,
       biggest: Object.fromEntries(this.biggest), longestFight: this.longest, maxGarrison: this.maxGar,
-      castles: { kingdomFalls: w.stats.kingdomFalls ?? 0, raised: w.stats.raised ?? 0, bans: w.stats.bans, banCastles: w.stats.banCastles },
+      castles: { kingdomFalls: w.stats.kingdomFalls ?? 0, raised: w.stats.raised ?? 0, demoted: w.stats.castlesDemoted ?? 0, bans: w.stats.bans, banCastles: w.stats.banCastles },
     };
   }
 }

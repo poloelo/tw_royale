@@ -655,6 +655,9 @@ export const CONFIG = {
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
      *  château est éliminé : protéger ses arrières a un prix. */
     raise: { cost: 120, perCastle: 80, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
+    /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
+     *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
+    castleTaken: { becomes: 'ville' as LieuKind },
     /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
