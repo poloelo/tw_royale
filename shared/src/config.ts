@@ -720,6 +720,13 @@ export const CONFIG = {
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
     encircle: { lossEvery: 3 },
+    /** Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne
+     *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville, un château
+     *  ou un fortin (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
+     *  n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison
+     *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
+     *  Pas pendant la trêve. Recalculé une fois par seconde. */
+    rally: { kinds: ['village'] as LieuKind[], delay: 10 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses

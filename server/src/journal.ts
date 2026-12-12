@@ -179,7 +179,8 @@ export class Journal {
       switch (e.e) {
         case 'lieuTaken': {
           const enc = w.events.some((o) => o.e === 'encircleFall' && o.id === e.id);
-          this.push('prise', { lieu: e.id, sorte: e.kind, ancien_maitre: this.name(e.from), nouveau_maitre: this.name(e.by), garnison: e.garrison, ...(enc ? { par: 'encerclement' } : {}) });
+          const ral = w.events.some((o) => o.e === 'rallied' && o.id === e.id);
+          this.push('prise', { lieu: e.id, sorte: e.kind, ancien_maitre: this.name(e.from), nouveau_maitre: this.name(e.by), garnison: e.garrison, ...(enc ? { par: 'encerclement' } : ral ? { par: 'ralliement' } : {}) });
           if (e.kind === 'castle' && e.from !== NEUTRAL) this.push('chateau_perdu', { chateau: e.id, ancien_maitre: this.name(e.from), nouveau_maitre: this.name(e.by), devient: CONFIG.lieux.castleTaken.becomes });
           break;
         }

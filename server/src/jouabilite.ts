@@ -187,6 +187,7 @@ export class Jouabilite {
     out.push(`Lieux au bord de l'eau (< ${WATERSIDE} u) : ${ws.size} sur ${this.initial.size} au départ ; pris à un royaume ${wsChanged} (${pct(wsChanged, ws.size)} %), ailleurs ${otherChanged} sur ${other} (${pct(otherChanged, other)} %)`);
     const st = w.stats;
     out.push(`Encerclements : ${st.encircled} commencés, ${st.encircleTaken} lieux tombés ainsi (dont ${this.encircleCastles} châteaux)`);
+    out.push(`Villages ralliés (passés au royaume le plus influent, sans bataille) : ${st.rallied ?? 0}`);
     out.push(`Ban : ${st.bans} levés, ${st.banTaken} lieux pris par lui (dont ${st.banCastles} châteaux)`);
     return out;
   }

@@ -128,6 +128,11 @@ export interface Building {
   engine: number | null;
   /** Lieu encerclé (jouabilité 2a) : par qui ; null ou absent : libre. */
   encircled?: { by: PlayerId } | null;
+  /** Village d'un royaume (`lieux.rally`) : passe à `to` dans `left` s si rien ne change ; null ou absent : il reste. */
+  rally?: { to: PlayerId; left: number } | null;
+  /** Village d'un royaume : le bourg, la ville, le château ou le fortin de son maître le plus influent sur lui (null :
+   *  aucun ne l'atteint). Le prendre peut faire passer le village. */
+  heldBy?: EntityId | null;
   /** Bourg ou ville en train de devenir un château (`lieux.raise`) : secondes de chantier restantes. */
   raise?: number | null;
 }
@@ -209,7 +214,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number> };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }

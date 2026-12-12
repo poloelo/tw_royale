@@ -24,6 +24,7 @@ import { allied, type Army, type Building, type Target, type World } from './sta
 import { engineStrike, launchEngine, storeEngine } from './engines';
 import { atPeace, napMessage } from './treaties';
 import { arriveSite, fortinSiteError } from './works';
+import { followsInfluence, rallyMessage } from './rally';
 
 /** Vitesse d'une colonne : celle des armées, × `engine.slow` si elle emmène un engin de siège. */
 export const columnSpeed = (world: World, a: Army) => armySpeed(world, a.x, a.y, a.count) * (a.engine ? CONFIG.lieux.engine.slow : 1);
@@ -52,6 +53,7 @@ export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x:
     if (b.owner !== pid && b.owner !== NEUTRAL && atPeace(world, b.owner, pid)) return napMessage(world, b.owner);
     if (b.owner !== pid && b.owner !== NEUTRAL && truceLeft(world) > 0) return truceMessage(world);
     if (b.owner !== pid && castleShielded(world, b)) return castleTruceMessage(world);
+    if (b.owner !== pid && followsInfluence(b)) return rallyMessage;
     if (b.owner === pid && b.encircled) return 'Lieu encerclé : vos colonnes ne peuvent plus y entrer';
     return to(b);
   }
@@ -278,6 +280,12 @@ function arrive(world: World, a: Army, L: Building) {
   if (L.owner !== a.owner && castleShielded(world, L)) {
     world.events.push({ e: 'error', player: a.owner, msg: `${castleTruceMessage(world)} : la colonne rentre` });
     homeward(world, a);
+    return;
+  }
+  // village d'un autre royaume (pris ou passé à lui en route) : il suit l'influence, on ne le prend pas (`lieux.rally`)
+  if (L.owner !== a.owner && followsInfluence(L)) {
+    world.events.push({ e: 'error', player: a.owner, msg: `${rallyMessage} : la colonne rentre` });
+    if (a.ban) dissolveBan(world, a); else homeward(world, a);
     return;
   }
   // le ban arrive : il se dispersera `ban.afterArrival` s plus tard au plus

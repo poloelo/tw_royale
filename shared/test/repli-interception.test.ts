@@ -1,6 +1,6 @@
 // Bug signalé par Paul (2026-12-11) : une colonne envoyée contre une colonne ennemie rentrait à son lieu de départ quand
 // sa cible mourait, souvent loin du front. Désormais, elle entre dans le plus proche de ses lieux.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, isLieu, type Army, type Building, type PlayerId, type TargetRef } from '../src';
 import { flatTerrain, run } from './helpers';
 
@@ -20,6 +20,13 @@ const columns = (m: Match, pid: PlayerId) => [...m.world.armies.values()].filter
 const nearestLieu = (m: Match, a: Army) => [...m.world.buildings.values()]
   .filter((b) => b.owner === a.owner && isLieu(b))
   .sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
+
+
+// Ces scénarios attaquent des villages tenus par un royaume : la règle des villages qui suivent leur seigneur
+// (`lieux.rally`, testée dans lieux-ralliement) est coupée ici pour qu'ils gardent leur sens.
+let rallyKinds = CONFIG.lieux.rally.kinds;
+beforeAll(() => { rallyKinds = CONFIG.lieux.rally.kinds; CONFIG.lieux.rally.kinds = []; });
+afterAll(() => { CONFIG.lieux.rally.kinds = rallyKinds; });
 
 describe('colonne dont la cible meurt', () => {
   it('après avoir battu la colonne qu’elle visait, elle entre dans le plus proche de mes lieux, pas à son départ', () => {

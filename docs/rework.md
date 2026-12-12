@@ -639,3 +639,35 @@ Fleuve : 22,5 ; 22,9 ; 23,3 ; 26,2 ; 27,8 ; 32,2 ; 37,1 ; 37,6. Archipel : 22,1 
 
 Éliminations : aucune avant 6 min (137 avant), 61 sur 208 entre 6 et 7 min, mais de royaumes déjà réduits à 3 lieux et 69 hommes en médiane (avant : 9 lieux, 480 hommes). Éliminations par partie 0-10 min 7,5 (9,9), 10-20 min 3,4 (1,9), 20-30 min 1,7 (1,0). Châteaux pris après 10 min 16,2 par partie (9,9). Plus long combat sur un même lieu 7,4 min en médiane (5,5) : seule 1 partie sur 16 reste sous 5 min (6 avant). Éclatement un peu plus fort au milieu de partie (par l'eau, royaume médian 4,5 à 5,3 morceaux de 15 à 30 min, plus grand royaume 18 % hors du morceau principal à 15 min).
 
+
+## 20. Villages qui suivent leur seigneur (décision de Paul, 2026-12-12)
+
+Pourquoi : 69 % des prises entre royaumes étaient des villages (garnison 10, plafond 60), pris et repris sans fin ; 12 % seulement des prises tenaient (réflexion « Diplomatie, échelle et victoires »). Paul : « on fait ça pour les villages au moins ; les bourgs et villes d'influence, ça peut aider ».
+
+Règle (`lieux.rally`, `sim/rally.ts`) :
+- un village tenu par un royaume ne se prend plus en bataille : levée et ban refusés (« Ce village suit le seigneur le plus influent autour de lui… »), une colonne qui arrive sur un village passé à un autre royaume en route rentre (le ban se disperse) ;
+- il appartient au royaume dont un bourg, une ville, un château ou un fortin a l'influence la plus forte sur lui, avec le calcul du territoire (propagation sur le terrain, 1 − coût / rayon ; un château a l'influence de `castleInfluence`). Les villages ne comptent pas ;
+- quand un royaume qui n'est ni allié ni en paix avec son maître l'emporte strictement pendant `delay` s (10), le village passe à lui, vide (comme une prise : un niveau d'aménagement perdu) ; sa garnison rentre en colonne au plus proche des lieux de son ancien maître. Personne ne l'atteint : il reste à son maître ;
+- un village neutre se prend toujours par bataille (le début de partie ne change pas). Rien pendant la trêve. Recalcul une fois par seconde ;
+- l'encerclement, les rayons d'influence et le reste ne changent pas.
+
+Affichage : sur la carte, un village qui va passer porte un anneau de la couleur du gagnant qui se remplit et l'étiquette « ⚑ Nom · 7 s » ; au survol (ou au choix) d'un bourg, d'une ville, d'un château ou d'un fortin, les villages qu'il tient sont entourés d'or (et au survol d'un village, le lieu qui le tient) ; infobulle et panneau (« ⚑ Suit son seigneur », refus expliqué) ; annonces (un de vos villages passe à X dans 10 s ; un village vous rejoint ; un des vôtres est passé, ses hommes rentrent). La vue donne `rally` et `heldBy`.
+
+Bots : les villages d'un royaume ne sont plus des cibles (comme un château sous la trêve des châteaux). Rien d'autre.
+
+Tests : `lieux-ralliement` (refus, passage au bout du délai et garnison qui rentre, les villages ne comptent pas, ni trêve ni paix, colonne qui rentre). Quatre anciens fichiers de tests attaquaient des villages de royaume (`lieux-ban`, `lieux-engine`, `lieux-regles`, `repli-interception`) : la règle y est coupée (`rally.kinds = []`) pour qu'ils gardent leur sens.
+
+Mesures (archipel et fleuve 1-16, journal complet ; avant : `2026-12-12-5cd1ff6`, rejouée à l'identique) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 16/16 | 14/16 (2 à 45 min) | 16/16 | 16/16 |
+| Dans 25-35 min | 13/16 | 10/16 | 6/16 | 9/16 |
+| Minute médiane | 27,6 | 30,3 | 24,6 | 29,0 |
+| Prises entre royaumes par partie (nettes) | 1 160 (13 %) | 1 215 (12 %) | 1 085 (12 %) | 997 (14 %) |
+| dont villages / bourgs / villes | 814 / 195 / 48 | 304 ralliés / 613 / 167 | 710 / 128 / 32 | 210 ralliés / 407 / 114 |
+| Batailles de plus de 50 hommes / petites | 728 / 1 250 | 933 / 871 | 644 / 1 225 | 760 / 807 |
+| Morceaux par royaume à 20 min (médiane) | 7,5 | 5,0 | 6,5 | 5,5 |
+| Tranches de 30 s en conflit (médiane / 10 % les plus calmes) | 100 % / 98 % | 100 % / 93 % | 100 % / 97 % | 100 % / 93 % |
+
+Lecture : les royaumes sont plus d'un seul tenant et les parties un peu plus longues (fleuve dans la cible, archipel un peu au-delà). Mais le ping-pong ne disparaît pas : il passe des villages aux bourgs et aux villes (×3), que les bots prennent et reprennent à leur tour ; les villages suivent (300 ralliements par partie). Le combat reste permanent. Ce qui fait le ping-pong est donc la reprise immédiate d'un lieu tenu par peu de survivants, quelle que soit sa sorte : à voir après les parties de Paul.

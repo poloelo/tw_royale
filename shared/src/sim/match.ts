@@ -16,6 +16,7 @@ import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
 import { stepEncirclement } from './encircle';
+import { stepRally } from './rally';
 import { stepBans } from './ban';
 import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
@@ -109,6 +110,7 @@ export class Match {
     stepBattles(w, dt);
     stepLieux(w, dt);
     stepEncirclement(w, dt);
+    stepRally(w);
     stepBans(w);
     stepWorks(w, dt);
     stepEngines(w, dt);

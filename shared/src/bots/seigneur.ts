@@ -26,13 +26,16 @@ import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId,
 import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
 import { HumanLayer } from './human';
+import { followsInfluence } from '../sim/rally';
 
 type Lieu = BuildingView & { kind: LieuKind };
 const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle', 'fortin']);
 const isLieu = (b: BuildingView): b is Lieu => LIEUX.has(b.kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
-const shielded = (view: WorldView, b: { kind: string; owner: PlayerId }) => b.kind === 'castle' && b.owner !== NEUTRAL && (view.castleTruce ?? 0) > 0;
+/** Ni château sous la trêve des châteaux, ni village d'un royaume (il suit l'influence, `lieux.rally`) : pas une
+ *  cible d'attaque. */
+const shielded = (view: WorldView, b: { kind: string; owner: PlayerId }) => (b.kind === 'castle' && b.owner !== NEUTRAL && (view.castleTruce ?? 0) > 0) || followsInfluence(b);
 
 export class SeigneurBot implements Bot {
   readonly journal: { t: number; text: string }[] = [];

@@ -49,6 +49,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.engine !== null) v.engine = Math.ceil(b.engine);
     if (b.encircled) v.encircled = { by: b.encircled.by, left: Math.ceil(b.garrison * CONFIG.lieux.encircle.lossEvery) };
     if (b.raise) v.raise = Math.ceil(b.raise);
+    if (b.rally) v.rally = { to: b.rally.to, left: Math.max(0, Math.ceil(b.rally.left)) };
+    if (b.heldBy !== undefined && b.heldBy !== null) v.heldBy = b.heldBy;
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -118,6 +120,9 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': return true;
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallyStart': return e.owner === pid || e.to === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallied': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallyEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'spotted': return e.owner === pid;

@@ -5,7 +5,7 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, fortinSiteErrorView, isLieuKind, positionMods, type ArmyView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, fortinSiteErrorView, isLieuKind, positionMods, type ArmyView,
   type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
@@ -367,6 +367,19 @@ export class GameClient {
           else if (ev.by === this.me) this.toasts.show(`⛓ Vous encerclez le ${what} de ${this.nameOf(ev.owner)} : vidé, il passera à vous`, 'quiet', 3500, () => this.goTo(ev.x, ev.y, ev.id));
           break;
         }
+        case 'rallyStart': {
+          // villages qui suivent leur seigneur : au plus une annonce par village et par minute
+          if (ev.owner !== this.me) break;
+          const key = `ral${ev.id}`, now = performance.now();
+          if (now - (this.encircleToast.get(key) ?? -1e9) < 60000) break;
+          this.encircleToast.set(key, now);
+          this.toasts.show(`⚑ Un de vos villages passe à ${this.nameOf(ev.to)} dans ${ev.seconds} s : son influence l’emporte. Reprenez le lieu voisin pour le garder.`, 'error', 5000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        }
+        case 'rallied':
+          if (ev.by === this.me) this.toasts.show(`⚑ Un village de ${this.nameOf(ev.from)} vous rejoint`, 'quiet', 2500, () => this.goTo(ev.x, ev.y, ev.id));
+          else if (ev.from === this.me) this.toasts.show(`⚑ Un de vos villages passe à ${this.nameOf(ev.by)}${ev.men ? ` : ses ${ev.men} hommes rentrent` : ''}`, 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
         case 'encircleEnd':
           if (ev.owner === this.me && this.encircleToast.has(`enc${ev.id}`)) this.toasts.show(`Votre ${this.lieuName(ev.kind).toLowerCase()} n’est plus encerclé`, 'quiet', 2500, () => this.goTo(ev.x, ev.y, ev.id));
           break;
@@ -636,11 +649,13 @@ export class GameClient {
       const last = this.memory.seen.get(b.id)?.garrison ?? null;
       let html = this.tooltip.lieu(b, this.me, last !== null && last >= 0 ? last : null);
       if (b.owner === this.me && !this.spectate) html += `<br>${threatLine(this.threats.get(b.id))}`;
+      html += this.rallyLine(view, b);
       if (!this.spectate && (this.ui.picked.length || this.ui.columns.length)) {
         const src = this.sources(view, b.id), cols = this.colSources(view);
         const sent = this.sentBy(src) + this.colMen(cols);
         if (b.owner !== this.me && b.owner !== NEUTRAL && this.isFriend(b.owner)) html += '<hr><span class="muted">Lieu allié : on ne l’attaque pas.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && view.truce > 0) html += `<hr><span class="warn">🕊 Trêve : lieu inattaquable encore ${view.truce} s</span>`;
+        else if (b.owner !== this.me && followsInfluence(b)) html += '<hr><span class="warn">⚑ Un village d’un royaume ne se prend pas en bataille : prenez le lieu qui le tient (entouré en or), il suivra.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && b.kind === 'castle' && (view.castleTruce ?? 0) > 0) html += `<hr><span class="warn">🏰 Trêve des châteaux : inattaquable encore ${view.castleTruce} s</span>`;
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
@@ -651,6 +666,19 @@ export class GameClient {
       return this.tooltip.show(s.x, s.y, html);
     }
     this.tooltip.show(s.x, s.y, this.tooltip.terrainAt(w.x, w.y, this.ui.showFertility));
+  }
+
+  /** Villages qui suivent leur seigneur (`lieux.rally`) : d'où vient le village, ou combien de villages tient ce lieu. */
+  private rallyLine(view: WorldView, b: BuildingView): string {
+    if (followsInfluence(b)) {
+      const held = b.heldBy !== undefined ? view.buildings.find((o) => o.id === b.heldBy) : undefined;
+      let s = `<br><span class="muted">⚑ Suit son seigneur : il appartient au royaume dont le bourg, la ville, le château ou le fortin pèse le plus sur lui${held ? ` (ici, ${this.lieuName(held.kind).toLowerCase()} entouré en or)` : ''}.</span>`;
+      if (b.rally) s += `<br><span class="${b.owner === this.me ? 'err' : 'warn'}">⚑ Passe à ${this.nameOf(b.rally.to)} dans ${b.rally.left} s : son influence l’emporte ici</span>`;
+      return s;
+    }
+    if (b.owner === NEUTRAL) return '';
+    const n = view.buildings.filter((o) => o.heldBy === b.id).length;
+    return n ? `<br><span class="muted">⚑ Tient ${n} village${n > 1 ? 's' : ''} (entourés en or) : pris, ils peuvent passer à son vainqueur.</span>` : '';
   }
 
   private sentBy(src: BuildingView[]) {

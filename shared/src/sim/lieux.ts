@@ -116,6 +116,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
   b.owner = by;
   b.garrison = garrison;
   b.encircled = null;
+  b.rally = null;
   markTerritoryDirty(world);
   const loser = world.players.get(from), winner = world.players.get(by);
   if (loser) loser.killedBy = by; // dernier preneur connu (celui qui l'élimine, le cas échéant)
@@ -174,6 +175,7 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
     if (o.owner !== from || !isLieu(o)) continue;
     o.owner = by;
     o.encircled = null;
+    o.rally = null;
     n++;
     if (o.kind === 'castle' && winner && winner.castleId === null) winner.castleId = o.id;
   }

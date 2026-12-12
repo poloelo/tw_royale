@@ -4,7 +4,7 @@
 // Avant le passage UI : panneau de droite. Ses lieux choisis (sources d'envoi : hommes, part, ce qui
 // partirait ; un seul : ses aménagements, avec les boutons pour en bâtir), ou l'élément cliqué : un lieu (garnison,
 // plafond, production, défense, aménagements) ou une colonne (maître, effectif, cible).
-import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
+import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, followsInfluence, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 import { deName, mmss } from './relations';
 
@@ -110,7 +110,7 @@ export class SelectionPanel {
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
     const who = b.owner === me ? '<span class="who">à vous</span>' : b.owner === NEUTRAL ? '<span class="who">neutre</span>' : `<span class="who link" data-lord="${b.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(b.owner))} ›</span>`;
     const ownerLieux = view.players.find((p) => p.id === b.owner)?.lieux ?? 0;
-    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}|${b.encircled?.by}:${b.encircled?.left}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}|${b.encircled?.by}:${b.encircled?.left}|${b.rally?.to}:${b.rally?.left}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
       ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
   }
 
@@ -140,6 +140,11 @@ export class SelectionPanel {
       // jouabilité 2a : encerclé
       const E = CONFIG.lieux.encircle, left = b.encircled.left;
       s += `<div class="row err" title="Sa zone ne touche que des terres ennemies (ni eau, ni terre libre, ni terre à son royaume ou à un allié). Il ne recrute plus, perd un homme toutes les ${E.lossEvery} s, et les colonnes de son maître n’y entrent plus. Vide, il passe sans bataille à ${this.nameOf(b.encircled.by)}. Pour le libérer : reprendre un lieu voisin.">⛓ Encerclé par ${this.nameOf(b.encircled.by)}</div><div class="calc">ne recrute plus · −1 homme / ${E.lossEvery} s · plus de renforts${left !== undefined ? ` · passe à lui dans ${mmss(left)}` : ''}</div>`;
+    }
+    if (followsInfluence(b)) {
+      // villages qui suivent leur seigneur (`lieux.rally`)
+      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont un bourg, une ville, un château ou un fortin a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
+      s += `<div class="row" title="${tip}">⚑ Suit son seigneur</div><div class="calc">ne se prend pas en bataille${b.rally ? ` · <span class="err">passe à ${this.nameOf(b.rally.to)} dans ${mmss(b.rally.left)}</span>` : ''}</div>`;
     }
     if (b.build) s += `<div class="row warn">Fortin en chantier : encore ${b.build} s (défense ×1, pas de terres)</div>`;
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';

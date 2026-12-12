@@ -1,6 +1,6 @@
 // Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : règles de base, sur des petites situations
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, addLieu, applyCommand, takeLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
@@ -20,6 +20,13 @@ const levy = (m: Match, pid: PlayerId, from: Building[], pct: number, target: Ta
   m.queueCommand(pid, { t: 'levy', from: from.map((b) => b.id), pct, target });
 const at = (b: Building) => ({ t: 'building' as const, id: b.id });
 const columns = (m: Match, pid: PlayerId) => [...m.world.armies.values()].filter((a) => !a.dead && a.owner === pid);
+
+
+// Ces scénarios attaquent des villages tenus par un royaume : la règle des villages qui suivent leur seigneur
+// (`lieux.rally`, testée dans lieux-ralliement) est coupée ici pour qu'ils gardent leur sens.
+let rallyKinds = CONFIG.lieux.rally.kinds;
+beforeAll(() => { rallyKinds = CONFIG.lieux.rally.kinds; CONFIG.lieux.rally.kinds = []; });
+afterAll(() => { CONFIG.lieux.rally.kinds = rallyKinds; });
 
 describe('lieux : production et plafond', () => {
   it('un lieu possédé produit selon sa sorte et sa fertilité, jusqu’à son plafond ; un neutre ne produit pas', () => {

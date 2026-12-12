@@ -116,6 +116,11 @@ export type GameEvent =
   /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
   | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   | { e: 'encircleEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }
+  /** Village qui suit son seigneur (`lieux.rally`) : un autre royaume y devient plus influent (il passera à `to` dans
+   *  `seconds` s), cela cesse, ou il passe à lui (`men` : la garnison qui rentre chez son ancien maître). */
+  | { e: 'rallyStart'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; to: PlayerId; seconds: number }
+  | { e: 'rallyEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }
+  | { e: 'rallied'; id: EntityId; kind: BuildingKind; x: number; y: number; from: PlayerId; by: PlayerId; men: number }
   | { e: 'encircleFall'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Engin de siège (étape 4), annoncé à tous : il part (vers `tx`, `ty`), il frappe un lieu, il est détruit. */
   | { e: 'engineOut'; army: EntityId; owner: PlayerId; x: number; y: number; tx: number; ty: number; target: EntityId | null }
@@ -182,6 +187,10 @@ export interface BuildingView {
   engine?: number;
   /** Lieu encerclé (visible de tous) : par qui, et dans combien de secondes il passe à lui (garnison connue seulement). */
   encircled?: { by: PlayerId; left?: number };
+  /** Village d'un royaume (`lieux.rally`) : il suit l'influence et ne se prend pas en bataille. `rally` : il passe à
+   *  `to` dans `left` s ; `heldBy` : le lieu de son maître le plus influent sur lui (visible de tous). */
+  rally?: { to: PlayerId; left: number };
+  heldBy?: EntityId;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }

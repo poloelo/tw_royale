@@ -231,6 +231,8 @@ export class WorldRenderer {
     const g = this.buildingsG;
     g.clear();
     const sel = ui.selected;
+    // villages qui suivent leur seigneur (`lieux.rally`) : ceux que tient le lieu survolé ou choisi sont entourés d'or
+    const holder = view.buildings.find((o) => this.hovered(ui, o))?.id ?? (sel?.t === 'building' ? sel.id : undefined);
     // lieux dessinés (images) : château, village, bourg, ville ; les autres gardent le dessin vectoriel
     this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
     for (const b of view.buildings) {
@@ -267,6 +269,18 @@ export class WorldRenderer {
         // menacé : anneau vermillon qui bat, plus épais si les ennemis dépassent sa défense
         const R = b.r * (b.kind === 'castle' ? 1.5 : 1) + 12, pulse = 0.75 + 0.25 * Math.sin(now / 180);
         g.circle(b.x, b.y, R).stroke({ width: (threat.strong ? 5 : 3.5) / Math.max(z, 0.5), color: THREAT_RING, alpha: pulse });
+      }
+      if (holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined))) {
+        // village tenu par le lieu survolé (ou lieu qui tient le village survolé) : anneau d'or en pointillé
+        const R = b.r + 8, n = 14;
+        for (let k = 0; k < n; k++) { const a0 = (k / n) * Math.PI * 2; g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / n); }
+        g.stroke({ width: 2.6 / Math.max(z, 0.5), color: 0xf2c84a, alpha: 0.95 });
+      }
+      if (b.rally) {
+        // village qui va passer à un autre royaume : anneau de sa couleur qui se remplit jusqu'au passage
+        const R = b.r + 12, f = 1 - b.rally.left / Math.max(1, CONFIG.lieux.rally.delay);
+        g.circle(b.x, b.y, R).stroke({ width: 2 / Math.max(z, 0.5), color: INK, alpha: 0.35 });
+        g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.03, f) * Math.PI * 2).stroke({ width: 3.5 / Math.max(z, 0.5), color: s.colorOf(b.rally.to), alpha: 0.95 });
       }
       if (b.encircled) {
         // encerclé : une chaîne de maillons sombres autour du lieu
@@ -839,6 +853,8 @@ export class WorldRenderer {
         const left = b.encircled.left;
         L.add(`⛓ ${left !== undefined ? formatTime(left, 1) : 'encerclé'}`, p.x, p.y - b.r * z - (castle ? 30 : 14), mine ? 0xff9a7a : 0xe8d8c0, 12, mine ? 92 : 62, 0x2a2020);
       }
+      // village qui passe à un autre royaume (`lieux.rally`) : à qui, et dans combien de temps
+      if (b.rally && (!far || mine || b.rally.to === s.me)) L.add(`⚑ ${s.nameOf(b.rally.to)} · ${b.rally.left} s`, p.x, p.y - b.r * z - 14, lighten(s.colorOf(b.rally.to), 0.35), 12, mine ? 91 : b.rally.to === s.me ? 80 : 58, 0x2a2420);
       // menace sur un de mes lieux : hommes ennemis en vue et temps avant l'arrivée (rouge vif s'ils dépassent sa défense)
       const threat = mine ? s.threats?.get(b.id) : undefined;
       if (threat) L.add(threatLabel(threat), p.x, p.y - (castle ? b.r * 1.75 * z + 36 : b.r * z + 28), 0xffffff, 12, 94, threat.strong ? THREAT_STRONG : THREAT_BG);
