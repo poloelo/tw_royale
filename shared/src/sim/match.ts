@@ -1,24 +1,29 @@
 // Une partie : horloge, commandes, enchaînement des systèmes.
+// Refonte « Lieux, colonnes et châteaux » (docs/rework.md) : une seule ressource, les hommes. Les anciens systèmes
+// (or, réserve, charrettes, commerce, sièges à durée, tir des châteaux, tours, croissance des villes libres, intrusion,
+// domination, score) sont débranchés : leurs fichiers restent, `step` ne les appelle plus.
 import { CONFIG } from '../config';
 import { PLAYER_COLORS } from '../defs';
 import type { Command, GameEvent, WorldView } from '../messages';
-import type { Personality, PlayerId } from '../types';
-import type { Terrain } from '../world/terrain';
-import { moveArmies, resolveContacts } from './armies';
-import { applyCommand } from './commands';
-import { stepEconomy } from './economy';
-import { checkDomination, stepDiplomacy } from './diplomacy';
-import { stepTrade } from './trade';
-import { stepCarts } from './carts';
-import { stepBattles } from './battles';
-import { assignColors } from './colors';
-import { checkScoreVictory } from './endgame';
-import { autoPlaceCastles, checkVictory, placeCastle, placeStartTowns, generateTowns, generateResources, stepTowns, placementTicks } from './lifecycle';
+import { NEUTRAL, type Personality, type PlayerId } from '../types';
+import { lieuSites } from '../world/lieux';
 import { startSpots, type Spot } from '../world/spots';
-import { stepCastleFire, stepSieges, stepTowers } from './siege';
-import { stepReserve } from './reserve';
-import { stepWorksites } from './buildings';
+import type { Terrain } from '../world/terrain';
+import { stepBattles } from './battles';
+import { ReplayRecorder } from './replay';
+import { assignColors } from './colors';
+import { moveColumns, resolveColumns } from './columns';
+import { applyCommand } from './commands';
+import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
+import { stepEncirclement } from './encircle';
+import { stepRally } from './rally';
+import { stepBans } from './ban';
+import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
+import { stepWorks } from './works';
+import { stepWalls } from './wall';
+import { stepEngines } from './engines';
+import { stepTreaties } from './treaties';
 import { createWorld, type World } from './state';
 import { buildView } from './view';
 
@@ -26,28 +31,37 @@ export interface PlayerSpec { id: PlayerId; name: string; isBot: boolean; person
 
 export class Match {
   readonly world: World;
+  /** L'accéléré de fin de partie (étape 5). */
+  readonly replay: ReplayRecorder;
   private pending: { pid: PlayerId; cmd: Command }[] = [];
-  private neutrals: boolean;
-  private freePlacement: boolean;
 
-  /** `spots` : emplacements de départ des châteaux, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
-   *  l'aperçu du menu ; `false` : chacun choisit pendant le placement). */
-  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean; spots?: Spot[] | false } = {}) {
-    this.world = createWorld(seed, terrain);
-    this.world.placementEnds = placementTicks();
-    this.world.truceEnds = this.world.placementEnds + CONFIG.truce.seconds * CONFIG.tickRate;
-    this.neutrals = opts.neutrals !== false;
-    this.freePlacement = opts.spots === false;
+  /** `spots` : château de départ de chaque joueur, dans l'ordre des joueurs (par défaut `startSpots`, les mêmes que
+   *  l'aperçu du menu). `neutrals: false` : pas de lieux neutres (tests). `placement: true` (createGame) : d'abord le
+   *  placement (`lieux.placement`) parmi N + `extraSpots` emplacements, aux ticks négatifs ; sinon la partie commence
+   *  aussitôt. La trêve dure `lieux.truce` s à partir du tick 0. */
+  constructor(seed: number, players: PlayerSpec[], terrain?: Terrain, opts: { neutrals?: boolean; spots?: Spot[] | false; placement?: boolean } = {}) {
+    const w = (this.world = createWorld(seed, terrain));
+    w.placementEnds = 0;
+    w.truceEnds = Math.round(CONFIG.lieux.truce * CONFIG.tickRate);
+    w.castleTruceEnds = Math.round(CONFIG.lieux.castleTruce * CONFIG.tickRate);
     players.forEach((p) => this.addPlayer(p));
-    const spots = opts.spots === false ? [] : opts.spots ?? startSpots(this.world.terrain, players.length, seed);
-    players.forEach((p, i) => {
-      if (!spots[i]) return;
-      placeCastle(this.world, p.id, spots[i].x, spots[i].y);
-      this.world.players.get(p.id)!.home = { x: spots[i].x, y: spots[i].y };
-    });
-    // villes libres d'après les emplacements de départ ; les ressources s'écartent des châteaux et des villes
-    if (this.neutrals) generateTowns(this.world, spots);
-    generateResources(this.world, players.length);
+    const placing = opts.placement === true && opts.spots === undefined && spotPhaseTicks() > 0;
+    if (placing) {
+      const L = placementLayout(w.terrain, players.length, seed);
+      if (opts.neutrals !== false) for (const s of L.sites) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
+      this.replay = new ReplayRecorder(w);
+      w.spots = startSpotsInfo(w, L.offered);
+      w.tick = -spotPhaseTicks();
+      w.phase = 'placement';
+      return;
+    }
+    const spots = opts.spots === false ? [] : opts.spots ?? startSpots(w.terrain, players.length, seed);
+    players.forEach((p, i) => { if (spots[i]) placeStartCastle(w, p.id, spots[i].x, spots[i].y); });
+    if (opts.neutrals !== false) for (const s of lieuSites(w.terrain, spots, seed)) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
+    this.replay = new ReplayRecorder(w);
+    assignColors(w);
+    w.phase = 'play';
+    this.replay.record(w);
   }
 
   addPlayer(spec: PlayerSpec) {
@@ -57,8 +71,8 @@ export class Match {
     const color = spec.isBot ? PLAYER_COLORS[1 + (w.players.size % (PLAYER_COLORS.length - 1))] : PLAYER_COLORS.find((c) => !taken.has(c)) ?? PLAYER_COLORS[0];
     w.players.set(spec.id, {
       id: spec.id, name: spec.name, isBot: spec.isBot, color,
-      alive: true, gold: CONFIG.economy.startGold, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
-      rank: null, allies: new Set(), tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: CONFIG.economy.treasuryPerCastle[0], castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null, home: null,
+      alive: true, gold: 0, castleId: null, eliminatedTick: null, cause: null, killedBy: null,
+      rank: null, allies: new Set(), naps: new Map(), betrayals: 0, tradeOpen: new Set(), passage: new Set(), reserve: 0, goldCap: 0, castleBans: [], raidAlertAt: -1e9, pattern: 0, pactTo: null, pactUntil: 0, traitorUntil: 0, lastMarch: -1e9, personality: spec.personality ?? null, home: null,
       stats: { built: {}, soldiersProduced: 0, soldiersKilled: 0, castleSpot: null, firstFallTick: null, goldEarned: 0, castlesTaken: 0, townsTaken: 0, tradeGold: 0, lootGold: 0, grainGold: 0, goldRecruit: 0, goldUpkeep: 0, goldOverflow: 0, soldiersDeserted: 0, trespasses: 0 },
     });
   }
@@ -73,37 +87,41 @@ export class Match {
     if (w.phase === 'over') return;
     w.tick++;
     w.events = [];
+    if (w.phase === 'placement') {
+      // placement : rien ne bouge, seuls les choix d'emplacement comptent
+      for (const { pid, cmd } of this.pending) {
+        const err = cmd.t === 'pickSpot' ? (w.players.has(pid) ? pickSpot(w, pid, cmd.spot) : 'Spectateur') : 'Attendez la fin du placement';
+        if (err) w.events.push({ e: 'error', player: pid, msg: err });
+      }
+      this.pending = [];
+      if (w.tick >= w.placementEnds) {
+        finishPlacement(w);
+        this.replay.record(w);
+      }
+      return;
+    }
     for (const { pid, cmd } of this.pending) {
       const err = applyCommand(w, pid, cmd);
       if (err) w.events.push({ e: 'error', player: pid, msg: err });
     }
     this.pending = [];
-    if (w.phase === 'placement') {
-      if (w.tick < w.placementEnds) return;
-      autoPlaceCastles(w);
-      if (this.neutrals && this.freePlacement) placeStartTowns(w);
-      assignColors(w);
-      w.phase = 'play';
-    }
     const dt = 1 / CONFIG.tickRate;
-    moveArmies(w, dt);
-    resolveContacts(w);
-    stepSieges(w, dt);
+    moveColumns(w, dt);
+    resolveColumns(w);
     stepBattles(w, dt);
-    stepCastleFire(w, dt);
-    stepTowers(w, dt);
-    stepTrade(w, dt);
-    stepCarts(w, dt);
+    stepLieux(w, dt);
+    stepEncirclement(w, dt);
+    stepRally(w);
+    stepBans(w);
+    stepWorks(w, dt);
+    stepWalls(w, dt);
+    stepEngines(w, dt);
+    stepTreaties(w);
     stepRoads(w);
-    stepWorksites(w, dt);
-    stepTowns(w, dt);
-    stepEconomy(w, dt);
-    stepReserve(w, dt);
-    stepDiplomacy(w);
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
-    checkVictory(w);
-    checkDomination(w);
-    checkScoreVictory(w);
+    checkEliminations(w);
+    checkLastStanding(w);
+    this.replay.record(w);
   }
 
   viewFor(pid: PlayerId, events?: GameEvent[]): WorldView {

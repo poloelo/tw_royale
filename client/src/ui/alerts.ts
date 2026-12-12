@@ -5,24 +5,28 @@ import { BUILDING_DEFS, CONFIG, type BuildingKind } from '@tdr/shared';
 import type { Toasts } from './toasts';
 
 export interface AlertItem { kind: BuildingKind; by: string; x: number; y: number; id?: number; count?: number }
-type Group = 'siege' | 'smallSiege' | 'raid';
+type Group = 'siege' | 'smallSiege' | 'raid' | 'assault';
 
 const plural = (n: number, kind: BuildingKind) => {
   const name = BUILDING_DEFS[kind].name.toLowerCase();
-  if (n === 1) return kind === 'castle' ? 'ton château' : kind === 'village' ? 'ton village' : `ton ${name}`;
+  if (n === 1) return kind === 'castle' ? 'ton château' : kind === 'village' ? 'ton village' : kind === 'ville' ? 'ta ville' : `ton ${name}`;
   return `${n} ${name}${name.endsWith('s') || name.endsWith('x') ? '' : 's'}`;
 };
 
 export class Alerts {
   private groups = new Map<Group, { at: number; items: AlertItem[] }>();
 
-  constructor(private toasts: Toasts, private nameOf: (p: string) => string, private goTo: (x: number, y: number, id?: number) => void) {}
+  constructor(private toasts: Toasts, private nameOf: (p: string) => string, private goTo: (x: number, y: number, id?: number) => void,
+    private blason: (p: string) => string = () => '', private openLord: (p: string) => void = () => {}) {}
 
   siege(item: AlertItem) {
     this.push((item.count ?? Infinity) < CONFIG.siege.smallAlert ? 'smallSiege' : 'siege', item);
   }
 
   raid(item: AlertItem) { this.push('raid', item); }
+
+  /** Refonte « Lieux » : une colonne ennemie attaque un de mes lieux. */
+  assault(item: AlertItem) { this.push('assault', item); }
 
   private push(group: Group, item: AlertItem) {
     const now = performance.now();
@@ -46,7 +50,15 @@ export class Alerts {
     const locked = CONFIG.siege.blocksSending && castles > 0
       ? ` — ${castles > 1 ? 'ces châteaux ne peuvent' : many ? 'le château ne peut' : 'il ne peut'} plus faire sortir d’armée : défends avec tes armées dehors ou un autre château`
       : '';
-    if (group === 'siege') {
+    if (group === 'assault') {
+      const n = items.reduce((s, o) => s + (o.count ?? 0), 0);
+      const fem = items.length === 1 && last.kind === 'ville';
+      // passage UI : annonce avec le blason de l'attaquant, « Y aller » et « Sa fiche »
+      const by = last.by;
+      const lieu = cap(what.replace(/\bton\b/, 'votre').replace(/\bta\b/, 'votre'));
+      this.toasts.rich(`${this.blason(by)}⚔ <b>${who}</b> : ${lieu} ${many ? 'sont attaqués' : fem ? 'est attaquée' : 'est attaqué'} (${n} homme${n > 1 ? 's' : ''})`, 'error war', 7000,
+        [{ label: 'Y aller', fn: go, tip: 'Centrer la carte sur le lieu attaqué' }, { label: 'Sa fiche', fn: () => this.openLord(by), tip: 'Ouvrir la fiche de l’attaquant' }], 'alert-assault');
+    } else if (group === 'siege') {
       this.toasts.show(`⚠ ${cap(what)} ${many ? 'sont assiégés' : 'est assiégé'} par ${who}${locked} — cliquer pour y aller`, 'error big', 6000, go, 'alert-siege');
     } else if (group === 'smallSiege') {
       const n = items.reduce((s, o) => s + (o.count ?? 0), 0);

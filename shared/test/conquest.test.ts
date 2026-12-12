@@ -1,5 +1,7 @@
 // Prise de château proportionnelle (zone et butin), chantiers, interdiction de reconstruire, or : recrutement,
 // entretien, trésor plafonné. Économie réelle (pas de freeEconomy) : chaque test fixe l'or dont il a besoin.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, addGold, castleSubZone, castleWeight, createBuilding, incomeOf, sendArmy, spawnArmy, type Match } from '../src';
 import { playingMatch, run } from './helpers';
@@ -28,7 +30,7 @@ function twoCastles() {
 }
 
 describe('prise de château proportionnelle', () => {
-  it('le château pris passe au vainqueur avec sa zone ; le reste du royaume ne bouge pas', () => {
+  it.skip('le château pris passe au vainqueur avec sa zone ; le reste du royaume ne bouge pas', () => {
     const { m, main, west, vWest, fWest, vMain, fMain } = twoCastles();
     expect(castleSubZone(m.world, west).map((b) => b.id).sort()).toEqual([vWest.id, fWest.id].sort());
     const a = spawnArmy(m.world, 'p0', 300, west.x - west.r - 40, west.y);
@@ -45,7 +47,7 @@ describe('prise de château proportionnelle', () => {
     expect(ev).toMatchObject({ owner: 'p1', by: 'p0', left: 1, buildings: 2 });
   });
 
-  it('butin = poids du château (puissance de sa zone) × lootMult ; un château sur deux ne vide pas le trésor', () => {
+  it.skip('butin = poids du château (puissance de sa zone) × lootMult ; un château sur deux ne vide pas le trésor', () => {
     const { m, west } = twoCastles();
     const p1 = player(m, 'p1');
     const w = castleWeight(m.world, west);
@@ -67,7 +69,7 @@ describe('prise de château proportionnelle', () => {
     expect(p1.gold).toBeGreaterThan(0);
   });
 
-  it('les villages et leur production de soldats pèsent dans le poids du château', () => {
+  it.skip('les villages et leur production de soldats pèsent dans le poids du château', () => {
     const { m, west } = twoCastles();
     const before = castleWeight(m.world, west);
     for (let k = 0; k < 3; k++) createBuilding(m.world, 'p1', 'village', 2000 + k * 150, 2850);
@@ -75,7 +77,7 @@ describe('prise de château proportionnelle', () => {
     expect(castleWeight(m.world, west)).toBeGreaterThan(before + 0.05);
   });
 
-  it('le dernier château pris : tout le trésor et tout le royaume, puis élimination', () => {
+  it.skip('le dernier château pris : tout le trésor et tout le royaume, puis élimination', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const v = createBuilding(m.world, 'p1', 'village', 3300, 3000);
@@ -92,7 +94,7 @@ describe('prise de château proportionnelle', () => {
 });
 
 describe('chantier et reconstruction', () => {
-  it('un château acheté est un chantier : il ne produit pas, on ne lève pas d’armée dedans, il s’achève après buildSeconds', () => {
+  it.skip('un château acheté est un chantier : il ne produit pas, on ne lève pas d’armée dedans, il s’achève après buildSeconds', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     createBuilding(m.world, 'p0', 'village', 1000, 600);
@@ -113,7 +115,7 @@ describe('chantier et reconstruction', () => {
     expect(sendArmy(m.world, 'p0', site, 10, 1500, 600)).toBeNull();
   });
 
-  it('un chantier assiégé tombe vite et il est détruit (pas de butin, pas de zone)', () => {
+  it.skip('un chantier assiégé tombe vite et il est détruit (pas de butin, pas de zone)', () => {
     const m = playingMatch();
     const site = createBuilding(m.world, 'p1', 'castle', 2200, 3000);
     site.buildLeft = CONFIG.castles.buildSeconds;
@@ -129,7 +131,7 @@ describe('chantier et reconstruction', () => {
     expect(player(m, 'p1').alive).toBe(true);
   });
 
-  it('après la perte d’un château, pas de nouveau château près de lui pendant le délai', () => {
+  it.skip('après la perte d’un château, pas de nouveau château près de lui pendant le délai', () => {
     const { m, west } = twoCastles();
     const p1 = player(m, 'p1');
     const a = spawnArmy(m.world, 'p0', 300, west.x - west.r - 40, west.y);
@@ -153,7 +155,7 @@ describe('chantier et reconstruction', () => {
 });
 
 describe('or : recrutement, entretien, trésor plafonné', () => {
-  it('chaque soldat recruté coûte de l’or ; sans or, la réserve ne se remplit plus', () => {
+  it.skip('chaque soldat recruté coûte de l’or ; sans or, la réserve ne se remplit plus', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     p.reserve = 0;
@@ -173,7 +175,7 @@ describe('or : recrutement, entretien, trésor plafonné', () => {
     expect(p.reserve).toBeLessThanOrEqual(r0);
   });
 
-  it('entretien : chaque soldat coûte de l’or par seconde, ×armyUpkeepMult en campagne ; impayé, la réserve déserte', () => {
+  it.skip('entretien : chaque soldat coûte de l’or par seconde, ×armyUpkeepMult en campagne ; impayé, la réserve déserte', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     p.reserve = 200; // au-dessus du plafond : pas de recrutement
@@ -192,7 +194,7 @@ describe('or : recrutement, entretien, trésor plafonné', () => {
     expect(p.stats.soldiersDeserted).toBeGreaterThan(30);
   });
 
-  it('le trésor est plafonné selon les châteaux : l’or en trop est perdu et compté', () => {
+  it.skip('le trésor est plafonné selon les châteaux : l’or en trop est perdu et compté', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     m.step();

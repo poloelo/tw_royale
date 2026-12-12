@@ -1,18 +1,25 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type EntityId, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
+  roadLines, wallCellHp,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime, modColor, modLabel } from '../ui/dom';
 import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
+import { InkFlow } from './inkFlow';
+import { Crowds } from './crowd';
+import { LieuSprites } from './lieuSprites';
 import { Labels, type Box } from './labels';
-import { darken, drawArmy, drawBuilding, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
-import { contours, PoliticalMap, takeaway, type NamePlace } from './politics';
+import { drawWallLines, wallLines, type WallLine } from './walls';
+import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
+import { drawBlason, shieldPoly } from './blason';
+import { threatLabel, type Threat } from '../ui/threats';
 
 export interface Scene {
   view: WorldView;
@@ -22,15 +29,32 @@ export interface Scene {
   debugLabels: boolean;
   me: PlayerId;
   colorOf(p: PlayerId): number;
+  /** Motif du blason d'un royaume (−1 : aucun, neutres). */
+  patternOf(p: PlayerId): number;
   nameOf(p: PlayerId): string;
   /** Résultat de la vérification de l'aperçu de construction (null = ok). */
   previewError: string | null;
   previewPos: Vec | null;
+  /** Mur en cours de pose (touche P) : cases peintes, validité, cases de ma frontière où l'on peut peindre. */
+  wallPreview?: { cells: number[]; ok: boolean; front: number[] } | null;
   /** Calque de fertilité forcé (touche F). */
   showFertility: boolean;
+  /** Passage UI : relation d'un royaume avec moi, pour le liseré de relation sur la carte. */
+  relationOf?(p: PlayerId): string;
+  /** Menaces sur mes lieux (colonnes ennemies vues qui les attaquent ou marchent vers eux). */
+  threats?: Map<EntityId, Threat>;
 }
 
+/** Menaces sur mes lieux : anneau vermillon, bord de l'étiquette (rouge sombre ; plus vif si elles dépassent sa défense). */
+const THREAT_RING = 0xd8402a;
+const THREAT_BG = 0x5a2414;
+const THREAT_STRONG = 0x9a1c10;
+
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
+/** Mur : pierre. */
+const WALL_STONE = CONFIG.wallLook.stone;
+/** Ban (jouabilité 2b) : or de sa bannière et de sa flèche d'annonce. */
+const BAN_GOLD = 0xe0b040;
 const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
 const RES_COLORS = { gold: 0xf2c230, fish: 0x3f8fd8 } as const;
 /** Routes : terre battue, nettement plus sombre que le sable des rives (écart OKLab avec le sable, une fois posée
@@ -45,15 +69,28 @@ export class WorldRenderer {
   readonly effects: Effects;
   readonly terrain: TerrainMesh;
   private zone = new Graphics();
+  /** Hors-carte : ombre portée sous la carte et filet d'encre sur son bord (redessinés au changement de zoom). */
+  private shadowG = new Graphics();
+  private frameG = new Graphics();
+  private frameZoom = -1;
   private ghostsG = new Graphics();
   /** Routes commerciales (sous les bâtiments) et caravanes (au niveau des armées). */
   private routesG = new Graphics();
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
+  private wallsG = new Graphics();
+  private wallGeo = new Map<number, { key: string; lines: WallLine[] }>();
+  private frontKey = '';
+  private frontLines: WallLine[] = [];
+  private crowds = new Crowds();
+  private lieuSprites = new LieuSprites();
+  private lastFrame = 0;
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
+  /** Placement : emplacements de départ (écus vides ou pris). */
+  private spotsG = new Graphics();
   /** Aperçu de construction : cases que le bâtiment gagnerait (même propagation que le territoire), recalculées au
    *  plus toutes les `politics.previewEvery` s quand la souris bouge. */
   private costs: TerritoryCosts;
@@ -63,7 +100,7 @@ export class WorldRenderer {
   /** Au-dessus du brouillard : flèches des grandes marches, lignes diplomatiques (Tab). */
   private overG = new Graphics();
   readonly politics = new PoliticalMap();
-  private politicsSprite: Sprite;
+  private ink: InkFlow;
   /** Frontières des royaumes (contour net de la couleur du royaume), redessinées au changement de territoire ou de zoom. */
   private bordersG = new Graphics();
   private bordersKey = '';
@@ -82,19 +119,22 @@ export class WorldRenderer {
   private ownZone = new Graphics();
   private ownZoneVersion = -1;
 
+  /** Dernière garnison vue de chaque lieu (affichée « 40? » quand il passe hors de vue). */
+  private lastSeen = new Map<number, number>();
   private navW: number;
   private navCell: number;
+  private navH: number;
 
   constructor(terrain: Terrain, private cam: Camera) {
     this.costs = territoryCosts(terrain);
     this.navW = terrain.w;
     this.navCell = terrain.cell;
+    this.navH = terrain.h;
     this.terrain = new TerrainMesh(terrain);
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
-    this.politicsSprite = new Sprite(this.politics.texture);
-    this.politicsSprite.width = this.politicsSprite.height = this.politics.n * CONFIG.territory.cell;
+    this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.terrain.mesh, this.fertility, this.politicsSprite, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.overG, this.previewG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -102,10 +142,20 @@ export class WorldRenderer {
 
   /** Frontières : liseré de la couleur du royaume à l'intérieur de sa zone, posé sur un trait sombre fin qui suit
    *  la frontière exacte ; deux voisins se lisent donc côte à côte. */
-  private drawBorders(show: boolean, myLord: string | null) {
-    const z = this.cam.zoom, P = CONFIG.politics;
+  private drawBorders(show: boolean, myLord: string | null, rel: (p: PlayerId) => string = () => '', myColor = 0xffffff) {
+    const z = this.cam.zoom, P = CONFIG.politics, U = CONFIG.lieux.ui;
     const zq = Math.round(Math.log2(z) * 6);
-    const key = show ? `${this.politics.version}:${zq}:${myLord}` : 'off';
+    const rels = this.politics.borders.map((b) => `${b.id}${rel(b.id)}`).join();
+    // frontières qui changent : l'ancienne s'efface et la nouvelle apparaît pendant que l'encre coule
+    const now = performance.now() / 1000;
+    const items: { id: PlayerId; color: number; loops: BorderLoop[]; a: number }[] = [];
+    for (const b of this.politics.borders) items.push({ ...b, a: Math.sqrt(this.politics.fadeOf(b.id, now)) });
+    for (const [id, f] of this.politics.fades) {
+      const t = this.politics.fadeOf(id, now);
+      if (t < 1) items.push({ id, color: f.color, loops: f.old, a: 1 - t });
+    }
+    const fading = items.filter((it) => it.a < 1).map((it) => `${it.id}${Math.round(it.a * 20)}`).join();
+    const key = show ? `${this.politics.version}:${zq}:${myLord}:${rels}:${fading}` : 'off';
     if (key === this.bordersKey) return;
     this.bordersKey = key;
     const g = this.bordersG;
@@ -118,42 +168,100 @@ export class WorldRenderer {
       g.stroke({ width: P.subBorderPx * px, color: INK, alpha: P.subBorderAlpha });
     }
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
-    for (const b of this.politics.borders) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
+    // passage UI : liseré de relation, juste à l'intérieur du liseré du royaume. Allié : ma couleur, plein ; en guerre :
+    // rouge, en tirets ; pacte : bleu ciel, en pointillé ; neutre : rien.
+    const W = (P.borderPx + U.relationPx) * px;
+    for (const b of items) {
+      const r = rel(b.id);
+      if (r !== 'ally' && r !== 'war' && r !== 'pact') continue;
+      const color = r === 'ally' ? myColor : r === 'war' ? REL_WAR : REL_PACT;
+      for (const l of b.loops) {
+        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' }); continue; }
+        // guerre : des hachures vermillon en travers de la frontière, comme un front sur une carte de campagne
+        if (r === 'war') {
+          ticks(g, [...l.pts, l.pts[0], l.pts[1]], U.warTickGap * px, U.warTickLen * px);
+          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95 * b.a, cap: 'round' });
+          continue;
+        }
+        // pacte : des points ronds (tiret quasi nul, bouts ronds)
+        dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], 0.5 * px, (U.relationGap + W / px) * px);
+        g.stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), cap: 'round' });
+      }
     }
-    for (const b of this.politics.borders) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: 0.55, join: 'round' });
+    for (const b of items) {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' });
     }
-    // mon royaume : un liseré blanc à l'intérieur, contre ma couleur
-    for (const b of this.politics.borders) {
+    for (const b of items) {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha * b.a, join: 'round' });
+    }
+    // mon royaume : le filigrane des copistes, juste à l'intérieur de la frontière (tirets vermillon, puis points bleus)
+    const F = P.filigree;
+    for (const b of items) {
       if (b.id !== myLord) continue;
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: 1.4 * px, color: 0xffffff, alpha: 0.9, alignment: inner(l.hole), join: 'round' });
+      for (const l of b.loops) {
+        const red = inset(l.pts, F.redInsetPx * px, l.hole), blue = inset(l.pts, F.blueInsetPx * px, l.hole);
+        dashedLine(g, [...red, red[0], red[1]], F.redDashPx * px, F.redGapPx * px);
+        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95 * b.a, cap: 'round' });
+        dashedLine(g, [...blue, blue[0], blue[1]], 0.5 * px, F.blueGapPx * px);
+        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95 * b.a, cap: 'round' });
+      }
     }
+  }
+
+  /** Bord de la carte : ombre douce sur le hors-carte (quelques bandes de plus en plus claires) et filet d'encre. */
+  private drawFrame(z: number) {
+    const C = CONFIG.camera, S = CONFIG.world.size, steps = 6;
+    this.frameZoom = z;
+    const sh = this.shadowG.clear();
+    for (let i = steps; i >= 1; i--) {
+      const r = (C.shadowPx / z) * i / steps;
+      sh.roundRect(-r, -r, S + 2 * r, S + 2 * r, r).fill({ color: 0x000000, alpha: C.shadowAlpha / steps });
+    }
+    this.frameG.clear().rect(0, 0, S, S).stroke({ width: C.framePx / z, color: C.frameColor, alpha: C.frameAlpha, alignment: 0 });
   }
 
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
     this.terrain.update(now / 1000);
+    if (z !== this.frameZoom) this.drawFrame(z);
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
-    this.politicsSprite.alpha = z < 0.3 ? 1 : Math.max(0.3, 1 - (z - 0.3) * 1.6);
-    this.drawBorders(view.phase !== 'placement', view.me.id);
+    const zf = CONFIG.politics.zoomFade;
+    this.ink.update(z < zf.fromZoom ? 1 : Math.max(zf.min, 1 - (z - zf.fromZoom) * zf.perZoom));
+    this.drawBorders(view.phase !== 'placement', view.me.id, s.relationOf, s.colorOf(s.me));
     this.drawTakeaway(s, ui);
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
 
+    for (const b of view.buildings) if (b.garrison >= 0) this.lastSeen.set(b.id, b.garrison);
     const g = this.buildingsG;
     g.clear();
     const sel = ui.selected;
+    // villages qui suivent leur seigneur (`lieux.rally`) : ceux que tient le lieu survolé ou choisi sont entourés d'or
+    const holder = view.buildings.find((o) => this.hovered(ui, o))?.id ?? (sel?.t === 'building' ? sel.id : undefined);
+    // lieux en images (assets de Paul, débranchés par `lieux.sprites.enabled`) ; sinon dessin à l'encre
+    const pics = CONFIG.lieux.sprites.enabled;
+    if (pics) this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
+    this.lieuSprites.container.visible = pics;
     for (const b of view.buildings) {
-      // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
-      if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-      drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100);
+      const pic = pics ? this.lieuSprites.pick(b) : undefined;
+      if (pic) {
+        // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
+        if (b.owner === s.me) g.circle(b.x, b.y, b.r + 4).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+        if (b.kind === 'castle' && b.owner !== NEUTRAL) drawBlason(g, b.x, b.y + b.r * 0.35, Math.max(10, b.r * 0.6), s.colorOf(b.owner), s.patternOf(b.owner), b.build ? 0.45 : 1);
+        // aménagements : celui que montre l'image n'est pas redessiné, les autres (et les chantiers) restent
+        drawStructures(g, pic.shows ? { ...b, structures: b.structures?.map((st) => (st && st.kind === pic.shows && st.next === 0 ? null : st)) } : b, z);
+      } else {
+        // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
+        if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+        drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
+        drawStructures(g, b, z);
+      }
       if (b.build) {
-        // chantier : échafaudage (anneau en pointillés) et avancement des travaux
+        // chantier (château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
         const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
         for (let k = 0; k < 12; k++) {
           const a0 = (k / 12) * Math.PI * 2;
@@ -161,7 +269,49 @@ export class WorldRenderer {
         }
         g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
       }
-      const selected = sel?.t === 'building' && sel.id === b.id;
+      if (b.cap && b.garrison >= 0 && b.owner !== NEUTRAL) {
+        // garnison / plafond : anneau qui se remplit (couleur du maître), plein = production arrêtée
+        const R = b.r + 5, f = Math.min(1, b.garrison / b.cap);
+        g.circle(b.x, b.y, R).stroke({ width: 4 / z, color: INK, alpha: 0.35 });
+        if (f > 0) g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, f) * Math.PI * 2).stroke({ width: 3 / z, color: f >= 1 ? 0xfff1c8 : lighten(s.colorOf(b.owner), 0.2), alpha: 0.95 });
+      }
+      const threat = b.owner === s.me ? s.threats?.get(b.id) : undefined;
+      if (threat) {
+        // menacé : anneau vermillon qui bat, plus épais si les ennemis dépassent sa défense
+        const R = b.r * (b.kind === 'castle' ? 1.5 : 1) + 12, pulse = 0.75 + 0.25 * Math.sin(now / 180);
+        g.circle(b.x, b.y, R).stroke({ width: (threat.strong ? 5 : 3.5) / Math.max(z, 0.5), color: THREAT_RING, alpha: pulse });
+      }
+      if (holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined))) {
+        // village tenu par le lieu survolé (ou lieu qui tient le village survolé) : anneau d'or en pointillé
+        const R = b.r + 8, n = 14;
+        for (let k = 0; k < n; k++) { const a0 = (k / n) * Math.PI * 2; g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / n); }
+        g.stroke({ width: 2.6 / Math.max(z, 0.5), color: 0xf2c84a, alpha: 0.95 });
+      }
+      if (b.rally) {
+        // village qui va passer à un autre royaume : anneau de sa couleur qui se remplit jusqu'au passage
+        const R = b.r + 12, f = 1 - b.rally.left / Math.max(1, CONFIG.lieux.rally.delay);
+        g.circle(b.x, b.y, R).stroke({ width: 2 / Math.max(z, 0.5), color: INK, alpha: 0.35 });
+        g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.03, f) * Math.PI * 2).stroke({ width: 3.5 / Math.max(z, 0.5), color: s.colorOf(b.rally.to), alpha: 0.95 });
+      }
+      if (b.encircled) {
+        // encerclé : une chaîne de maillons sombres autour du lieu
+        const R = b.r + 9, n = 16;
+        for (let k = 0; k < n; k++) {
+          const a0 = (k / n) * Math.PI * 2, x = b.x + Math.cos(a0) * R, y = b.y + Math.sin(a0) * R;
+          g.ellipse(x, y, (k % 2 ? 2.2 : 4.2) / Math.max(z, 0.5), (k % 2 ? 4.2 : 2.2) / Math.max(z, 0.5));
+        }
+        g.stroke({ width: 1.8 / Math.max(z, 0.5), color: 0x2a2420, alpha: 0.95 });
+      }
+      if (ui.picked.includes(b.id)) {
+        // lieu choisi comme source d'envoi : double anneau clair
+        g.circle(b.x, b.y, b.r + 11).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 11 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
+      }
+      if (ui.guide.includes(b.id)) {
+        // guide du début : neutre facile, anneau doré qui pulse
+        const R = b.r + 14 + 4 * Math.sin(now / 220);
+        g.circle(b.x, b.y, R).stroke({ width: 3 / z, color: 0xf2c84a, alpha: 0.95 });
+      }
+      const selected = sel?.t === 'building' && sel.id === b.id && !ui.picked.includes(b.id);
       if (selected) {
         g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
@@ -193,20 +343,57 @@ export class WorldRenderer {
         const k = b.r * 0.7;
         g.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
       }
-      if (b.kind === 'castle' && b.owner !== NEUTRAL && ((sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b))) {
-        g.circle(b.x, b.y, CONFIG.castleDefense.range).fill({ color: 0xff5050, alpha: 0.05 }).stroke({ width: 2 / z, color: 0xff7070, alpha: 0.7 });
-      }
     }
     this.drawRoutes(s, now, ui);
     this.drawResources(s, ui);
 
+    this.drawWalls(s);
     const ag = this.armiesG;
     ag.clear();
+    // armées en nuée : une foule de soldats minuscules par colonne ; la bannière du royaume à côté
+    this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
+    this.lastFrame = now;
     for (const a of s.armies) {
-      if (a.owner === s.me) ag.circle(a.x, a.y, a.r + 3).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.9 });
-      drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000);
-      if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
+      drawBlason(ag, a.x - a.r - 5, a.y - a.r * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
+      if (ui.columns.includes(a.id)) {
+        // colonne choisie pour un nouvel ordre : double anneau clair, comme un lieu choisi
+        ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
+      } else if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+      if (a.breach) {
+        // ronge un mur : éclats de pierre qui battent autour de la colonne
+        const R = a.r + 6 + 2 * Math.sin(now / 120);
+        ag.circle(a.x, a.y, R).stroke({ width: 3 / z, color: WALL_STONE, alpha: 0.95 }).circle(a.x, a.y, R + 2.5 / z).stroke({ width: 1.2 / z, color: INK, alpha: 0.8 });
+      }
+      if (a.ban) {
+        // ban : flèche d'annonce dorée vers le lieu visé (vue de tous) et une bannière au-dessus de la colonne
+        const { tx, ty } = a.ban, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), zz = Math.max(z, 0.15);
+        if (d > a.r + 30 && a.battle === undefined) {
+          const ux = dx / d, uy = dy / d, x0 = a.x + ux * (a.r + 14), y0 = a.y + uy * (a.r + 14), x1 = tx - ux * 34, y1 = ty - uy * 34;
+          dashedLine(ag, [x0, y0, x1, y1], 18 / zz, 14 / zz);
+          ag.stroke({ width: 3.5 / z, color: BAN_GOLD, alpha: 0.75, cap: 'round' });
+          const hl = 18 / Math.max(z, 0.25), hw = 9 / Math.max(z, 0.25);
+          ag.poly([x1 + ux * hl, y1 + uy * hl, x1 - uy * hw, y1 + ux * hw, x1 + uy * hw, y1 - ux * hw], true).fill({ color: BAN_GOLD, alpha: 0.85 }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+        }
+        const k = Math.max(1, 0.8 / Math.max(z, 0.3)), px = a.x - a.r - 6 * k, py = a.y + a.r * 0.5, h = 34 * k, wv = 3 * Math.sin(now / 260);
+        ag.moveTo(px, py).lineTo(px, py - h).stroke({ width: 2.2 * k, color: INK, alpha: 0.9, cap: 'round' });
+        ag.poly([px, py - h, px - 20 * k, py - h + 6 * k + wv * k * 0.3, px, py - h + 13 * k], true).fill({ color: BAN_GOLD, alpha: a.approx ? 0.7 : 1 }).stroke({ width: 1.2 * k, color: INK, alpha: 0.85 });
+        ag.circle(px - 7 * k, py - h + 6.5 * k, 2.6 * k).fill({ color: s.colorOf(a.owner) });
+      }
+      if (a.engine) {
+        // engin de siège : flèche d'annonce rouge vers ce qu'il vise (vue de tous), et l'engin derrière la colonne
+        const { tx, ty } = a.engine, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+        if (d > a.r + 30) {
+          const ux = dx / d, uy = dy / d, x0 = a.x + ux * (a.r + 14), y0 = a.y + uy * (a.r + 14), x1 = tx - ux * 34, y1 = ty - uy * 34;
+          const pulse = 0.65 + 0.3 * Math.sin(now / 220);
+          dashedLine(ag, [x0, y0, x1, y1], 26 / Math.max(z, 0.15), 14 / Math.max(z, 0.15));
+          ag.stroke({ width: 5 / z, color: 0xd94a2a, alpha: pulse, cap: 'round' });
+          const hl = 22 / Math.max(z, 0.25), hw = 11 / Math.max(z, 0.25);
+          ag.poly([x1 + ux * hl, y1 + uy * hl, x1 - uy * hw, y1 + ux * hw, x1 + uy * hw, y1 - ux * hw], true).fill({ color: 0xd94a2a, alpha: pulse }).stroke({ width: 1.5 / z, color: INK, alpha: 0.8 });
+        }
+        const hx = Math.cos(a.heading ?? 0), hy = Math.sin(a.heading ?? 0);
+        drawEngine(ag, a.x - hx * (a.r + 16), a.y - hy * (a.r + 16) + 6, Math.max(1, 0.9 / Math.max(z, 0.3)), a.approx ? 0.7 : 1);
+      }
     }
     this.drawBattles(s, now);
 
@@ -214,39 +401,65 @@ export class WorldRenderer {
     this.drawOver(s);
     this.effects.draw(now);
     this.drawPreview(s, ui);
+    this.drawSpots(s, ui);
     this.drawLabels(s, ui);
     this.drawNames(s);
   }
 
+  /** Placement : un écu par emplacement de départ. Libre : écu vide (parchemin, trait d'encre) ; pris : blason de qui
+   *  l'a pris, plus pâle ; le mien : anneau blanc. Survolé : le cercle des lieux comptés autour et un trait vers chacun. */
+  private drawSpots(s: Scene, ui: UiState) {
+    const g = this.spotsG, z = this.cam.zoom, spots = s.view.spots;
+    g.clear();
+    if (s.view.phase !== 'placement' || !spots.length) return;
+    const w = Math.max(44, 30 / z);
+    const hov = spots[ui.spotHover];
+    if (hov) {
+      const R = CONFIG.lieux.placement.near;
+      g.circle(hov.x, hov.y, R).fill({ color: 0xfff6d8, alpha: 0.08 }).stroke({ width: 2 / z, color: 0xfff6d8, alpha: 0.8 });
+      for (const b of s.view.buildings) {
+        if (b.owner !== NEUTRAL || Math.hypot(b.x - hov.x, b.y - hov.y) > R) continue;
+        g.moveTo(hov.x, hov.y).lineTo(b.x, b.y);
+      }
+      g.stroke({ width: 1.5 / z, color: 0xfff6d8, alpha: 0.55 });
+    }
+    spots.forEach((sp, i) => {
+      const mine = sp.by === s.me, over = i === ui.spotHover, k = over ? 1.15 : 1;
+      if (mine) g.circle(sp.x, sp.y, w * 0.95).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3 / z, color: 0xffffff });
+      if (sp.by === null) {
+        g.poly(shieldPoly(sp.x, sp.y, w * k)).fill({ color: 0xece0c6, alpha: over ? 0.95 : 0.75 }).stroke({ width: Math.max(2 / z, w * 0.07), color: INK, alpha: 0.95 });
+        // une croix discrète : « à prendre »
+        g.moveTo(sp.x, sp.y - w * 0.22).lineTo(sp.x, sp.y + w * 0.22).moveTo(sp.x - w * 0.18, sp.y - w * 0.02).lineTo(sp.x + w * 0.18, sp.y - w * 0.02).stroke({ width: Math.max(1.5 / z, w * 0.05), color: INK, alpha: 0.5 });
+      } else drawBlason(g, sp.x, sp.y, w * k, s.colorOf(sp.by), s.patternOf(sp.by), mine ? 1 : 0.6);
+    });
+  }
+
   /** Routes émergentes (cellules reliées à leurs voisines, plus pâles en s'effaçant), caravanes et convois de grain. */
   private roadsKey: number[] | null = null;
+  private roadsSum = 0;
   private drawRoutes(s: Scene, now: number, ui: UiState) {
     const g = this.routesG, cg = this.caravansG, z = this.cam.zoom;
     const roads = s.view.roads;
-    if (roads !== this.roadsKey) {
-      // reconstruit seulement quand la liste change (une fois par seconde au plus)
-      this.roadsKey = roads;
+    // reconstruit seulement quand la liste change (une fois par seconde au plus) : axe des bandes de route, lissé
+    // (roadLines : pas de points isolés, de triangles ni d'échelles)
+    const sum = roads.reduce((h, r) => (h * 31 + r) | 0, roads.length);
+    if (roads !== this.roadsKey && sum !== this.roadsSum) {
+      this.roadsSum = sum;
       g.clear();
-      const W = this.navW, c = this.navCell, lvl = new Map<number, number>();
-      for (const r of roads) lvl.set(r >> 2, r & 3);
+      const c = this.navCell, lines = roadLines(roads, this.navW, this.navH, c, CONFIG.lieux.roadDraw.smooth, CONFIG.lieux.roadDraw.minCells, CONFIG.lieux.roadDraw.simplify);
       for (const level of [1, 2, 3]) {
         const width = c * (level === 3 ? 0.62 : level === 2 ? 0.5 : 0.38), alpha = level === 3 ? 0.95 : level === 2 ? 0.8 : 0.5;
         let any = false;
-        for (const [k, l] of lvl) {
-          if (l !== level) continue;
-          const i = k % W, j = (k - i) / W, x = (i + 0.5) * c, y = (j + 0.5) * c;
-          let linked = false;
-          for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-            const n = k + dj * W + di;
-            if (i + di < 0 || i + di >= W || !lvl.has(n)) continue;
-            g.moveTo(x, y).lineTo(x + di * c, y + dj * c);
-            linked = true; any = true;
-          }
-          if (!linked) { g.circle(x, y, width / 2); any = true; }
+        for (const l of lines) {
+          if (l.level !== level) continue;
+          g.moveTo(l.pts[0].x, l.pts[0].y);
+          for (let k = 1; k < l.pts.length; k++) g.lineTo(l.pts[k].x, l.pts[k].y);
+          any = true;
         }
         if (any) g.stroke({ width, color: ROAD_COLOR, alpha, cap: 'round', join: 'round' });
       }
     }
+    this.roadsKey = roads;
     cg.clear();
     // liens commerciaux du royaume sélectionné : lignes dorées entre marchés, plus épaisses et plus vives en mûrissant
     const k = ui.kingdom;
@@ -451,9 +664,9 @@ export class WorldRenderer {
    *  lui est mise en évidence, et chaque bâtiment concerné entouré (un chantier, détruit à la prise, en rouge). */
   private drawTakeaway(s: Scene, ui: UiState) {
     const t = s.view.territory, P = CONFIG.politics, z = this.cam.zoom;
-    const b = s.view.phase === 'play' && ui.tool.type === 'none'
-      ? s.view.buildings.find((o) => (o.kind === 'castle' || o.kind === 'village') && o.owner !== NEUTRAL && this.hovered(ui, o))
-      : undefined;
+    // refonte « Lieux » : on prend lieu par lieu, rien ne part avec un lieu (plus d'aperçu au survol)
+    const b: BuildingView | undefined = undefined as BuildingView | undefined;
+    void ui;
     const tk = b ? takeaway(this.politics, t, b, s.view.buildings) : null;
     const key = b && tk ? `${t.version}:${b.id}:${Math.round(Math.log2(z) * 6)}` : '';
     if (key === this.takeawayKey) return;
@@ -560,13 +773,55 @@ export class WorldRenderer {
       polyline([{ x: a.x, y: a.y }, ...a.path], INK, selected ? 0.75 : 0.25, false);
     }
     if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
+    for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
+  }
+
+  /** Murs de frontière : une muraille à l'encre sur la frontière tracée de leur royaume (render/walls.ts). */
+  private drawWalls(s: Scene) {
+    const g = this.wallsG, z = this.cam.zoom, t = s.view.territory;
+    g.clear();
+    if (!t) return;
+    const hpMax = wallCellHp(), seen = new Set<number>();
+    for (const w of s.view.walls ?? []) {
+      seen.add(w.id);
+      const key = `${this.politics.version}:${w.cells.join('.')}`;
+      let c = this.wallGeo.get(w.id);
+      if (!c || c.key !== key) {
+        const loops = this.politics.borders.find((b) => b.id === w.owner)?.loops ?? [];
+        const o = t.ids.indexOf(w.owner);
+        c = { key, lines: wallLines(loops, w.cells, t, (k) => t.owner[k] === o) };
+        this.wallGeo.set(w.id, c);
+      }
+      const hp = new Map<number, number>();
+      w.cells.forEach((k, i) => { if (w.hp[i] < hpMax) hp.set(k, w.hp[i] / hpMax); });
+      drawWallLines(g, c.lines, { color: s.colorOf(w.owner), works: (w.build ?? 0) > 0, hp }, z);
+    }
+    for (const id of this.wallGeo.keys()) if (!seen.has(id)) this.wallGeo.delete(id);
+  }
+
+  /** Aperçu de la pose d'un mur : la frontière où l'on peut peindre (trait clair), puis les cases peintes. */
+  private drawWallPreview(s: Scene, g: Graphics) {
+    const p = s.wallPreview, t = s.view.territory, z = this.cam.zoom;
+    if (!p || !t) return;
+    const loops = this.politics.borders.find((b) => b.id === s.me)?.loops ?? [];
+    const o = t.ids.indexOf(s.me), inside = (k: number) => t.owner[k] === o;
+    const fkey = `${this.politics.version}:${p.front.length}:${p.front[0] ?? -1}`;
+    if (fkey !== this.frontKey) { this.frontKey = fkey; this.frontLines = wallLines(loops, p.front, t, inside); }
+    for (const ln of this.frontLines) {
+      g.moveTo(ln.pts[0], ln.pts[1]);
+      for (let k = 2; k < ln.pts.length; k += 2) g.lineTo(ln.pts[k], ln.pts[k + 1]);
+      g.stroke({ width: Math.max(6, 5 / z), color: 0xfff1c8, alpha: 0.45, cap: 'round', join: 'round' });
+    }
+    if (p.cells.length) drawWallLines(g, wallLines(loops, p.cells, t, inside), { color: s.colorOf(s.me), ghost: p.ok ? 0x9be0a8 : 0xff8a7a }, z);
   }
 
   private drawPreview(s: Scene, ui: UiState) {
     const g = this.previewG;
     const z = this.cam.zoom;
     g.clear();
+    if (s.wallPreview) { this.drawWallPreview(s, g); return; }
     if (ui.tool.type !== 'build' || !s.previewPos) return;
+    // ancien outil de construction (débranché)
     const kind = ui.tool.kind;
     const ok = s.previewError === null;
     const color = ok ? 0x5bd17a : 0xff4d4d;
@@ -611,7 +866,10 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'town']);
+    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville']);
+    const lieu = (k: string) => k in CONFIG.lieux.kinds;
+    // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
+    const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
@@ -621,8 +879,8 @@ export class WorldRenderer {
       // villes riches et de passage : repères visibles de plus loin
       const rich = b.kind === 'town' && (b.town === 'riche' || b.town === 'passage');
       const plan = s.view.phase === 'placement' && b.kind === 'town'; // au placement : toutes les villes, pour choisir
-      if (!focus && !plan && far && !castle && !rich) continue;
-      if (!focus && !plan && mid && !castle && !rich) continue;
+      if (!focus && !plan && far && !castle && !rich && !(lieu(b.kind) && mine)) continue;
+      if (!focus && !plan && mid && !castle && !rich && !lieu(b.kind)) continue;
       const p = cam.toScreen(b.x, b.y);
       const small = !castle && !focus;
       const prio = focus ? 100 : castle ? (mine ? 75 : 70) : rich ? 45 : neutral ? 30 : mine ? 50 : 40;
@@ -631,9 +889,28 @@ export class WorldRenderer {
       // dans un écusson sous la ville (une armée, elle, porte une bannière)
       const armed = sel?.t === 'army' || (sel?.t === 'building' && sel.id !== b.id);
       const shield = neutral && b.garrison >= 0 && !b.stale;
-      if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
+      if (lieu(b.kind)) {
+        // refonte : la garnison de chaque lieu, en grand (écusson pour un neutre, pastille du maître sinon) ;
+        // hors de vue, la dernière vue en pâle, ou « ? »
+        const last = b.garrison >= 0 ? null : this.lastSeen.get(b.id);
+        const txt = b.garrison >= 0 ? String(b.garrison) : last !== undefined && last !== null && last >= 0 ? `${last}?` : '?';
+        const big = castle || focus || b.kind === 'ville';
+        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
+      } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
+      // encerclement (jouabilité 2a) : chaîne et temps avant qu'il passe à celui qui l'encercle
+      if (b.encircled && (!far || mine || b.encircled.by === s.me)) {
+        const left = b.encircled.left;
+        L.add(`⛓ ${left !== undefined ? formatTime(left, 1) : 'encerclé'}`, p.x, p.y - b.r * z - (castle ? 30 : 14), mine ? 0xff9a7a : 0xe8d8c0, 12, mine ? 92 : 62, 0x2a2020);
+      }
+      // village qui passe à un autre royaume (`lieux.rally`) : à qui, et dans combien de temps
+      if (b.rally && (!far || mine || b.rally.to === s.me)) L.add(`⚑ ${s.nameOf(b.rally.to)} · ${b.rally.left} s`, p.x, p.y - b.r * z - 14, lighten(s.colorOf(b.rally.to), 0.35), 12, mine ? 91 : b.rally.to === s.me ? 80 : 58, 0x2a2420);
+      // menace sur un de mes lieux : hommes ennemis en vue et temps avant l'arrivée (rouge vif s'ils dépassent sa défense)
+      const threat = mine ? s.threats?.get(b.id) : undefined;
+      if (threat) L.add(threatLabel(threat), p.x, p.y - (castle ? b.r * 1.75 * z + 36 : b.r * z + 28), 0xffffff, 12, 94, threat.strong ? THREAT_STRONG : THREAT_BG);
       // siège : visible des deux camps (barre + pourcentage)
       if (b.build && !far) L.add(`Chantier · ${b.build} s`, p.x, p.y + b.r * z + 12, 0xf0c060, 12, focus ? 97 : 60, 0x3a2a14);
+      // nouveau château en chantier (visible de tous : un château décide de la survie d'un royaume)
+      if (b.raise !== undefined && (!far || mine)) L.add(`🏰 Château · ${formatTime(b.raise, 1)}`, p.x, p.y - b.r * z - 16, 0xf0c060, 12, focus ? 97 : mine ? 70 : 60, 0x3a2a14);
       // zone fraîchement conquise : rend la moitié pendant la consolidation (icône sur le château, sablier ailleurs)
       if (b.consolid && !b.siege && (castle || (!mid && !far))) L.add(castle ? `⏳ Consolidation · ${formatTime(b.consolid, 1)}` : '⏳', p.x, p.y + b.r * z + (castle ? 26 : 12), 0xe8d8a8, castle ? 12 : 11, castle ? (mine ? 74 : 52) : 20, 0x2a2418);
       if (b.siege) {
@@ -671,11 +948,14 @@ export class WorldRenderer {
       L.add(counter, p.x, p.y - 40, 0xfff1c8, 15, 105);
       // effets de position de chaque camp (montagne, gué), à côté de son compteur : à gauche pour le premier camp
       const half = (counter.length * 15 * 0.58 + 4) / 2;
-      for (const [mods, dir] of [[b.a.mods, -1], [b.b.mods, 1]] as const) {
+      // défense d'une garnison (sorte du lieu × remparts, plafonnée) : « ♜ ×1,5 »
+      for (const [side, dir] of [[b.a, -1], [b.b, 1]] as const) {
         let x = p.x + dir * (half + 4);
-        for (const q of mods) {
-          const t = modLabel(q), w = t.length * 12 * 0.58 + 4;
-          L.add(t, x + (dir * w) / 2, p.y - 40, modColor(q), 12, 104);
+        const labels: [string, number][] = side.mods.map((q) => [modLabel(q), modColor(q)]);
+        if (side.defense !== undefined && side.defense !== 1) labels.unshift([`♜ ×${String(Math.round(side.defense * 100) / 100).replace('.', ',')}`, side.defense > 1 ? 0xc9f2b0 : 0xffb9a3]);
+        for (const [t, color] of labels) {
+          const w = t.length * 12 * 0.58 + 4;
+          L.add(t, x + (dir * w) / 2, p.y - 40, color, 12, 104);
           x += dir * (w + 6);
         }
       }
@@ -692,6 +972,53 @@ export class WorldRenderer {
 }
 
 /** Ligne ouverte en pointillé (tirets de `dash`, vides de `gap`, en unités du monde), motif continu d'un segment à l'autre. */
+/** Aire signée d'une boucle (x0 y0 x1 y1…). */
+function loopArea(pts: number[]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i += 2) {
+    const j = (i + 2) % pts.length;
+    a += pts[i] * pts[j + 1] - pts[j] * pts[i + 1];
+  }
+  return a / 2;
+}
+
+/** La boucle décalée de `d` vers l'intérieur du royaume (pour une enclave, vers l'extérieur de la boucle). */
+function inset(pts: number[], d: number, hole: boolean): number[] {
+  const m = pts.length, shift = (sign: number) => {
+    const out = new Array<number>(m);
+    for (let i = 0; i < m; i += 2) {
+      const px0 = pts[(i - 2 + m) % m], py0 = pts[(i - 1 + m) % m], px1 = pts[(i + 2) % m], py1 = pts[(i + 3) % m];
+      const tx = px1 - px0, ty = py1 - py0, len = Math.hypot(tx, ty) || 1;
+      out[i] = pts[i] + (sign * -ty * d) / len;
+      out[i + 1] = pts[i + 1] + (sign * tx * d) / len;
+    }
+    return out;
+  };
+  const plus = shift(1), shrinks = Math.abs(loopArea(plus)) < Math.abs(loopArea(pts));
+  return shrinks !== hole ? plus : shift(-1);
+}
+
+/** Hachures en travers d'une ligne : un trait de `len` perpendiculaire à la ligne tous les `gap` (unités du monde). */
+function ticks(g: Graphics, pts: number[], gap: number, len: number) {
+  let left = gap / 2;
+  for (let i = 2; i < pts.length; i += 2) {
+    const x0 = pts[i - 2], y0 = pts[i - 1], x1 = pts[i], y1 = pts[i + 1];
+    const seg = Math.hypot(x1 - x0, y1 - y0);
+    if (seg === 0) continue;
+    const nx = (-(y1 - y0) / seg) * len / 2, ny = ((x1 - x0) / seg) * len / 2;
+    let d = left;
+    while (d <= seg) {
+      const x = x0 + ((x1 - x0) * d) / seg, y = y0 + ((y1 - y0) * d) / seg;
+      g.moveTo(x - nx, y - ny).lineTo(x + nx, y + ny);
+      d += gap;
+    }
+    left = d - seg;
+  }
+}
+
+/** Liserés de relation (passage UI) : en guerre, pacte. */
+const REL_WAR = 0xe0402a, REL_PACT = 0x9fd0ff;
+
 function dashedLine(g: Graphics, pts: number[], dash: number, gap: number) {
   let on = true, left = dash;
   for (let i = 2; i < pts.length; i += 2) {

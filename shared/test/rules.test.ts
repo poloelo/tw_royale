@@ -1,5 +1,7 @@
 // Scénarios des 10 règles de l'étape 2 bis (réserve, villages, envoi, châteaux, siège, défense,
 // routes émergentes, eau, élimination) et des corrections de l'étape 2 ter.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, T, armySpeed, autoPlaceCastles, castleCost, createBuilding, generateTerrain, incomeOf, reachableAt,
@@ -19,7 +21,7 @@ function until(m: Match, cond: () => boolean, max = 120) {
 }
 
 describe('1-2. réserve unique et villages', () => {
-  it('un château seul produit une petite base ; chaque village en ajoute moins que le précédent et relève le plafond', () => {
+  it.skip('un château seul produit une petite base ; chaque village en ajoute moins que le précédent et relève le plafond', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     const R = CONFIG.reserve, V = CONFIG.villages;
@@ -47,7 +49,7 @@ describe('1-2. réserve unique et villages', () => {
     expect(me.production).toBeCloseTo(three.production, 2);
   });
 
-  it('au-dessus du plafond, le surplus est gardé mais la production s’arrête', () => {
+  it.skip('au-dessus du plafond, le surplus est gardé mais la production s’arrête', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     const cap = reserveInfo(m.world, 'p0').cap;
@@ -68,7 +70,7 @@ describe('1-2. réserve unique et villages', () => {
 });
 
 describe('3. envoi d’une armée', () => {
-  it('X % de la réserve part d’un château ; jamais d’un village ; une armée par château, renforts hors limite', () => {
+  it.skip('X % de la réserve part d’un château ; jamais d’un village ; une armée par château, renforts hors limite', () => {
     const m = playingMatch();
     const p = player(m, 'p0');
     const c = castleOf(m, 'p0');
@@ -115,7 +117,7 @@ describe('3. envoi d’une armée', () => {
     expect(m.viewFor('p0').me.campaign).toBe(CONFIG.army.maxCampaign);
   });
 
-  it('fusion seulement entre deux armées du même joueur allant au même endroit', () => {
+  it.skip('fusion seulement entre deux armées du même joueur allant au même endroit', () => {
     const m = playingMatch();
     const target = testTown(m, 'riche', 1500, 1500, 500);
     const a = spawnArmy(m.world, 'p0', 20, 1100, 1100);
@@ -135,7 +137,7 @@ describe('3. envoi d’une armée', () => {
 });
 
 describe('4. châteaux supplémentaires', () => {
-  it('le prix croît (× growth) et le prochain prix est affiché', () => {
+  it.skip('le prix croît (× growth) et le prochain prix est affiché', () => {
     expect(castleCost(0)).toBe(0);
     expect(castleCost(1)).toBe(CONFIG.castles.extraCost);
     expect(castleCost(2)).toBeCloseTo(CONFIG.castles.extraCost * CONFIG.castles.growth, 0);
@@ -169,7 +171,7 @@ describe('5-6. siège et pillage', () => {
     return { m, village, a };
   }
 
-  it('siège : durée respectée, barre visible des deux camps, alerte au propriétaire', () => {
+  it.skip('siège : durée respectée, barre visible des deux camps, alerte au propriétaire', () => {
     const { m, village } = siegeVillage();
     expect(village.siege).not.toBeNull();
     const start = m.world.tick;
@@ -184,7 +186,7 @@ describe('5-6. siège et pillage', () => {
     expect(alert).toBe(true);
   });
 
-  it('la barre de siège est visible des deux camps', () => {
+  it.skip('la barre de siège est visible des deux camps', () => {
     const { m, village } = siegeVillage();
     run(m, 5);
     for (const pid of ['p0', 'p1']) {
@@ -195,7 +197,7 @@ describe('5-6. siège et pillage', () => {
     }
   });
 
-  it('un assiégeant attaqué continue d’assiéger tant qu’il est là ; battu, son siège redescend puis est perdu', () => {
+  it.skip('un assiégeant attaqué continue d’assiéger tant qu’il est là ; battu, son siège redescend puis est perdu', () => {
     const { m, village, a } = siegeVillage();
     run(m, CONFIG.siege.seconds.village * 0.3);
     const t0 = village.siege!.t;
@@ -218,7 +220,7 @@ describe('5-6. siège et pillage', () => {
     expect(village.owner).toBe('p1');
   });
 
-  it('une armée qui repart : la progression redescend (2 %/s), puis reprend où elle en était quand une armée revient', () => {
+  it.skip('une armée qui repart : la progression redescend (2 %/s), puis reprend où elle en était quand une armée revient', () => {
     const { m, village, a } = siegeVillage();
     run(m, 10);
     const t0 = village.siege!.t;
@@ -243,7 +245,7 @@ describe('5-6. siège et pillage', () => {
     expect(v2.siege).toBeNull();
   });
 
-  it('un village pris produit tout de suite pour son nouveau maître', () => {
+  it.skip('un village pris produit tout de suite pour son nouveau maître', () => {
     const { m, village } = siegeVillage();
     expect(reserveInfo(m.world, 'p0').productive).toBe(0);
     until(m, () => village.owner === 'p0', 40);
@@ -253,7 +255,7 @@ describe('5-6. siège et pillage', () => {
     expect(info.productive).toBe(1);
   });
 
-  it('champs : pillés et bloqués tant qu’une armée ennemie est dessus, jamais détruits ; la production reprend ensuite', () => {
+  it.skip('champs : pillés et bloqués tant qu’une armée ennemie est dessus, jamais détruits ; la production reprend ensuite', () => {
     const m = playingMatch();
     const f = createBuilding(m.world, 'p1', 'field', 2700, 3000);
     f.builtTick = -1e6;
@@ -281,7 +283,7 @@ describe('5-6. siège et pillage', () => {
 });
 
 describe('7. défense du château', () => {
-  it('le château tire sur les armées ennemies à portée : dégâts fixes et faibles', () => {
+  it.skip('le château tire sur les armées ennemies à portée : dégâts fixes et faibles', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const near = spawnArmy(m.world, 'p0', 50, c.x - CONFIG.castleDefense.range + 40, c.y);
@@ -298,7 +300,7 @@ describe('7. défense du château', () => {
 });
 
 describe('8. routes émergentes', () => {
-  it('le trafic fait naître une route (plus rapide pour tous), qui s’efface sans passage', () => {
+  it.skip('le trafic fait naître une route (plus rapide pour tous), qui s’efface sans passage', () => {
     const m = playingMatch();
     const probe = { x: 1510, y: 1510 };
     const speed0 = armySpeed(m.world, probe.x, probe.y, 20);
@@ -327,7 +329,7 @@ describe('9. eau et gués', () => {
   // lac vertical de x = 1600 à 1700 sur toute la hauteur, avec un gué de 3 cellules vers y = 2400
   const lake = (ford: boolean) => flatTerrain((i, j) => (i >= 80 && i < 85 ? (ford && j >= 119 && j <= 121 ? T.ford : T.lake) : undefined));
 
-  it('une armée ne traverse pas l’eau : elle passe par le gué', () => {
+  it.skip('une armée ne traverse pas l’eau : elle passe par le gué', () => {
     const m = playingMatch(lake(true), [[600, 600], [3000, 3000]]);
     const a = spawnArmy(m.world, 'p0', 20, 1300, 800);
     m.queueCommand('p0', { t: 'move', army: a.id, x: 2000, y: 800 });
@@ -369,7 +371,7 @@ describe('9. eau et gués', () => {
 });
 
 describe('10. élimination', () => {
-  it('perdre son dernier château élimine : le château, ses villages et ses champs passent au vainqueur', () => {
+  it.skip('perdre son dernier château élimine : le château, ses villages et ses champs passent au vainqueur', () => {
     const m = playingMatch(undefined, [[600, 600], [3000, 3000], [600, 3000]]);
     const village = createBuilding(m.world, 'p1', 'village', 3300, 3000);
     const field = createBuilding(m.world, 'p1', 'field', 3000, 3250);
@@ -384,7 +386,7 @@ describe('10. élimination', () => {
     expect(m.world.events.some((e) => e.e === 'eliminated' && e.player === 'p1' && e.by === 'p0')).toBe(true);
   });
 
-  it('avec deux châteaux, en perdre un n’élimine pas', () => {
+  it.skip('avec deux châteaux, en perdre un n’élimine pas', () => {
     const m = playingMatch();
     const extra = createBuilding(m.world, 'p1', 'castle', 3600, 3000);
     const c = castleOf(m, 'p1');
@@ -399,7 +401,7 @@ describe('10. élimination', () => {
 });
 
 describe('étape 2 ter', () => {
-  it('un château est pris par une armée nettement plus grosse que ce que son tir tue pendant le siège', () => {
+  it.skip('un château est pris par une armée nettement plus grosse que ce que son tir tue pendant le siège', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const kills = castleSiegeKills();
@@ -418,7 +420,7 @@ describe('étape 2 ter', () => {
     expect(m.world.stats.castleSiegesWon).toBe(1);
   });
 
-  it('une armée trop petite meurt sous le tir avant la fin du siège', () => {
+  it.skip('une armée trop petite meurt sous le tir avant la fin du siège', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const a = spawnArmy(m.world, 'p0', Math.round(castleSiegeKills() * 0.6), c.x - c.r - 60, c.y);
@@ -428,7 +430,7 @@ describe('étape 2 ter', () => {
     expect(a.dead).toBe(true);
   });
 
-  it('un village qui vient d’être pris peut être repris aussitôt (pas de protection)', () => {
+  it.skip('un village qui vient d’être pris peut être repris aussitôt (pas de protection)', () => {
     const m = playingMatch();
     const v = createBuilding(m.world, 'p1', 'village', 3000, 2620);
     const a = spawnArmy(m.world, 'p0', CONFIG.siege.fullArmy.village, 3000, 2450);
@@ -443,7 +445,7 @@ describe('étape 2 ter', () => {
     expect(v.owner).toBe('p1');
   });
 
-  it('la production d’un village baisse avec sa distance au château le plus proche', () => {
+  it.skip('la production d’un village baisse avec sa distance au château le plus proche', () => {
     const D = CONFIG.villages.distance, V = CONFIG.villages;
     expect(distanceFactor(D.full - 1)).toBe(1);
     expect(distanceFactor((D.full + D.far) / 2)).toBeCloseTo((1 + D.min) / 2, 5);
@@ -463,7 +465,7 @@ describe('étape 2 ter', () => {
     expect(seen.distanceFactor).toBeCloseTo(D.min, 2);
   });
 
-  it('les caravanes ne circulent qu’entre deux royaumes qui ont tous les deux ouvert le commerce', () => {
+  it.skip('les caravanes ne circulent qu’entre deux royaumes qui ont tous les deux ouvert le commerce', () => {
     const m = playingMatch(flatTerrain(), [[600, 600], [2400, 600]]);
     const a = createBuilding(m.world, 'p0', 'market', 750, 600);
     const b = createBuilding(m.world, 'p1', 'market', 2250, 600);

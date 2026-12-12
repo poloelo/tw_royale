@@ -15,6 +15,9 @@ npm install
 npm run dev        # serveur (ws://localhost:8787) + client (http://localhost:5173)
 ```
 
+Mesurer l'équilibrage (parties entre bots sans affichage, en parallèle) : `npm run sim`, voir
+[`server/README.md`](server/README.md).
+
 Ouvrir http://localhost:5173 : un **menu d'accueil** (une seule page) précède la partie.
 
 | Réglage | Effet |
@@ -250,7 +253,7 @@ npm test           # combat, pathfinding, collisions, visibilité, déterminisme
                    # et shared/test/siege-block.test.ts : château assiégé = bloqué
 npm run typecheck
 npm run sim -- bots=14 seed=1 map=archipel difficulty=normal   # partie de contrôle sans affichage : relevé (chutes, sièges, villes prises, tableau par minute)
-npm run sim -- bots=14 log=logs/partie.jsonl cmds=1 every=30   # + journal complet pour analyse
+npm run sim -- bots=14 trace=logs/partie.jsonl cmds=1 every=30   # + trace brute (le journal complet est écrit par défaut : docs/mesures/README.md)
 npm run diag -- seed=1 out=logs/diag/v3/1.json   # diagnostic chiffré d'une partie (JSON)
 npm run diag:report -- logs/diag/apres logs/diag/v3            # rapport par tranche de 2 min, comparaison avant/après
 npx tsx server/src/bench.ts seed=1 bots=14 minutes=25           # banc : temps par tick, armées, villages, routes, éliminations, sièges de château, commerce, butin
@@ -266,7 +269,7 @@ des armées, la défense effective des châteaux par niveau, les revenus, les te
 pour chaque personnalité de bot, les raisons qui bloquent ses attaques. Pour 20 parties en parallèle :
 `for s in $(seq 1 20); do npm run diag -- seed=$s out=logs/diag/x/$s.json & done`.
 
-Le journal (`log=…`, dossier `logs/` ignoré par git) est au format JSON Lines, une ligne par entrée, champs
+La trace brute (`trace=…`, dossier `logs/` ignoré par git ; le journal complet, `log=full`, est décrit dans `docs/mesures/README.md`) est au format JSON Lines, une ligne par entrée, champs
 communs `t` (tick), `min` (minute de jeu), `type` :
 `start` (graine, joueurs et personnalités, config complète) · `castle` (emplacement de chaque château) ·
 `snap` (toutes les `every` secondes, par joueur : or, revenu détaillé, réserve, armées, bâtiments,

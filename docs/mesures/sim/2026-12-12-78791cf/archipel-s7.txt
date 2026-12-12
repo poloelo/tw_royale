@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Daria) à 30,5 min
+Éliminations (13) : 6,6 · 6,6 · 6,6 · 6,9 · 6,9 · 7,1 · 8,5 · 8,6 · 9,9 · 14,2 · 17,8 · 23,4 · 30,5 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 30,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 212, le plus long 12,4 min, médiane 0,8 min, plus de 3 min 17
+Lieux pris 3 fois ou plus : 84 (le plus pris : 69 fois)
+Plus grand royaume à 3 min : 11,7 % de la terre (Fiona)
+Lieux au bord de l'eau (< 150 u) : 57 sur 108 au départ ; pris à un royaume 42 (74 %), ailleurs 47 sur 51 (92 %)
+Encerclements : 63 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 248
+Ban : 37 levés, 27 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,6 min (Viviane)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,7 min
+Prises de lieux : 1190 (39,0/min), minutes sans prise : 0 sur 30
+  par minute : 57 34 64 124 81 70 55 48 38 47 25 39 33 43 21 29 30 28 28 34 28 27 33 21 26 22 23 17 23 28 14
+Assauts reçus par royaume : max 309 (Daria), moyenne 104,9
+  cibles : leader du moment 30 %, moitié faible 40 % (1468 assauts sur des royaumes)
+  le plus attaqué (Daria) : 122 lieux au plus, 1e sur 14 — le leader
+Batailles : 1629, taille médiane 53 hommes ; interceptions : 0
+Chantiers achevés : remparts I 47, remparts II 6, caserne 9 ; hommes payés 3010
+Palissades : 101 achevées, 79 tombées, 26 colonnes arrêtées à leur pied
+  premier achevé à 2,9 min, médiane 9,7 min
+Châteaux élevés : commencés 13, achevés 13 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 25 (6,6 · 6,6 · 6,6 · 6,9 · 6,9 · 7,1 · 8,2 · 8,5 · 8,6 · 9,9 · 11,4 · 12,0 … min)
+Engins de siège : bâtis 11, partis 6, arrivés 4, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 12 (expirés 3), alliances 14, trahisons 6
+Assauts contre un lieu à remparts : 20, dont tombés 17 ; niveaux perdus à la prise : 29
+À la fin : 30 lieux aménagés sur 122 (remparts I 27, caserne 3, remparts II 1)
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,63 ms par tick

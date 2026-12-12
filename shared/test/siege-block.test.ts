@@ -1,5 +1,7 @@
 // Lot 1, étape 5 : un château assiégé ne peut plus faire sortir d'armée (siege.blocksSending). On le défend avec les
 // armées déjà dehors ou depuis un autre château ; une armée qui y rentre doit d'abord battre l'assiégeant.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, SENDING_BLOCKED_MSG, createBuilding, spawnArmy, type Building, type Match } from '../src';
 import { freeEconomy, playingMatch } from './helpers';
@@ -30,7 +32,7 @@ function send(m: Match, from: Building, count: number, x: number, y: number, tar
 }
 
 describe('lot 1 étape 5 : château assiégé = bloqué', () => {
-  it('envoi refusé depuis un château assiégé (renfort compris), et le blocage est visible des deux camps', () => {
+  it.skip('envoi refusé depuis un château assiégé (renfort compris), et le blocage est visible des deux camps', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const p1 = m.world.players.get('p1')!;
@@ -46,7 +48,7 @@ describe('lot 1 étape 5 : château assiégé = bloqué', () => {
     expect(m.viewFor('p0').buildings.find((b) => b.id === c.id)?.blocked).toBe(true);
   });
 
-  it('sans la règle (siege.blocksSending = false), le même envoi part', () => {
+  it.skip('sans la règle (siege.blocksSending = false), le même envoi part', () => {
     const S = CONFIG.siege;
     S.blocksSending = false;
     try {
@@ -61,7 +63,7 @@ describe('lot 1 étape 5 : château assiégé = bloqué', () => {
     }
   });
 
-  it('un autre château du même royaume envoie normalement', () => {
+  it.skip('un autre château du même royaume envoie normalement', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const c2 = createBuilding(m.world, 'p1', 'castle', 3000, 2000);
@@ -72,7 +74,7 @@ describe('lot 1 étape 5 : château assiégé = bloqué', () => {
     expect(m.world.armies.size).toBe(n + 1);
   });
 
-  it('le siège levé (l’assiégeant repart), l’envoi est de nouveau possible', () => {
+  it.skip('le siège levé (l’assiégeant repart), l’envoi est de nouveau possible', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     m.world.players.get('p1')!.reserve = 100;
@@ -84,7 +86,7 @@ describe('lot 1 étape 5 : château assiégé = bloqué', () => {
     expect(send(m, c, 10, c.x + 400, c.y)).toBeNull();
   });
 
-  it('un royaume à un seul château est sauvé par une armée déjà dehors', () => {
+  it.skip('un royaume à un seul château est sauvé par une armée déjà dehors', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const p1 = m.world.players.get('p1')!;
@@ -101,7 +103,7 @@ describe('lot 1 étape 5 : château assiégé = bloqué', () => {
     expect(m.viewFor('p1').buildings.find((b) => b.id === c.id)?.blocked).toBeUndefined();
   });
 
-  it('une armée qui rentre dans son château assiégé combat d’abord l’assiégeant, puis rentre dans la réserve', () => {
+  it.skip('une armée qui rentre dans son château assiégé combat d’abord l’assiégeant, puis rentre dans la réserve', () => {
     const m = playingMatch();
     const c = castleOf(m, 'p1');
     const p1 = m.world.players.get('p1')!;

@@ -39,6 +39,16 @@ uniform float uForest;
 uniform float uRiverHalf;
 uniform float uRiverRange;
 uniform float uTexel;
+uniform float uRockShade;
+uniform float uShadeMin;
+uniform float uShadeMax;
+uniform float uHillShade;
+uniform float uHillMin;
+uniform float uHillMax;
+uniform float uContour;
+uniform float uMountEdge;
+uniform float uPaperMix;
+uniform float uRockDark;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.31)); }
@@ -60,10 +70,10 @@ float edge(float v, float th) {
 
 const vec3 PAPER = vec3(0.925, 0.878, 0.776);
 const vec3 INK = vec3(0.30, 0.24, 0.18);
-const vec3 PLAIN = vec3(0.80, 0.82, 0.62);
-const vec3 PLAIN2 = vec3(0.86, 0.84, 0.66);
-const vec3 FOREST_GROUND = vec3(0.64, 0.71, 0.52);
-const vec3 TREE = vec3(0.39, 0.52, 0.36);
+const vec3 PLAIN = vec3(0.84, 0.86, 0.66);
+const vec3 PLAIN2 = vec3(0.90, 0.88, 0.71);
+const vec3 FOREST_GROUND = vec3(0.58, 0.68, 0.48);
+const vec3 TREE = vec3(0.30, 0.45, 0.30);
 const vec3 TREE_LIGHT = vec3(0.55, 0.66, 0.45);
 const vec3 MOUNTAIN = vec3(0.72, 0.66, 0.57);
 const vec3 PEAK = vec3(0.95, 0.93, 0.89);
@@ -127,19 +137,19 @@ void main() {
   // montagnes et sommets, avec ombrage marqué et courbes de niveau à l'encre
   float mount = edge(e, uMountain);
   float peak = edge(e, uPeak);
-  vec3 rock = mix(MOUNTAIN, PEAK, peak);
-  float shade = clamp(1.0 - slope * 55.0, 0.55, 1.35);
+  vec3 rock = mix(MOUNTAIN * uRockDark, PEAK, peak);
+  float shade = clamp(1.0 - slope * uRockShade, uShadeMin, uShadeMax);
   rock *= shade;
   col = mix(col, rock, mount);
-  col *= mix(clamp(1.0 - slope * 12.0, 0.85, 1.12), 1.0, mount);
+  col *= mix(clamp(1.0 - slope * uHillShade, uHillMin, uHillMax), 1.0, mount);
   float lv = e * 46.0;
   float cl = abs(fract(lv) - 0.5);
   float cw = fwidth(lv);
   float contourLine = 1.0 - smoothstep(cw * 0.6, cw * 1.4, 0.5 - cl);
-  col = mix(col, INK, contourLine * mount * 0.22);
+  col = mix(col, INK, contourLine * mount * uContour);
   // liseré à la limite de la montagne
   float mEdge = 1.0 - smoothstep(0.0, fwidth(e) * 1.6, abs(e - uMountain));
-  col = mix(col, INK, mEdge * 0.35);
+  col = mix(col, INK, mEdge * uMountEdge);
 
   // arbres stylisés : un point par cellule, conservé si la cellule est en forêt
   // (évalué un peu au-delà du masque pour que les houppiers débordent sans être coupés)
@@ -209,8 +219,8 @@ void main() {
   col = mix(col, INK, max(lakeLine, riverLine) * (1.0 - fordIn) * 0.55);
 
   // grain du papier et teinte aquarelle
-  col *= 0.94 + paper * 0.1;
-  col = mix(col, PAPER, 0.12);
+  col *= 0.96 + paper * 0.08;
+  col = mix(col, PAPER, uPaperMix);
   float blot = fbm(p * 0.0025 + 11.0);
   col *= 0.97 + blot * 0.06;
   finalColor = vec4(col, 1.0);
@@ -285,7 +295,7 @@ export class TerrainMesh {
       resource, width: DATA_PX, height: DATA_PX, format: 'rgba8unorm', alphaMode: 'no-premultiply-alpha', scaleMode: 'nearest',
     }) });
     const texture = tex(data), waterTex = tex(water);
-    const S = t.size;
+    const S = t.size, L = CONFIG.terrainLook;
     const geometry = new Geometry({
       attributes: { aPosition: [0, 0, S, 0, S, S, 0, S], aUV: [0, 0, 1, 0, 1, 1, 0, 1] },
       indexBuffer: [0, 1, 2, 0, 2, 3],
@@ -305,6 +315,16 @@ export class TerrainMesh {
           uRiverHalf: { value: CONFIG.terrain.riverWidth / 2, type: 'f32' },
           uRiverRange: { value: RIVER_RANGE, type: 'f32' },
           uTexel: { value: 1.5 / DATA_PX, type: 'f32' },
+          uRockShade: { value: L.rockShade, type: 'f32' },
+          uShadeMin: { value: L.shadeMin, type: 'f32' },
+          uShadeMax: { value: L.shadeMax, type: 'f32' },
+          uHillShade: { value: L.hillShade, type: 'f32' },
+          uHillMin: { value: L.hillMin, type: 'f32' },
+          uHillMax: { value: L.hillMax, type: 'f32' },
+          uContour: { value: L.contourAlpha, type: 'f32' },
+          uMountEdge: { value: L.mountainEdgeAlpha, type: 'f32' },
+          uPaperMix: { value: L.paperMix, type: 'f32' },
+          uRockDark: { value: L.rockDark, type: 'f32' },
         },
       },
     });

@@ -13,7 +13,7 @@ import { allied, type Army, type Building, type Target, type World } from './sta
 import { trespassing } from './diplomacy';
 
 export function spawnArmy(world: World, owner: PlayerId, count: number, x: number, y: number): Army {
-  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false };
+  const a: Army = { id: world.nextId++, owner, count, x, y, r: armyRadius(count), path: [], target: null, sieging: null, lossAcc: 0, battle: null, retreatUntil: 0, repathAt: 0, dead: false, reinforce: false, source: null };
   world.armies.set(a.id, a);
   return a;
 }
@@ -117,7 +117,7 @@ export function moveArmies(world: World, dt: number) {
       const step = Math.min(d, budget);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
-      noteMove(world, nx, ny, step);
+      noteMove(world, a.x, a.y, nx, ny);
       a.x = nx;
       a.y = ny;
       budget -= step;
@@ -134,6 +134,8 @@ export function sameDestination(a: Army, b: Army): boolean {
   if (ta?.t === 'army' && ta.id === b.id) return true;
   if (tb?.t === 'army' && tb.id === a.id) return true;
   if (ta?.t === 'building' && tb?.t === 'building') return ta.id === tb.id;
+  // emplacement de fortin (refonte) : même emplacement visé, même s'il attend sur place
+  if (ta?.t === 'point' && tb?.t === 'point') return Math.hypot(ta.x - tb.x, ta.y - tb.y) <= CONFIG.army.mergeDistance;
   const end = (x: Army) => x.path.length ? x.path[x.path.length - 1] : null;
   const ea = end(a), eb = end(b);
   return !!ea && !!eb && ta?.t !== 'building' && tb?.t !== 'building' && Math.hypot(ea.x - eb.x, ea.y - eb.y) <= CONFIG.army.mergeDistance;

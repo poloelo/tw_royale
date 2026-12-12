@@ -177,9 +177,10 @@ const work = { gen: 0, dist: new Float64Array(0), seen: new Int32Array(0), done:
 /**
  * Propagation (Dijkstra par paquets, exacte) depuis (x, y), tant que le coût reste sous `limit`. `visit(c, coût)` est
  * appelée une fois par case atteinte, par coût croissant ; elle renvoie 0 pour continuer à partir de la case, 1 pour
- * ne pas aller plus loin depuis elle, 2 pour tout arrêter.
+ * ne pas aller plus loin depuis elle, 2 pour tout arrêter. `wall` (murs de frontière, `lieux.wall`) : cases où l'on
+ * n'entre pas, et entre deux d'entre elles voisines en diagonale on ne passe pas.
  */
-export function propagate(k: TerritoryCosts, x: number, y: number, limit: number, visit: (c: number, cost: number) => number): void {
+export function propagate(k: TerritoryCosts, x: number, y: number, limit: number, visit: (c: number, cost: number) => number, wall?: Uint8Array): void {
   const n = k.n, N = n * n, W = k.minStep, step = k.step;
   if (work.dist.length < N) { work.dist = new Float64Array(N); work.seen = new Int32Array(N); work.done = new Int32Array(N); work.gen = 0; }
   const gen = ++work.gen, dist = work.dist, seen = work.seen, done = work.done, buckets = work.buckets;
@@ -195,7 +196,7 @@ export function propagate(k: TerritoryCosts, x: number, y: number, limit: number
     if (b > top) top = b;
   };
   const seeds = seedsOf(k, x, y);
-  for (let s = 0; s < seeds.cells.length; s++) if (seeds.cost[s] < limit) push(seeds.cells[s], seeds.cost[s]);
+  for (let s = 0; s < seeds.cells.length; s++) if (seeds.cost[s] < limit && !(wall && wall[seeds.cells[s]])) push(seeds.cells[s], seeds.cost[s]);
   let stop = false;
   for (let b = 0; b <= top; b++) {
     const list = buckets[b];
@@ -213,6 +214,7 @@ export function propagate(k: TerritoryCosts, x: number, y: number, limit: number
         const nd = d + step[base + e];
         if (!(nd < limit)) continue;
         const q = c + off[e];
+        if (wall && (wall[q] || (DIRS[e][0] !== 0 && DIRS[e][1] !== 0 && wall[c + DIRS[e][0]] && wall[c + DIRS[e][1] * n]))) continue;
         if (done[q] !== gen) push(q, nd);
       }
     }
@@ -236,12 +238,12 @@ export function fieldOf(k: TerritoryCosts, x: number, y: number, store: Map<stri
   return f;
 }
 
-export function spreadOf(k: TerritoryCosts, x: number, y: number, R: number, cache: Map<string, Spread> | null = k.cache): Spread {
-  const key = `${x},${y},${R}`;
+export function spreadOf(k: TerritoryCosts, x: number, y: number, R: number, cache: Map<string, Spread> | null = k.cache, wall?: { mask: Uint8Array; key: string }): Spread {
+  const key = wall ? `${x},${y},${R},${wall.key}` : `${x},${y},${R}`;
   const hit = cache?.get(key);
   if (hit) return hit;
   const cells: number[] = [], cost: number[] = [];
-  propagate(k, x, y, R, (c, d) => { cells.push(c); cost.push(d); return 0; });
+  propagate(k, x, y, R, (c, d) => { cells.push(c); cost.push(d); return 0; }, wall?.mask);
   const s = { cells: Int32Array.from(cells), cost: Float32Array.from(cost) };
   if (cache) {
     if (cache.size >= CONFIG.territory.spreadCache) cache.clear();

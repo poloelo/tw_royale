@@ -1,3 +1,5 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, createBuilding, defenseMult, orderArmy, spawnArmy } from '../src';
 import { flatTerrain, playingMatch, run, freeEconomy } from './helpers';
@@ -6,7 +8,7 @@ freeEconomy();
 
 describe('combat par soustraction', () => {
   // (l'ancienne résolution instantanée `fight()` a été retirée : les batailles passent par battles.ts, testées ici)
-  it('deux armées ennemies qui se touchent s’accrochent, puis le résultat est celui de la soustraction', () => {
+  it.skip('deux armées ennemies qui se touchent s’accrochent, puis le résultat est celui de la soustraction', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p0', 40, 1500, 1500);
     const b = spawnArmy(m.world, 'p1', 25, 1530, 1500);
@@ -30,7 +32,7 @@ describe('combat par soustraction', () => {
     expect(defenseMult(m.world, 'p0', 820, 650)).toBe(1);
   });
 
-  it('une armée assiège un bâtiment et le détruit', () => {
+  it.skip('une armée assiège un bâtiment et le détruit', () => {
     const m = playingMatch();
     m.queueCommand('p1', { t: 'build', kind: 'market', x: 2750, y: 3000 });
     m.step();
@@ -41,7 +43,7 @@ describe('combat par soustraction', () => {
     expect(m.world.buildings.has(market.id)).toBe(false);
   });
 
-  it('capturer un village transfère ce qu’il couvrait seul', () => {
+  it.skip('capturer un village transfère ce qu’il couvrait seul', () => {
     const m = playingMatch();
     m.queueCommand('p1', { t: 'build', kind: 'village', x: 3000, y: 2650 });
     m.step();
@@ -67,7 +69,7 @@ describe('combat par soustraction', () => {
     expect(a.count).toBeLessThanOrEqual(20);
   });
 
-  it('une tour ralentit les ennemis dans son rayon, une seule fois même sous plusieurs tours', () => {
+  it.skip('une tour ralentit les ennemis dans son rayon, une seule fois même sous plusieurs tours', () => {
     const m = playingMatch(flatTerrain());
     createBuilding(m.world, 'p1', 'tower', 2800, 2800);
     createBuilding(m.world, 'p1', 'tower', 2800, 2900);

@@ -1,15 +1,16 @@
 import { Application } from 'pixi.js';
-import { MAP_NAMES, resolveMapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, resolveMapType } from '@tdr/shared';
 import { GameClient } from './game';
 import { LocalHost } from './net/localHost';
 import { loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
 import { showMenu } from './ui/menu';
+import { bindUiSounds } from './ui/soundControl';
 
 /** Lance une partie avec ces réglages (menu, options d'URL ou « Rejouer »). */
 async function startGame(s: GameSettings) {
   const stage = document.getElementById('stage')!;
   const app = new Application();
-  await app.init({ preference: 'webgl', background: 0x2a2218, resizeTo: stage, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
+  await app.init({ preference: 'webgl', background: CONFIG.camera.outside, resizeTo: stage, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
   stage.appendChild(app.canvas);
 
   const spectate = s.mode === 'watch';
@@ -21,7 +22,7 @@ async function startGame(s: GameSettings) {
   const info = await host.init();
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   const game = new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (v) => (host.speed = v) }, {
-    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map],
+    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map], guide: s.onboarding,
     // fin de partie : mêmes réglages et même carte, ou retour au menu
     onReplay: () => { queueReplay({ ...s, map }); location.reload(); },
     onMenu: () => { location.href = location.pathname; },
@@ -44,6 +45,8 @@ function showFps(app: Application) {
     frames = 0; worst = 0; last = now;
   });
 }
+
+bindUiSounds();
 
 // « Rejouer » d'abord, puis les options d'URL (directement en partie), sinon le menu
 const direct = takeReplay() ?? settingsFromUrl(location.search);

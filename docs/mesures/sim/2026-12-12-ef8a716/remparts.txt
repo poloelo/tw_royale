@@ -1,0 +1,36 @@
+== archipel
+16 parties ; chantiers de remparts par partie 132.4 (niveau I 121.7, II 10.8), hommes 4296
+  par sorte (chantiers / hommes par partie) : village 23.8 / 714, bourg 45.0 / 1350, ville 39.2 / 1178, castle 24.4 / 1054
+  distance au lieu rival le plus proche au début du chantier : médiane 386 u (quartiles 301-531) ; minute médiane 10.0
+  achevés par partie : village 1 22.5, bourg 1 41.8, ville 1 38.5, castle 1 13.4, castle 2 10.6
+  lieux fortifiés (au moins une fois) par partie 79.0, dont attaqués avec leurs remparts debout 39.8 (50 %)
+  batailles devant un lieu d'un royaume, plus de 50 hommes (par partie, % pris) :
+    bourg   avec remparts  34.4 ( 59 %)   sans 586.2 ( 66 %)
+    ville   avec remparts  27.4 ( 54 %)   sans 235.2 ( 55 %)
+    castle  avec remparts  23.4 ( 68 %)   sans   9.8 ( 71 %)
+  batailles devant un lieu fortifié par partie 100.7 (dont 50 hommes ou moins 15.4) ; remparts décisifs (garnison qui tient alors que l'assaillant aurait gagné sans) 12.5
+  pertes en plus pour les assaillants (garnison × gain de défense, par partie) 2803 hommes, pour 4296 payés
+  assaillants par défenseur quand le lieu est pris (médiane, plus de 50 hommes) : bourg 2.44 avec / 1.95 sans, ville 2.69 avec / 2.20 sans, castle 3.50 avec / 2.94 sans
+  remparts achevés : 126.7 par partie ; perdus ensuite 70.3 (au bout de 3.3 min en médiane), encore debout à la fin 56.4
+  par sorte et niveau (décisifs / pertes en plus / hommes payés, par partie) : village 1 0.0 / 0 / 675, bourg 1 5.8 / 656 / 1252, ville 1 2.4 / 716 / 1155, castle 1 1.6 / 443 / 401, castle 2 2.7 / 989 / 634
+  batailles où un engin a frappé 3.5
+  remparts perdus par partie : bataille 62.4, influence 9.4, engin 2.9, sans_combat 0.1
+    par sorte : bataille/bourg 28.6, bataille/ville 17.4, bataille/castle 16.4, influence/village 9.4, engin/ville 1.6, engin/bourg 0.9, engin/castle 0.5, sans_combat/bourg 0.1
+== fleuve
+16 parties ; chantiers de remparts par partie 121.9 (niveau I 111.4, II 10.6), hommes 3975
+  par sorte (chantiers / hommes par partie) : village 18.7 / 561, bourg 36.3 / 1089, ville 40.7 / 1221, castle 26.2 / 1104
+  distance au lieu rival le plus proche au début du chantier : médiane 365 u (quartiles 304-523) ; minute médiane 8.9
+  achevés par partie : village 1 18.0, bourg 1 32.9, ville 1 39.6, castle 1 15.7, castle 2 10.3
+  lieux fortifiés (au moins une fois) par partie 71.4, dont attaqués avec leurs remparts debout 37.6 (53 %)
+  batailles devant un lieu d'un royaume, plus de 50 hommes (par partie, % pris) :
+    bourg   avec remparts  25.1 ( 60 %)   sans 540.6 ( 63 %)
+    ville   avec remparts  28.4 ( 53 %)   sans 221.6 ( 55 %)
+    castle  avec remparts  26.8 ( 70 %)   sans   5.8 ( 69 %)
+  batailles devant un lieu fortifié par partie 93.0 (dont 50 hommes ou moins 12.8) ; remparts décisifs (garnison qui tient alors que l'assaillant aurait gagné sans) 10.9
+  pertes en plus pour les assaillants (garnison × gain de défense, par partie) 2865 hommes, pour 3975 payés
+  assaillants par défenseur quand le lieu est pris (médiane, plus de 50 hommes) : bourg 2.48 avec / 1.95 sans, ville 2.60 avec / 2.19 sans, castle 3.39 avec / 2.60 sans
+  remparts achevés : 116.6 par partie ; perdus ensuite 65.9 (au bout de 3.6 min en médiane), encore debout à la fin 50.7
+  par sorte et niveau (décisifs / pertes en plus / hommes payés, par partie) : village 1 0.0 / 0 / 540, bourg 1 3.6 / 482 / 988, ville 1 2.9 / 774 / 1189, castle 1 1.8 / 574 / 471, castle 2 2.5 / 1036 / 619
+  batailles où un engin a frappé 3.2
+  remparts perdus par partie : bataille 59.1, influence 8.1, engin 2.6, sans_combat 0.1
+    par sorte : bataille/bourg 22.3, bataille/castle 19.0, bataille/ville 17.8, influence/village 8.1, engin/ville 1.5, engin/bourg 0.7, engin/castle 0.4, sans_combat/bourg 0.1

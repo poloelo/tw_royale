@@ -1,0 +1,114 @@
+# Jouabilité 1a : phase de placement (20 s, N + 4 emplacements)
+# npm run sim -- bots=14 seed=N map=M, Normal. Comparer avec jouabilite-reference.txt.
+
+=== Tableau de jouabilité (archipel, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Perrine 29, Sancha 27, Edmond 26, Thibault 22, Tancrède 15, Odile 10, Brunhild 0, Mathilde 0
+Éliminations (6) : 10,8 · 11,6 · 13,9 · 14,6 · 19,0 · 27,9 min
+Survivants : 25 min 9, 35 min 8, 45 min 8 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 393, le plus long 16,8 min, médiane 1,2 min, plus de 3 min 79
+Lieux pris 3 fois ou plus : 94 (le plus pris : 92 fois)
+Plus grand royaume à 3 min : 9,3 % de la terre (Thibault)
+Lieux au bord de l'eau (< 150 u) : 66 sur 114 au départ ; pris à un royaume 55 (83 %), ailleurs 44 sur 48 (92 %)
+Première élimination : 10,8 min (Sigurd)
+Agonie (moitié du max de lieux → élimination) : médiane 3,1 min, max 3,6 min
+Prises de lieux : 2620 (58,2/min), minutes sans prise : 0 sur 45
+  par minute : 57 39 58 134 140 115 97 102 106 82 83 80 67 68 55 53 56 54 54 37 39 53 49 53 52 60 44 40 39 44 52 47 43 40 32 42 45 41 33 36 29 42 32 43 53
+Assauts reçus par royaume : max 599 (Sancha), moyenne 301,1
+  cibles : leader du moment 20 %, moitié faible 32 % (4216 assauts sur des royaumes)
+  le plus attaqué (Sancha) : 35 lieux au plus, 1e sur 14 — le leader
+Batailles : 4382, taille médiane 36 hommes ; interceptions : 0
+Chantiers achevés : remparts I 216, remparts II 18, caserne 30, tour de guet 0 ; fortins 1 (détruits en chantier 0, pris achevés 11) ; hommes payés 10080
+  premier achevé à 2,8 min, médiane 15,9 min
+Châteaux pris : 19 (5,0 · 8,2 · 8,8 · 8,8 · 9,2 · 10,0 · 10,7 · 12,9 · 13,4 · 18,4 · 19,6 · 25,1 … min)
+Engins de siège : bâtis 16, partis 12, arrivés 11, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 44 (expirés 16), alliances 13, trahisons 9
+Assauts contre un lieu à remparts : 140, dont tombés 130 ; niveaux perdus à la prise : 163
+À la fin : 91 lieux aménagés sur 129 (remparts I 65, caserne 24, remparts II 12), fortins 1
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,73 ms par tick
+(20.6 s de calcul)
+
+=== Tableau de jouabilité (archipel, graine 2, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Gauvain 34, Kaelen 29, Viviane 27, Helga 20, Fiona 18, Déodat 7
+Éliminations (8) : 4,9 · 5,2 · 5,4 · 5,6 · 12,0 · 15,7 · 26,8 · 36,9 min
+Survivants : 25 min 8, 35 min 7, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 415, le plus long 18,0 min, médiane 0,9 min, plus de 3 min 54
+Lieux pris 3 fois ou plus : 86 (le plus pris : 156 fois)
+Plus grand royaume à 3 min : 10,2 % de la terre (Fiona)
+Lieux au bord de l'eau (< 150 u) : 66 sur 113 au départ ; pris à un royaume 45 (68 %), ailleurs 40 sur 47 (85 %)
+Première élimination : 4,9 min (Lancelot)
+Agonie (moitié du max de lieux → élimination) : médiane 1,2 min, max 3,4 min
+Prises de lieux : 2727 (60,6/min), minutes sans prise : 0 sur 45
+  par minute : 57 40 64 125 118 81 65 68 81 67 63 76 61 68 73 67 53 65 48 49 68 57 62 71 70 56 62 49 57 55 62 62 57 38 50 56 52 40 45 50 52 41 45 39 42
+Assauts reçus par royaume : max 607 (Helga), moyenne 313,4
+  cibles : leader du moment 16 %, moitié faible 48 % (4388 assauts sur des royaumes)
+  le plus attaqué (Helga) : 21 lieux au plus, 5e sur 14 — au milieu
+Batailles : 4543, taille médiane 36 hommes ; interceptions : 0
+Chantiers achevés : remparts I 204, remparts II 15, caserne 31, tour de guet 0 ; fortins 8 (détruits en chantier 0, pris achevés 415) ; hommes payés 10980
+  premier achevé à 2,8 min, médiane 17,1 min
+Châteaux pris : 12 (3,5 · 4,2 · 4,3 · 5,2 · 5,5 · 7,6 · 11,6 · 18,6 · 26,8 · 26,9 · 27,3 · 36,6 min)
+Engins de siège : bâtis 30, partis 28, arrivés 26, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 39 (expirés 12), alliances 14, trahisons 17
+Assauts contre un lieu à remparts : 106, dont tombés 101 ; niveaux perdus à la prise : 137
+À la fin : 98 lieux aménagés sur 135 (remparts I 69, caserne 25, remparts II 12), fortins 8
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,69 ms par tick
+(19.7 s de calcul)
+
+=== Tableau de jouabilité (archipel, graine 3, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Josselin 28, Sancha 26, Déodat 25, Sigurd 23, Urraca 18, Valdemar 14
+Éliminations (8) : 4,5 · 4,6 · 5,2 · 6,9 · 10,7 · 13,1 · 13,7 · 13,9 min
+Survivants : 25 min 6, 35 min 6, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 362, le plus long 13,8 min, médiane 1,4 min, plus de 3 min 72
+Lieux pris 3 fois ou plus : 86 (le plus pris : 121 fois)
+Plus grand royaume à 3 min : 11,2 % de la terre (Josselin)
+Lieux au bord de l'eau (< 150 u) : 77 sur 115 au départ ; pris à un royaume 59 (77 %), ailleurs 34 sur 38 (89 %)
+Première élimination : 4,5 min (Viviane)
+Agonie (moitié du max de lieux → élimination) : médiane 1,1 min, max 8,7 min
+Prises de lieux : 2420 (53,8/min), minutes sans prise : 0 sur 45
+  par minute : 56 41 58 120 91 95 85 73 70 77 79 60 57 34 31 41 40 39 47 36 48 45 49 47 48 53 44 48 46 59 43 46 37 54 54 52 40 48 45 55 41 40 52 47 49
+Assauts reçus par royaume : max 597 (Sancha), moyenne 276,8
+  cibles : leader du moment 20 %, moitié faible 44 % (3875 assauts sur des royaumes)
+  le plus attaqué (Sancha) : 30 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 4038, taille médiane 41 hommes ; interceptions : 0
+Chantiers achevés : remparts I 188, remparts II 12, caserne 23, tour de guet 0 ; fortins 5 (détruits en chantier 0, pris achevés 180) ; hommes payés 10040
+  premier achevé à 2,8 min, médiane 13,6 min
+Châteaux pris : 10 (2,9 · 4,5 · 5,0 · 6,0 · 10,1 · 12,8 · 13,3 · 13,7 · 41,4 · 41,9 min)
+Engins de siège : bâtis 32, partis 42, arrivés 24, détruits avec leur colonne 4
+Diplomatie : pactes de non-agression 19 (expirés 6), alliances 12, trahisons 6
+Assauts contre un lieu à remparts : 85, dont tombés 81 ; niveaux perdus à la prise : 122
+À la fin : 92 lieux aménagés sur 134 (remparts I 71, caserne 22, remparts II 11), fortins 5
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,64 ms par tick
+(18.4 s de calcul)
+
+=== Tableau de jouabilité (fleuve, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Isolde 39, Ingrid 28, Sancha 27, Tancrède 22, Nerys 16, Edmond 4
+Éliminations (8) : 4,1 · 4,8 · 6,5 · 6,5 · 13,6 · 19,1 · 22,9 · 24,1 min
+Survivants : 25 min 6, 35 min 6, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 449, le plus long 12,9 min, médiane 1,2 min, plus de 3 min 65
+Lieux pris 3 fois ou plus : 93 (le plus pris : 117 fois)
+Plus grand royaume à 3 min : 10,3 % de la terre (Ingrid)
+Lieux au bord de l'eau (< 150 u) : 23 sur 108 au départ ; pris à un royaume 20 (87 %), ailleurs 66 sur 85 (78 %)
+Première élimination : 4,1 min (Jorund)
+Agonie (moitié du max de lieux → élimination) : médiane 2,0 min, max 5,6 min
+Prises de lieux : 2730 (60,7/min), minutes sans prise : 0 sur 45
+  par minute : 58 38 57 103 93 82 76 72 83 80 76 80 78 66 67 61 67 67 63 73 64 61 70 50 43 55 56 47 49 53 43 57 52 43 50 50 49 54 55 44 46 48 53 48 50
+Assauts reçus par royaume : max 678 (Sancha), moyenne 326,1
+  cibles : leader du moment 17 %, moitié faible 44 % (4565 assauts sur des royaumes)
+  le plus attaqué (Sancha) : 34 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 4709, taille médiane 37 hommes ; interceptions : 0
+Chantiers achevés : remparts I 215, remparts II 20, caserne 22, tour de guet 0 ; fortins 16 (détruits en chantier 2, pris achevés 500) ; hommes payés 12530
+  premier achevé à 2,8 min, médiane 16,4 min
+Châteaux pris : 17 (4,1 · 4,7 · 5,1 · 5,5 · 7,3 · 10,0 · 10,8 · 12,1 · 12,7 · 12,8 · 13,5 · 19,1 … min)
+Engins de siège : bâtis 42, partis 62, arrivés 39, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 33 (expirés 9), alliances 10, trahisons 7
+Assauts contre un lieu à remparts : 125, dont tombés 118 ; niveaux perdus à la prise : 147
+À la fin : 100 lieux aménagés sur 136 (remparts I 75, caserne 20, remparts II 14), fortins 14
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,64 ms par tick
+(18.3 s de calcul)

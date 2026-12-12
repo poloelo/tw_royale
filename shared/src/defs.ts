@@ -10,6 +10,8 @@ export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
   tower: { name: 'Tour', key: 'T', description: 'Tour de guet : grande vision, alerte quand une troupe ennemie passe, ralentit les armées ennemies à portée. Ne défend presque pas. Étend la zone constructible. Vos tours doivent être espacées.' },
   village: { name: 'Village', key: 'V', description: 'Augmente la production et le plafond de votre réserve (chaque village un peu moins que le précédent ; un village loin de vos châteaux produit moins), étend votre territoire, reçoit le grain. Sans garnison : il se prend en 20 s de siège avec une grosse armée (bien plus long avec une petite).' },
   town: { name: 'Ville libre', key: '', description: 'Neutre et défendue. Battez sa garnison puis assiégez-la : elle devient un de vos villages, avec sa zone et un revenu selon sa sorte (une ville riche devient un château). Elle compte dans la limite de villages par château. Sa garnison grossit lentement tant que personne ne la prend.' },
+  bourg: { name: 'Bourg', key: '', description: 'Lieu moyen : il produit des hommes plus vite qu’un village et se défend un peu mieux.' },
+  ville: { name: 'Ville', key: '', description: 'Grand lieu : il produit beaucoup d’hommes, en garde davantage et se défend bien.' },
 };
 
 /** Sortes de villes libres : nom et rôle. */

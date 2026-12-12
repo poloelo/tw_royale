@@ -8,9 +8,9 @@
 // une case qui n'est pas à son maître (orphelin), du château le plus influent, comme un village. Ce qui dépend d'un
 // château part avec lui, et les bâtiments posés sur les cases gagnées par un village partent avec le village (siege.ts).
 import { CONFIG } from '../config';
-import { NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
+import { LIEU_KINDS, NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
 import { fieldOf, propagate, seedsOf, spreadOf, territoryCosts, type Spread, type TerritoryCosts } from './passages';
-import type { World } from './state';
+import { allied, type World } from './state';
 
 /** Grille du territoire, partagée telle quelle par toutes les vues (ne pas modifier). */
 export interface TerritoryGrid {
@@ -32,8 +32,17 @@ export interface TerritoryGrid {
   homes: Map<EntityId, EntityId>;
 }
 
-/** Rayon d'influence d'un bâtiment (0 : aucun). */
-export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null }): number {
+/** Influence d'un château dont le maître a `lieux` lieux (`lieux.castleInfluence`). */
+export function castleReach(lieux: number): number {
+  const C = CONFIG.lieux.castleInfluence;
+  return Math.min(CONFIG.lieux.kinds.castle.influence, C.base + C.perLieu * Math.max(0, lieux));
+}
+
+/** Rayon d'influence d'un bâtiment (0 : aucun). `reach` : rayon déjà calculé (château selon les lieux de son maître). */
+export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null; buildLeft?: number; build?: number; reach?: number }): number {
+  // lieux de la refonte : rayon d'influence de leur sorte (un lieu neutre n'a pas de zone : voir computeTerritory)
+  const lieu = (CONFIG.lieux.kinds as Record<string, { influence: number } | undefined>)[b.kind];
+  if (lieu) return b.reach ?? lieu.influence;
   const R = CONFIG.territory.radius[b.kind] ?? 0;
   // ville de passage prise : sa zone couvre le gué ou le col qu'elle tient
   if (b.kind === 'village' && b.town === 'passage') return CONFIG.towns.passage.zone;
@@ -45,7 +54,7 @@ export function territoryRadius(b: { kind: BuildingKind; level: number; town?: T
  *  sources n'ont pas d'identifiant (−1). */
 export interface TerritoryShape {
   id?: EntityId; owner: PlayerId; kind: BuildingKind; x: number; y: number; level: number; town?: TownKind | null;
-  buildLeft?: number; build?: number;
+  buildLeft?: number; build?: number; reach?: number;
 }
 
 /** Château achevé (pas un chantier). */
@@ -71,7 +80,9 @@ export function attachCastle<C extends TerritoryShape>(b: { x: number; y: number
  * Calcule une grille de territoire à partir de bâtiments et des passages de la carte (`territoryCosts`). Chaque
  * bâtiment se propage depuis sa position ; une propagation déjà faite (même position, même rayon) est reprise du cache.
  */
-export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache): TerritoryGrid {
+/** `attach` : rattacher chaque bâtiment à un château (sous-zones, ancien jeu) ; la refonte s'en passe. `walls(owner)` :
+ *  cases murées que l'influence de `owner` ne passe pas (murs de frontière des autres royaumes, `lieux.wall`). */
+export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache, attach = true, walls?: (owner: PlayerId) => { mask: Uint8Array } | null): TerritoryGrid {
   const { n, cell } = costs, N = n * n;
   const best = new Float32Array(N), owner = new Int16Array(N).fill(-1), src = new Int16Array(N).fill(-1);
   const ids: PlayerId[] = [], idx = new Map<PlayerId, number>();
@@ -82,7 +93,15 @@ export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p:
     if (R <= 0 || b.owner === NEUTRAL || !alive(b.owner)) continue;
     let o = idx.get(b.owner);
     if (o === undefined) { o = ids.length; ids.push(b.owner); idx.set(b.owner, o); }
-    const s = sources.length, sp = spreadOf(costs, b.x, b.y, R, cache);
+    const s = sources.length;
+    let sp = spreadOf(costs, b.x, b.y, R, cache);
+    const wl = walls?.(b.owner);
+    if (wl) {
+      // un mur d'un autre royaume à sa portée : propagation qui ne le passe pas (gardée en mémoire selon ces murs-là)
+      let key = '';
+      for (let k = 0; k < sp.cells.length; k++) if (wl.mask[sp.cells[k]]) key += `${sp.cells[k]}.`;
+      if (key) sp = spreadOf(costs, b.x, b.y, R, cache, { mask: wl.mask, key });
+    }
     sources.push(b); spreads.push(sp); radii.push(R);
     for (let k = 0; k < sp.cells.length; k++) {
       const c = sp.cells[k], v = 1 - sp.cost[k] / R;
@@ -94,13 +113,14 @@ export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p:
     return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i;
   };
   const ownCell = (b: TerritoryShape) => { const c = cellOf(b), o = c < 0 ? -1 : owner[c]; return o >= 0 && ids[o] === b.owner; };
-  const attach = attachAll(costs, all, sources, spreads, radii, ownCell, cache === null ? null : costs.fields);
-  const srcCastle = sources.map((b) => (doneCastle(b) ? b.id ?? -1 : attach.get(b)?.id ?? -1));
+  const attached = attach ? attachAll(costs, all, sources, spreads, radii, ownCell, cache === null ? null : costs.fields) : new Map<TerritoryShape, TerritoryShape>();
+  const srcCastle = sources.map((b) => (doneCastle(b) ? b.id ?? -1 : attached.get(b)?.id ?? -1));
   const grid: TerritoryGrid = { version, n, cell, owner, ids, best, src, srcIds: sources.map((b) => b.id ?? -1), srcCastle, homes: new Map() };
+  if (!attach) return grid;
   // château de chaque bâtiment : rattachement (villages, tours, chantiers, orphelins) ou sous-zone de sa case
   for (const b of all) {
     if (b.id === undefined || doneCastle(b)) continue;
-    const home = attach.has(b) ? attach.get(b)!.id ?? null : ownCell(b) ? zoneCastleOfCell(grid, cellOf(b)) : null;
+    const home = attached.has(b) ? attached.get(b)!.id ?? null : ownCell(b) ? zoneCastleOfCell(grid, cellOf(b)) : null;
     if (home !== null && home !== undefined) grid.homes.set(b.id, home);
   }
   return grid;
@@ -206,9 +226,36 @@ export function markTerritoryDirty(world: World) {
 export function territory(world: World): TerritoryGrid {
   const c = cache.get(world);
   if (c && !c.dirty) return c.grid;
-  const grid = computeTerritory(world.buildings.values(), (p) => !!world.players.get(p)?.alive, territoryCosts(world.terrain), (c?.grid.version ?? 0) + 1);
+  // refonte : pas de sous-zones (on prend les lieux un par un) ; l'influence d'un château suit le nombre de lieux de
+  // son maître (jouabilité, point 1b)
+  const costs = territoryCosts(world.terrain);
+  const lieux = new Map<PlayerId, number>();
+  for (const b of world.buildings.values()) if ((LIEU_KINDS as readonly string[]).includes(b.kind) && b.owner !== NEUTRAL) lieux.set(b.owner, (lieux.get(b.owner) ?? 0) + 1);
+  const shapes = [...world.buildings.values()].map((b): TerritoryShape => (b.kind === 'castle' && b.owner !== NEUTRAL ? { id: b.id, owner: b.owner, kind: b.kind, x: b.x, y: b.y, level: b.level, buildLeft: b.buildLeft, reach: castleReach(lieux.get(b.owner) ?? 0) } : b));
+  const grid = computeTerritory(shapes, (p) => !!world.players.get(p)?.alive, costs, (c?.grid.version ?? 0) + 1, costs.cache, false, wallBlocks(world, costs.n));
   cache.set(world, { grid, dirty: false });
   return grid;
+}
+
+/** Murs de frontière achevés (`lieux.wall`) : pour chaque royaume, les cases murées par un royaume qui n'est pas son
+ *  allié (son influence ne les passe pas). */
+function wallBlocks(world: World, n: number): ((owner: PlayerId) => { mask: Uint8Array } | null) | undefined {
+  const done = [...world.walls.values()].filter((w) => w.buildLeft <= 0 && w.cells.length);
+  if (!done.length) return undefined;
+  const memo = new Map<PlayerId, { mask: Uint8Array } | null>();
+  return (owner) => {
+    if (memo.has(owner)) return memo.get(owner)!;
+    const cells: number[] = [];
+    for (const w of done) if (!allied(world, w.owner, owner)) cells.push(...w.cells);
+    let out: { mask: Uint8Array } | null = null;
+    if (cells.length) {
+      const mask = new Uint8Array(n * n);
+      for (const c of cells) mask[c] = 1;
+      out = { mask };
+    }
+    memo.set(owner, out);
+    return out;
+  };
 }
 
 /** Rattachements courants : le château dont dépend chaque bâtiment d'un joueur (calculés avec le territoire). */

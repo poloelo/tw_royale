@@ -1,0 +1,66 @@
+Refonte « Lieux », étape 1 — tableaux de jouabilité (14 bots, Normal, sans rendu, limite 45 min)
+npm run sim -- bots=14 seed=N map=M
+
+=== Tableau de jouabilité (archipel, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (7 en vie) — classement par lieux :
+  Thibault 28, Isolde 28, Edmond 27, Sigurd 25, Odile 12, Brunhild 3, Perrine 1
+Éliminations (7) : 4,6 · 15,5 · 15,9 · 18,5 · 25,9 · 29,5 · 30,8 min
+Première élimination : 4,6 min (Daria)
+Agonie (moitié du max de lieux → élimination) : médiane 6,0 min, max 22,1 min
+Prises de lieux : 4417 (98,2/min), minutes sans prise : 0 sur 45
+  par minute : 57 89 145 150 131 140 131 132 136 127 123 139 126 121 128 108 121 117 109 97 92 97 109 106 109 85 70 92 84 78 80 75 69 75 68 70 69 76 66 78 71 75 68 68 60
+Assauts reçus par royaume : max 855 (Odile), moyenne 493,7
+  cibles : leader du moment 15 %, moitié faible 39 % (6912 assauts sur des royaumes)
+  le plus attaqué (Odile) : 22 lieux au plus, 5e sur 14 — au milieu
+Batailles : 7052, taille médiane 25 hommes ; interceptions : 0
+Lieux neutres restants : 3 min 22, 6 min 16, 10 min 13
+Calcul : 0,53 ms par tick
+(15.2 s de calcul)
+
+=== Tableau de jouabilité (archipel, graine 2, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (7 en vie) — classement par lieux :
+  Gauvain 29, Kaelen 25, Radegonde 23, Hildegarde 19, Déodat 19, Frédégonde 6, Clovis 2
+Éliminations (7) : 4,1 · 4,9 · 7,9 · 8,7 · 11,0 · 11,7 · 44,3 min
+Première élimination : 4,1 min (Lancelot)
+Agonie (moitié du max de lieux → élimination) : médiane 2,3 min, max 29,9 min
+Prises de lieux : 4087 (90,8/min), minutes sans prise : 0 sur 45
+  par minute : 54 94 146 136 145 138 118 110 99 99 109 91 93 94 94 92 90 87 87 84 84 85 96 73 78 82 87 96 91 82 84 81 78 86 85 75 76 73 78 77 81 80 81 70 68
+Assauts reçus par royaume : max 839 (Radegonde), moyenne 455,1
+  cibles : leader du moment 16 %, moitié faible 38 % (6371 assauts sur des royaumes)
+  le plus attaqué (Radegonde) : 23 lieux au plus, 5e sur 14 — au milieu
+Batailles : 6525, taille médiane 24 hommes ; interceptions : 0
+Lieux neutres restants : 3 min 28, 6 min 20, 10 min 13
+Calcul : 0,49 ms par tick
+(14.0 s de calcul)
+
+=== Tableau de jouabilité (archipel, graine 3, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Valdemar 31, Edmond 23, Ulric 23, Odile 22, Sancha 19, Josselin 12, Déodat 1, Brunhild 1
+Éliminations (6) : 11,6 · 18,3 · 19,7 · 23,9 · 31,8 · 34,3 min
+Première élimination : 11,6 min (Urraca)
+Agonie (moitié du max de lieux → élimination) : médiane 7,4 min, max 28,7 min
+Prises de lieux : 4453 (99,0/min), minutes sans prise : 0 sur 45
+  par minute : 55 89 136 138 135 123 136 137 125 131 121 132 126 117 112 127 106 111 107 107 93 83 101 96 83 99 90 85 92 89 75 92 87 92 88 82 70 64 79 83 67 71 71 75 75
+Assauts reçus par royaume : max 837 (Valdemar), moyenne 508,1
+  cibles : leader du moment 16 %, moitié faible 31 % (7114 assauts sur des royaumes)
+  le plus attaqué (Valdemar) : 32 lieux au plus, 1e sur 14 — le leader
+Batailles : 7270, taille médiane 26 hommes ; interceptions : 0
+Lieux neutres restants : 3 min 26, 6 min 21, 10 min 17
+Calcul : 0,56 ms par tick
+(15.9 s de calcul)
+
+=== Tableau de jouabilité (fleuve, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (7 en vie) — classement par lieux :
+  Isolde 31, Mathilde 25, Thibault 23, Odile 15, Perrine 14, Sancha 8, Brunhild 3
+Éliminations (7) : 4,8 · 5,6 · 7,1 · 7,5 · 17,1 · 19,5 · 21,9 min
+Première élimination : 4,8 min (Nerys)
+Agonie (moitié du max de lieux → élimination) : médiane 2,3 min, max 4,4 min
+Prises de lieux : 3912 (86,9/min), minutes sans prise : 0 sur 45
+  par minute : 51 95 141 115 115 105 102 100 101 89 102 96 88 90 100 107 92 95 86 87 74 82 81 77 78 79 68 77 84 73 84 74 70 84 85 81 81 77 80 86 74 73 72 82 79
+Assauts reçus par royaume : max 825 (Odile), moyenne 438,9
+  cibles : leader du moment 16 %, moitié faible 40 % (6144 assauts sur des royaumes)
+  le plus attaqué (Odile) : 20 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 6268, taille médiane 30 hommes ; interceptions : 0
+Lieux neutres restants : 3 min 29, 6 min 19, 10 min 13
+Calcul : 0,45 ms par tick
+(12.8 s de calcul)

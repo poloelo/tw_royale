@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 2, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (3 en vie) — classement par lieux :
+  Perrine 54, Hildegarde 44, Viviane 39
+Éliminations (11) : 2,9 · 2,9 · 2,9 · 2,9 · 3,0 · 3,0 · 3,3 · 4,4 · 4,6 · 4,6 · 12,1 min
+Survivants : 25 min 3, 35 min 3, 45 min 3 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 329, le plus long 11,3 min, médiane 0,7 min, plus de 3 min 23
+Lieux pris 3 fois ou plus : 78 (le plus pris : 139 fois)
+Plus grand royaume à 3 min : 14,7 % de la terre (Perrine)
+Lieux au bord de l'eau (< 150 u) : 32 sur 111 au départ ; pris à un royaume 20 (63 %), ailleurs 59 sur 79 (75 %)
+Encerclements : 82 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Ban : 44 levés, 35 lieux pris par lui (dont 0 châteaux)
+Première élimination : 2,9 min (Fiona)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,9 min
+Prises de lieux : 1595 (35,4/min), minutes sans prise : 0 sur 45
+  par minute : 58 41 50 66 44 28 20 28 29 40 38 31 29 33 40 41 32 38 37 31 30 29 37 33 30 34 31 35 34 36 34 36 31 32 39 35 39 34 39 27 34 35 30 39 28
+Assauts reçus par royaume : max 661 (Hildegarde), moyenne 155,8
+  cibles : leader du moment 34 %, moitié faible 60 % (2181 assauts sur des royaumes)
+  le plus attaqué (Hildegarde) : 56 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 2343, taille médiane 46 hommes ; interceptions : 0
+Chantiers achevés : remparts I 152, remparts II 8, caserne 19, tour de guet 0 ; fortins 12 (détruits en chantier 0, pris achevés 122) ; hommes payés 7960
+  premier achevé à 2,9 min, médiane 20,1 min
+Châteaux élevés : commencés 10, achevés 9 ; royaumes tombés avec leur dernier château 11
+Châteaux pris : 17 (2,9 · 2,9 · 2,9 · 2,9 · 3,0 · 3,0 · 3,3 · 4,4 · 4,6 · 4,6 · 6,2 · 8,3 … min)
+Engins de siège : bâtis 21, partis 19, arrivés 18, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 5 (expirés 2), alliances 2, trahisons 0 ; tout tombe à 12,1 min
+Assauts contre un lieu à remparts : 53, dont tombés 51 ; niveaux perdus à la prise : 65
+À la fin : 104 lieux aménagés sur 137 (remparts I 88, caserne 15, remparts II 5), fortins 12
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,52 ms par tick

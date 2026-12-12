@@ -61,6 +61,7 @@ export function blockade(o: BlockadeOpts): BlockadeResult {
   w.tick = w.placementEnds - 1;
   m.step();
   w.truceEnds = 0;
+  w.castleTruceEnds = 0;
   w.tick = w.placementEnds + Math.round((o.minute ?? 3) * 60 * CONFIG.tickRate);
   const castleB = w.buildings.get(w.players.get('B')!.castleId!)!;
   const castleA = w.buildings.get(w.players.get('A')!.castleId!)!;

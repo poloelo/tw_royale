@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 1, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Odile 63, Sancha 59
+Éliminations (12) : 6,4 · 6,6 · 6,6 · 6,9 · 6,9 · 6,9 · 7,3 · 8,4 · 9,7 · 9,9 · 11,7 · 16,4 min
+Survivants : 25 min 2, 35 min 2, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 215, le plus long 11,5 min, médiane 1,0 min, plus de 3 min 30
+Lieux pris 3 fois ou plus : 84 (le plus pris : 74 fois)
+Plus grand royaume à 3 min : 10,7 % de la terre (Odile)
+Lieux au bord de l'eau (< 150 u) : 23 sur 108 au départ ; pris à un royaume 21 (91 %), ailleurs 65 sur 85 (76 %)
+Encerclements : 154 commencés, 21 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 409
+Ban : 42 levés, 29 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Sigurd)
+Agonie (moitié du max de lieux → élimination) : médiane 0,2 min, max 3,7 min
+Prises de lieux : 1562 (34,7/min), minutes sans prise : 0 sur 45
+  par minute : 59 41 56 114 109 72 54 40 57 59 25 34 37 31 30 29 32 20 27 28 22 15 17 35 18 17 28 26 17 25 23 19 34 27 28 27 24 26 18 31 20 25 30 35 21
+Assauts reçus par royaume : max 556 (Odile), moyenne 127,6
+  cibles : leader du moment 33 %, moitié faible 45 % (1786 assauts sur des royaumes)
+  le plus attaqué (Odile) : 78 lieux au plus, 1e sur 14 — le leader
+Batailles : 1935, taille médiane 49 hommes ; interceptions : 0
+Chantiers achevés : remparts I 121, remparts II 12, caserne 11 ; hommes payés 5750
+Murs : 31 achevés (177 cases), 9 brèches (503 hommes perdus à les ouvrir), 0 rasés par leur maître, 20 écroulés (terres perdues)
+  premier achevé à 2,9 min, médiane 11,2 min
+Châteaux élevés : commencés 20, achevés 15 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 27 (6,4 · 6,6 · 6,6 · 6,6 · 6,9 · 6,9 · 6,9 · 7,2 · 7,3 · 8,4 · 9,4 · 9,7 … min)
+Engins de siège : bâtis 12, partis 7, arrivés 6, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 13 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 60, dont tombés 53 ; niveaux perdus à la prise : 80
+À la fin : 58 lieux aménagés sur 122 (remparts I 53, caserne 5, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,52 ms par tick

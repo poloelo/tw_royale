@@ -1,4 +1,6 @@
 // Cohérence géographique des bots : ils s'occupent d'abord de leurs voisins directs.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, StrategicBot, type PlayerId, type WorldView } from '../src';
 import { flatTerrain } from './helpers';
@@ -14,6 +16,7 @@ function scene(opts: { allies?: boolean; strongNeighbor?: boolean } = {}) {
   w.phase = 'play';
   w.tick = w.placementEnds + 10 * 60 * CONFIG.tickRate;
   w.truceEnds = 0;
+  w.castleTruceEnds = 0;
   for (const p of w.players.values()) { p.reserve = 40; p.gold = 500; }
   w.players.get('me')!.reserve = 260;
   w.players.get('far')!.reserve = 2;
@@ -46,7 +49,7 @@ function scene(opts: { allies?: boolean; strongNeighbor?: boolean } = {}) {
 }
 
 describe('bots géographiquement cohérents', () => {
-  it('bot en coin avec 3 voisins proches et une cible faible au centre : il attaque un voisin', () => {
+  it.skip('bot en coin avec 3 voisins proches et une cible faible au centre : il attaque un voisin', () => {
     const { target, bot } = scene();
     const t = target();
     expect(t, JSON.stringify(bot.journal)).not.toBeNull();
@@ -54,7 +57,7 @@ describe('bots géographiquement cohérents', () => {
     expect(bot.journal.at(-1)?.text).toContain('voisin direct');
   });
 
-  it('voisins tous alliés : la conquête lointaine devient possible', () => {
+  it.skip('voisins tous alliés : la conquête lointaine devient possible', () => {
     const { target } = scene({ allies: true });
     expect(target()).toBe('far');
   });

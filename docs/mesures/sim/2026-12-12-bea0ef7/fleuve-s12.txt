@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 12, 14 joueurs, normal)
+Fin : un seul survivant (Brunhild) à 34,0 min
+Éliminations (13) : 6,7 · 6,8 · 6,8 · 6,9 · 7,0 · 7,1 · 8,0 · 8,1 · 8,5 · 9,0 · 10,4 · 11,9 · 34,0 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 34,0 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 183, le plus long 7,6 min, médiane 0,9 min, plus de 3 min 21
+Lieux pris 3 fois ou plus : 90 (le plus pris : 48 fois)
+Plus grand royaume à 3 min : 11,6 % de la terre (Brunhild)
+Lieux au bord de l'eau (< 150 u) : 24 sur 104 au départ ; pris à un royaume 22 (92 %), ailleurs 68 sur 80 (85 %)
+Encerclements : 71 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 294
+Ban : 40 levés, 21 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,7 min (Norbert)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 5,0 min
+Prises de lieux : 1177 (34,7/min), minutes sans prise : 0 sur 33
+  par minute : 57 38 53 134 94 72 59 48 50 34 28 39 18 32 27 21 30 16 37 23 22 13 30 17 24 23 19 14 17 16 17 21 16 18
+Assauts reçus par royaume : max 429 (Rowena), moyenne 101,9
+  cibles : leader du moment 32 %, moitié faible 40 % (1427 assauts sur des royaumes)
+  le plus attaqué (Rowena) : 89 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1566, taille médiane 48 hommes ; interceptions : 0
+Chantiers achevés : remparts I 87, remparts II 9, caserne 5 ; hommes payés 4150
+Murs : 33 achevés (196 cases), 12 brèches (656 hommes perdus à les ouvrir), 0 rasés par leur maître, 23 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 9,6 min
+Châteaux élevés : commencés 16, achevés 11 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,6 · 6,7 · 6,8 · 6,8 · 6,9 · 7,0 · 7,1 · 8,0 · 8,1 · 8,5 · 9,0 · 9,7 … min)
+Engins de siège : bâtis 10, partis 5, arrivés 3, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 15 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 50, dont tombés 44 ; niveaux perdus à la prise : 54
+À la fin : 42 lieux aménagés sur 118 (remparts I 40, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,57 ms par tick

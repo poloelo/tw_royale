@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 15, 14 joueurs, normal)
+Fin : un seul survivant (Daria) à 19,7 min
+Éliminations (13) : 6,4 · 6,6 · 6,8 · 6,9 · 7,2 · 8,2 · 9,0 · 9,1 · 9,4 · 10,6 · 14,2 · 14,9 · 19,7 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 19,7 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 151, le plus long 8,2 min, médiane 0,7 min, plus de 3 min 15
+Lieux pris 3 fois ou plus : 73 (le plus pris : 38 fois)
+Plus grand royaume à 3 min : 9,2 % de la terre (Aldric)
+Lieux au bord de l'eau (< 150 u) : 33 sur 103 au départ ; pris à un royaume 29 (88 %), ailleurs 55 sur 70 (79 %)
+Encerclements : 37 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 182
+Ban : 34 levés, 25 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Kaelen)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,7 min
+Prises de lieux : 845 (42,8/min), minutes sans prise : 0 sur 19
+  par minute : 53 37 55 108 83 63 61 54 46 28 39 34 29 34 28 21 14 18 24 16
+Assauts reçus par royaume : max 212 (Daria), moyenne 77,6
+  cibles : leader du moment 24 %, moitié faible 36 % (1086 assauts sur des royaumes)
+  le plus attaqué (Daria) : 117 lieux au plus, 1e sur 14 — le leader
+Batailles : 1231, taille médiane 52 hommes ; interceptions : 0
+Chantiers achevés : remparts I 75, remparts II 12, caserne 8 ; hommes payés 3850
+Murs : 33 achevés (183 cases), 3 brèches (211 hommes perdus à les ouvrir), 0 rasés par leur maître, 32 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 7,6 min
+Châteaux élevés : commencés 14, achevés 10 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 20 (6,4 · 6,5 · 6,6 · 6,8 · 6,9 · 7,2 · 8,2 · 9,0 · 9,1 · 9,4 · 10,2 · 10,6 … min)
+Engins de siège : bâtis 7, partis 4, arrivés 2, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 13 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 45, dont tombés 37 ; niveaux perdus à la prise : 47
+À la fin : 44 lieux aménagés sur 117 (remparts I 37, caserne 6, remparts II 2)
+Lieux neutres restants : 3 min 2, 6 min 0, 10 min 0
+Calcul : 0,83 ms par tick

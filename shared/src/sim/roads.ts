@@ -4,12 +4,15 @@
 import { CONFIG } from '../config';
 import type { World } from './state';
 
-/** Un déplacement de `step` unités arrive en (x, y) : la cellule reçoit la trace correspondante (≈ 1 par traversée). */
-export function noteMove(world: World, x: number, y: number, step: number) {
+/** Un déplacement de (x0, y0) à (x, y) (un pas, plus court qu'une cellule) : la cellule où l'on entre reçoit un passage.
+ *  Compter les entrées, et non la longueur parcourue dans la cellule, évite les trous : une marche en biais qui ne fait
+ *  qu'effleurer le coin d'une cellule y compte autant qu'ailleurs, et la route reste continue. */
+export function noteMove(world: World, x0: number, y0: number, x: number, y: number) {
   const t = world.terrain;
   const i = Math.floor(x / t.cell), j = Math.floor(y / t.cell);
   if (i < 0 || j < 0 || i >= t.w || j >= t.h) return;
-  world.traffic[j * t.w + i] += step / t.cell;
+  if (i === Math.floor(x0 / t.cell) && j === Math.floor(y0 / t.cell)) return;
+  world.traffic[j * t.w + i] += 1;
 }
 
 /** Usure et naissance des routes, toutes les `roads.refresh` secondes. */

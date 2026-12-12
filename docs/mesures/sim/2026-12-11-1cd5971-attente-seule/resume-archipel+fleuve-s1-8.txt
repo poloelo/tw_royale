@@ -1,0 +1,157 @@
+=== 16 parties, 14 joueurs, normal (0,9 min de calcul, 4 à la fois) ===
+Cible : un seul survivant entre 25 et 35 min → 3 sur 16 ; aucun combat de plus de 5 min sur un même lieu → 6 sur 16
+Survivant unique : 15 sur 16 (durée médiane 20,8 min) ; limite de 45 min atteinte : 1
+Survivants (médiane) : 10 min 4,0, 20 min 2,0, 30 min 1,0, 45 min 1,0
+Courbe des survivants (médiane, toutes les 5 min) : 0:14,0 5:6,0 10:4,0 15:3,0 20:2,0 25:1,0 30:1,0 35:1,0 40:1,0 45:1,0
+Éliminations par partie : 0-10 min 10,1, 10-20 min 2,1, 20-30 min 0,6, 30-45 min 0,1
+Plus long combat sur un même lieu (médiane des parties) : 5,6 min ; plus forte garnison (médiane) : 899
+Par partie (moyenne) : royaumes tombés avec leur dernier château 12,9, châteaux élevés 11,6, châteaux pris devenus villes 22,5, bans 26,4, châteaux pris par un ban 0,1, hommes désertés 4722,1, grandes levées 28,9, châteaux pris après 10 min 8,4
+Concentration (journal) : réunissables sur le château ennemi le plus proche / réunissables, après 15 min (médiane des parties) 138 % ; hommes amenés sur un château / réunissables de l'assaillant (médiane des parties, vagues regroupées) 37 %
+Attaques de châteaux après 15 min (par partie) : 5,3, dont prises 4,7, dont contre le plus grand royaume 2,1
+Victoires : 15 sur 16 (24,7 min, 19,4 min, 31,5 min, 18,0 min, 19,7 min, 30,9 min, 24,1 min, 21,1 min, 18,0 min, 14,8 min, 18,5 min, 12,6 min, 20,8 min, 20,9 min, 27,7 min) ; châteaux élevés après 15 min (par partie) 1,2 ; grandes levées : 460 (taille médiane 320, plus grande 680) ; décisions « attend la prochaine grande levée » (par partie) 62,9
+Prises entre royaumes (par partie) : 652,4 brutes, 93,7 nettes (prises moins reprises, par paire) : 14 % des prises comptent
+
+--- archipel-s1 : survivant unique Isolde à 24,7 min
+  survivants : 10 min 5, 20 min 2, 30 min 1, 45 min 1 ; courbe (5 min) : 14 7 5 3 2 1 1 1 1 1
+  plus grand royaume : 10 min 48 lieux (32,2 % de la terre), 20 min 76 lieux (53,7 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 6,8 min (village, 30 assauts, dès 7,9 min) ; plus forte garnison : 886 (ville, 23,9 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 12, châteaux pris devenus villes 23, bans 29, châteaux pris par un ban 0, hommes désertés 4921, grandes levées 33, châteaux pris après 10 min 10
+  concentration possible 120 %, amenée 21 % (24 attaques de châteaux) ; après 15 min : 7 attaques de châteaux, 7 prises, 1 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Sigurd, 3 dans la partie) ; grandes levées 32, taille médiane 204 ; « attend la prochaine grande levée » 72
+  prises entre royaumes 762, nettes 86 ; paires : Isolde→Sigurd 81 / Sigurd→Isolde 76 · Isolde→Perrine 44 / Perrine→Isolde 37 · Sigurd→Perrine 40 / Perrine→Sigurd 24
+  éliminations (13) : 3,2 Sancha (par Jorund, 10 lieux au plus) · 3,3 Edmond (par Sigurd, 18 lieux au plus) · 3,3 Nerys (par Ingrid, 8 lieux au plus) · 3,3 Tancrède (par Perrine, 11 lieux au plus) · 4,8 Jorund (par Isolde, 24 lieux au plus) · 4,9 Ingrid (par Perrine, 14 lieux au plus) · 4,9 Thibault (par Sigurd, 10 lieux au plus) · 7,6 Mathilde (par Isolde, 13 lieux au plus) · 9,4 Brunhild (par Isolde, 15 lieux au plus) · 10,7 Daria (par Perrine, 15 lieux au plus) · 12,4 Odile (par Isolde, 16 lieux au plus) · 17,2 Perrine (par Sigurd, 32 lieux au plus) · 24,7 Sigurd (par Isolde, 63 lieux au plus)
+--- archipel-s2 : survivant unique Helga à 19,4 min
+  survivants : 10 min 4, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 8 4 2 1 1 1 1 1 1
+  plus grand royaume : 10 min 47 lieux (32,2 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 5,7 min (village, 24 assauts, dès 8,3 min) ; plus forte garnison : 921 (ville, 15,0 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 10, châteaux pris devenus villes 21, bans 24, châteaux pris par un ban 0, hommes désertés 3351, grandes levées 35, châteaux pris après 10 min 8
+  concentration possible 137 %, amenée 31 % (26 attaques de châteaux) ; après 15 min : 4 attaques de châteaux, 4 prises, 1 contre le plus grand
+  châteaux élevés après 15 min 0 (le plus : Helga, 3 dans la partie) ; grandes levées 35, taille médiane 235 ; « attend la prochaine grande levée » 62
+  prises entre royaumes 587, nettes 67 ; paires : Helga→Kaelen 73 / Kaelen→Helga 70 · Déodat→Kaelen 52 / Kaelen→Déodat 46 · Helga→Viviane 26 / Viviane→Helga 21
+  éliminations (13) : 3,0 Magnus (par Helga, 9 lieux au plus) · 3,1 Pépin (par Lancelot, 10 lieux au plus) · 3,2 Lancelot (par Radegonde, 18 lieux au plus) · 3,3 Frédégonde (par Gauvain, 8 lieux au plus) · 3,5 Radegonde (par Clovis, 26 lieux au plus) · 3,5 Gauvain (par Kaelen, 14 lieux au plus) · 5,8 Fiona (par Déodat, 13 lieux au plus) · 6,6 Hildegarde (par Helga, 17 lieux au plus) · 7,2 Clovis (par Kaelen, 29 lieux au plus) · 8,6 Perrine (par Helga, 19 lieux au plus) · 10,5 Viviane (par Helga, 18 lieux au plus) · 12,2 Déodat (par Helga, 36 lieux au plus) · 19,4 Kaelen (par Helga, 54 lieux au plus)
+--- archipel-s3 : survivant unique Sancha à 31,5 min
+  survivants : 10 min 4, 20 min 3, 30 min 2, 45 min 1 ; courbe (5 min) : 14 6 4 3 3 2 2 1 1 1
+  plus grand royaume : 10 min 92 lieux (63,4 % de la terre), 20 min 66 lieux (45,5 % de la terre), 30 min 78 lieux (54,8 % de la terre), 45 min -
+  plus long combat sur un même lieu : 7,3 min (fortin, 24 assauts, dès 14,6 min) ; plus forte garnison : 932 (castle, 19,7 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 15, châteaux pris devenus villes 27, bans 32, châteaux pris par un ban 0, hommes désertés 6931, grandes levées 32, châteaux pris après 10 min 11
+  concentration possible 138 %, amenée 40 % (29 attaques de châteaux) ; après 15 min : 11 attaques de châteaux, 9 prises, 8 contre le plus grand
+  châteaux élevés après 15 min 3 (le plus : Edmond, 4 dans la partie) ; grandes levées 32, taille médiane 368 ; « attend la prochaine grande levée » 81
+  prises entre royaumes 878, nettes 120 ; paires : Sancha→Edmond 126 / Edmond→Sancha 122 · Edmond→Zénobie 82 / Zénobie→Edmond 74 · Sancha→Zénobie 70 / Zénobie→Sancha 41
+  éliminations (13) : 3,0 Valdemar (par Mathilde, 11 lieux au plus) · 3,1 Viviane (par Sancha, 10 lieux au plus) · 3,2 Odile (par Mathilde, 7 lieux au plus) · 3,2 Déodat (par Zénobie, 12 lieux au plus) · 3,3 Sigurd (par Urraca, 16 lieux au plus) · 3,4 Brunhild (par Ulric, 7 lieux au plus) · 3,8 Ximena (par Urraca, 13 lieux au plus) · 4,6 Ulric (par Josselin, 17 lieux au plus) · 7,0 Mathilde (par Urraca, 30 lieux au plus) · 9,9 Urraca (par Zénobie, 63 lieux au plus) · 11,7 Josselin (par Zénobie, 27 lieux au plus) · 21,6 Zénobie (par Edmond, 100 lieux au plus) · 31,5 Edmond (par Sancha, 92 lieux au plus)
+--- archipel-s4 : survivant unique Jorund à 18,0 min
+  survivants : 10 min 4, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 7 4 2 1 1 1 1 1 1
+  plus grand royaume : 10 min 54 lieux (38,8 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 5,4 min (village, 23 assauts, dès 2,8 min) ; plus forte garnison : 907 (ville, 17,3 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 11, châteaux pris devenus villes 21, bans 25, châteaux pris par un ban 0, hommes désertés 4140, grandes levées 29, châteaux pris après 10 min 6
+  concentration possible 111 %, amenée 37 % (27 attaques de châteaux) ; après 15 min : 3 attaques de châteaux, 2 prises, 2 contre le plus grand
+  châteaux élevés après 15 min 0 (le plus : Amaury, 2 dans la partie) ; grandes levées 29, taille médiane 289 ; « attend la prochaine grande levée » 64
+  prises entre royaumes 584, nettes 88 ; paires : Radegonde→Jorund 58 / Jorund→Radegonde 54 · Perrine→Jorund 39 / Jorund→Perrine 34 · Brunhild→Radegonde 36 / Radegonde→Brunhild 35
+  éliminations (13) : 3,0 Kunigunde (par Amaury, 11 lieux au plus) · 3,2 Sigurd (par Radegonde, 7 lieux au plus) · 3,3 Aldric (par Amaury, 11 lieux au plus) · 3,8 Isolde (par Déodat, 11 lieux au plus) · 4,2 Déodat (par Helga, 15 lieux au plus) · 4,5 Cedric (par Helga, 10 lieux au plus) · 5,0 Helga (par Jorund, 33 lieux au plus) · 5,2 Pépin (par Radegonde, 14 lieux au plus) · 8,3 Brunhild (par Radegonde, 18 lieux au plus) · 8,4 Yseult (par Jorund, 21 lieux au plus) · 11,0 Perrine (par Amaury, 22 lieux au plus) · 14,0 Amaury (par Radegonde, 43 lieux au plus) · 18,0 Radegonde (par Jorund, 86 lieux au plus)
+--- archipel-s5 : survivant unique Zoran à 19,7 min
+  survivants : 10 min 3, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 6 3 2 1 1 1 1 1 1
+  plus grand royaume : 10 min 64 lieux (43,4 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 4,0 min (village, 22 assauts, dès 4,2 min) ; plus forte garnison : 872 (ville, 8,6 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 8, châteaux pris devenus villes 21, bans 23, châteaux pris par un ban 0, hommes désertés 4121, grandes levées 24, châteaux pris après 10 min 8
+  concentration possible 140 %, amenée 37 % (21 attaques de châteaux) ; après 15 min : 4 attaques de châteaux, 4 prises, 1 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Zoran, 3 dans la partie) ; grandes levées 24, taille médiane 417 ; « attend la prochaine grande levée » 38
+  prises entre royaumes 520, nettes 98 ; paires : Zoran→Sancha 60 / Sancha→Zoran 50 · Sancha→Cedric 55 / Cedric→Sancha 33 · Zoran→Cedric 50 / Cedric→Zoran 34
+  éliminations (13) : 3,2 Zénobie (par Gauvain, 7 lieux au plus) · 3,2 Brunhild (par Clovis, 10 lieux au plus) · 3,4 Gauvain (par Zoran, 14 lieux au plus) · 3,4 Josselin (par Mathilde, 7 lieux au plus) · 3,5 Perrine (par Lancelot, 12 lieux au plus) · 3,7 Edmond (par Isolde, 14 lieux au plus) · 4,4 Ximena (par Cedric, 14 lieux au plus) · 4,9 Clovis (par Sancha, 19 lieux au plus) · 5,4 Mathilde (par Zoran, 15 lieux au plus) · 6,0 Isolde (par Cedric, 24 lieux au plus) · 7,0 Lancelot (par Cedric, 23 lieux au plus) · 14,8 Cedric (par Zoran, 72 lieux au plus) · 19,7 Sancha (par Zoran, 47 lieux au plus)
+--- archipel-s6 : pas de survivant unique à 45,0 min
+  survivants : 10 min 3, 20 min 2, 30 min 2, 45 min 2 ; courbe (5 min) : 14 5 3 3 2 2 2 2 2 2
+  plus grand royaume : 10 min 49 lieux (36,9 % de la terre), 20 min 88 lieux (65,4 % de la terre), 30 min 87 lieux (63,1 % de la terre), 45 min 80 lieux (59,0 % de la terre)
+  plus long combat sur un même lieu : 7,6 min (village, 36 assauts, dès 34,3 min) ; plus forte garnison : 918 (castle, 16,1 min)
+  royaumes tombés avec leur dernier château 12, châteaux élevés 11, châteaux pris devenus villes 20, bans 30, châteaux pris par un ban 0, hommes désertés 6565, grandes levées 24, châteaux pris après 10 min 5
+  concentration possible 48 %, amenée 28 % (28 attaques de châteaux) ; après 15 min : 10 attaques de châteaux, 4 prises, 3 contre le plus grand
+  châteaux élevés après 15 min 2 (le plus : Liesel, 5 dans la partie) ; grandes levées 24, taille médiane 407 ; « attend la prochaine grande levée » 78
+  prises entre royaumes 1149, nettes 103 ; paires : Gauvain→Liesel 371 / Liesel→Gauvain 351 · Quentin→Liesel 55 / Liesel→Quentin 38 · Liesel→Magnus 47 / Magnus→Liesel 32
+  éliminations (12) : 3,1 Tancrède (par Isolde, 13 lieux au plus) · 3,2 Bérengère (par Gauvain, 11 lieux au plus) · 3,3 Zoran (par Liesel, 15 lieux au plus) · 3,3 Isolde (par Rowena, 18 lieux au plus) · 3,3 Zénobie (par Quentin, 12 lieux au plus) · 3,6 Rowena (par Magnus, 23 lieux au plus) · 3,7 Frédégonde (par Aldric, 9 lieux au plus) · 4,6 Perrine (par Gauvain, 8 lieux au plus) · 4,9 Aldric (par Magnus, 17 lieux au plus) · 9,1 Hildegarde (par Quentin, 23 lieux au plus) · 9,7 Magnus (par Liesel, 41 lieux au plus) · 17,0 Quentin (par Liesel, 59 lieux au plus)
+--- archipel-s7 : survivant unique Urraca à 30,9 min
+  survivants : 10 min 4, 20 min 3, 30 min 2, 45 min 1 ; courbe (5 min) : 14 7 4 3 3 2 2 1 1 1
+  plus grand royaume : 10 min 72 lieux (54,1 % de la terre), 20 min 60 lieux (49,0 % de la terre), 30 min 78 lieux (60,0 % de la terre), 45 min -
+  plus long combat sur un même lieu : 4,8 min (village, 16 assauts, dès 2,8 min) ; plus forte garnison : 939 (ville, 22,1 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 13, châteaux pris devenus villes 25, bans 29, châteaux pris par un ban 1, hommes désertés 4464, grandes levées 34, châteaux pris après 10 min 10
+  concentration possible 0 %, amenée 55 % (29 attaques de châteaux) ; après 15 min : 7 attaques de châteaux, 7 prises, 5 contre le plus grand
+  châteaux élevés après 15 min 2 (le plus : Daria, 3 dans la partie) ; grandes levées 34, taille médiane 331 ; « attend la prochaine grande levée » 53
+  prises entre royaumes 815, nettes 117 ; paires : Urraca→Daria 124 / Daria→Urraca 113 · Urraca→Thibault 81 / Thibault→Urraca 67 · Daria→Thibault 61 / Thibault→Daria 49
+  éliminations (13) : 3,1 Viviane (par Déodat, 10 lieux au plus) · 3,2 Déodat (par Josselin, 10 lieux au plus) · 3,3 Sancha (par Fiona, 10 lieux au plus) · 3,5 Helga (par Godric, 9 lieux au plus) · 3,7 Fiona (par Godric, 21 lieux au plus) · 4,9 Radegonde (par Daria, 12 lieux au plus) · 5,0 Odile (par Urraca, 9 lieux au plus) · 5,4 Pépin (par Godric, 11 lieux au plus) · 5,6 Godric (par Wenceslas, 38 lieux au plus) · 8,8 Wenceslas (par Thibault, 56 lieux au plus) · 13,7 Josselin (par Thibault, 19 lieux au plus) · 23,3 Thibault (par Daria, 83 lieux au plus) · 30,9 Daria (par Urraca, 91 lieux au plus)
+--- archipel-s8 : survivant unique Ulric à 24,1 min
+  survivants : 10 min 4, 20 min 2, 30 min 1, 45 min 1 ; courbe (5 min) : 14 7 4 3 2 1 1 1 1 1
+  plus grand royaume : 10 min 40 lieux (27,8 % de la terre), 20 min 75 lieux (56,3 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 7,6 min (village, 37 assauts, dès 14,3 min) ; plus forte garnison : 860 (village, 15,5 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 11, châteaux pris devenus villes 23, bans 26, châteaux pris par un ban 0, hommes désertés 5335, grandes levées 29, châteaux pris après 10 min 9
+  concentration possible 108 %, amenée 41 % (25 attaques de châteaux) ; après 15 min : 4 attaques de châteaux, 4 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Brunhild, 3 dans la partie) ; grandes levées 29, taille médiane 349 ; « attend la prochaine grande levée » 56
+  prises entre royaumes 710, nettes 120 ; paires : Ulric→Mathilde 95 / Mathilde→Ulric 92 · Ulric→Brunhild 56 / Brunhild→Ulric 41 · Mathilde→Brunhild 50 / Brunhild→Mathilde 29
+  éliminations (13) : 3,1 Viviane (par Brunhild, 11 lieux au plus) · 3,2 Aldric (par Cedric, 15 lieux au plus) · 3,4 Osric (par Ygraine, 6 lieux au plus) · 3,4 Cedric (par Sigurd, 26 lieux au plus) · 3,5 Josselin (par Ulric, 5 lieux au plus) · 3,9 Bérengère (par Mathilde, 7 lieux au plus) · 4,5 Godric (par Ulric, 10 lieux au plus) · 5,4 Norbert (par Odile, 15 lieux au plus) · 6,8 Odile (par Sigurd, 24 lieux au plus) · 8,4 Ygraine (par Sigurd, 20 lieux au plus) · 10,9 Sigurd (par Brunhild, 54 lieux au plus) · 16,4 Brunhild (par Ulric, 78 lieux au plus) · 24,1 Mathilde (par Ulric, 63 lieux au plus)
+--- fleuve-s1 : survivant unique Thibault à 21,1 min
+  survivants : 10 min 5, 20 min 2, 30 min 1, 45 min 1 ; courbe (5 min) : 14 7 5 3 2 1 1 1 1 1
+  plus grand royaume : 10 min 36 lieux (25,5 % de la terre), 20 min 111 lieux (75,2 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 5,6 min (village, 39 assauts, dès 2,7 min) ; plus forte garnison : 905 (village, 18,3 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 13, châteaux pris devenus villes 24, bans 31, châteaux pris par un ban 0, hommes désertés 4323, grandes levées 31, châteaux pris après 10 min 9
+  concentration possible 143 %, amenée 42 % (30 attaques de châteaux) ; après 15 min : 5 attaques de châteaux, 5 prises, 2 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Ingrid, 3 dans la partie) ; grandes levées 31, taille médiane 280 ; « attend la prochaine grande levée » 85
+  prises entre royaumes 684, nettes 108 ; paires : Ingrid→Jorund 48 / Jorund→Ingrid 33 · Brunhild→Thibault 39 / Thibault→Brunhild 34 · Thibault→Ingrid 32 / Ingrid→Thibault 29
+  éliminations (13) : 3,1 Sigurd (par Jorund, 11 lieux au plus) · 3,1 Isolde (par Daria, 12 lieux au plus) · 3,1 Sancha (par Brunhild, 13 lieux au plus) · 3,2 Perrine (par Thibault, 9 lieux au plus) · 3,4 Nerys (par Odile, 12 lieux au plus) · 3,5 Tancrède (par Mathilde, 10 lieux au plus) · 3,5 Mathilde (par Brunhild, 13 lieux au plus) · 7,1 Edmond (par Jorund, 19 lieux au plus) · 8,2 Daria (par Ingrid, 24 lieux au plus) · 11,8 Odile (par Jorund, 33 lieux au plus) · 14,2 Brunhild (par Ingrid, 33 lieux au plus) · 18,7 Jorund (par Ingrid, 75 lieux au plus) · 21,1 Ingrid (par Thibault, 114 lieux au plus)
+--- fleuve-s2 : survivant unique Hildegarde à 18,0 min
+  survivants : 10 min 3, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 4 3 2 1 1 1 1 1 1
+  plus grand royaume : 10 min 64 lieux (46,6 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 9,3 min (village, 40 assauts, dès 5,4 min) ; plus forte garnison : 882 (village, 10,9 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 11, châteaux pris devenus villes 22, bans 24, châteaux pris par un ban 0, hommes désertés 4122, grandes levées 25, châteaux pris après 10 min 7
+  concentration possible 144 %, amenée 35 % (27 attaques de châteaux) ; après 15 min : 3 attaques de châteaux, 3 prises, 1 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Perrine, 3 dans la partie) ; grandes levées 24, taille médiane 391 ; « attend la prochaine grande levée » 59
+  prises entre royaumes 489, nettes 71 ; paires : Perrine→Hildegarde 66 / Hildegarde→Perrine 61 · Viviane→Hildegarde 46 / Hildegarde→Viviane 41 · Perrine→Viviane 32 / Viviane→Perrine 30
+  éliminations (13) : 3,0 Helga (par Fiona, 14 lieux au plus) · 3,0 Kaelen (par Clovis, 10 lieux au plus) · 3,0 Pépin (par Viviane, 11 lieux au plus) · 3,1 Radegonde (par Perrine, 12 lieux au plus) · 3,4 Magnus (par Perrine, 10 lieux au plus) · 3,5 Déodat (par Hildegarde, 12 lieux au plus) · 3,6 Frédégonde (par Viviane, 8 lieux au plus) · 3,7 Lancelot (par Clovis, 7 lieux au plus) · 4,2 Gauvain (par Fiona, 11 lieux au plus) · 5,0 Clovis (par Fiona, 31 lieux au plus) · 8,5 Fiona (par Hildegarde, 63 lieux au plus) · 14,9 Viviane (par Hildegarde, 41 lieux au plus) · 18,0 Perrine (par Hildegarde, 50 lieux au plus)
+--- fleuve-s3 : survivant unique Zénobie à 14,8 min
+  survivants : 10 min 3, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 6 3 1 1 1 1 1 1 1
+  plus grand royaume : 10 min 66 lieux (47,9 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 2,8 min (village, 15 assauts, dès 8,2 min) ; plus forte garnison : 895 (village, 9,7 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 13, châteaux pris devenus villes 23, bans 23, châteaux pris par un ban 0, hommes désertés 3505, grandes levées 27, châteaux pris après 10 min 5
+  concentration possible -, amenée 71 % (25 attaques de châteaux) ; après 15 min : 0 attaques de châteaux, 0 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 (le plus : Valdemar, 3 dans la partie) ; grandes levées 27, taille médiane 330 ; « attend la prochaine grande levée » 59
+  prises entre royaumes 428, nettes 82 ; paires : Zénobie→Valdemar 46 / Valdemar→Zénobie 45 · Zénobie→Ulric 24 / Ulric→Zénobie 21 · Viviane→Brunhild 21 / Brunhild→Viviane 20
+  éliminations (13) : 3,1 Edmond (par Déodat, 8 lieux au plus) · 3,1 Urraca (par Josselin, 7 lieux au plus) · 3,4 Sancha (par Sigurd, 9 lieux au plus) · 3,6 Sigurd (par Ulric, 17 lieux au plus) · 3,9 Odile (par Mathilde, 17 lieux au plus) · 4,0 Josselin (par Déodat, 13 lieux au plus) · 4,2 Mathilde (par Brunhild, 31 lieux au plus) · 4,2 Ximena (par Valdemar, 10 lieux au plus) · 7,5 Viviane (par Brunhild, 18 lieux au plus) · 8,3 Déodat (par Ulric, 28 lieux au plus) · 10,0 Brunhild (par Zénobie, 56 lieux au plus) · 11,1 Ulric (par Valdemar, 50 lieux au plus) · 14,8 Valdemar (par Zénobie, 73 lieux au plus)
+--- fleuve-s4 : survivant unique Pépin à 18,5 min
+  survivants : 10 min 4, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 7 4 2 1 1 1 1 1 1
+  plus grand royaume : 10 min 42 lieux (29,1 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 4,4 min (village, 24 assauts, dès 5,5 min) ; plus forte garnison : 902 (ville, 14,5 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 10, châteaux pris devenus villes 22, bans 23, châteaux pris par un ban 0, hommes désertés 5075, grandes levées 35, châteaux pris après 10 min 10
+  concentration possible 143 %, amenée 38 % (25 attaques de châteaux) ; après 15 min : 5 attaques de châteaux, 5 prises, 2 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Pépin, 3 dans la partie) ; grandes levées 35, taille médiane 287 ; « attend la prochaine grande levée » 56
+  prises entre royaumes 494, nettes 102 ; paires : Radegonde→Pépin 51 / Pépin→Radegonde 46 · Radegonde→Kunigunde 36 / Kunigunde→Radegonde 27 · Pépin→Yseult 31 / Yseult→Pépin 25
+  éliminations (13) : 3,1 Jorund (par Kunigunde, 8 lieux au plus) · 3,1 Aldric (par Sigurd, 9 lieux au plus) · 3,2 Cedric (par Brunhild, 13 lieux au plus) · 3,3 Déodat (par Radegonde, 8 lieux au plus) · 3,5 Brunhild (par Sigurd, 19 lieux au plus) · 3,7 Helga (par Yseult, 13 lieux au plus) · 4,6 Amaury (par Sigurd, 9 lieux au plus) · 5,3 Isolde (par Pépin, 19 lieux au plus) · 6,3 Perrine (par Kunigunde, 17 lieux au plus) · 6,4 Sigurd (par Yseult, 29 lieux au plus) · 10,2 Yseult (par Pépin, 41 lieux au plus) · 14,7 Kunigunde (par Pépin, 43 lieux au plus) · 18,5 Radegonde (par Pépin, 51 lieux au plus)
+--- fleuve-s5 : survivant unique Isolde à 12,6 min
+  survivants : 10 min 3, 20 min 1, 30 min 1, 45 min 1 ; courbe (5 min) : 14 4 3 1 1 1 1 1 1 1
+  plus grand royaume : 10 min 63 lieux (43,0 % de la terre), 20 min -, 30 min -, 45 min -
+  plus long combat sur un même lieu : 3,8 min (village, 23 assauts, dès 6,9 min) ; plus forte garnison : 871 (castle, 8,0 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 6, châteaux pris devenus villes 16, bans 19, châteaux pris par un ban 0, hommes désertés 2271, grandes levées 16, châteaux pris après 10 min 2
+  concentration possible -, amenée 38 % (17 attaques de châteaux) ; après 15 min : 0 attaques de châteaux, 0 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 (le plus : Lancelot, 2 dans la partie) ; grandes levées 16, taille médiane 289 ; « attend la prochaine grande levée » 40
+  prises entre royaumes 350, nettes 84 ; paires : Isolde→Lancelot 53 / Lancelot→Isolde 37 · Josselin→Lancelot 38 / Lancelot→Josselin 25 · Isolde→Josselin 19 / Josselin→Isolde 15
+  éliminations (13) : 3,0 Ximena (par Edmond, 12 lieux au plus) · 3,2 Edmond (par Zoran, 17 lieux au plus) · 3,4 Cedric (par Lancelot, 7 lieux au plus) · 3,5 Zénobie (par Mathilde, 13 lieux au plus) · 3,6 Gauvain (par Perrine, 11 lieux au plus) · 3,7 Mathilde (par Lancelot, 23 lieux au plus) · 4,0 Brunhild (par Sancha, 9 lieux au plus) · 4,5 Clovis (par Zoran, 12 lieux au plus) · 4,9 Sancha (par Lancelot, 18 lieux au plus) · 4,9 Zoran (par Isolde, 35 lieux au plus) · 5,1 Perrine (par Josselin, 20 lieux au plus) · 11,1 Lancelot (par Isolde, 48 lieux au plus) · 12,6 Josselin (par Isolde, 47 lieux au plus)
+--- fleuve-s6 : survivant unique Zoran à 20,8 min
+  survivants : 10 min 4, 20 min 2, 30 min 1, 45 min 1 ; courbe (5 min) : 14 6 4 3 2 1 1 1 1 1
+  plus grand royaume : 10 min 51 lieux (30,4 % de la terre), 20 min 80 lieux (56,8 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 3,3 min (village, 18 assauts, dès 17,0 min) ; plus forte garnison : 876 (castle, 14,2 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 12, châteaux pris devenus villes 24, bans 24, châteaux pris par un ban 0, hommes désertés 5432, grandes levées 27, châteaux pris après 10 min 11
+  concentration possible 142 %, amenée 31 % (26 attaques de châteaux) ; après 15 min : 6 attaques de châteaux, 6 prises, 2 contre le plus grand
+  châteaux élevés après 15 min 1 (le plus : Zoran, 3 dans la partie) ; grandes levées 27, taille médiane 317 ; « attend la prochaine grande levée » 50
+  prises entre royaumes 583, nettes 65 ; paires : Zoran→Frédégonde 82 / Frédégonde→Zoran 80 · Frédégonde→Isolde 45 / Isolde→Frédégonde 45 · Hildegarde→Frédégonde 39 / Frédégonde→Hildegarde 39
+  éliminations (13) : 3,1 Perrine (par Aldric, 15 lieux au plus) · 3,1 Rowena (par Gauvain, 16 lieux au plus) · 3,2 Liesel (par Zoran, 10 lieux au plus) · 3,2 Aldric (par Zénobie, 20 lieux au plus) · 3,3 Gauvain (par Frédégonde, 23 lieux au plus) · 3,3 Tancrède (par Bérengère, 8 lieux au plus) · 3,4 Magnus (par Isolde, 8 lieux au plus) · 4,4 Quentin (par Hildegarde, 8 lieux au plus) · 5,8 Bérengère (par Frédégonde, 14 lieux au plus) · 6,1 Zénobie (par Hildegarde, 27 lieux au plus) · 10,1 Isolde (par Frédégonde, 18 lieux au plus) · 16,3 Hildegarde (par Frédégonde, 57 lieux au plus) · 20,8 Frédégonde (par Zoran, 83 lieux au plus)
+--- fleuve-s7 : survivant unique Helga à 20,9 min
+  survivants : 10 min 4, 20 min 2, 30 min 1, 45 min 1 ; courbe (5 min) : 14 5 4 3 2 1 1 1 1 1
+  plus grand royaume : 10 min 48 lieux (39,6 % de la terre), 20 min 97 lieux (68,2 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 6,1 min (fortin, 25 assauts, dès 13,1 min) ; plus forte garnison : 918 (village, 18,7 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 16, châteaux pris devenus villes 24, bans 28, châteaux pris par un ban 0, hommes désertés 5667, grandes levées 29, châteaux pris après 10 min 10
+  concentration possible 138 %, amenée 46 % (27 attaques de châteaux) ; après 15 min : 7 attaques de châteaux, 7 prises, 2 contre le plus grand
+  châteaux élevés après 15 min 2 (le plus : Helga, 3 dans la partie) ; grandes levées 29, taille médiane 380 ; « attend la prochaine grande levée » 67
+  prises entre royaumes 637, nettes 77 ; paires : Radegonde→Josselin 63 / Josselin→Radegonde 58 · Radegonde→Helga 53 / Helga→Radegonde 49 · Helga→Josselin 43 / Josselin→Helga 34
+  éliminations (13) : 3,1 Thibault (par Radegonde, 7 lieux au plus) · 3,3 Fiona (par Helga, 16 lieux au plus) · 3,3 Pépin (par Urraca, 10 lieux au plus) · 3,5 Daria (par Odile, 9 lieux au plus) · 3,5 Odile (par Viviane, 9 lieux au plus) · 3,5 Viviane (par Josselin, 13 lieux au plus) · 4,2 Sancha (par Urraca, 7 lieux au plus) · 4,9 Godric (par Radegonde, 16 lieux au plus) · 4,9 Wenceslas (par Helga, 11 lieux au plus) · 10,0 Urraca (par Helga, 28 lieux au plus) · 13,6 Déodat (par Josselin, 28 lieux au plus) · 19,6 Josselin (par Helga, 55 lieux au plus) · 20,9 Radegonde (par Helga, 40 lieux au plus)
+--- fleuve-s8 : survivant unique Sigurd à 27,7 min
+  survivants : 10 min 5, 20 min 3, 30 min 1, 45 min 1 ; courbe (5 min) : 14 6 5 4 3 2 1 1 1 1
+  plus grand royaume : 10 min 36 lieux (24,6 % de la terre), 20 min 54 lieux (37,8 % de la terre), 30 min -, 45 min -
+  plus long combat sur un même lieu : 8,7 min (village, 36 assauts, dès 2,7 min) ; plus forte garnison : 869 (ville, 26,6 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 13, châteaux pris devenus villes 24, bans 32, châteaux pris par un ban 0, hommes désertés 5330, grandes levées 32, châteaux pris après 10 min 13
+  concentration possible 143 %, amenée 28 % (29 attaques de châteaux) ; après 15 min : 9 attaques de châteaux, 8 prises, 4 contre le plus grand
+  châteaux élevés après 15 min 3 (le plus : Sigurd, 5 dans la partie) ; grandes levées 32, taille médiane 305 ; « attend la prochaine grande levée » 87
+  prises entre royaumes 769, nettes 111 ; paires : Josselin→Sigurd 87 / Sigurd→Josselin 75 · Josselin→Ulric 45 / Ulric→Josselin 39 · Sigurd→Norbert 38 / Norbert→Sigurd 29
+  éliminations (13) : 3,1 Osric (par Ulric, 16 lieux au plus) · 3,2 Bérengère (par Sigurd, 11 lieux au plus) · 3,3 Mathilde (par Josselin, 14 lieux au plus) · 3,3 Viviane (par Odile, 6 lieux au plus) · 3,4 Brunhild (par Norbert, 9 lieux au plus) · 4,4 Cedric (par Josselin, 8 lieux au plus) · 4,7 Aldric (par Sigurd, 9 lieux au plus) · 4,7 Odile (par Ulric, 11 lieux au plus) · 5,7 Godric (par Ygraine, 11 lieux au plus) · 14,1 Ulric (par Josselin, 34 lieux au plus) · 16,7 Norbert (par Ygraine, 26 lieux au plus) · 20,4 Ygraine (par Sigurd, 41 lieux au plus) · 27,7 Josselin (par Sigurd, 67 lieux au plus)

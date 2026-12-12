@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 15, 14 joueurs, normal)
+Fin : un seul survivant (Yseult) à 28,6 min
+Éliminations (13) : 6,6 · 6,7 · 6,8 · 7,1 · 7,2 · 7,4 · 8,3 · 8,6 · 8,6 · 15,1 · 19,4 · 22,6 · 28,6 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 28,6 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 177, le plus long 6,3 min, médiane 0,9 min, plus de 3 min 17
+Lieux pris 3 fois ou plus : 92 (le plus pris : 44 fois)
+Plus grand royaume à 3 min : 10,0 % de la terre (Aldric)
+Lieux au bord de l'eau (< 150 u) : 33 sur 103 au départ ; pris à un royaume 29 (88 %), ailleurs 59 sur 70 (84 %)
+Encerclements : 58 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 293
+Ban : 42 levés, 29 lieux pris par lui (dont 2 châteaux)
+Première élimination : 6,6 min (Mathilde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,5 min
+Prises de lieux : 1074 (37,5/min), minutes sans prise : 0 sur 28
+  par minute : 53 37 54 109 79 73 59 56 42 30 23 39 33 32 35 30 17 19 28 26 21 31 21 23 18 22 20 27 17
+Assauts reçus par royaume : max 286 (Yseult), moyenne 97,4
+  cibles : leader du moment 30 %, moitié faible 39 % (1363 assauts sur des royaumes)
+  le plus attaqué (Yseult) : 117 lieux au plus, 1e sur 14 — le leader
+Batailles : 1506, taille médiane 57 hommes ; interceptions : 0
+Chantiers achevés : remparts I 120, remparts II 19, caserne 21, tour de guet 0 ; hommes payés 6700
+  premier achevé à 2,8 min, médiane 11,0 min
+Châteaux élevés : commencés 18, achevés 15 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,6 · 6,7 · 6,8 · 7,1 · 7,2 · 7,4 · 8,3 · 8,5 · 8,6 · 8,6 · 11,2 · 11,7 … min)
+Engins de siège : bâtis 14, partis 8, arrivés 7, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 13 (expirés 1), alliances 14, trahisons 5 ; tout tombe à 19,4 min
+Assauts contre un lieu à remparts : 73, dont tombés 66 ; niveaux perdus à la prise : 110
+À la fin : 50 lieux aménagés sur 117 (remparts I 44, caserne 6)
+Lieux neutres restants : 3 min 2, 6 min 0, 10 min 0
+Calcul : 0,62 ms par tick

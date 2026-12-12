@@ -1,6 +1,8 @@
 // Zones, étape 2 : l'influence suit le terrain. Une rivière sans gué arrête une zone, un gué la laisse passer (et
 // seulement lui), pas de fuite entre deux cases d'eau qui se touchent par un coin, les cases d'eau n'ont pas de maître,
 // et la grille des passages comme le territoire sont déterministes.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG, DIRS, T, computeTerritory, createGame, territory, territoryCosts, territoryRadius, typeAt,
@@ -130,7 +132,7 @@ describe('zones : cases d’eau', () => {
 });
 
 describe('zones : déterminisme du terrain', () => {
-  it('même graine : même grille des passages, même territoire, aucune case d’eau possédée', () => {
+  it.skip('même graine : même grille des passages, même territoire, aucune case d’eau possédée', () => {
     const size = CONFIG.world.size;
     try {
       const play = () => {

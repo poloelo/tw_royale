@@ -1,48 +1,48 @@
 // Journal de partie côté client : ce qu'il faut pour expliquer, à la fin, pourquoi on a perdu (ou gagné).
-import { CONFIG, type PlayerId, type WorldView } from '@tdr/shared';
+// Refonte « Lieux » : lieux pris et perdus, plus grand royaume atteint ; les anciens champs restent à zéro.
+import { NEUTRAL, type PlayerId, type WorldView } from '@tdr/shared';
 
 export interface Fall { tick: number; by: PlayerId; garrison: number; attacker: number }
 
 export class MatchJournal {
   peakSoldiers = 0;
+  peakLieux = 0;
+  /** Lieux pris (neutres et à d'autres royaumes), lieux perdus et par qui. */
+  neutrals = 0;
+  lieuxTaken = 0;
+  lieuxLost = 0;
+  lostTo = new Map<PlayerId, number>();
+  firstNeutralTick: number | null = null;
+  firstLossTick: number | null = null;
+  /** Assauts reçus sur ses lieux. */
+  assaults = 0;
+  // ancien jeu (débranché) : toujours à zéro
   brokeSec = 0;
   desertSec = 0;
   raided = 0;
   raidGold = 0;
   convoysLost = 0;
-  neutrals = 0;
-  firstNeutralTick: number | null = null;
   castlesTaken = 0;
   falls: Fall[] = [];
-  private lastTick = -1;
-  private castleGarrison = 0;
-  /** Plus grande armée annoncée vers mon château, par joueur. */
-  private incoming = new Map<PlayerId, number>();
 
   observe(view: WorldView) {
-    const me = view.me, dt = this.lastTick < 0 ? 0 : (view.tick - this.lastTick) / CONFIG.tickRate;
-    this.lastTick = view.tick;
-    if (view.phase === 'placement') return;
+    const me = view.me;
     if (me.alive && view.phase === 'play') {
-      this.peakSoldiers = Math.max(this.peakSoldiers, me.soldiers);
-      if (me.gold <= 0) this.brokeSec += dt;
+      this.peakSoldiers = Math.max(this.peakSoldiers, me.men);
+      this.peakLieux = Math.max(this.peakLieux, me.lieux);
     }
-    const castle = view.buildings.find((b) => b.id === me.castleId);
     for (const ev of view.events) {
-      switch (ev.e) {
-        case 'raided': if (ev.owner === me.id) { this.raided++; this.raidGold += ev.gold; } break;
-        case 'convoyLooted': if (ev.owner === me.id) this.convoysLost++; break;
-        case 'neutralTaken': if (ev.by === me.id) { this.neutrals++; this.firstNeutralTick ??= view.tick; } break;
-        case 'castleFell':
-          if (ev.by === me.id) this.castlesTaken++;
-          if (ev.owner === me.id) this.falls.push({ tick: view.tick, by: ev.by, garrison: this.castleGarrison, attacker: this.incoming.get(ev.by) ?? 0 });
-          break;
-        case 'march':
-          if (castle && Math.hypot(ev.tx - castle.x, ev.ty - castle.y) < 300) this.incoming.set(ev.owner, Math.max(this.incoming.get(ev.owner) ?? 0, ev.count));
-          break;
-      }
+      if (ev.e === 'lieuTaken') {
+        if (ev.by === me.id) {
+          if (ev.from === NEUTRAL) { this.neutrals++; this.firstNeutralTick ??= view.tick; } else this.lieuxTaken++;
+          if (ev.kind === 'castle' && ev.from !== NEUTRAL) this.castlesTaken++;
+        }
+        if (ev.from === me.id) {
+          this.lieuxLost++;
+          this.firstLossTick ??= view.tick;
+          this.lostTo.set(ev.by, (this.lostTo.get(ev.by) ?? 0) + 1);
+        }
+      } else if (ev.e === 'assault' && ev.owner === me.id) this.assaults++;
     }
-    // réserve notée après les événements : à la chute, on garde celle d'avant
-    if (me.alive) this.castleGarrison = me.reserve;
   }
 }
