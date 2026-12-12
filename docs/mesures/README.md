@@ -53,7 +53,7 @@ Une ligne JSON par événement, toujours avec `minute` et `type`. Types :
 - `raison` : la phrase du bot qui l'a décidée.
 - `refusee` : présent si la levée n'est pas partie, avec le message du jeu (par exemple, cible devenue un royaume pendant la trêve).
 
-**`bataille`** : une bataille terminée, si plus de 50 hommes s'y sont engagés en tout. Les plus petites sont comptées dans `petites_batailles`.
+**`bataille`** : une bataille terminée, si plus de 50 hommes s'y sont engagés en tout, ou devant un lieu dont les remparts sont debout au début (quelle que soit sa taille). Les autres sont comptées dans `petites_batailles`.
 - `lieu` et `sorte` : le lieu défendu ; `sorte: "colonnes"` et `lieu: null` pour deux colonnes qui se battent hors d'un lieu.
 - `debut` (minute), `duree_s`.
 - `attaquant`, `defenseur` : le défenseur est le camp de la garnison.
@@ -65,7 +65,7 @@ Une ligne JSON par événement, toujours avec `minute` et `type`. Types :
 - `gagnant` : royaume, ou `aucun` (bataille arrêtée par un traité ou faute de combattants).
 - `pris` : le lieu a changé de maître à la fin de la bataille.
 
-**`petites_batailles`** : par minute, les batailles de 50 hommes ou moins (hors châteaux).
+**`petites_batailles`** : par minute, les batailles de 50 hommes ou moins (hors châteaux et lieux fortifiés).
 - `de_la_minute`, `nombre`, `hommes` (engagés en tout), `seuil`.
 
 **`chateau_attaque`** : toute bataille devant un château, quelle que soit sa taille. Mêmes champs que `bataille`, plus :
@@ -106,6 +106,19 @@ Une ligne JSON par événement, toujours avec `minute` et `type`. Types :
 - `royaume`, `par` (ou `null`), `cause` (texte du jeu).
 - `lieux`, `hommes` : ce qu'il avait à la seconde d'avant (garnisons et colonnes).
 - `lieux_passes` : lieux passés au vainqueur avec le dernier château.
+
+**`remparts_chantier`** : un chantier de remparts commence. Champs : `lieu`, `sorte`, `royaume`, `niveau` (celui
+qu'il construit), `cout` (hommes pris à la garnison), `ennemi_le_plus_proche_u` (distance au lieu le plus proche d'un
+autre royaume, `null` s'il n'y en a pas).
+
+**`remparts_construits`** : un chantier de remparts est achevé. Champs : `lieu`, `sorte`, `royaume`, `niveau`.
+
+**`remparts_perdus`** : un lieu perd un niveau de remparts ou son chantier de remparts.
+- `lieu`, `sorte`, `maitre`, `nouveau_maitre` (si le lieu a changé de maître), `niveau_avant`, `niveau_apres`,
+  `chantier_perdu` (présent si un chantier est perdu).
+- `cause` : `bataille` (lieu pris à la fin d'une bataille), `sans_combat` (lieu vide pris par une colonne qui
+  arrive), `encerclement` (lieu encerclé vidé, passé à celui qui l'encercle), `engin` (frappe d'un engin),
+  `remplace` (le maître a construit autre chose à sa place), `lieu_detruit` (fortin détruit), `autre`.
 
 **`desertion`** : par lieu et par minute, les hommes partis au-dessus du plafond (seulement si au moins 1). Champs : `de_la_minute`, `lieu`, `sorte`, `maitre`, `hommes`.
 
@@ -171,3 +184,8 @@ Trois lignes viennent du journal (`server/src/journalStats.ts`) :
   levées** : nombre, taille médiane et plus grande (levées dont la raison commence par « grande levée », c'est-à-dire
   la levée lancée contre le château, pas les vagues du rassemblement) ; **« attend la prochaine grande levée »** :
   nombre de lignes de décision où le bot pourrait attaquer le château ennemi le plus proche mais attend `grandEvery`.
+- **Remparts** : chantiers commencés, hommes payés, part à moins de 700 u d'un lieu d'un autre royaume (le seuil
+  `botWorks.front` des bots), remparts achevés par niveau ; lieux fortifiés attaqués (attaqués au moins une fois avec
+  des remparts debout) et part prise dans ces batailles ; batailles devant un lieu fortifié hors châteaux (toutes, et
+  plus de 50 hommes) et part prise, à comparer aux batailles de plus de 50 hommes devant un lieu d'un royaume sans
+  remparts ; batailles devant un château avec et sans remparts ; pertes de remparts par cause.

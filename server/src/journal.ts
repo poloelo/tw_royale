@@ -6,7 +6,7 @@
 // - <carte>-s<graine>-decisions-bots.jsonl : toutes les 30 s, l'état d'esprit de chaque bot (`SeigneurBot.explain`).
 // Lecture seule : le journal regarde le monde et les commandes, il ne change rien à la partie.
 import { writeFileSync } from 'node:fs';
-import { CONFIG, isLieu, lieuCap, NEUTRAL, productionRate, type Command, type EntityId, type Game, type PlayerId } from '@tdr/shared';
+import { CONFIG, isLieu, lieuCap, NEUTRAL, productionRate, structureCost, type Building, type Command, type EntityId, type Game, type PlayerId } from '@tdr/shared';
 
 /** Une bataille plus petite (hommes engagés des deux camps) est seulement comptée, par minute ; une bataille devant un
  *  château est toujours écrite. */
@@ -35,6 +35,10 @@ export class Journal {
   private engineAt = new Map<EntityId, number>();
   private bans = new Map<EntityId, { min: number; owner: PlayerId; target: EntityId; kind: string; targetOwner: string }>();
   private small = { minute: 0, n: 0, men: 0 };
+  /** Remparts de chaque lieu au pas précédent (niveau actif, niveau en chantier, maître, sorte), et lieux dont une
+   *  bataille vient de finir (cause d'une perte de remparts). */
+  private walls = new Map<EntityId, { lv: number; next: number; owner: PlayerId; kind: string }>();
+  private ended = new Set<EntityId>();
   /** Lieux et hommes de chaque royaume à la dernière seconde (pour une élimination, avant la chute). */
   private last = new Map<PlayerId, { lieux: number; men: number }>();
 
@@ -79,6 +83,7 @@ export class Journal {
     this.levies();
     this.trackBattles();
     this.readEvents();
+    this.wallsTick();
     if (w.tick % CONFIG.tickRate === 0) this.second();
     if (w.tick % (60 * CONFIG.tickRate) === 0) this.minute();
     if (w.tick % (KINGDOM_EVERY * CONFIG.tickRate) === 0) this.kingdomRows();
@@ -129,16 +134,19 @@ export class Journal {
         t.peak[k] = Math.max(t.peak[k], n, s.engaged);
       }
     }
+    this.ended.clear();
     for (const [id, t] of this.battles) {
       if (w.battles.has(id)) continue;
       this.battles.delete(id);
+      if (t.lieu !== null) this.ended.add(t.lieu);
       const c = w.events.find((e) => e.e === 'combat' && e.x === t.x && e.y === t.y);
       const winner = c && c.e === 'combat' ? c.winner : null;
       const after: [number, number] = winner === t.owners[0] && c && c.e === 'combat' ? [c.left, 0]
         : winner === t.owners[1] && c && c.e === 'combat' ? [0, c.left] : [...t.live];
       const total = t.peak[0] + t.peak[1];
       const castle = t.lieuKind === 'castle';
-      if (total <= SMALL_BATTLE && !castle) { this.smallBattle(total); continue; }
+      // une bataille devant un lieu fortifié est toujours écrite (mesure des remparts)
+      if (total <= SMALL_BATTLE && !castle && t.remparts === 0) { this.smallBattle(total); continue; }
       const def = t.gSide, att = def === null ? 0 : def === 0 ? 1 : 0;
       const taken = t.lieu !== null && w.events.some((e) => e.e === 'lieuTaken' && e.id === t.lieu);
       const engine = t.lieu !== null && (this.engineAt.get(t.lieu) ?? -1e9) >= t.start - 5 * CONFIG.tickRate;
@@ -158,6 +166,56 @@ export class Journal {
         this.push('bataille', { lieu: t.lieu, sorte: def === null ? 'colonnes' : t.lieuKind, ...base, ...(t.lieu !== null ? { pris: taken } : {}) });
       }
     }
+  }
+
+  /**
+   * Remparts de chaque lieu comparés au pas précédent : chantier commencé (coût en hommes, ennemi le plus proche),
+   * perte d'un niveau ou d'un chantier, avec sa cause : engin, encerclement (le lieu vidé passe sans bataille),
+   * bataille (perdue par la garnison), sans combat (lieu vide pris par une colonne), remplacé (un autre aménagement à
+   * sa place), fortin détruit, autre. Les remparts achevés sont écrits à l'événement `built`.
+   */
+  private wallsTick() {
+    const w = this.w;
+    const ev = (e: string, id: EntityId) => w.events.some((o) => o.e === e && (o as { id?: EntityId }).id === id);
+    const seen = new Set<EntityId>();
+    for (const b of w.buildings.values()) {
+      if (!isLieu(b)) continue;
+      seen.add(b.id);
+      let lv = 0, next = 0, other = false;
+      for (const s of b.structures) {
+        if (!s) continue;
+        if (s.kind === 'remparts') { lv = Math.max(lv, s.level); next = Math.max(next, s.next); } else other = true;
+      }
+      const prev = this.walls.get(b.id);
+      const cur = { lv, next, owner: b.owner, kind: b.kind };
+      this.walls.set(b.id, cur);
+      if (!prev) continue;
+      if (next > 0 && prev.next === 0) {
+        this.push('remparts_chantier', { lieu: b.id, sorte: b.kind, royaume: this.name(b.owner), niveau: next, cout: structureCost('remparts', next), ennemi_le_plus_proche_u: this.enemyDist(b) });
+      }
+      const lostLevel = lv < prev.lv, lostWork = prev.next > 0 && next === 0 && lv < prev.next;
+      if (!lostLevel && !lostWork) continue;
+      const cause = ev('engineStrike', b.id) ? 'engin'
+        : ev('encircleFall', b.id) ? 'encerclement'
+        : ev('lieuTaken', b.id) ? (this.ended.has(b.id) ? 'bataille' : 'sans_combat')
+        : b.owner === prev.owner && other ? 'remplace' : 'autre';
+      this.push('remparts_perdus', {
+        lieu: b.id, sorte: prev.kind, maitre: this.name(prev.owner), ...(b.owner !== prev.owner ? { nouveau_maitre: this.name(b.owner) } : {}),
+        niveau_avant: prev.lv, niveau_apres: lv, ...(lostWork ? { chantier_perdu: prev.next } : {}), cause,
+      });
+    }
+    for (const [id, prev] of this.walls) {
+      if (seen.has(id)) continue;
+      this.walls.delete(id);
+      if (prev.lv > 0 || prev.next > 0) this.push('remparts_perdus', { lieu: id, sorte: prev.kind, maitre: this.name(prev.owner), niveau_avant: prev.lv, niveau_apres: 0, cause: 'lieu_detruit' });
+    }
+  }
+
+  /** Distance (u) au lieu le plus proche d'un autre royaume (neutres exclus). */
+  private enemyDist(b: Building) {
+    let d = Infinity;
+    for (const o of this.w.buildings.values()) if (isLieu(o) && o.owner !== b.owner && o.owner !== NEUTRAL) d = Math.min(d, Math.hypot(o.x - b.x, o.y - b.y));
+    return Number.isFinite(d) ? Math.round(d) : null;
   }
 
   private smallBattle(men: number) {
@@ -185,6 +243,7 @@ export class Journal {
         }
         case 'built':
           if (e.kind === 'castle') this.push('chateau_construit', { chateau: e.id, royaume: this.name(e.owner) });
+          if (e.kind === 'remparts') this.push('remparts_construits', { lieu: e.id, sorte: w.buildings.get(e.id)?.kind ?? '?', royaume: this.name(e.owner), niveau: e.level });
           break;
         case 'engineStrike': this.engineAt.set(e.id, w.tick); break;
         case 'banOut':

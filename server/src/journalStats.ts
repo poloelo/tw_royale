@@ -30,7 +30,24 @@ export interface JournalStats {
   grandSizes: number[];
   /** Décisions « attend la prochaine grande levée » devant le château ennemi le plus proche. */
   waits: number;
+  walls: WallStats;
 }
+
+/** Remparts (journal : `remparts_chantier`, `remparts_construits`, `remparts_perdus`, batailles devant un lieu). */
+export interface WallStats {
+  /** Chantiers commencés, hommes payés, chantiers à moins de `FRONT` u d'un lieu d'un autre royaume ; achevés par niveau. */
+  started: number; men: number; front: number; built: [number, number];
+  /** Batailles devant un lieu (hors châteaux / châteaux) : [nombre, lieu pris], avec ou sans remparts ; « gros » : plus
+   *  de 50 hommes en tout, pour comparer à armes égales (les petites batailles sans remparts ne sont pas écrites). */
+  fortified: [number, number]; fortifiedBig: [number, number]; bare: [number, number];
+  /** Lieux attaqués au moins une fois avec des remparts debout : [nombre, pris au moins une fois dans ces batailles]. */
+  fortifiedLieux: [number, number];
+  castleWalls: [number, number]; castleBare: [number, number];
+  /** Pertes de remparts (événements) par cause. */
+  lost: Record<string, number>;
+}
+/** Un chantier de remparts « au front » : un lieu d'un autre royaume à moins de tant d'unités (`botWorks.front`). */
+const FRONT = 700;
 
 type Line = Record<string, any>;
 const readLines = (path: string): Line[] => readFileSync(path, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -99,6 +116,24 @@ export function journalStats(base: string): JournalStats | null {
   }
   for (const p of pairs) if (p.ba > p.ab) Object.assign(p, { a: p.b, b: p.a, ab: p.ba, ba: p.ab });
   pairs.sort((x, y) => (y.ab + y.ba) - (x.ab + x.ba));
+  const walls: WallStats = { started: 0, men: 0, front: 0, built: [0, 0], fortified: [0, 0], fortifiedBig: [0, 0], bare: [0, 0], fortifiedLieux: [0, 0], castleWalls: [0, 0], castleBare: [0, 0], lost: {} };
+  const wallLieux = new Map<number, boolean>();
+  const hit = (id: number, taken: boolean) => wallLieux.set(id, (wallLieux.get(id) ?? false) || taken);
+  const add = (k: [number, number], taken: boolean) => { k[0]++; if (taken) k[1]++; };
+  for (const e of events) {
+    if (e.type === 'remparts_chantier') { walls.started++; walls.men += e.cout; if (e.ennemi_le_plus_proche_u !== null && e.ennemi_le_plus_proche_u < FRONT) walls.front++; }
+    else if (e.type === 'remparts_construits') walls.built[Math.min(1, e.niveau - 1)]++;
+    else if (e.type === 'remparts_perdus') walls.lost[e.cause] = (walls.lost[e.cause] ?? 0) + 1;
+    else if (e.type === 'chateau_attaque') {
+      add(e.remparts > 0 ? walls.castleWalls : walls.castleBare, e.resultat === 'pris');
+      if (e.remparts > 0) hit(e.chateau, e.resultat === 'pris');
+    } else if (e.type === 'bataille' && e.lieu !== null && e.lieu !== undefined) {
+      const big = e.hommes_attaquant.avant + e.hommes_defenseur.avant > 50;
+      if (e.remparts > 0) { add(walls.fortified, e.pris); if (big) add(walls.fortifiedBig, e.pris); hit(e.lieu, e.pris); }
+      else if (e.defenseur !== 'neutre') add(walls.bare, e.pris);
+    }
+  }
+  for (const taken of wallLieux.values()) add(walls.fortifiedLieux, taken);
   const raisedBy = new Map<string, number>();
   for (const e of events) if (e.type === 'chateau_construit') raisedBy.set(e.royaume, (raisedBy.get(e.royaume) ?? 0) + 1);
   const top = [...raisedBy.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -106,6 +141,7 @@ export function journalStats(base: string): JournalStats | null {
     lateRaised: events.filter((e) => e.type === 'chateau_construit' && e.minute >= LATE).length,
     topRaiser: top ? { name: top[0], n: top[1] } : null,
     grandSizes: events.filter((e) => e.type === 'levee' && typeof e.raison === 'string' && e.raison.startsWith('grande levée')).map((e) => e.hommes),
+    walls,
     waits: decisions.filter((d) => typeof d.chateau?.decision === 'string' && d.chateau.decision.startsWith('attend la prochaine grande levée')).length,
     possible, brought, attacks: assaults.length,
     lateAttacks: late.length, lateTaken: late.filter((a) => a.taken).length, lateOnLeader: late.filter((a) => a.target === leaderAt(a.start)).length,
