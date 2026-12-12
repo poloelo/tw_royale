@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Mathilde) à 24,0 min
+Éliminations (13) : 6,5 · 6,6 · 6,6 · 6,8 · 6,8 · 7,5 · 8,1 · 8,8 · 9,8 · 9,9 · 10,9 · 15,1 · 24,0 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 24,0 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 168, le plus long 4,9 min, médiane 1,0 min, plus de 3 min 13
+Lieux pris 3 fois ou plus : 77 (le plus pris : 37 fois)
+Plus grand royaume à 3 min : 13,7 % de la terre (Mathilde)
+Lieux au bord de l'eau (< 150 u) : 34 sur 110 au départ ; pris à un royaume 21 (62 %), ailleurs 58 sur 76 (76 %)
+Encerclements : 92 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 218
+Ban : 33 levés, 18 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Urraca)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,1 min
+Prises de lieux : 983 (40,9/min), minutes sans prise : 0 sur 24
+  par minute : 60 38 50 105 99 82 66 43 45 45 23 31 26 34 32 31 21 17 20 17 28 21 23 25 1
+Assauts reçus par royaume : max 241 (Mathilde), moyenne 83,4
+  cibles : leader du moment 25 %, moitié faible 39 % (1167 assauts sur des royaumes)
+  le plus attaqué (Mathilde) : 124 lieux au plus, 1e sur 14 — le leader
+Batailles : 1316, taille médiane 50 hommes ; interceptions : 0
+Chantiers achevés : remparts I 83, remparts II 11, caserne 10 ; hommes payés 3950
+Murs : 28 achevés (137 cases), 3 brèches (208 hommes perdus à les ouvrir), 0 rasés par leur maître, 28 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 8,2 min
+Châteaux élevés : commencés 10, achevés 8 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 18 (6,5 · 6,6 · 6,6 · 6,8 · 6,8 · 7,5 · 8,1 · 8,8 · 9,8 · 9,9 · 10,9 · 11,7 … min)
+Engins de siège : bâtis 5, partis 2, arrivés 2, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 14 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 44, dont tombés 40 ; niveaux perdus à la prise : 56
+À la fin : 48 lieux aménagés sur 124 (remparts I 41, caserne 7, remparts II 2)
+Lieux neutres restants : 3 min 3, 6 min 1, 10 min 0
+Calcul : 0,78 ms par tick
