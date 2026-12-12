@@ -171,8 +171,8 @@ export class Journal {
   /**
    * Remparts de chaque lieu comparés au pas précédent : chantier commencé (coût en hommes, ennemi le plus proche),
    * perte d'un niveau ou d'un chantier, avec sa cause : engin, encerclement (le lieu vidé passe sans bataille),
-   * bataille (perdue par la garnison), sans combat (lieu vide pris par une colonne), remplacé (un autre aménagement à
-   * sa place), fortin détruit, autre. Les remparts achevés sont écrits à l'événement `built`.
+   * influence (village qui suit son seigneur, passé au plus influent), bataille (perdue par la garnison), sans combat
+   * (lieu vide pris par une colonne), remplacé (un autre aménagement à sa place), lieu disparu, autre. Les remparts achevés sont écrits à l'événement `built`.
    */
   private wallsTick() {
     const w = this.w;
@@ -197,6 +197,7 @@ export class Journal {
       if (!lostLevel && !lostWork) continue;
       const cause = ev('engineStrike', b.id) ? 'engin'
         : ev('encircleFall', b.id) ? 'encerclement'
+        : ev('rallied', b.id) ? 'influence'
         : ev('lieuTaken', b.id) ? (this.ended.has(b.id) ? 'bataille' : 'sans_combat')
         : b.owner === prev.owner && other ? 'remplace' : 'autre';
       this.push('remparts_perdus', {

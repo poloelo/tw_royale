@@ -117,8 +117,9 @@ autre royaume, `null` s'il n'y en a pas).
 - `lieu`, `sorte`, `maitre`, `nouveau_maitre` (si le lieu a changé de maître), `niveau_avant`, `niveau_apres`,
   `chantier_perdu` (présent si un chantier est perdu).
 - `cause` : `bataille` (lieu pris à la fin d'une bataille), `sans_combat` (lieu vide pris par une colonne qui
-  arrive), `encerclement` (lieu encerclé vidé, passé à celui qui l'encercle), `engin` (frappe d'un engin),
-  `remplace` (le maître a construit autre chose à sa place), `lieu_detruit` (fortin détruit), `autre`.
+  arrive), `encerclement` (lieu encerclé vidé, passé à celui qui l'encercle), `influence` (village qui suit son
+  seigneur, passé au royaume le plus influent : `lieux.rally`), `engin` (frappe d'un engin), `remplace` (le maître a
+  construit autre chose à sa place), `lieu_detruit` (lieu disparu), `autre`.
 
 **`desertion`** : par lieu et par minute, les hommes partis au-dessus du plafond (seulement si au moins 1). Champs : `de_la_minute`, `lieu`, `sorte`, `maitre`, `hommes`.
 
