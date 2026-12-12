@@ -152,7 +152,7 @@ export class GameClient {
     }
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, {
+    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), pickKinds: (k, add) => this.pickKinds(k, add), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, {
       speed: opts.speed, mapName: opts.mapName,
       custom: this.custom ? { name: this.custom.settings.name, changes: this.custom.changes } : undefined,
       speeds: this.custom && observeOn(this.custom.settings, 'speeds') ? CONFIG.lieux.observe.speeds : undefined,
@@ -660,12 +660,26 @@ export class GameClient {
   private paintDown: Vec | null = null;
 
   private setPercent(p: number) {
-    if (CONFIG.lieux.sendPercents.includes(p)) this.ui.sendPercent = p;
+    if (Number.isFinite(p)) this.ui.sendPercent = Math.max(1, Math.min(100, Math.round(p)));
   }
 
+  /** Maj + molette : ± `lieux.send.wheelStep` points, calé sur ses multiples (37 → 40 ou 35), de 1 à 100 %. */
   private stepPercent(dir: number) {
-    const P = CONFIG.lieux.sendPercents, i = P.indexOf(this.ui.sendPercent);
-    this.ui.sendPercent = P[Math.max(0, Math.min(P.length - 1, (i < 0 ? 1 : i) + dir))];
+    const st = CONFIG.lieux.send.wheelStep, p = this.ui.sendPercent;
+    this.setPercent(dir > 0 ? Math.floor(p / st) * st + st : Math.ceil(p / st) * st - st);
+  }
+
+  /** Choix par sorte (`lieux.send.groups`) : tous mes lieux de ces sortes ; avec Maj, les ajouter au choix, ou les en
+   *  retirer s'ils y sont déjà tous. */
+  private pickKinds(kinds: readonly string[], add: boolean) {
+    const view = this.buffer.latest;
+    if (!view || this.spectate) return;
+    const ids = view.buildings.filter((b) => b.owner === this.me && kinds.includes(b.kind)).map((b) => b.id);
+    if (!add) this.ui.picked = ids;
+    else if (ids.length && ids.every((id) => this.ui.picked.includes(id))) this.ui.picked = this.ui.picked.filter((id) => !ids.includes(id));
+    else this.ui.picked = [...new Set([...this.ui.picked, ...ids])];
+    this.ui.columns = [];
+    if (ids.length) sfx.play('ui_select_unit');
   }
 
   // ---- image -------------------------------------------------------------
@@ -1005,6 +1019,9 @@ export class GameClient {
       e.preventDefault();
       this.renderer.labels.showAll = true;
     } else if (code === 'KeyR' && !this.spectate) this.reservoirs.toggle();
+    else if (!this.spectate && !e.ctrlKey && !e.metaKey && CONFIG.lieux.send.groups.some((g) => g.key === code)) {
+      this.pickKinds(CONFIG.lieux.send.groups.find((g) => g.key === code)!.kinds, e.shiftKey);
+    }
     else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();

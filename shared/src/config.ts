@@ -864,8 +864,19 @@ export const CONFIG = {
     placement: { seconds: 20, extraSpots: 4, near: 650, waterReach: 400, waterBonus: 0.25, lieuBonus: 0.03, botDelay: [3, 15] as [number, number], botTaste: 0.15, infoReach: 1500 },
     /** Limite de sécurité des mesures (`npm run sim`) : arrêt à N min, classement par nombre de lieux. */
     safetyMinutes: 45,
-    /** Pourcentages d'envoi proposés (clavier, molette ; les bots s'en tiennent aux mêmes). */
+    /** Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut
+     *  aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). */
     sendPercents: [25, 50, 75, 100],
+    /** Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous ses lieux d'une ou plusieurs sortes
+     *  (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà). */
+    send: {
+      wheelStep: 5,
+      groups: [
+        { name: 'Villages', key: 'KeyX', kinds: ['village'] },
+        { name: 'Villes', key: 'KeyC', kinds: ['bourg', 'ville'] },
+        { name: 'Châteaux', key: 'KeyB', kinds: ['castle'] },
+      ],
+    },
     /** Guide du début (client) : les `count` neutres les plus faciles à moins de `reach` u du château sont mis en
      *  évidence avec la consigne, jusqu'à `count` lieux pris ou `seconds` s de jeu. */
     guide: { count: 3, reach: 700, seconds: 240 },

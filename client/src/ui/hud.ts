@@ -12,8 +12,10 @@ export interface HudCallbacks {
   send(cmd: Command): void;
   nameOf(p: string): string;
   setSpeed?(speed: number): void;
-  /** Part d'envoi choisie (bouton de la barre du bas). */
+  /** Part d'envoi choisie (bouton ou curseur de la barre du bas), de 1 à 100 %. */
   setPercent?(pct: number): void;
+  /** Choisir tous ses lieux d'une sorte (`lieux.send.groups`) ; `add` : l'ajouter au choix (ou l'en retirer). */
+  pickKinds?(kinds: readonly string[], add: boolean): void;
   /** Bouton de l'engin de siège (touche E) : l'emmener avec la prochaine levée, ou dire pourquoi on ne peut pas. */
   toggleEngine?(): void;
   /** Bouton du ban (touche V) : choisir sa cible (clic droit sur un lieu), ou dire pourquoi on ne peut pas. */
@@ -82,6 +84,9 @@ export class Hud {
   private time = el('span', 'muted');
   private alive = el('span', 'muted');
   private pcts = new Map<number, HTMLButtonElement>();
+  private slider = document.createElement('input');
+  private pctOut = el('b', 'pct-out');
+  private groups: { kinds: readonly string[]; b: HTMLButtonElement }[] = [];
   private selInfo = el('span', 'sel-info');
   private engineBtn = el('button', 'btn tool-btn engine-btn');
   private banBtn = el('button', 'btn tool-btn ban-btn');
@@ -143,6 +148,25 @@ export class Hud {
       bar.appendChild(b);
       this.pcts.set(p, b);
     });
+    // curseur : toute part de 1 à 100 %
+    const sl = this.slider;
+    sl.type = 'range'; sl.min = '1'; sl.max = '100'; sl.step = '1'; sl.className = 'pct-slider';
+    sl.title = `Part envoyée, de 1 à 100 % (Maj + molette : ±${CONFIG.lieux.send.wheelStep} %).`;
+    sl.oninput = () => cb.setPercent?.(Number(sl.value));
+    const slBox = el('span', 'pct-box');
+    slBox.append(sl, this.pctOut);
+    bar.append(slBox, el('span', 'sep'));
+    // choix par sorte : tous mes villages, toutes mes villes, tous mes châteaux (Maj : ajouter, ou retirer)
+    const pick = el('span', 'label', 'Choisir');
+    pick.title = 'Choisir d’un coup tous vos lieux d’une sorte. Maj + clic (ou Maj + touche) : ajouter cette sorte au choix, ou l’en retirer.';
+    bar.append(pick);
+    for (const g of CONFIG.lieux.send.groups) {
+      const b = el('button', 'btn kind-pick', `${key(g.key.replace(/^Key/, ''))}<span class="name">${g.name}</span>`);
+      b.title = `Choisir tous vos ${g.name.toLowerCase()} (touche ${g.key.replace(/^Key/, '')}). Maj : les ajouter au choix, ou les en retirer.`;
+      b.onclick = (e) => cb.pickKinds?.(g.kinds, e.shiftKey);
+      bar.appendChild(b);
+      this.groups.push({ kinds: g.kinds, b });
+    }
     this.engineBtn.onclick = () => cb.toggleEngine?.();
     this.banBtn.onclick = () => cb.toggleBan?.();
     this.wallBtn.onclick = () => cb.toggleWall?.();
@@ -180,14 +204,21 @@ export class Hud {
     setText(this.time, view.phase === 'placement' ? 'placement' : formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''}`);
     for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);
+    if (document.activeElement !== this.slider && this.slider.value !== String(ui.sendPercent)) this.slider.value = String(ui.sendPercent);
+    setText(this.pctOut, `${ui.sendPercent} %`);
     // lieux choisis : combien partiraient
     const picked = view.buildings.filter((b) => ui.picked.includes(b.id) && b.owner === me.id);
     const free = picked.filter((b) => b.battle === undefined);
     const n = free.reduce((s, b) => s + Math.floor((b.garrison * ui.sendPercent) / 100), 0);
+    // sortes dont tous mes lieux sont choisis : bouton allumé
+    for (const g of this.groups) {
+      const all = view.buildings.filter((b) => b.owner === me.id && g.kinds.includes(b.kind));
+      g.b.classList.toggle('active', all.length > 0 && all.every((b) => ui.picked.includes(b.id)));
+    }
     const cols = view.armies.filter((a) => ui.columns.includes(a.id) && a.owner === me.id);
     const cn = cols.filter((a) => a.battle === undefined).reduce((s, a) => s + a.count, 0);
     const parts = [
-      picked.length ? `${picked.length} lieu${picked.length > 1 ? 'x' : ''} choisi${picked.length > 1 ? 's' : ''} → <b>${n}</b> homme${n > 1 ? 's' : ''} partiront <span class="muted">(${ui.sendPercent} %)</span>${free.length < picked.length ? ` <span class="err">${picked.length - free.length} en bataille, ne lève pas</span>` : ''}` : '',
+      picked.length ? `<b class="total">${n}</b> homme${n > 1 ? 's' : ''} partiront <span class="muted">· ${picked.length} lieu${picked.length > 1 ? 'x' : ''} à ${ui.sendPercent} %</span>${free.length < picked.length ? ` <span class="err">${picked.length - free.length} en bataille, ne lève pas</span>` : ''}` : '',
       cols.length ? `${cols.length} colonne${cols.length > 1 ? 's' : ''} (<b>${cn}</b> homme${cn > 1 ? 's' : ''})` : '',
     ].filter(Boolean);
     const eng = engineState(view, ui);

@@ -328,6 +328,13 @@ svg.blason { display: inline-block; flex: none; vertical-align: -3px; margin-rig
 /* barre du bas */
 #buildbar.sendbar .btn .kc { position: absolute; top: 4px; left: 5px; }
 #buildbar.sendbar .btn.pct { width: 66px; height: 54px; padding-top: 10px; }
+#buildbar.sendbar .btn.pct .name { white-space: nowrap; }
+#buildbar.sendbar .pct-box { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+#buildbar.sendbar .pct-slider { width: 110px; accent-color: #c9a25a; }
+#buildbar.sendbar .pct-out { font-size: 15px; color: #fff1c8; }
+#buildbar.sendbar .btn.kind-pick { width: 82px; height: 54px; padding-top: 10px; }
+#buildbar.sendbar .btn.kind-pick .name { font-size: 13px; }
+#buildbar.sendbar .sel-info .total { font-size: 20px; color: #fff; }
 #buildbar.sendbar .btn.tool-btn { width: 128px; height: 54px; padding-top: 4px; }
 #buildbar.sendbar .btn.tool-btn .name { font-size: 14px; }
 #buildbar.sendbar .btn.tool-btn .sub { font-size: 11px; color: #e9d7a8; }
