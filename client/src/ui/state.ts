@@ -1,6 +1,6 @@
 import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
 
-/** Outil en cours : aucun, ban (touche V), palissade (touche P : deux clics, début et fin), ou ancien outil de construction (débranché). */
+/** Outil en cours : aucun, ban (touche V), mur (touche P : on glisse sur sa frontière), ou ancien outil de construction (débranché). */
 export type Tool = { type: 'none' } | { type: 'ban' } | { type: 'wall'; stroke: number[] | null } | { type: 'build'; kind: 'castle' | BuildableKind };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 /** Cadre de sélection en cours (coordonnées écran). */

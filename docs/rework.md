@@ -709,3 +709,26 @@ Mesures (`docs/mesures/sim/2026-12-12-78791cf`, archipel et fleuve 1-16, à comp
 | Palissades achevées / tombées / colonnes arrêtées (par partie) | — | 98 / 84 / 19 | — | 87 / 74 / 21 |
 
 Royaume pris en sandwich (deux lieux au moins perdus face à chacun de deux voisins en 2 min, avec 5 lieux ou plus, après 6,5 min ; script d'analyse du journal) : archipel 136 → 137 cas, temps tenu ensuite 6,1 → 6,5 min en médiane ; fleuve 125 → 121 cas, 5,0 → 5,2 min. Dans le bruit : chez les bots, la palissade ne sauve pas un royaume pris entre deux voisins. La plupart tombent vite (les frontières bougent sans cesse) et peu de colonnes s'y arrêtent, parce que leurs chemins la contournent. Pour un joueur, elle gagne 15 s sur un front, ou impose un détour, pas plus.
+
+## 23. Mur de frontière peint (décision de Paul, 2026-12-12, remplace la palissade)
+
+Paul a refusé la palissade (une halte de 15 s, sans effet mesurable) : il veut un vrai mur, peint le long de sa frontière d'influence, qui bloque tout le monde, que l'ennemi doit percer en y laissant des hommes, et qui protège son influence, donc ses villages. Coût visé : jusqu'à 50-100 hommes, un vrai investissement (un royaume recrute 6 à 14 hommes par seconde entre 5 et 20 min).
+
+- **Pose** (`lieux.wall`, `sim/wall.ts`, commande `wall` avec des cases du territoire) : touche P, on glisse sur sa frontière ; un pinceau de 70 u ramasse les cases de frontière (à soi, un côté qui touche une terre qui n'est pas à soi), 2 à 24 cases d'un seul tenant (100 à 1 200 u), pas déjà murées. 5 hommes par case, payés par ses lieux hors bataille à moins de 900 u, du plus proche au plus lointain. 30 s de chantier.
+- **Blocage** : achevé, il bloque les cellules de navigation qui touchent ses cases agrandies de 10 u (pas de fente en diagonale). Son maître et ceux qui sont en paix avec lui ne passent pas (chemin qui contourne, sinon retour au plus proche de ses lieux). Les autres le comptent comme 60 s de marche ; s'ils n'ont pas de détour plus court, ils s'arrêtent à son pied et ouvrent une brèche.
+- **Brèche** : la case touchée et ses voisines murées, 20 points chacune (4 × son prix), 3 points par seconde, un homme perdu par point ; une brèche de 3 cases coûte 60 hommes et 20 s. Les cases ouvertes sortent du mur, la colonne reprend sa route.
+- **Influence** : l'influence d'un royaume qui n'est pas allié du maître ne passe ni ses cases ni entre deux de ses cases voisines en diagonale (propagation du territoire avec un masque ; gardée en mémoire selon les cases murées à portée de chaque lieu).
+- **Chute** : une case qui n'est plus à son maître s'écroule (le mur tombe s'il n'en reste aucune) ; son maître le rase d'un clic, gratuitement.
+- **Bots** (`lieux.botWall`) : quand un voisin qui a au moins 1,2 fois leurs lieux vient de leur prendre un lieu (moins de 90 s), ils murent la frontière qui lui fait face, à partir de la case la plus proche de son lieu le plus proche, de proche en proche, 12 cases au plus, une case murée par lieu tenu, et seulement avec deux fois le prix en hommes dans les lieux qui paient.
+- **Rendu** (`client/src/render/walls.ts`, `wallLook`) : muraille à l'encre posée sur la frontière tracée du royaume (mêmes lignes tremblées), pierre claire bordée d'encre, lavis de la couleur du royaume, créneaux vers l'extérieur, tours rondes aux bouts et tous les 170 u, fissures sur les cases entamées ; en chantier, pâle. Pendant la pose : la frontière où l'on peut peindre en trait clair, l'aperçu vert ou rouge, prix et raison d'un refus dans l'infobulle.
+
+Mesures (archipel et fleuve 1-16, 14 bots ; minute médiane en comptant 45 pour une partie sans vainqueur) :
+
+| | palissade (`78791cf`) | mur, bots dès qu'un voisin pas plus petit prend un lieu (`e11a923`) | solidité 2 (archipel) | mur retenu, voisin ×1,2 (`67b05e1`) |
+|---|---|---|---|---|
+| Archipel : victoires / dans 25-35 / médiane | 14 / 8 / 30,3 | 12 / 3 / 42,4 | 12 / 4 / 37,8 | 14 / 8 / 31,6 |
+| Fleuve : victoires / dans 25-35 / médiane | 14 / 6 / 26,6 | 13 / 9 / 31,4 | — | 14 / 3 / 34,8 |
+| Murs achevés / brèches par partie | — | 56 / 10 | — | 39 / 7,6 |
+
+Première version (bots qui murent dès qu'un voisin plus gros les menace ou les attaque) : 115 murs par partie, archipel sans vainqueur dans 11 parties sur 16. Les murs rallongent les parties : les derniers royaumes se murent les uns contre les autres. Version retenue : 39 murs par partie, 218 cases (1 090 hommes), 7,6 brèches (430 hommes perdus à les ouvrir), 34 écroulés avec leurs terres. Royaume pris en sandwich : archipel 146 cas, tenu 5,5 min en médiane (6,5 avec la palissade), fleuve 132 cas, 5,2 min (5,2) : chez les bots, le mur ne sauve pas plus le royaume pris entre deux voisins. Sur le fleuve, les parties s'allongent (médiane 26,6 → 34,8, 3 sur 16 dans la cible au lieu de 6).
+

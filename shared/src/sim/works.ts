@@ -1,6 +1,6 @@
 // Chantiers de la refonte « Lieux, colonnes et châteaux », étape 3 : aménagements des lieux (remparts, caserne) et
 // nouveaux châteaux. Tout se paie en hommes de la garnison du lieu ; pendant le chantier, l'effet n'est pas actif.
-// Le fortin et la tour de guet ont été retirés (Paul, 2026-12-12) ; la palissade est dans `wall.ts`.
+// Le fortin et la tour de guet ont été retirés (Paul, 2026-12-12) ; le mur de frontière est dans `wall.ts`.
 import { CONFIG } from '../config';
 import { STRUCTURE_KINDS, type EntityId, type PlayerId, type StructureKind } from '../types';
 import { isLieu, lieuBattle } from './lieux';

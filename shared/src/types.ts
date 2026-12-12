@@ -6,7 +6,7 @@ export type BuildingKind = (typeof BUILDING_KINDS)[number];
 export const LIEU_KINDS = ['village', 'bourg', 'ville', 'castle'] as const;
 export type LieuKind = (typeof LIEU_KINDS)[number];
 
-/** Aménagements d'un lieu (refonte, étape 3) : remparts (niveaux 1 et 2), caserne (la tour de guet a été retirée : Paul, 2026-12-12, remplacée par la palissade). */
+/** Aménagements d'un lieu (refonte, étape 3) : remparts (niveaux 1 et 2), caserne (la tour de guet a été retirée : Paul, 2026-12-12, remplacée par le mur de frontière). */
 export const STRUCTURE_KINDS = ['remparts', 'caserne'] as const;
 export type StructureKind = (typeof STRUCTURE_KINDS)[number];
 

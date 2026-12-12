@@ -237,7 +237,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     }),
     buildings,
     armies,
-    // palissades : vues de tous, comme les lieux
+    // murs de frontière : vus de tous, comme les lieux
     walls: [...world.walls.values()].map((w) => ({ id: w.id, owner: w.owner, cells: [...w.cells], hp: w.hp.map((h) => Math.ceil(h)), ...(w.buildLeft > 0 ? { build: Math.ceil(w.buildLeft) } : {}) })),
     marches,
     ...tradeView(world),
