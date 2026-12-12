@@ -2,7 +2,7 @@
 // mes lieux et châteaux, mes hommes face à mon plafond avec une barre, mes recrues par seconde, où sont mes hommes) ;
 // la barre du bas ce que je peux faire (part envoyée 1–4, engin E, ban V, chacun avec sa touche en petite case, son
 // état et une infobulle), et le résumé de ce qui partirait.
-import { CONFIG, engineWaitView, isLieuKind, wallCellHp, wallCost, type Command, type WorldView } from '@tdr/shared';
+import { CONFIG, engineWaitView, isLieuKind, wallCellHp, wallCost, type Command, type CustomChange, type WorldView } from '@tdr/shared';
 import { blasonSvg } from '../render/blason';
 import { el, formatTime, setText } from './dom';
 import { mmss } from './relations';
@@ -88,7 +88,7 @@ export class Hud {
   private wallBtn = el('button', 'btn tool-btn');
   private menBox = el('span', 'stat men-box');
 
-  constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
+  constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string; custom?: { name?: string; changes: CustomChange[] }; speeds?: number[] } = {}) {
     const top = document.getElementById('topbar')!;
     const meBox = el('span', 'stat me-box');
     meBox.append(this.blason, el('span', 'me-name', 'Votre royaume'), this.rank);
@@ -102,16 +102,25 @@ export class Hud {
     if (spectate) top.append(el('span', 'stat spectator-tag', '👁 Spectateur · cliquez un royaume dans la liste'));
     else top.append(meBox, lieuxBox, this.menBox, this.where);
     top.append(el('span', 'spacer'), this.truce, this.alive, this.time, el('span', 'muted seed-tag', `${opts.mapName ? `${opts.mapName} · ` : ''}graine ${seed}`));
+    if (opts.custom) {
+      // partie personnalisée : marquée dans le bandeau, les options changées dans l'infobulle
+      const c = opts.custom;
+      const tag = el('span', 'custom-tag', `⚙ Perso.${c.changes.length ? ` (${c.changes.length})` : ''}`);
+      tag.title = `Partie personnalisée${c.name ? ` « ${c.name} »` : ''} : ${c.changes.length ? c.changes.map((x) => `\n· ${x.label} : ${x.value} (normal ${x.def})`).join('') : 'aucune option changée.'}`;
+      top.appendChild(tag);
+    }
     this.time.title = 'Temps de jeu';
     this.alive.title = 'Royaumes encore en vie (avec au moins un lieu ou une colonne)';
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
-      for (const s of spectate ? [1, 2, 4, 8] : [1, 2, 4]) {
-        const b = el('button', s === (opts.speed ?? 1) ? 'on' : '', `×${s}`);
-        b.title = `Vitesse de la partie ×${s}`;
+      const box = el('span', 'speeds');
+      top.appendChild(box);
+      for (const s of opts.speeds ?? (spectate ? [1, 2, 4, 8] : [1, 2, 4])) {
+        const b = el('button', s === (opts.speed ?? 1) ? 'on' : '', s === 0 ? '❚❚' : `×${s}`);
+        b.title = s === 0 ? 'Pause (observation)' : `Vitesse de la partie ×${s}`;
         b.onclick = () => { cb.setSpeed!(s); btns.forEach((o) => o.classList.toggle('on', o === b)); };
         btns.push(b);
-        top.appendChild(b);
+        box.appendChild(b);
       }
     }
     // barre du bas : part envoyée, outils et rappel des commandes

@@ -1,8 +1,8 @@
 import { Application } from 'pixi.js';
-import { CONFIG, MAP_NAMES, resolveMapType } from '@tdr/shared';
+import { CONFIG, MAP_NAMES, customToUrl, resolveMapType } from '@tdr/shared';
 import { GameClient } from './game';
 import { LocalHost } from './net/localHost';
-import { loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
+import { gameOf, loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
 import { showMenu } from './ui/menu';
 import { bindUiSounds } from './ui/soundControl';
 
@@ -16,13 +16,15 @@ async function startGame(s: GameSettings) {
   const spectate = s.mode === 'watch';
   const map = resolveMapType(s.map, s.seed);
   const bots = Math.max(1, s.players - (spectate ? 0 : 1));
-  const host = new LocalHost(s.seed, bots, s.auto ?? null, spectate, { difficulty: s.difficulty, map, name: s.name, size: s.size ?? undefined });
+  const host = new LocalHost(s.seed, bots, s.auto ?? null, spectate, { difficulty: s.difficulty, map, name: s.name, size: s.size ?? undefined, custom: s.custom ?? null });
   host.speed = s.speed;
+  // partie personnalisée : le lien qui la relance (même carte, mêmes réglages)
+  const custom = s.custom ? { settings: s.custom, changes: host.changes, link: `${location.origin}${location.pathname}?custom=${customToUrl({ ...s.custom, game: gameOf({ ...s, map }) })}` } : undefined;
   saveLastGame(s.seed, map);
   const info = await host.init();
   if (import.meta.env.DEV) (window as unknown as { __host: LocalHost }).__host = host; // tests manuels
   const game = new GameClient(app, host, info.terrain, info.playerId, info.seed, { setSpeed: (v) => (host.speed = v) }, {
-    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map], guide: s.onboarding,
+    debugLabels: !!s.debug, spectate, speed: s.speed, mapName: MAP_NAMES[map], guide: s.onboarding && !s.custom, custom,
     // fin de partie : mêmes réglages et même carte, ou retour au menu
     onReplay: () => { queueReplay({ ...s, map }); location.reload(); },
     onMenu: () => { location.href = location.pathname; },

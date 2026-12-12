@@ -21,6 +21,7 @@ import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
+import { observeOn, type CustomInfo } from './ui/custom';
 import { showReplay } from './ui/replay';
 import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
@@ -101,8 +102,11 @@ export class GameClient {
   private sound: SoundDirector;
   /** Fiche d'un royaume ouverte à l'image précédente (son d'ouverture et de fermeture). */
   private ficheShown = false;
+  /** Partie personnalisée (null : partie normale). */
+  private custom: CustomInfo | null;
 
-  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; onReplay?: () => void; onMenu?: () => void } = {}) {
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; custom?: CustomInfo; onReplay?: () => void; onMenu?: () => void } = {}) {
+    this.custom = opts.custom ?? null;
     this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined };
     this.me = me;
     this.relations = new Relations(me);
@@ -130,7 +134,11 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, {
+      speed: opts.speed, mapName: opts.mapName,
+      custom: this.custom ? { name: this.custom.settings.name, changes: this.custom.changes } : undefined,
+      speeds: this.custom && observeOn(this.custom.settings, 'speeds') ? CONFIG.lieux.observe.speeds : undefined,
+    });
     // réglage du son : à gauche de la partie droite de la barre (qui déborde sur les petits écrans)
     const top = document.getElementById('topbar')!;
     top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
@@ -296,7 +304,7 @@ export class GameClient {
       if (view.phase === 'over') this.endShown = true;
       this.toasts.clear();
       this.sound.gameOver(view);
-      showGameOver(view, this.journal, (p) => this.nameOf(p), () => {}, this.endActions);
+      showGameOver(view, this.journal, (p) => this.nameOf(p), () => {}, this.endActions, this.custom);
     }
   }
 

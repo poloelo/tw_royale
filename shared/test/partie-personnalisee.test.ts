@@ -90,7 +90,7 @@ describe('réglages d’une partie', () => {
 
   it('liste des options changées, pour l’écran de fin et le journal', () => {
     const ch = customChanges({ v: 1, config: { 'lieux.kinds.ville.cap': 200, 'lieux.ban.enabled': false }, placement: false, difficulties: [null, 'hard'] });
-    expect(ch.map((c) => c.label)).toEqual(['Villes · Plafond', 'Ban · Ban', 'Départ · Placement imposé', 'Bots · Difficulté du rival 2']);
+    expect(ch.map((c) => c.label)).toEqual(['Villes · Plafond', 'Ban', 'Départ · Placement imposé', 'Bots · Difficulté du rival 2']);
     expect(ch[0]).toMatchObject({ value: '200 h', def: '160 h' });
     expect(ch[1]).toMatchObject({ value: 'non', def: 'oui' });
   });

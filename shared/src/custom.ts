@@ -525,7 +525,8 @@ const show = (v: unknown, o?: CustomOption): string => {
 };
 
 /** Nom complet d'une option : bloc, sous-bloc, libellé. */
-export const optionTitle = (o: CustomOption) => `${o.group}${o.sub ? ` · ${o.sub}` : ''} · ${o.label}`;
+export const optionTitle = (o: CustomOption) =>
+  `${o.group}${o.sub ? ` · ${o.sub}` : ''}${o.label === o.group ? '' : ` · ${o.label}`}`;
 
 /** Options changées par rapport à la partie normale (pour l'écran de fin et le journal). `difficulty` : celle du menu
  *  (un rival réglé sur elle n'est pas un changement). */

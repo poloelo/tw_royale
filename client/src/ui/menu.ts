@@ -1,7 +1,8 @@
 // Écran d'accueil : une seule page, les réglages de la partie et un aperçu de la carte.
 import { CONFIG, MAP_NAMES, MAP_TYPES, densityLabel, landNearest, generateTerrain, meanNearest, minWorldSize, placementLayout, resolveMapType, scaleWorld, worldSizeFor, type Difficulty, type MapType } from '@tdr/shared';
 import { renderTerrain } from '../render/terrainImage';
-import { PLAYERS, clampPlayers, lastGame, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
+import { PLAYERS, clampPlayers, lastGame, loadCustom, randomSeed, saveSettings, sizeName, type GameSettings } from '../settings';
+import { showCustomScreen } from './custom';
 
 /** Taille effective : celle choisie (au moins la plus petite où tous les châteaux tiennent), sinon l'équilibrée. */
 export function effectiveSize(s: GameSettings, type: MapType): number {
@@ -63,6 +64,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
         </div>
       </div>
       <button id="m-start" class="start">Lancer la partie</button>
+      <div class="custom-line"><button id="m-custom" title="Bac à sable : changer les règles, les lieux, les bots pour une partie, et l’observer">⚙ Partie personnalisée…</button> <span class="muted" id="m-custom-n"></span></div>
     </div>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
   const name = $<HTMLInputElement>('m-name'), players = $<HTMLInputElement>('m-players'), seedIn = $<HTMLInputElement>('m-seed'), sizeIn = $<HTMLInputElement>('m-size');
@@ -170,6 +172,32 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
     onStart(s);
   };
   $('m-start').onclick = start;
+  // Partie personnalisée : ses réglages viennent s'ajouter à ceux du menu (carte, graine, rivaux), qu'un import peut changer
+  const customCount = () => {
+    const c = loadCustom(), n = Object.keys(c.config).length + (c.placement === false ? 1 : 0) + (c.difficulties?.filter((d) => d && d !== s.difficulty).length ?? 0);
+    $('m-custom-n').textContent = n ? `(${n} option${n > 1 ? 's' : ''} changée${n > 1 ? 's' : ''}${c.name ? `, « ${c.name} »` : ''})` : '';
+  };
+  $('m-custom').onclick = () => {
+    clearTimeout(timer);
+    root.style.display = 'none';
+    showCustomScreen(s, {
+      onLaunch: (custom) => {
+        if (s.size !== null) s.size = effectiveSize(s, resolveMapType(s.map, s.seed));
+        saveSettings(s);
+        root.remove();
+        onStart({ ...s, custom });
+      },
+      onClose: () => { root.style.display = ''; sync(); customCount(); refresh(); },
+    });
+  };
+  /** Les champs du menu d'après `s` (après un import de réglages qui change la carte ou les rivaux). */
+  const sync = () => {
+    players.value = String(s.players);
+    seedIn.value = s.seedMode === 'fixed' ? String(s.seed) : '';
+    const on: Record<string, string> = { difficulty: s.difficulty, map: s.map, mode: s.mode, speed: String(s.speed) };
+    root.querySelectorAll<HTMLElement>('.seg').forEach((g) => g.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === on[g.dataset.seg!])));
+  };
+  customCount();
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') start(); });
   refresh();
   name.focus();

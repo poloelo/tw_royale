@@ -16,6 +16,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #topbar .spacer { flex: 1; }
 #topbar button { background: #4a3b28; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 #topbar button.on { background: #7a5c30; border-color: #c9a25a; }
+#topbar .speeds { display: flex; gap: 3px; }
 
 #stage { position: fixed; top: var(--top-h); bottom: var(--bar-h); left: 0; right: 0; }
 
@@ -485,3 +486,55 @@ body.spectate #liens { display: none; }
 
 /* Marque du traître (`lieux.betrayal`) : bandeau sombre dans la fiche et « Mes liens » */
 .traitor-mark { margin: 6px 0; padding: 4px 8px; border-radius: 4px; background: #2b2420; color: #d8ccb6; font-size: 12px; border-left: 3px solid #8a2b1a; }
+
+/* Partie personnalisée (écran du menu, ui/custom.ts) */
+#custom { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #3a2e20 0%, #1c160f 75%); }
+#custom .custom-card { width: min(1040px, 97vw); height: min(860px, 96vh); display: flex; flex-direction: column; background: #2c2318; border: 1px solid #c9a25a; border-radius: 12px; padding: 16px 22px 14px; box-shadow: 0 18px 60px rgba(0,0,0,0.6); }
+#custom h2 { margin: 0; font-size: 26px; color: #f0d890; font-variant: small-caps; letter-spacing: .05em; }
+#custom h3 { margin: 14px 0 6px; font-size: 15px; color: #f0d890; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+#custom .c-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#custom .c-presets { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+#custom button, #custom select, #custom input:not([type=range]):not([type=checkbox]) { background: #1e1810; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 13px; }
+#custom button { background: #3d3022; cursor: pointer; }
+#custom button:hover:not(:disabled) { border-color: #c9a25a; }
+#custom button:disabled { opacity: .4; cursor: default; }
+#custom .c-sub { margin: 8px 0 6px; font-size: 13px; }
+#custom .c-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #c9a25a; padding-bottom: 6px; }
+#custom .c-tabs button.on, #custom .seg button.on { background: #7a5c30; border-color: #e8c15a; color: #fff6dc; font-weight: 600; }
+#custom .badge { font-style: normal; display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #c9a25a; color: #1c160f; font-size: 11px; font-weight: 700; text-align: center; }
+#custom .c-body { flex: 1; overflow: auto; padding: 0 6px 10px 2px; }
+#custom .c-intro { color: var(--muted); font-size: 12.5px; margin: 10px 0 2px; font-style: italic; }
+#custom .seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+#custom .c-row { display: grid; grid-template-columns: 250px 1fr 120px 30px; align-items: center; gap: 10px; padding: 3px 6px; border-radius: 5px; font-size: 13.5px; }
+#custom .c-row:hover { background: rgba(255,255,255,0.03); }
+#custom .c-row.changed { background: rgba(201,162,90,0.14); }
+#custom .c-row.changed .c-label { color: #f0d890; font-weight: 600; }
+#custom .c-row.off { opacity: .4; }
+#custom .c-label .tip { font-style: normal; display: inline-block; width: 14px; height: 14px; line-height: 14px; margin-left: 5px; border-radius: 50%; background: #4a3b28; color: var(--muted); font-size: 10px; text-align: center; cursor: help; }
+#custom .c-ctl { display: flex; align-items: center; gap: 8px; }
+#custom .c-ctl input[type=range] { flex: 1; accent-color: #c9a25a; min-width: 80px; }
+#custom .c-ctl input[type=number] { width: 84px; }
+#custom .c-ctl .unit { min-width: 30px; color: var(--muted); font-size: 12px; }
+#custom .c-ctl .set { display: flex; gap: 12px; }
+#custom .c-ctl input[type=checkbox] { accent-color: #c9a25a; }
+#custom .c-ctl label.sw, #custom .c-ctl .set label { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; width: auto; }
+#custom .c-def { color: var(--muted); font-size: 12px; text-align: right; }
+#custom .c-reset { padding: 2px 6px !important; }
+#custom .c-note { grid-column: 1 / -1; margin: -2px 0 2px 12px; color: #d9a35a; font-size: 11.5px; font-style: italic; }
+#custom .c-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid #c9a25a; padding-top: 10px; }
+#custom .c-foot .spacer, #custom .spacer { flex: 1; }
+#custom .c-foot .start { font-size: 16px; font-weight: 700; padding: 9px 18px; color: #fff6dc; background: linear-gradient(#9a7440, #6e5029); border: 1px solid #f0d890; }
+#custom .c-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,14,8,0.7); }
+#custom .c-modal-card { width: min(760px, 94vw); background: #2c2318; border: 1px solid #c9a25a; border-radius: 10px; padding: 16px 20px; }
+#custom .c-modal-card textarea { width: 100%; height: 320px; margin-top: 8px; background: #1e1810; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: 12px monospace; padding: 8px; box-sizing: border-box; }
+#custom .c-modal-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+#custom .c-msg { min-height: 18px; font-size: 12.5px; color: #9fd08a; }
+#custom .c-msg.warn { color: #e07a5f; }
+#custom code { background: #1e1810; padding: 0 4px; border-radius: 3px; }
+#menu .custom-line { text-align: center; margin-top: 8px; }
+#menu .custom-line button { background: #3d3022; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+#menu .custom-line button:hover { border-color: #c9a25a; }
+.custom-tag { color: #f0d890; cursor: help; }
+#overlay .custom-changes { margin: 10px 0; padding: 8px 12px; background: rgba(201,162,90,0.12); border-left: 3px solid #c9a25a; border-radius: 4px; max-width: 560px; font-size: 13px; }
+#overlay .custom-changes ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+@media (max-width: 760px) { #custom .c-row { grid-template-columns: 1fr; } }

@@ -1,4 +1,7 @@
-import { BotRunner, CONFIG, Match, createGame, type Difficulty, type MapType, type Personality, type Command, type Terrain, type WorldView } from '@tdr/shared';
+import {
+  BotRunner, CONFIG, Match, createGame, type CustomChange, type CustomSettings, type Difficulty, type MapType, type Personality, type Command,
+  type SeigneurBot, type Terrain, type ViewObserve, type WorldView,
+} from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
@@ -17,13 +20,22 @@ export class LocalHost implements GameHost {
   private acc = 0;
 
   private me: string;
+  /** Partie personnalisée : options changées (vide : partie normale) ; observation demandée (vue). */
+  readonly changes: CustomChange[];
+  observe: ViewObserve = {};
+  /** Une vue à envoyer même sans pas de simulation (observation changée pendant la pause). */
+  private dirty = false;
+  /** Les bots de la partie (calques d'observation). */
+  readonly bots: SeigneurBot[];
 
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
   constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
-    opts: { difficulty?: Difficulty; map?: MapType; name?: string; size?: number } = {}) {
+    opts: { difficulty?: Difficulty; map?: MapType; name?: string; size?: number; custom?: CustomSettings | null } = {}) {
     // même montage que les scripts sans rendu (createGame) : taille, type de carte, terrain, joueurs, bots
-    const g = createGame({ seed, bots: botCount, map: opts.map, size: opts.size, difficulty: opts.difficulty,
+    const g = createGame({ seed, bots: botCount, map: opts.map, size: opts.size, difficulty: opts.difficulty, custom: opts.custom ?? null,
       human: spectate ? null : { id: ME, name: opts.name || 'Vous', auto } });
+    this.changes = g.changes;
+    this.bots = g.bots;
     this.me = spectate ? SPECTATOR : ME;
     this.terrain = g.terrain;
     this.match = g.match;
@@ -33,6 +45,12 @@ export class LocalHost implements GameHost {
   async init(): Promise<HostInfo> {
     return { seed: this.seed, playerId: this.me, terrain: this.terrain };
   }
+
+  /** Change ce que montre la vue (vision totale, garnisons exactes) ; renvoie tout de suite une vue, même en pause. */
+  setObserve(o: ViewObserve) { this.observe = o; this.dirty = true; }
+
+  /** La partie elle-même (observation : panneau Stats, calques). */
+  get world() { return this.match.world; }
 
   /** L'accéléré noté par la simulation. */
   replay() { return this.match.replay.replay; }
@@ -59,8 +77,9 @@ export class LocalHost implements GameHost {
         for (const e of this.match.world.events) events.push(e);
       }
       if (steps >= 40) this.acc = 0;
-      if (steps > 0) {
-        const view = this.match.viewFor(this.me, events);
+      if (steps > 0 || this.dirty) {
+        this.dirty = false;
+        const view = this.match.viewFor(this.me, events, this.observe);
         this.onSnapshot(view);
       }
     }, tickMs / 2);
