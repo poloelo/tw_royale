@@ -95,7 +95,7 @@ export class Crowds {
     const out: Particle[] = [];
     for (const a of armies) {
       let h = this.hosts.get(a.id);
-      const menPer = Math.max(1, Math.ceil(a.count / C.maxSoldiers));
+      const menPer = Math.max(C.menPerSoldier, Math.ceil(a.count / C.maxSoldiers));
       if (!h || h.menPer !== menPer) {
         const n = Math.ceil(a.count / menPer);
         h = { soldiers: [], trail: [a.x, a.y], seen: 0, menPer, count: a.count, width: Math.max(2, Math.round(Math.sqrt(n / C.aspect))) };

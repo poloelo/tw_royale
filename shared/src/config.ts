@@ -614,15 +614,15 @@ export const CONFIG = {
   },
 
   /** Caméra (affichage seulement). */
-  /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné par homme, au plus `maxSoldiers` par
-   *  colonne (au-delà, un soldat pour plusieurs hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
+  /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné pour `menPerSoldier` hommes, au plus
+   *  `maxSoldiers` par colonne (au-delà, un soldat pour plus d'hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
    *  dessous de `minZoom`) : taille d'un pixel de soldat (plus grande de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
    *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
    *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
    *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
   crowd: {
-    maxSoldiers: 300, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 4.4, filePx: 4, aspect: 1.8, spearShare: 0.7, wobblePx: 1.1,
-    stragglePx: 2.5, walkHz: 1.5, blobPx: 3.4, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
+    menPerSoldier: 2, maxSoldiers: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 3.2, filePx: 3, aspect: 1.8, spearShare: 0.7,
+    wobblePx: 0.8, stragglePx: 1.8, walkHz: 1.5, blobPx: 2.5, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
     trailPoints: 600, fallSeconds: 6,
   },
 
