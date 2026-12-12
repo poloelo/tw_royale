@@ -938,6 +938,10 @@ export const CONFIG = {
      *  lieu des siens le plus proche de l'ennemi. */
     regroupAt: 0.9,
     regroupPct: 50,
+    /** Débordement des bots (audit du 2026-12-12) : un lieu au-dessus de son plafond d'au moins `minExcess` hommes envoie
+     *  ce surplus (qui déserterait) vers leur rassemblement en cours, sinon vers leur lieu le plus proche d'un rival s'il
+     *  en est plus près d'au moins `frontGain` u. */
+    botOverflow: { enabled: true, minExcess: 30, frontGain: 100 },
   },
 
   bots: {

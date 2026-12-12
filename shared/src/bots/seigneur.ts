@@ -202,6 +202,8 @@ export class SeigneurBot implements Bot {
     if (ban) return [ban];
     const grand = this.grand(view, mine, free, inbound);
     if (grand) return [grand];
+    const overflow = this.overflow(view, mine, free);
+    if (overflow) return [overflow];
     const works = this.works(view, mine, free);
     if (works) return [works];
     const attack = this.attack(view, mine, free, inbound);
@@ -703,6 +705,32 @@ export class SeigneurBot implements Bot {
     if (!full || this.now - (this.sentTo.get(head.id) ?? -1e9) < 10) return null;
     this.note('regroupe');
     return this.levy([full.id], CONFIG.lieux.regroupPct, head.id);
+  }
+
+  /** Débordement (`lieux.botOverflow`) : un lieu qui dépasse son plafond d'au moins `minExcess` hommes envoie ce surplus
+   *  (sinon il déserterait) vers le lieu de rassemblement en cours, ou vers notre lieu le plus proche d'un rival s'il
+   *  est plus près de lui d'au moins `frontGain` u. Les attaques et les grandes levées y puisent ensuite. */
+  private overflow(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+    const O = CONFIG.lieux.botOverflow;
+    if (!O.enabled || mine.length < 2) return null;
+    const rivals = view.buildings.filter((b) => isLieu(b) && b.owner !== this.id && b.owner !== NEUTRAL && !this.peace.has(b.owner));
+    if (!rivals.length) return null;
+    const front = (m: Vec) => { let d = Infinity; for (const o of rivals) d = Math.min(d, dist(m, o)); return d; };
+    const rally = this.gather ? mine.find((b) => b.id === this.gather!.rally) : undefined;
+    const head = rally ?? mine.filter((b) => !b.encircled).reduce<Lieu | null>((a, b) => (!a || front(b) < front(a) ? b : a), null);
+    if (!head) return null;
+    let best: { b: Lieu; excess: number } | null = null;
+    for (const b of free) {
+      if (b.id === head.id || b.cap === undefined || this.reserved(b.id)) continue;
+      const excess = b.garrison - b.cap;
+      if (excess < O.minExcess || (!rally && front(b) < front(head) + O.frontGain)) continue;
+      if (!best || excess > best.excess) best = { b, excess };
+    }
+    if (!best) return null;
+    const pct = Math.min(100, Math.ceil((100 * best.excess) / best.b.garrison));
+    this.note('déborde');
+    this.log(`déborde : ${best.excess} hommes en trop de ${best.b.kind} ${best.b.id} vers ${head.kind} ${head.id}`);
+    return this.levy([best.b.id], pct, head.id);
   }
 
   // ------------------------------------------------------------------ chantiers
