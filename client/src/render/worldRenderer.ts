@@ -10,8 +10,9 @@ import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { InkFlow } from './inkFlow';
+import { Crowds } from './crowd';
 import { Labels, type Box } from './labels';
-import { darken, drawArmy, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
 import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
@@ -72,6 +73,8 @@ export class WorldRenderer {
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
+  private crowds = new Crowds();
+  private lastFrame = 0;
   private pathsG = new Graphics();
   private fxG = new Graphics();
   private previewG = new Graphics();
@@ -120,7 +123,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -308,9 +311,11 @@ export class WorldRenderer {
 
     const ag = this.armiesG;
     ag.clear();
+    // armées en nuée : une foule de soldats minuscules par colonne ; la bannière du royaume à côté
+    this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
+    this.lastFrame = now;
     for (const a of s.armies) {
-      if (a.owner === s.me) ag.circle(a.x, a.y, a.r + 3).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 2 / z, color: 0xffffff, alpha: 0.9 });
-      drawArmy(ag, a, s.colorOf(a.owner), a.approx ? 0.55 : 1, now / 1000, s.patternOf(a.owner));
+      drawBlason(ag, a.x - a.r - 5, a.y - a.r * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
       if (ui.columns.includes(a.id)) {
         // colonne choisie pour un nouvel ordre : double anneau clair, comme un lieu choisi
         ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });

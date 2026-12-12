@@ -613,6 +613,18 @@ export const CONFIG = {
   },
 
   /** Caméra (affichage seulement). */
+  /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné par homme, au plus `maxSoldiers` par
+   *  colonne (au-delà, un soldat pour plusieurs hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
+   *  dessous de `minZoom`) : taille d'un pixel de soldat (doublée de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
+   *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
+   *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
+   *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
+  crowd: {
+    maxSoldiers: 300, pixel: 1, bigZoom: 0.8, minZoom: 0.12, rowPx: 4.2, filePx: 3.8, aspect: 1.8, spearShare: 0.7, wobblePx: 1.1,
+    stragglePx: 2.5, walkHz: 1.5, blobPx: 3.4, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
+    trailPoints: 600, fallSeconds: 6,
+  },
+
   camera: {
     /** Dézoom maximal : la carte entière occupe cette part du plus petit côté de l'écran (le reste : hors-carte). */
     minFit: 0.6,
