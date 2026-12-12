@@ -11,6 +11,7 @@ import { Effects } from './effects';
 import { Fog } from './fog';
 import { InkFlow } from './inkFlow';
 import { Crowds } from './crowd';
+import { LieuSprites } from './lieuSprites';
 import { Labels, type Box } from './labels';
 import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
 import { TerrainMesh } from './terrainShader';
@@ -74,6 +75,7 @@ export class WorldRenderer {
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
   private crowds = new Crowds();
+  private lieuSprites = new LieuSprites();
   private lastFrame = 0;
   private pathsG = new Graphics();
   private fxG = new Graphics();
@@ -123,7 +125,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.buildingsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -229,11 +231,22 @@ export class WorldRenderer {
     const g = this.buildingsG;
     g.clear();
     const sel = ui.selected;
+    // lieux dessinés (images) : château, village, bourg, ville ; les autres gardent le dessin vectoriel
+    this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
     for (const b of view.buildings) {
-      // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
-      if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-      drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner));
-      drawStructures(g, b, z);
+      const pic = this.lieuSprites.pick(b);
+      if (pic) {
+        // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
+        if (b.owner === s.me) g.circle(b.x, b.y, b.r + 4).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+        if (b.kind === 'castle' && b.owner !== NEUTRAL) drawBlason(g, b.x, b.y + b.r * 0.35, Math.max(10, b.r * 0.6), s.colorOf(b.owner), s.patternOf(b.owner), b.build ? 0.45 : 1);
+        // aménagements : celui que montre l'image n'est pas redessiné, les autres (et les chantiers) restent
+        drawStructures(g, pic.shows ? { ...b, structures: b.structures?.map((st) => (st && st.kind === pic.shows && st.next === 0 ? null : st)) } : b, z);
+      } else {
+        // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
+        if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+        drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner));
+        drawStructures(g, b, z);
+      }
       if (b.build) {
         // chantier (fortin ; château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
         const R = b.r + 6, done = 1 - b.build / (b.kind === 'fortin' ? CONFIG.lieux.fortin.buildSeconds : CONFIG.castles.buildSeconds);

@@ -796,6 +796,10 @@ export const CONFIG = {
      *  près ou en le frôlant) et l'atteint en `seconds` s au plus à son allure, ou si, arrêtée, elle est à moins de
      *  `near` u. Allure en dessous de `minSpeed` u/s : arrêtée. */
     threat: { seconds: 60, coneDeg: 20, near: 220, headingSeconds: 2, minSpeed: 4 },
+    /** Lieux dessinés (images de `client/public/lieux/`, affichage seulement) : plus grande dimension de l'image en
+     *  rayons du lieu, par sorte, et point d'ancrage vertical (0 en haut, 1 en bas) posé sur le centre du lieu ; halo d'encre dessous (taille,
+     *  décalage vers le bas en part de l'image, opacité) pour détacher le lieu du terrain. */
+    sprites: { castle: 3.2, village: 2.6, bourg: 2.8, ville: 3.2, anchorY: 0.6, haloScale: 1.1, haloDrop: 0.02, haloAlpha: 0.55 },
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
