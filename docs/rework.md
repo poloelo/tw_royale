@@ -927,3 +927,6 @@ Les calques lisent la partie locale elle-même et l'état des bots par un access
   normale** (fleuve, graine 6, 8 bots, 7 min, état complet comparé), y compris en regardant la partie comme
   l'observation toutes les 10 s.
 - Partie de contrôle (graine 1, 14 bots, archipel) : relevé identique à celui de `ef8a716`.
+- Captures : `docs/captures/perso-1-ecran.jpg` (onglet « Combat et territoire », deux options changées),
+  `perso-2-stats.jpg` (panneau Stats à 9 min, archipel 1), `perso-3-calques.jpg` (cibles, rassemblement, villages qui
+  passent, étiquettes des bots, panneau Observation).
