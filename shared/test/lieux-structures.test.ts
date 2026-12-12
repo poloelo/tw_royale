@@ -33,7 +33,7 @@ const at = (b: Building) => ({ t: 'building' as const, id: b.id });
 describe('aménagements', () => {
   it('le coût est pris dans la garnison ; l’effet n’agit qu’à la fin du chantier', () => {
     const m = lieuxMatch();
-    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    const v = addLieu(m.world, 'p0', 'ville', 900, 600);
     v.garrison = 50;
     const before = lieuDefense(v);
     expect(build(m, 'p0', v, 0, 'remparts')).toBeUndefined();
@@ -48,7 +48,7 @@ describe('aménagements', () => {
 
   it('pas assez d’hommes : refusé, rien n’est pris', () => {
     const m = lieuxMatch();
-    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    const v = addLieu(m.world, 'p0', 'ville', 900, 600);
     v.garrison = S.caserne.cost - 5;
     expect(build(m, 'p0', v, 0, 'caserne')?.e).toBe('error');
     expect(v.structures[0]).toBeNull();
@@ -85,13 +85,22 @@ describe('aménagements', () => {
 
   it('un aménagement en remplace un autre dans le même emplacement', () => {
     const m = lieuxMatch();
-    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    const v = addLieu(m.world, 'p0', 'ville', 900, 600);
     v.garrison = 60;
     build(m, 'p0', v, 0, 'remparts');
     run(m, S.buildSeconds + 1);
     expect(v.structures[0]).toMatchObject({ kind: 'remparts', level: 1 });
     build(m, 'p0', v, 0, 'caserne');
     expect(v.structures[0]).toMatchObject({ kind: 'caserne', level: 0, next: 1 });
+  });
+
+  it('un village n’a aucun emplacement : aucun aménagement possible', () => {
+    const m = lieuxMatch();
+    const v = addLieu(m.world, 'p0', 'village', 900, 600);
+    v.garrison = 60;
+    expect(v.structures).toEqual([]);
+    expect(build(m, 'p0', v, 0, 'remparts')?.e).toBe('error');
+    expect(v.garrison).toBeGreaterThan(59);
   });
 
   it('un lieu pris perd un niveau de chaque aménagement ; un chantier en cours est perdu', () => {
@@ -116,7 +125,7 @@ describe('aménagements', () => {
     expect(c.kind).toBe('ville');
     expect(c.structures).toEqual([{ kind: 'remparts', level: 1, next: 0, left: 0 }]);
     // chantier en cours au moment de la prise : perdu
-    const v = addLieu(m.world, 'p1', 'village', 1500, 850);
+    const v = addLieu(m.world, 'p1', 'ville', 1500, 850);
     v.garrison = 40;
     build(m, 'p1', v, 0, 'remparts');
     v.garrison = 0;

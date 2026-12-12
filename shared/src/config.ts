@@ -714,7 +714,7 @@ export const CONFIG = {
      *  s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base
      *  de la garnison, rayon d'influence (territoire). */
     kinds: {
-      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 1 },
+      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 0 },
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
       ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400, slots: 1 },
       castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
