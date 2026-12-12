@@ -657,7 +657,7 @@ Bots : les villages d'un royaume ne sont plus des cibles (comme un château sous
 
 Tests : `lieux-ralliement` (refus, passage au bout du délai et garnison qui rentre, les villages ne comptent pas, ni trêve ni paix, colonne qui rentre). Quatre anciens fichiers de tests attaquaient des villages de royaume (`lieux-ban`, `lieux-engine`, `lieux-regles`, `repli-interception`) : la règle y est coupée (`rally.kinds = []`) pour qu'ils gardent leur sens.
 
-Mesures (archipel et fleuve 1-16, journal complet ; avant : `2026-12-12-5cd1ff6`, rejouée à l'identique) :
+Mesures (archipel et fleuve 1-16, journal complet ; avant : `2026-12-12-5cd1ff6`, rejouée à l'identique ; après : `2026-12-12-90293c8`) :
 
 | | archipel avant | archipel après | fleuve avant | fleuve après |
 |---|---|---|---|---|
