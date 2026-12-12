@@ -686,3 +686,26 @@ Mesures (`docs/mesures/sim/2026-12-12-cd77a73`, archipel et fleuve 1-16, à comp
 | Plus long combat sur un lieu (médiane) | 8,8 | 7,9 | 7,5 | 7,2 |
 
 Sur archipel, plusieurs parties finissent maintenant entre 36 et 44 min : la fin s'allonge un peu, sans que le reste bouge (prises brutes, éclatement, éliminations avant 10 min dans le bruit).
+
+## 22. Palissade de frontière, tour de guet retirée (décision de Paul, 2026-12-12)
+
+Paul voulait des « ralentissements qui coûtent », posés sur un tronçon de sa zone d'influence, pour laisser respirer le joueur assailli. Les anciens murs (or, points de vie, portes, ×1,15 derrière ; retirés en `88c7e30`) ne reviennent pas tels quels : la palissade est un simple segment.
+
+- **Pose** (`lieux.palisade`, `sim/palisade.ts`, commande `palisade`) : un lieu à soi, hors bataille, paie 10 hommes par 100 u (10 au moins) pour un segment de 80 à 300 u dont tous les points sont sur ses terres, à 500 u au plus de lui ; une palissade par lieu ; 30 s de chantier sans effet.
+- **Effet** : une colonne qui n'est ni à son maître ni alliée et qui la franchit s'arrête à son pied 15 s, puis passe (elle repasse sans halte la dernière franchie). Une colonne marche à 58 u/s : un simple ralentissement sur l'épaisseur d'un mur n'aurait coûté qu'une demi-seconde, d'où la halte. Les chemins des autres comptent chaque palissade comme 15 s de marche (`NavGrid.findPath(…, extra)`) : ils la contournent quand le détour est plus court.
+- **Chute** : si son lieu change de maître, ou si moins de la moitié de ses points restent sur les terres de son maître (vérifié chaque seconde).
+- **Bots** : une palissade pour 4 lieux, en travers du chemin entre un de leurs lieux et le lieu ennemi le plus proche à moins de 900 u, 40 u en deçà de leur frontière, 240 u (`lieux.botPalisade`).
+- **Client** : touche P ou bouton « Palissade », deux clics (début, fin) ; aperçu vert ou rouge avec la longueur, le coût, le lieu qui paie et la raison d'un refus ; rang de pieux sur un liseré de la couleur du royaume (pâle en chantier) ; anneau de bois qui se vide autour d'une colonne arrêtée ; annonces (achevée, tombée, colonne arrêtée).
+- **Tour de guet retirée** : plus un aménagement (vision, alerte `spotted`), image du château à la tour plus utilisée.
+
+Mesures (`docs/mesures/sim/2026-12-12-78791cf`, archipel et fleuve 1-16, à comparer à `-cd77a73`) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 14/16 | 14/16 | 15/16 | 14/16 |
+| Dans 25-35 min | 5 | 8 | 7 | 6 |
+| Minute médiane de victoire | 32,2 | 30,0 | 28,6 | 25,9 |
+| Plus long combat sur un lieu (médiane) | 7,9 | 8,6 | 7,2 | 8,9 |
+| Palissades achevées / tombées / colonnes arrêtées (par partie) | — | 98 / 84 / 19 | — | 87 / 74 / 21 |
+
+Royaume pris en sandwich (deux lieux au moins perdus face à chacun de deux voisins en 2 min, avec 5 lieux ou plus, après 6,5 min ; script d'analyse du journal) : archipel 136 → 137 cas, temps tenu ensuite 6,1 → 6,5 min en médiane ; fleuve 125 → 121 cas, 5,0 → 5,2 min. Dans le bruit : chez les bots, la palissade ne sauve pas un royaume pris entre deux voisins. La plupart tombent vite (les frontières bougent sans cesse) et peu de colonnes s'y arrêtent, parce que leurs chemins la contournent. Pour un joueur, elle gagne 15 s sur un front, ou impose un détour, pas plus.
