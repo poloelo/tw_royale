@@ -1,7 +1,7 @@
 import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
 
 /** Outil en cours : aucun, ban (touche V), palissade (touche P : deux clics, début et fin), ou ancien outil de construction (débranché). */
-export type Tool = { type: 'none' } | { type: 'ban' } | { type: 'palisade'; start: Vec | null } | { type: 'build'; kind: 'castle' | BuildableKind };
+export type Tool = { type: 'none' } | { type: 'ban' } | { type: 'wall'; stroke: number[] | null } | { type: 'build'; kind: 'castle' | BuildableKind };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 /** Cadre de sélection en cours (coordonnées écran). */
 export type Box = { x0: number; y0: number; x1: number; y1: number };

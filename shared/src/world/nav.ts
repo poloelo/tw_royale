@@ -6,7 +6,8 @@ import { cellIndex, terrainSpeed, type Terrain } from './terrain';
 
 const SQRT2 = Math.SQRT2;
 
-/** Coût ajouté en entrant dans une cellule (palissade d'un autre royaume, par exemple), en unités de coût de cellule. */
+/** Coût ajouté en entrant dans une cellule (mur de frontière, par exemple), en unités de coût de cellule ; Infinity :
+ *  infranchissable. */
 export type ExtraCost = (idx: number) => number;
 
 export class NavGrid {
@@ -120,8 +121,11 @@ export class NavGrid {
           if (di !== 0 && dj !== 0) {
             // pas de coupe de coin entre deux cellules bloquées
             if (!Number.isFinite(this.cost(cj * w + ni)) || !Number.isFinite(this.cost(nj * w + ci))) continue;
+            if (extra && (!Number.isFinite(extra(cj * w + ni)) || !Number.isFinite(extra(nj * w + ci)))) continue;
           }
-          const ng = g[cur] + c * (di !== 0 && dj !== 0 ? SQRT2 : 1) + (extra ? extra(nk) : 0);
+          const ex = extra ? extra(nk) : 0;
+          if (!Number.isFinite(ex)) continue;
+          const ng = g[cur] + c * (di !== 0 && dj !== 0 ? SQRT2 : 1) + ex;
           if (stamp[nk] !== id || ng < g[nk]) {
             stamp[nk] = id;
             g[nk] = ng;

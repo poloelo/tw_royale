@@ -21,7 +21,7 @@ import { stepBans } from './ban';
 import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
 import { stepWorks } from './works';
-import { stepPalisades } from './palisade';
+import { stepWalls } from './wall';
 import { stepEngines } from './engines';
 import { stepTreaties } from './treaties';
 import { createWorld, type World } from './state';
@@ -114,7 +114,7 @@ export class Match {
     stepRally(w);
     stepBans(w);
     stepWorks(w, dt);
-    stepPalisades(w, dt);
+    stepWalls(w, dt);
     stepEngines(w, dt);
     stepTreaties(w);
     stepRoads(w);

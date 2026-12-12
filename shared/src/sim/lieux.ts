@@ -10,7 +10,7 @@ import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
 import { dissolveIfStuck } from './treaties';
 import { type Army, type Battle, type Building, type World } from './state';
-import { columnPath } from './palisade';
+import { columnPath } from './wall';
 import { caserneMult, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
 

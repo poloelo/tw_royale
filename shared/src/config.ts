@@ -620,6 +620,10 @@ export const CONFIG = {
    *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
    *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
    *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
+  /** Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width` u (au moins `minPx` px à
+   *  l'écran), pierre `stone`, un créneau toutes les `merlonEvery` épaisseurs, une tour tous les `towerEvery` u et aux
+   *  bouts (rayon `towerR` épaisseurs). */
+  wallLook: { width: 20, minPx: 9, stone: 0xd4c4a0, merlonEvery: 1.1, towerEvery: 170, towerR: 0.9 },
   crowd: {
     menPerSoldier: 2, maxSoldiers: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 3.2, filePx: 3, aspect: 1.8, spearShare: 0.7,
     wobblePx: 0.8, stragglePx: 1.8, walkHz: 1.5, blobPx: 2.5, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
@@ -728,18 +732,24 @@ export const CONFIG = {
      *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
      *  Pas pendant la trêve. Recalculé une fois par seconde. */
     rally: { kinds: ['village'] as LieuKind[], delay: 10 },
-    /** Palissade de frontière (décision de Paul, 2026-12-12 ; remplace la tour de guet) : un lieu à soi, hors bataille,
-     *  paie `menPer100` hommes par 100 u (au moins `minMen`) pour un segment de `minLength` à `maxLength` u posé sur ses
-     *  terres (tous les points à `sample` u d'écart), à moins de `reach` u de lui ; une palissade par lieu ; `buildSeconds`
-     *  s de chantier sans effet. Une colonne ni à son maître ni alliée qui la franchit s'arrête à son pied `halt` s, puis
-     *  passe (elle repasse sans halte la dernière qu'elle a franchie). Les chemins des autres la comptent comme `halt` s
-     *  de marche (ils la contournent si c'est plus court). Elle tombe si son lieu change de maître ou si moins de
-     *  `keepShare` de ses points restent sur les terres de son maître (vérifié chaque seconde). */
-    palisade: { minLength: 80, maxLength: 300, menPer100: 10, minMen: 10, reach: 500, sample: 20, buildSeconds: 30, halt: 15, keepShare: 0.5 },
-    /** Palissades des bots : après la trêve, un ordre de travaux sur deux au plus ; une palissade pour `perLieux` lieux,
-     *  en travers du chemin entre un de leurs lieux du front et le lieu ennemi le plus proche à moins de `front` u,
-     *  posée `back` u en deçà de leur frontière, longueur `length` u. */
-    botPalisade: { perLieux: 4, front: 900, back: 40, length: 240 },
+    /** Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de
+     *  sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à
+     *  soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case,
+     *  pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s
+     *  de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le
+     *  contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes
+     *  ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint
+     *  ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son
+     *  prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme
+     *  `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut,
+     *  gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui
+     *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). */
+    wall: { menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
+    /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui a plus de
+     *  `threat` fois leurs hommes, ou qui leur a pris un lieu depuis moins de `attackedSeconds` s. Ils murent la frontière
+     *  qui lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par
+     *  lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
+    botWall: { threat: 1.25, attackedSeconds: 90, maxCells: 14, perLieu: 2, keep: 2 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses

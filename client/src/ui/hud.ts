@@ -2,7 +2,7 @@
 // mes lieux et châteaux, mes hommes face à mon plafond avec une barre, mes recrues par seconde, où sont mes hommes) ;
 // la barre du bas ce que je peux faire (part envoyée 1–4, engin E, ban V, chacun avec sa touche en petite case, son
 // état et une infobulle), et le résumé de ce qui partirait.
-import { CONFIG, engineWaitView, isLieuKind, type Command, type WorldView } from '@tdr/shared';
+import { CONFIG, engineWaitView, isLieuKind, wallCellHp, wallCost, type Command, type WorldView } from '@tdr/shared';
 import { blasonSvg } from '../render/blason';
 import { el, formatTime, setText } from './dom';
 import { mmss } from './relations';
@@ -18,8 +18,8 @@ export interface HudCallbacks {
   toggleEngine?(): void;
   /** Bouton du ban (touche V) : choisir sa cible (clic droit sur un lieu), ou dire pourquoi on ne peut pas. */
   toggleBan?(): void;
-  /** Palissade (touche P). */
-  togglePalisade?(): void;
+  /** Mur (touche P). */
+  toggleWall?(): void;
   /** Ancien panneau d'un royaume (débranché). */
   openKingdom?: (p: string) => void;
 }
@@ -85,7 +85,7 @@ export class Hud {
   private selInfo = el('span', 'sel-info');
   private engineBtn = el('button', 'btn tool-btn engine-btn');
   private banBtn = el('button', 'btn tool-btn ban-btn');
-  private palBtn = el('button', 'btn tool-btn');
+  private wallBtn = el('button', 'btn tool-btn');
   private menBox = el('span', 'stat men-box');
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
@@ -130,8 +130,8 @@ export class Hud {
     });
     this.engineBtn.onclick = () => cb.toggleEngine?.();
     this.banBtn.onclick = () => cb.toggleBan?.();
-    this.palBtn.onclick = () => cb.togglePalisade?.();
-    bar.append(el('span', 'sep'), this.palBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
+    this.wallBtn.onclick = () => cb.toggleWall?.();
+    bar.append(el('span', 'sep'), this.wallBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
     const sel = el('span', 'sel-box');
     sel.append(this.selInfo, el('span', 'muted help', '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
     bar.append(sel);
@@ -192,12 +192,12 @@ export class Hud {
     this.banBtn.classList.toggle('active', ui.tool.type === 'ban');
     this.banBtn.classList.toggle('dim', !ban.ready);
     this.banBtn.title = `Ban (touche V, puis clic droit sur un lieu neutre ou ennemi) : ${B.men} hommes qui ne sortent d’aucune garnison partent d’un de vos châteaux libres (celui choisi, sinon le plus proche). Il ne sert qu’à attaquer : il se disperse ${B.afterArrival} s après son arrivée devant le lieu, ou ${B.lifeMax} s après son départ ; s’il prend le lieu, ses survivants y restent. Tout le monde le voit venir. Un toutes les ${B.every / 60} min, le premier à la fin de la trêve.${ban.why ? ` — ${ban.why}` : ''}`;
-    // palissade
-    const P = CONFIG.lieux.palisade, pals = view.palisades.filter((p) => p.owner === view.me.id).length;
-    const ph = `${key('P')}<span class="name">Palissade</span><span class="sub">${ui.tool.type === 'palisade' ? (ui.tool.start ? 'cliquez sa fin' : 'cliquez son début') : `${pals} posée${pals > 1 ? 's' : ''}`}</span>`;
-    if (this.palBtn.innerHTML !== ph) this.palBtn.innerHTML = ph;
-    this.palBtn.classList.toggle('active', ui.tool.type === 'palisade');
-    this.palBtn.title = `Palissade (touche P, puis deux clics sur vos terres) : ${P.minLength} à ${P.maxLength} u, ${P.menPer100} hommes pour 100 u, payés par le lieu choisi (sinon le plus proche), ${P.buildSeconds} s de chantier, une par lieu. Une colonne ennemie s’arrête ${P.halt} s à son pied avant de passer ; les chemins ennemis la contournent quand c’est plus court. Elle tombe si son lieu est pris ou si ses terres changent de main.`;
+    // mur
+    const tc = view.territory?.cell ?? 50, P = CONFIG.lieux.wall, cells = view.walls.filter((w) => w.owner === view.me.id).reduce((n, w) => n + w.cells.length, 0);
+    const ph = `${key('P')}<span class="name">Mur</span><span class="sub">${ui.tool.type === 'wall' ? (ui.tool.stroke ? `${ui.tool.stroke.length * P.menPerCell} hommes` : 'peignez votre frontière') : cells ? `${cells * tc} u` : 'aucun'}</span>`;
+    if (this.wallBtn.innerHTML !== ph) this.wallBtn.innerHTML = ph;
+    this.wallBtn.classList.toggle('active', ui.tool.type === 'wall');
+    this.wallBtn.title = `Mur (touche P, puis glissez le long de votre frontière) : la muraille suit votre frontière, ${P.menPerCell} hommes par tranche de ${tc} u (jusqu’à ${P.maxCells * tc} u, ${wallCost(P.maxCells)} hommes), payés par vos lieux les plus proches, ${P.buildSeconds} s de chantier. Achevé, personne ne passe, ni vous ni l’ennemi, et l’influence ennemie s’y arrête : les villages derrière restent à vous. L’ennemi peut y ouvrir une brèche, en y laissant ${wallCellHp()} hommes par tranche. P puis clic sur un de vos murs : le raser.`;
     this.engineBtn.title = `Engin de siège (touche E) : la prochaine levée vers un lieu l’emmène depuis le château choisi qui en a un de prêt. La colonne marche moins vite (×${String(E.slow).replace('.', ',')}) et tout le monde la voit venir ; à l’arrivée, l’engin abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison avant la bataille.${eng.why ? ` — ${eng.why}` : ''}`;
   }
 }

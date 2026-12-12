@@ -78,7 +78,7 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   if (a.battle !== null) v.battle = a.battle;
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
-  if (a.halt) v.halt = Math.max(0, Math.ceil((a.halt.until - world.tick) / CONFIG.tickRate));
+  if (a.breach) v.breach = true;
   return v;
 }
 
@@ -126,8 +126,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'rallyEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
-    case 'palisade': return e.owner === pid || !vision || vision.sees(e.x, e.y);
-    case 'halted': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'wall': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'breach': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'built': return e.kind === 'castle' || e.owner === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;
@@ -238,7 +238,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     buildings,
     armies,
     // palissades : vues de tous, comme les lieux
-    palisades: [...world.palisades.values()].map((p) => ({ id: p.id, owner: p.owner, lieu: p.lieu, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, ...(p.buildLeft > 0 ? { build: Math.ceil(p.buildLeft) } : {}) })),
+    walls: [...world.walls.values()].map((w) => ({ id: w.id, owner: w.owner, cells: [...w.cells], hp: w.hp.map((h) => Math.ceil(h)), ...(w.buildLeft > 0 ? { build: Math.ceil(w.buildLeft) } : {}) })),
     marches,
     ...tradeView(world),
     roads: roadsView(world),

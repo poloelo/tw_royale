@@ -173,27 +173,28 @@ export interface Army {
   engine?: boolean;
   /** Colonne du ban (jouabilité 2b) : elle se disperse au tick `until`. */
   ban?: { until: number };
-  /** Colonne arrêtée au pied d'une palissade ennemie (`lieux.palisade`) jusqu'au tick `until`. */
-  halt?: { pal: EntityId; until: number } | null;
-  /** Dernière palissade franchie : on la repasse sans halte (retour). */
-  crossed?: EntityId;
+  /** Colonne qui ouvre une brèche dans un mur ennemi (`lieux.wall`) : son id, les cases de la brèche ;
+   *  `breachAcc` : pertes pas encore comptées. */
+  breach?: EntityId | null;
+  breachCells?: number[];
+  breachAcc?: number;
 }
 
-/** Palissade de frontière (décision de Paul, 2026-12-12) : un segment posé sur ses terres, payé en hommes par un lieu.
- *  Une colonne ni à son maître ni alliée s'arrête à son pied `lieux.palisade.halt` s avant de passer. */
-export interface Palisade {
+/** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa
+ *  frontière d'influence, payées en hommes. Achevé, personne ne le franchit, ni son maître ni ses alliés, et l'influence
+ *  des autres royaumes ne passe pas ; une colonne ennemie peut y ouvrir une brèche (`hp` de chaque case), en y laissant
+ *  un homme par point. */
+export interface Wall {
   id: EntityId;
   owner: PlayerId;
-  /** Lieu qui l'a payée : s'il change de maître, elle tombe. */
-  lieu: EntityId;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  /** Cases du territoire (index de la grille), dans l'ordre de la pose ; une case percée ou perdue en sort. */
+  cells: number[];
+  /** Solidité restante de chaque case (même ordre). */
+  hp: number[];
   /** Chantier : secondes restantes (sans effet tant qu'il dure). */
   buildLeft: number;
-  /** Cellules de navigation qu'elle couvre (coût ajouté aux chemins des autres). */
-  cells: number[];
+  /** Cellules de navigation bloquées (achevé). */
+  nav: number[];
 }
 
 export interface World {
@@ -213,9 +214,10 @@ export interface World {
   players: Map<PlayerId, Player>;
   buildings: Map<EntityId, Building>;
   armies: Map<EntityId, Army>;
-  /** Palissades de frontière, et celles qui couvrent chaque cellule de navigation. */
-  palisades: Map<EntityId, Palisade>;
-  palisadeCells: Map<number, EntityId[]>;
+  /** Murs de frontière ; ceux qui bloquent chaque cellule de navigation ; le mur de chaque case du territoire. */
+  walls: Map<EntityId, Wall>;
+  wallCells: Map<number, EntityId[]>;
+  wallTerr: Map<number, EntityId>;
   nextId: number;
   events: GameEvent[];
   winners: PlayerId[];
@@ -236,7 +238,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number; palisades?: { built: number; fell: number; halts: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -336,8 +338,9 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     players: new Map(),
     buildings: new Map(),
     armies: new Map(),
-    palisades: new Map(),
-    palisadeCells: new Map(),
+    walls: new Map(),
+    wallCells: new Map(),
+    wallTerr: new Map(),
     nextId: 1,
     events: [],
     winners: [],

@@ -14,7 +14,7 @@ import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
 import { buildStructure, raiseCastle } from './works';
-import { buildPalisade } from './palisade';
+import { buildWall, razeWall } from './wall';
 import { buildEngine } from './engines';
 import { callBan } from './ban';
 import { answerTreaty, breakNap, leaveAlliance, offerAlliance, offerNap } from './treaties';
@@ -31,7 +31,8 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
   if (cmd.t === 'raiseCastle') return raiseCastle(world, pid, cmd.at);
-  if (cmd.t === 'palisade') return buildPalisade(world, pid, cmd.at, cmd.x1, cmd.y1, cmd.x2, cmd.y2);
+  if (cmd.t === 'wall') return buildWall(world, pid, cmd.cells);
+  if (cmd.t === 'razeWall') return razeWall(world, pid, cmd.id);
   // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
   if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);
   if (cmd.t === 'breakNap') return breakNap(world, pid, cmd.with);

@@ -244,8 +244,8 @@ export class Jouabilite {
     }
     const out: string[] = [];
     out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')} ; hommes payés ${men}`);
-    const pal = st.palisades ?? { built: 0, fell: 0, halts: 0 };
-    out.push(`Palissades : ${pal.built} achevées, ${pal.fell} tombées, ${pal.halts} colonnes arrêtées à leur pied`);
+    const wl = st.walls ?? { built: 0, cells: 0, breached: 0, razed: 0, lost: 0, breachMen: 0 };
+    out.push(`Murs : ${wl.built} achevés (${wl.cells} cases), ${wl.breached} brèches (${wl.breachMen} hommes perdus à les ouvrir), ${wl.razed} rasés par leur maître, ${wl.lost} écroulés (terres perdues)`);
     const at = this.builtAt.sort((a, b) => a - b);
     if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
     const en = st.engines;

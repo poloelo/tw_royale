@@ -25,8 +25,7 @@ import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
 import { HumanLayer } from './human';
 import { followsInfluence } from '../sim/rally';
-import { palisadeCost, palisadeError } from '../sim/palisade';
-import { territoryAt } from '../sim/territory';
+import { cellCenter, frontierCell, terrainBlocked, wallPayers, wallShapeError } from '../sim/wall';
 
 type Lieu = BuildingView & { kind: LieuKind };
 const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle']);
@@ -88,6 +87,8 @@ export class SeigneurBot implements Bot {
   private lastWhy = '';
   /** Dernière vue perçue (pour `explain`) et pourquoi le royaume cible a été choisi. */
   private lastView: WorldView | null = null;
+  /** Dernière prise d'un de nos lieux par chaque royaume (s de partie) : murs quand on se sent menacé. */
+  private hitBy = new Map<PlayerId, number>();
   private focusWhy = '';
 
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
@@ -102,6 +103,7 @@ export class SeigneurBot implements Bot {
     if (!raw.me.alive || raw.phase !== 'play') return [];
     if (!this.started) { this.human.learn(raw); this.started = true; }
     for (const b of raw.buildings) if (b.owner !== this.id && b.owner !== NEUTRAL && b.garrison >= 0) this.seen.set(b.id, { g: b.garrison, t: this.now });
+    for (const e of raw.events) if ((e.e === 'captured' || e.e === 'rallied') && e.from === this.id) this.hitBy.set(e.by, this.now);
     const view = this.human.perceive(raw);
     this.lastView = view;
     if (!this.human.busy) {
@@ -692,7 +694,7 @@ export class SeigneurBot implements Bot {
   /** Un château, un engin ou un aménagement, au plus un ordre toutes les `worksEvery` s, après la trêve. */
   private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
-    const order = this.raiseOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.palisadeOrder(view, mine, free) ?? this.structureOrder(view, free);
+    const order = this.raiseOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.wallOrder(view, mine) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
     return order;
   }
@@ -753,45 +755,73 @@ export class SeigneurBot implements Bot {
     return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
   }
 
-  /** Palissade de frontière (`lieux.botPalisade`) : une pour `perLieux` lieux, en travers du chemin entre un de leurs
-   *  lieux du front et le lieu ennemi le plus proche, `back` u en deçà de leur frontière. */
-  private palisadeOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
-    const B = CONFIG.lieux.botPalisade, P = CONFIG.lieux.palisade, W = CONFIG.lieux.botWorks;
+  /** Mur de frontière (`lieux.botWall`) quand ils se sentent menacés : un voisin qui a nettement plus de lieux qu'eux,
+   *  ou qui vient de leur prendre un lieu. Ils murent leur frontière face à lui, à partir de la case la plus proche de
+   *  son lieu le plus proche, de proche en proche le long de la frontière. */
+  private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
+    const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
     const t = view.territory;
-    const have = view.palisades.filter((p) => p.owner === this.id);
-    if (!t || have.length >= Math.floor(mine.length / B.perLieux)) return null;
-    const holds = new Set(have.map((p) => p.lieu));
-    let best: { cmd: Command; d: number } | null = null;
-    for (const b of free) {
-      if (holds.has(b.id)) continue;
-      const cap = b.cap ?? CONFIG.lieux.kinds[b.kind].cap;
-      // le lieu ennemi le plus proche (ni neutre, ni en paix)
-      let foe: BuildingView | null = null, fd = B.front;
-      for (const o of view.buildings) {
-        if (!isLieu(o) || o.owner === this.id || o.owner === NEUTRAL || this.peace.has(o.owner)) continue;
-        const d = dist(o, b);
-        if (d < fd) { fd = d; foe = o; }
+    if (!t || view.truce > 0 || !mine.length) return null;
+    const walled = new Set<number>();
+    let have = 0;
+    for (const w of view.walls) for (const c of w.cells) { walled.add(c); if (w.owner === this.id) have++; }
+    const room = Math.min(B.maxCells, mine.length * B.perLieu - have);
+    if (room < P.minCells) return null;
+    const blocked = terrainBlocked(this.terrain);
+    // voisins menaçants, le plus récent agresseur d'abord, puis le plus gros
+    const foes = view.players
+      .filter((p) => p.alive && p.id !== this.id && !this.peace.has(p.id))
+      .map((p) => ({ p, hit: this.hitBy.get(p.id) ?? -Infinity }))
+      .filter(({ p, hit }) => this.now - hit <= B.attackedSeconds || p.lieux > mine.length * B.threat)
+      .sort((a, b) => b.hit - a.hit || b.p.lieux - a.p.lieux);
+    if (!foes.length) return null;
+    const n = t.n, me = t.ids.indexOf(this.id);
+    if (me < 0) return null;
+    const front: number[] = [];
+    for (let c = 0; c < n * n; c++) if (t.owner[c] === me && !walled.has(c) && frontierCell(t, blocked, this.id, c)) front.push(c);
+    if (!front.length) return null;
+    const frontSet = new Set(front);
+    for (const { p } of foes) {
+      const fo = t.ids.indexOf(p.id);
+      if (fo < 0) continue;
+      const faces = front.filter((c) => {
+        const i = c % n, j = Math.floor(c / n);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => i + di >= 0 && i + di < n && j + dj >= 0 && j + dj < n && t.owner[(j + dj) * n + i + di] === fo);
+      });
+      if (!faces.length) continue;
+      const theirs = view.buildings.filter((b) => isLieu(b) && b.owner === p.id);
+      let seed = -1, sd = Infinity;
+      for (const c of faces) {
+        const q = cellCenter(t, c);
+        for (const b of theirs) { const d = dist(q, b); if (d < sd) { sd = d; seed = c; } }
       }
-      if (!foe || (best && fd >= best.d)) continue;
-      // vers lui, jusqu'au bout de ses terres, puis `back` u en deçà
-      const ux = (foe.x - b.x) / fd, uy = (foe.y - b.y) / fd;
-      let k = 0;
-      while (k + P.sample <= P.reach && territoryAt(t, b.x + ux * (k + P.sample), b.y + uy * (k + P.sample)) === this.id) k += P.sample;
-      k = Math.max(0, k - B.back);
-      const cx = b.x + ux * k, cy = b.y + uy * k;
-      for (let len = B.length; len >= P.minLength; len *= 0.75) {
-        const x1 = cx - uy * len / 2, y1 = cy + ux * len / 2, x2 = cx + uy * len / 2, y2 = cy - ux * len / 2;
-        const cost = palisadeCost(len);
-        if (b.garrison - cost < W.spare * cap) break;
-        if (palisadeError(t, this.id, b, x1, y1, x2, y2, false, b.battle !== undefined)) continue;
-        best = { cmd: { t: 'palisade', at: b.id, x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2) }, d: fd };
-        break;
+      if (seed < 0) continue;
+      // de proche en proche le long de la frontière, au plus près de la première case
+      const s0 = cellCenter(t, seed), cells = [seed], got = new Set(cells);
+      while (cells.length < room) {
+        let next = -1, nd = Infinity;
+        for (const c of cells) {
+          const i = c % n, j = Math.floor(c / n);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const q = (j + dj) * n + i + di;
+            if (i + di < 0 || i + di >= n || !frontSet.has(q) || got.has(q)) continue;
+            const d = dist(cellCenter(t, q), s0);
+            if (d < nd) { nd = d; next = q; }
+          }
+        }
+        if (next < 0) break;
+        cells.push(next); got.add(next);
       }
+      const pay = wallPayers(t, mine, this.id, cells, (b) => b.battle !== undefined);
+      const afford = Math.floor(pay.have / B.keep / P.menPerCell);
+      if (afford < cells.length) cells.length = Math.max(0, afford);
+      if (cells.length < P.minCells) continue;
+      if (wallShapeError(t, blocked, this.id, cells, (c) => walled.has(c))) continue;
+      this.note('mur');
+      this.log(`mur face à ${p.id} (${cells.length} cases)`);
+      return { t: 'wall', cells };
     }
-    if (!best) return null;
-    this.note('palissade');
-    this.log(`palissade depuis ${(best.cmd as { at: EntityId }).at}`);
-    return best.cmd;
+    return null;
   }
 
   /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */

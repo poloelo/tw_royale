@@ -5,7 +5,7 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, palisadeCost, palisadeError, positionMods, type ArmyView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, terrainBlocked, frontierCell, payError, wallCellHp, wallCost, wallPayers, wallShapeError, positionMods, type ArmyView,
   type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
@@ -130,7 +130,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), togglePalisade: () => this.togglePalisade(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     // réglage du son : à gauche de la partie droite de la barre (qui déborde sur les petits écrans)
     const top = document.getElementById('topbar')!;
     top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
@@ -148,6 +148,7 @@ export class GameClient {
       onKey: (code, e) => this.key(code, e),
       onShiftWheel: (dy) => this.stepPercent(dy < 0 ? 1 : -1),
       blocked: (x, y) => this.minimap.contains(x, y),
+      onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
     });
     host.onSnapshot = (v) => this.onSnapshot(v);
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; });
@@ -386,14 +387,15 @@ export class GameClient {
           if (ev.owner === this.me) this.toasts.show(`⛓ Votre ${this.lieuName(ev.kind).toLowerCase()} encerclé est tombé, vide, aux mains de ${this.nameOf(ev.by)}`, 'error', 4000, () => this.goTo(ev.x, ev.y, ev.id));
           else if (ev.by === this.me) this.toasts.show(`⛓ Le ${this.lieuName(ev.kind).toLowerCase()} encerclé de ${this.nameOf(ev.owner)} passe à vous`, 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
           break;
-        case 'palisade':
+        case 'wall':
           if (ev.owner !== this.me) break;
-          if (ev.what === 'built') this.toasts.show('Palissade achevée : les colonnes ennemies s’arrêteront à son pied', 'quiet', 2500);
-          else if (ev.what === 'fell') this.toasts.show(ev.why === 'lieu' ? 'Votre palissade est tombée : son lieu a été pris' : 'Votre palissade est tombée : ses terres ne sont plus à vous', 'error', 3000, () => this.goTo(ev.x, ev.y));
+          if (ev.what === 'built') this.toasts.show('Mur achevé : plus personne ne passe là, ni vous ni l’ennemi, et vos terres derrière sont protégées (P puis clic dessus pour le raser)', 'quiet', 3500);
+          else if (ev.what === 'opened' || (ev.what === 'fell' && ev.why === 'breche')) this.toasts.show(`${ev.by ? this.nameOf(ev.by) : 'L’ennemi'} a ouvert une brèche dans votre mur`, 'error', 3500, () => this.goTo(ev.x, ev.y));
+          else if (ev.what === 'fell' && ev.why === 'terres') this.toasts.show('Votre mur s’est écroulé : ses terres ne sont plus à vous', 'error', 3000, () => this.goTo(ev.x, ev.y));
           break;
-        case 'halted':
-          if (ev.by === this.me) this.toasts.show(`Une colonne de ${this.nameOf(ev.owner)} s’arrête au pied de votre palissade (${CONFIG.lieux.palisade.halt} s)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
-          else if (ev.owner === this.me) this.toasts.show(`Votre colonne s’arrête au pied d’une palissade de ${this.nameOf(ev.by)} (${CONFIG.lieux.palisade.halt} s)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
+        case 'breach':
+          if (ev.by === this.me) this.toasts.show(`Une colonne de ${this.nameOf(ev.owner)} attaque votre mur`, 'error', 3000, () => this.goTo(ev.x, ev.y));
+          else if (ev.owner === this.me) this.toasts.show(`Votre colonne ouvre une brèche dans le mur de ${this.nameOf(ev.by)} : ${wallCellHp()} hommes perdus par tranche`, 'quiet', 3000, () => this.goTo(ev.x, ev.y));
           break;
         case 'engineOut': {
           // annoncé à tous : un engin de siège part
@@ -487,77 +489,136 @@ export class GameClient {
     if (id !== undefined) this.ui.selected = { t: 'building', id };
   }
 
-  private setTool(t: { type: 'none' } | { type: 'ban' } | { type: 'palisade'; start: Vec | null }) {
+  private setTool(t: { type: 'none' } | { type: 'ban' } | { type: 'wall'; stroke: number[] | null }) {
     this.ui.tool = t;
-    document.body.classList.toggle('placing', t.type === 'ban' || t.type === 'palisade');
+    document.body.classList.toggle('placing', t.type === 'ban' || t.type === 'wall');
   }
 
-  /** Palissade (touche P) : deux clics sur ses terres, début puis fin ; payée par le lieu choisi (un seul), sinon le plus
-   *  proche des siens qui n'en tient pas. */
-  private togglePalisade() {
+  /** Mur (touche P) : on glisse le long de sa frontière ; le mur suit la ligne de la frontière et se pose au lâcher. */
+  private toggleWall() {
     const v = this.buffer.latest;
     if (!v || this.spectate || !v.me.alive) return;
-    if (this.ui.tool.type === 'palisade') { this.setTool({ type: 'none' }); return; }
-    this.setTool({ type: 'palisade', start: null });
-    this.toasts.show('Palissade : cliquez son début puis sa fin, sur vos terres · Échap ou clic droit pour annuler', 'quiet', 3500);
+    if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
+    this.setTool({ type: 'wall', stroke: null });
+    this.toasts.show('Mur : glissez le long de votre frontière (trait clair), lâchez pour le poser · clic sur un de vos murs : le raser · Échap ou clic droit pour sortir', 'quiet', 3500);
   }
 
-  /** Segment de la palissade en cours de pose (fin bornée à la longueur maximale), ou null. */
-  private palSegment(w: Vec): { x1: number; y1: number; x2: number; y2: number } | null {
-    const t = this.ui.tool;
-    if (t.type !== 'palisade' || !t.start) return null;
-    const P = CONFIG.lieux.palisade, d = Math.hypot(w.x - t.start.x, w.y - t.start.y), k = d > P.maxLength ? P.maxLength / d : 1;
-    return { x1: Math.round(t.start.x), y1: Math.round(t.start.y), x2: Math.round(t.start.x + (w.x - t.start.x) * k), y2: Math.round(t.start.y + (w.y - t.start.y) * k) };
-  }
+  private get blocked() { return terrainBlocked(this.terrain); }
 
-  private palPreview(view: WorldView): { x1: number; y1: number; x2: number; y2: number; ok: boolean } | null {
-    const h = this.ui.hover;
-    if (this.ui.tool.type !== 'palisade' || !h) return null;
-    const seg = this.palSegment(h);
-    if (!seg) return null;
-    return { ...seg, ok: this.palCheck(view, seg).err === null };
+  /** Cases de ma frontière où l'on peut peindre (pas déjà murées), recalculées à chaque version du territoire. */
+  private frontCache: { v: number; cells: number[] } = { v: -1, cells: [] };
+  private wallFront(view: WorldView): number[] {
+    const t = view.territory;
+    if (!t) return [];
+    if (this.frontCache.v === t.version && this.frontCache.cells.length >= 0 && this.frontWalls === view.walls.length) return this.frontCache.cells;
+    const walled = new Set(view.walls.flatMap((w) => w.cells)), blocked = this.blocked, cells: number[] = [];
+    for (let c = 0; c < t.n * t.n; c++) if (!walled.has(c) && frontierCell(t, blocked, this.me, c)) cells.push(c);
+    this.frontCache = { v: t.version, cells };
+    this.frontWalls = view.walls.length;
+    return cells;
   }
+  private frontWalls = 0;
 
-  private palLieu(view: WorldView, mx: number, my: number): BuildingView | undefined {
-    const holds = new Set(view.palisades.filter((p) => p.owner === this.me).map((p) => p.lieu));
-    const picked = this.ui.picked.map((id) => view.buildings.find((b) => b.id === id)).filter((b): b is BuildingView => !!b && b.owner === this.me && isLieuView(b));
-    if (picked.length === 1) return picked[0];
-    let best: BuildingView | undefined, bd = Infinity;
-    for (const b of view.buildings) {
-      if (b.owner !== this.me || !isLieuView(b) || holds.has(b.id)) continue;
-      const d = Math.hypot(b.x - mx, b.y - my);
-      if (d < bd) { bd = d; best = b; }
+  /** Pinceau : ajoute au trait les cases de ma frontière à moins de `wall.brush` u du chemin de la souris. */
+  private paintWall(view: WorldView, w: Vec) {
+    const tool = this.ui.tool, t = view.territory;
+    if (tool.type !== 'wall' || !tool.stroke || !t) return;
+    const P = CONFIG.lieux.wall, front = new Set(this.wallFront(view)), last = this.paintLast ?? w;
+    const d = Math.hypot(w.x - last.x, w.y - last.y), steps = Math.max(1, Math.ceil(d / (t.cell / 2)));
+    const r = Math.max(P.brush, 14 / this.cam.zoom);
+    for (let s = 0; s <= steps; s++) {
+      const x = last.x + ((w.x - last.x) * s) / steps, y = last.y + ((w.y - last.y) * s) / steps;
+      const near: { c: number; d: number }[] = [];
+      const i0 = Math.floor((x - r) / t.cell), i1 = Math.floor((x + r) / t.cell), j0 = Math.floor((y - r) / t.cell), j1 = Math.floor((y + r) / t.cell);
+      for (let j = Math.max(0, j0); j <= Math.min(t.n - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(t.n - 1, i1); i++) {
+        const c = j * t.n + i, dd = Math.hypot((i + 0.5) * t.cell - x, (j + 0.5) * t.cell - y);
+        if (dd <= r && front.has(c) && !tool.stroke.includes(c)) near.push({ c, d: dd });
+      }
+      near.sort((a, b) => a.d - b.d);
+      for (const { c } of near) if (tool.stroke.length < P.maxCells) tool.stroke.push(c);
     }
-    return best;
+    this.paintLast = w;
+  }
+  private paintLast: Vec | null = null;
+
+  /** Le trait en cours : erreur de tracé ou de paiement, prix, lieux qui paient. */
+  private wallCheck(view: WorldView, cells: number[]): { err: string | null; cost: number; payers: number } {
+    const walled = new Set(view.walls.flatMap((w) => w.cells));
+    let err = wallShapeError(view.territory, this.blocked, this.me, cells, (c) => walled.has(c));
+    const t = view.territory;
+    let payers = 0, cost = wallCost(cells.length);
+    if (!err && t) {
+      const lieux = view.buildings.filter((b) => b.owner === this.me && isLieuView(b));
+      const p = wallPayers(t, lieux, this.me, cells, (b) => b.battle !== undefined);
+      payers = p.pay.length; cost = p.cost;
+      if (p.have < p.cost) err = payError(p.cost, p.have);
+    }
+    return { err, cost, payers };
   }
 
-  private palCheck(view: WorldView, seg: { x1: number; y1: number; x2: number; y2: number }): { lieu?: BuildingView; err: string | null; cost: number } {
-    const lieu = this.palLieu(view, (seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2);
-    const has = !!lieu && view.palisades.some((p) => p.lieu === lieu.id);
-    const err = palisadeError(view.territory, this.me, lieu, seg.x1, seg.y1, seg.x2, seg.y2, has, lieu?.battle !== undefined);
-    return { lieu, err, cost: palisadeCost(Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1)) };
+  private wallPreview(view: WorldView): { cells: number[]; ok: boolean; front: number[] } | null {
+    const tool = this.ui.tool;
+    if (tool.type !== 'wall') return null;
+    const cells = tool.stroke ?? [];
+    return { cells, ok: cells.length > 0 && this.wallCheck(view, cells).err === null, front: this.wallFront(view) };
   }
 
-  private palisadeTip(view: WorldView, w: Vec): string {
-    const P = CONFIG.lieux.palisade, seg = this.palSegment(w);
-    let s = `<b>Palissade</b> <span class="muted">(P ou Échap pour sortir)</span><br>`;
-    if (!seg) return s + `Cliquez son début, sur vos terres. ${P.minLength} à ${P.maxLength} u, ${P.menPer100} hommes pour 100 u, payés par le lieu choisi (sinon le plus proche).<br><span class="muted">Une colonne ennemie s’arrête ${P.halt} s à son pied avant de passer ; les chemins ennemis la contournent quand c’est plus court. Elle tombe si son lieu est pris ou si ses terres changent de main.</span>`;
-    const c = this.palCheck(view, seg), len = Math.round(Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1));
-    s += `${len} u · <b>${c.cost}</b> hommes${c.lieu ? ` du ${this.lieuName(c.lieu.kind).toLowerCase()} (${Math.floor(c.lieu.garrison)})` : ''} · ${P.buildSeconds} s de chantier`;
-    return s + (c.err ? `<br><span class="err">${c.err}</span>` : '<br><span class="muted">Clic pour la poser (Maj : en poser d’autres)</span>');
+  /** Un de mes murs sous le pointeur (une de ses cases à moins de 0,8 case). */
+  private ownWallAt(view: WorldView, w: Vec) {
+    const t = view.territory;
+    if (!t) return undefined;
+    return view.walls.find((m) => m.owner === this.me && m.cells.some((c) => Math.hypot(((c % t.n) + 0.5) * t.cell - w.x, (Math.floor(c / t.n) + 0.5) * t.cell - w.y) < t.cell * 0.8));
   }
 
-  private placePalisade(view: WorldView, w: Vec, shift: boolean) {
-    const t = this.ui.tool;
-    if (t.type !== 'palisade') return;
-    if (!t.start) { this.setTool({ type: 'palisade', start: { x: w.x, y: w.y } }); return; }
-    const seg = this.palSegment(w)!;
-    const c = this.palCheck(view, seg);
-    if (c.err || !c.lieu) { sfx.play('ui_error'); this.toasts.show(c.err ?? 'Aucun lieu pour la payer', 'error', 2500); return; }
-    this.host.send({ t: 'palisade', at: c.lieu.id, ...seg });
+  private wallTip(view: WorldView, w: Vec): string {
+    const P = CONFIG.lieux.wall, tool = this.ui.tool, tc = view.territory?.cell ?? 50;
+    let s = `<b>Mur</b> <span class="muted">(P ou Échap pour sortir)</span><br>`;
+    const stroke = tool.type === 'wall' ? tool.stroke : null;
+    const own = this.ownWallAt(view, w);
+    if (!stroke && own) return s + `Clic : <b>raser ce mur</b> (gratuit, tout de suite ; les hommes payés ne reviennent pas)`;
+    if (!stroke) return s + `Glissez le long de votre frontière (trait clair) : le mur la suit. ${P.menPerCell} hommes par tranche de ${tc} u, jusqu’à ${P.maxCells * tc} u, payés par vos lieux les plus proches.<br><span class="muted">Achevé, personne ne passe, ni vous ni l’ennemi, et l’influence ennemie s’y arrête : vos villages derrière restent à vous. L’ennemi peut y ouvrir une brèche, en y laissant ${wallCellHp()} hommes par tranche. Vous pouvez le raser quand vous voulez.</span>`;
+    const c = this.wallCheck(view, stroke);
+    s += `${stroke.length * tc} u · <b>${c.cost}</b> hommes${c.payers ? ` de ${c.payers} lieu${c.payers > 1 ? 'x' : ''}` : ''} · ${P.buildSeconds} s de chantier`;
+    return s + (c.err ? `<br><span class="err">${c.err}</span>` : `<br>Brèche : ${wallCellHp()} hommes par tranche, ${wallCellHp() * 3} pour un passage<br><span class="muted">Lâchez pour le poser (Maj : en poser d’autres)</span>`);
+  }
+
+  /** Pinceau du mur : appui, glissé, lâcher. Renvoie true si l'outil a pris l'appui. */
+  private wallPaint(phase: 'start' | 'move' | 'end', w: Vec, shift: boolean): boolean {
+    const view = this.buffer.latest, tool = this.ui.tool;
+    if (!view || tool.type !== 'wall') return false;
+    if (phase === 'start') {
+      this.setTool({ type: 'wall', stroke: [] });
+      this.paintLast = null;
+      this.paintMoved = false;
+      this.paintDown = w;
+      this.paintWall(view, w);
+      return true;
+    }
+    if (phase === 'move') {
+      if (this.paintDown && Math.hypot(w.x - this.paintDown.x, w.y - this.paintDown.y) > 12 / this.cam.zoom) this.paintMoved = true;
+      this.paintWall(view, w);
+      return true;
+    }
+    const stroke = tool.stroke ?? [];
+    this.paintLast = null;
+    if (!this.paintMoved) {
+      // simple clic : raser un de ses murs
+      const own = this.ownWallAt(view, w);
+      if (own) { this.host.send({ t: 'razeWall', id: own.id }); sfx.play('ui_confirm'); this.toasts.show('Mur rasé', 'quiet', 2000); this.setTool({ type: 'wall', stroke: null }); return true; }
+    }
+    const c = this.wallCheck(view, stroke);
+    if (c.err) {
+      if (this.paintMoved || stroke.length) { sfx.play('ui_error'); this.toasts.show(c.err, 'error', 2500); }
+      this.setTool({ type: 'wall', stroke: null });
+      return true;
+    }
+    this.host.send({ t: 'wall', cells: [...stroke] });
     sfx.play('ui_confirm');
-    this.setTool(shift ? { type: 'palisade', start: null } : { type: 'none' });
+    this.setTool(shift ? { type: 'wall', stroke: null } : { type: 'none' });
+    return true;
   }
+  private paintMoved = false;
+  private paintDown: Vec | null = null;
 
   private setPercent(p: number) {
     if (CONFIG.lieux.sendPercents.includes(p)) this.ui.sendPercent = p;
@@ -586,7 +647,7 @@ export class GameClient {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
-      previewError: null, previewPos: null, palPreview: this.palPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
+      previewError: null, previewPos: null, wallPreview: this.wallPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
     };
     this.renderer.render(scene, this.ui, now);
     this.sound.frame(view, armies);
@@ -659,7 +720,7 @@ export class GameClient {
       if (this.ui.spotHover >= 0) return this.tooltip.hide();
     } else if (this.ui.spotHover >= 0) { this.ui.spotHover = -1; this.placement.hover(null, this.me, null); }
     if (!s || !w) return this.tooltip.hide();
-    if (this.ui.tool.type === 'palisade') return this.tooltip.show(s.x, s.y, this.palisadeTip(view, w));
+    if (this.ui.tool.type === 'wall') return this.tooltip.show(s.x, s.y, this.wallTip(view, w));
     if (this.ui.tool.type === 'ban') {
       const bt = this.banTarget(view, w);
       if (bt) return this.tooltip.show(s.x, s.y, this.banTip(view, bt));
@@ -795,7 +856,7 @@ export class GameClient {
       this.renderer.effects.ring(s.x, s.y, 10, 80, 0xfff1c8, 500);
       return;
     }
-    if (this.ui.tool.type === 'palisade') return this.placePalisade(view, w, shift);
+    if (this.ui.tool.type === 'wall') return;
     const p = this.pick(view, this.displayed, w);
     if (this.ui.tool.type === 'ban' && p?.t === 'building' && isLieuView(p.b) && p.b.owner !== this.me) return this.sendBan(view, w);
     const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
@@ -851,7 +912,7 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
-    if (this.ui.tool.type === 'palisade') { this.setTool({ type: 'none' }); return; }
+    if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
     if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
@@ -878,7 +939,7 @@ export class GameClient {
     } else if (code === 'KeyE' && !this.spectate) {
       this.toggleEngine();
     } else if (code === 'KeyP' && !this.spectate) {
-      this.togglePalisade();
+      this.toggleWall();
     } else if (code === 'KeyV' && !this.spectate) {
       this.toggleBan();
     } else if (code === 'Escape') {

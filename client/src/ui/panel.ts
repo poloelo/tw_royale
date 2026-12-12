@@ -96,7 +96,7 @@ export class SelectionPanel {
       const t = a.target;
       const target = t?.t === 'building' ? view.buildings.find((b) => b.id === t.id) : undefined;
       const prey = t?.t === 'army' ? view.armies.find((o) => o.id === t.id) : undefined;
-      const state = a.battle !== undefined ? 'en bataille' : a.halt !== undefined ? `arrêtée au pied d’une palissade : passe dans ${a.halt} s` : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
+      const state = a.battle !== undefined ? 'en bataille' : a.breach ? 'ouvre une brèche dans un mur ennemi (un homme par point de solidité)' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
       const goal = target ? `${target.owner === me ? 'renfort de' : 'attaque'} ${BUILDING_DEFS[target.kind].name.toLowerCase()}${target.owner !== me && target.owner !== NEUTRAL ? ` de ${this.nameOf(target.owner)}` : target.owner === NEUTRAL ? ' neutre' : ''}`
         : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
       const who = mine ? '<span class="who">à vous</span>' : `<span class="who link" data-lord="${a.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(a.owner))} ›</span>`;
