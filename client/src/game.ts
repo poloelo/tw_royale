@@ -452,15 +452,15 @@ export class GameClient {
           const what = ev.kind === 'nap' ? 'rompt la non-agression avec' : 'quitte son alliance avec';
           // passage UI : une trahison contre moi, annonce en rouge avec « Voir sa fiche »
           if (victim && ev.player !== this.me) {
-            this.toasts.rich(`${this.blasonOf(ev.player)}🗡 <b>${this.nameOf(ev.player)}</b> vous a trahi : ${ev.kind === 'nap' ? 'il rompt votre pacte de non-agression' : 'il quitte votre alliance'}`, 'error war big', 9000,
+            this.toasts.rich(`${this.blasonOf(ev.player)}🗡 <b>${this.nameOf(ev.player)}</b> vous a trahi : ${ev.kind === 'nap' ? 'il rompt votre pacte de non-agression' : 'il quitte votre alliance'}. Il porte la marque du traître : ses recrues ×${String(CONFIG.lieux.betrayal.recruitMult).replace('.', ',')} pendant ${Math.round(CONFIG.lieux.betrayal.seconds / 60)} min.`, 'error war big', 9000,
               [{ label: 'Voir sa fiche', fn: () => this.fiche.open(ev.player), tip: 'Ouvrir la fiche de ce royaume' }]);
             break;
           }
-          this.toasts.show(ev.player === this.me ? `Vous ${ev.kind === 'nap' ? 'rompez la non-agression' : 'quittez votre alliance'} : une trahison de plus` : `🗡 ${this.nameOf(ev.player)} ${what} ${ev.with.map((p) => (p === this.me ? 'vous' : this.nameOf(p))).join(', ')}`, victim ? 'error big' : 'quiet', victim ? 5000 : 3000);
+          this.toasts.show(ev.player === this.me ? `Vous rompez la non-agression : marque du traître, vos recrues ×${String(CONFIG.lieux.betrayal.recruitMult).replace('.', ',')} pendant ${Math.round(CONFIG.lieux.betrayal.seconds / 60)} min` : `🗡 ${this.nameOf(ev.player)} ${what} ${ev.with.map((p) => (p === this.me ? 'vous' : this.nameOf(p))).join(', ')}`, victim ? 'error big' : 'quiet', victim ? 5000 : 3000);
           break;
         }
         case 'alliancesEnd':
-          this.toasts.show('Plus personne ne peut attaquer personne : alliances et pactes tombent. Un seul vainqueur.', 'big');
+          this.toasts.show('Plus personne ne peut attaquer personne : les pactes tombent. Un seul vainqueur.', 'big');
           break;
         case 'victory':
           this.toasts.show(`Victoire de ${ev.players.map((p) => this.nameOf(p)).join(', ')}`, 'big');

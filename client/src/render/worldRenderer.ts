@@ -868,6 +868,8 @@ export class WorldRenderer {
     L.begin();
     const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville']);
     const lieu = (k: string) => k in CONFIG.lieux.kinds;
+    // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
+    const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
@@ -893,7 +895,7 @@ export class WorldRenderer {
         const last = b.garrison >= 0 ? null : this.lastSeen.get(b.id);
         const txt = b.garrison >= 0 ? String(b.garrison) : last !== undefined && last !== null && last >= 0 ? `${last}?` : '?';
         const big = castle || focus || b.kind === 'ville';
-        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : 'pill');
+        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
       } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
       // encerclement (jouabilité 2a) : chaîne et temps avant qu'il passe à celui qui l'encercle
       if (b.encircled && (!far || mine || b.encircled.by === s.me)) {

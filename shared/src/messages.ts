@@ -325,6 +325,8 @@ export interface PlayerView {
   pactTo: PlayerId | null;
   /** A rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
+  /** Marque du traître (`lieux.betrayal`) : secondes restantes de recrutement réduit (absent : aucune). */
+  traitorLeft?: number;
   /** Puissance estimée (soldats + revenu + châteaux), arrondie sauf pour soi. Refonte : le nombre de lieux. */
   power: number;
   /** Lieux possédés (visibles de tous sur la carte politique). */

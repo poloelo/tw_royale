@@ -8,7 +8,7 @@ import { LIEU_KINDS, NEUTRAL, type EntityId, type LieuKind, type PlayerId } from
 import { fertilityAt } from '../world/terrain';
 import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
-import { dissolveIfStuck } from './treaties';
+import { betrayalMult, dissolveIfStuck } from './treaties';
 import { type Army, type Battle, type Building, type World } from './state';
 import { columnPath } from './wall';
 import { caserneMult, loseLevels, rempartsMult, slotsFor } from './structures';
@@ -75,7 +75,7 @@ export function stepLieux(world: World, dt: number) {
       by[b.id] = (by[b.id] ?? 0) + lost;
       continue;
     }
-    const rate = productionRate(b);
+    const rate = productionRate(b) * betrayalMult(world, b.owner);
     if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
     if (b.garrison >= cap) continue;
     const before = b.garrison;

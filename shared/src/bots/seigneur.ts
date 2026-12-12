@@ -12,7 +12,7 @@
 //   gués, caserne à l'arrière. Mêmes commandes et même vue qu'un humain.
 // - Étape 4 (`lieux.botDiplo`) : un royaume cible suivi jusqu'au bout (`focus` s), un lieu manqué plusieurs fois laissé
 //   un temps ; engins de siège bâtis dans un château et emmenés contre les lieux bien défendus ; diplomatie (pactes de
-//   non-agression avec les voisins qui ne sont pas la cible, alliance contre le leader, jamais avec un traître ni le
+//   non-agression avec les voisins qui ne sont pas la cible, jamais avec un traître marqué ou récidiviste ni le
 //   leader ; un partenaire devenu leader peut être trahi). Jamais d'attaque contre un royaume en paix avec lui.
 import { CONFIG, type Difficulty, type LieuBotLimits } from '../config';
 import type { BattleView, BuildingView, Command, WorldView } from '../messages';
@@ -867,7 +867,7 @@ export class SeigneurBot implements Bot {
     }
     // réponses
     for (const o of view.me.offers) {
-      if (o.kind !== 'nap' && o.kind !== 'pact') continue;
+      if (o.kind !== 'nap') continue;
       const key = `${o.kind}:${o.from}`;
       if (this.answered.has(key)) continue;
       this.answered.set(key, this.now);
@@ -876,23 +876,18 @@ export class SeigneurBot implements Bot {
       let why: string | null = null;
       if (p.id === this.leader) why = 'Vous êtes déjà trop puissant';
       else if (p.betrayals >= D.trust) why = 'Vous avez trahi trop souvent';
+      else if (p.traitor) why = 'Vous portez encore la marque du traître';
       else if (o.kind === 'nap' && (p.id === this.focusOn?.pid || marching.has(p.id))) why = 'Nos armées sont déjà en marche contre vous';
       else if (o.kind === 'nap' && late) why = 'L’heure n’est plus aux traités';
-      else if (o.kind === 'pact' && (this.leader === null || this.leader === this.id)) why = 'Nous n’avons pas d’ennemi commun';
-      this.note(why ? 'refuse' : o.kind === 'nap' ? 'accepte paix' : 'accepte alliance');
+      this.note(why ? 'refuse' : 'accepte paix');
       this.log(`${why ? 'refuse' : 'accepte'} ${o.kind} de ${o.from}${why ? ` : ${why}` : ''}`);
       return { t: 'answer', kind: o.kind, from: o.from, accept: !why, ...(why ? { reason: why } : {}) };
     }
     if (view.truce > 0 || this.now - this.lastDiplo < this.limits.diploEvery) return null;
     this.lastDiplo = this.now;
     const leader = this.leader !== this.id ? this.leader : null;
-    // trahison : un allié ou un partenaire devenu leader
+    // trahison : un partenaire devenu leader
     if (leader && (players.get(leader)?.lieux ?? 0) >= CONFIG.lieux.botDiplo.betrayAbove * self.lieux && this.rng.next() < this.limits.betray) {
-      if (self.allies.includes(leader)) {
-        this.note('trahit');
-        this.log(`quitte l'alliance : ${leader} est devenu trop puissant`);
-        return { t: 'leaveAlliance' };
-      }
       if ((players.get(leader)?.nap ?? 0) > 0) {
         this.note('trahit');
         this.log(`rompt la paix avec ${leader}, devenu trop puissant`);
@@ -902,20 +897,7 @@ export class SeigneurBot implements Bot {
     if (view.me.offersSent.length) return null;
     const lieuxOf = (pid: PlayerId) => view.buildings.filter((b) => isLieu(b) && b.owner === pid);
     const near = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => a.some((x) => b.some((y) => dist(x, y) <= D.napReach));
-    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !this.peace.has(p.id);
-    // alliance contre le leader : le plus fort de ses voisins, si nous sommes aussi ses voisins
-    if (leader && self.allies.length + 1 < CONFIG.pacts.maxMembers) {
-      const theirs = lieuxOf(leader);
-      if (near(mine, theirs)) {
-        const pick = view.players.filter((p) => ok(p) && p.allies.length + self.allies.length + 2 <= CONFIG.pacts.maxMembers && near(lieuxOf(p.id), theirs))
-          .sort((a, b) => b.lieux - a.lieux)[0];
-        if (pick) {
-          this.note('propose alliance');
-          this.log(`propose l'alliance à ${pick.id} contre ${leader}`);
-          return { t: 'pact', to: pick.id };
-        }
-      }
-    }
+    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !p.traitor && !this.peace.has(p.id);
     // paix sur nos arrières : avec le plus fort voisin qui n'est pas notre cible, quand nous en avons une
     const naps = view.players.filter((p) => (p.nap ?? 0) > 0).length;
     if (this.focusOn && naps < D.maxNaps && !late) {

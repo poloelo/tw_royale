@@ -482,3 +482,6 @@ body.spectate #liens { display: none; }
 #topbar .sound-btn { padding: 1px 6px; font-size: 14px; line-height: 1.2; }
 #topbar .sound-range { width: 64px; accent-color: #c9a25a; cursor: pointer; }
 #topbar .sound-box.muted-sound .sound-range { opacity: .45; }
+
+/* Marque du traître (`lieux.betrayal`) : bandeau sombre dans la fiche et « Mes liens » */
+.traitor-mark { margin: 6px 0; padding: 4px 8px; border-radius: 4px; background: #2b2420; color: #d8ccb6; font-size: 12px; border-left: 3px solid #8a2b1a; }

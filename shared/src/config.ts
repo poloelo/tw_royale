@@ -801,13 +801,17 @@ export const CONFIG = {
     /** Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque
      *  seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas). */
     desertion: { perSecond: 0.01 },
+    /** Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque
+     *  du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa
+     *  garnison. Visible de tous (garnisons grisées, marque sur le blason). */
+    betrayal: { seconds: 240, recruitMult: 0.5, loss: 0 },
     /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
      *  et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt. */
     engine: { from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
     /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
-     *  valables `offerSeconds` s. Alliances : `pacts.maxMembers` royaumes au plus. */
+     *  valables `offerSeconds` s. Les alliances sont supprimées (Paul, 2026-12-12) : seul le pacte reste. */
     diplomacy: { napSeconds: 300, offerSeconds: 60 },
     /** L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire
      *  avec une case sur `stride`), rejouées en `seconds` s environ. */

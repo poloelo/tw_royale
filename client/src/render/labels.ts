@@ -6,6 +6,9 @@ export const SHIELD_TIP = 0.55;
 /** Encre et vélin des cartouches de garnison : ceux de la carte. */
 const INK = INK_COLOR;
 const VELLUM = PARCHMENT_COLOR;
+/** Marque du traître : vélin noirci, chiffre gris. */
+const TRAITOR = 0x2b2420;
+const TRAITOR_TEXT = 0xa59a8a;
 
 /** Une étiquette demandée pour cette image (coordonnées écran). */
 interface Req {
@@ -22,7 +25,8 @@ interface Req {
   shape: LabelShape;
 }
 
-export type LabelShape = 'pill' | 'shield' | 'banner';
+/** `traitor` : phylactère noirci, chiffre gris (garnison d'un royaume qui porte la marque du traître). */
+export type LabelShape = 'pill' | 'shield' | 'banner' | 'traitor';
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -80,7 +84,7 @@ export class Labels {
         // phylactère : banderole de vélin aux bouts fendus, bordée de la couleur du maître, chiffre à l'encre
         const { x0, y0, x1, y1 } = box, ym = (y0 + y1) / 2, k = h * 0.32;
         const ribbon = [x0 - k, y0, x1 + k, y0, x1, ym, x1 + k, y1, x0 - k, y1, x0, ym];
-        g.poly(ribbon).fill({ color: VELLUM, alpha: 0.97 }).stroke({ width: 2.2, color: r.badge, alpha: 1, join: 'round' });
+        g.poly(ribbon).fill({ color: r.shape === 'traitor' ? TRAITOR : VELLUM, alpha: 0.97 }).stroke({ width: 2.2, color: r.badge, alpha: 1, join: 'round' });
         g.poly(ribbon).stroke({ width: 0.8, color: INK, alpha: 0.9, join: 'round' });
       }
       let t = this.pool[used];
@@ -93,7 +97,7 @@ export class Labels {
       if (t.text !== r.text) t.text = r.text;
       // sur vélin, le chiffre est à l'encre (gris s'il n'est qu'un souvenir)
       const onVellum = r.badge !== null && r.shape !== 'banner';
-      const fill = onVellum ? (r.color === 0xffffff ? INK : NEUTRAL_COLOR) : r.color;
+      const fill = r.shape === 'traitor' && r.badge !== null ? TRAITOR_TEXT : onVellum ? (r.color === 0xffffff ? INK : NEUTRAL_COLOR) : r.color;
       if (t.style.fill !== fill) t.style.fill = fill;
       if (t.style.fontSize !== r.size) t.style.fontSize = r.size;
       const sw = r.badge !== null ? (r.shape === 'banner' ? 2.5 : 0) : 4;

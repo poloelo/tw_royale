@@ -4,15 +4,30 @@
 // - Alliance (le pacte de l'ancien jeu, `pacts.ts`) : sans durée, `pacts.maxMembers` royaumes au plus, vision partagée,
 //   même camp en bataille, pas d'attaque entre alliés. Sans commerce ni droit de passage.
 // - Trahison : rompre un pacte de non-agression ou quitter son alliance ajoute 1 au compteur de trahisons du royaume,
-//   affiché à côté de son nom, pour toute la partie. Laisser expirer un pacte ne compte pas.
+//   affiché à côté de son nom, pour toute la partie. Laisser expirer un pacte ne compte pas. Rompre un pacte donne aussi
+//   la marque du traître (`lieux.betrayal`) : recrutement réduit pendant un temps. Les alliances sont supprimées
+//   (Paul, 2026-12-12) : leurs ordres sont refusés, le code reste.
 // - Un seul vainqueur : quand plus personne ne peut attaquer personne (tous alliés ou en paix), alliances et pactes
 //   tombent d'eux-mêmes, sans compter comme trahison.
 import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { acceptPact, leavePacts, offerPact } from './pacts';
+import { isLieu } from './lieux';
 import { allied, type World } from './state';
 
 const D = () => CONFIG.lieux.diplomacy;
+
+/** Refus d'un ordre d'alliance (alliances supprimées, Paul, 2026-12-12). */
+export const NO_ALLIANCE = 'Les alliances n’existent plus : seul le pacte de non-agression reste';
+
+/** Marque du traître (`lieux.betrayal`) : secondes restantes (0 : aucune). */
+export function traitorLeft(world: World, pid: PlayerId): number {
+  const until = world.players.get(pid)?.traitorUntil ?? 0;
+  return Math.max(0, (until - world.tick) / CONFIG.tickRate);
+}
+
+/** Recrutement des lieux d'un royaume : × `betrayal.recruitMult` tant qu'il porte la marque du traître. */
+export const betrayalMult = (world: World, pid: PlayerId) => (traitorLeft(world, pid) > 0 ? CONFIG.lieux.betrayal.recruitMult : 1);
 
 /** Ticks restants du pacte de non-agression entre `a` et `b` (0 : aucun). */
 export function napLeft(world: World, a: PlayerId, b: PlayerId): number {
@@ -97,6 +112,10 @@ export function breakNap(world: World, pid: PlayerId, other: PlayerId): string |
   if (napLeft(world, pid, other) <= 0) return 'Aucun pacte de non-agression avec ce royaume';
   setNap(world, pid, other, 0);
   p.betrayals++;
+  // marque du traître : recrutement réduit pendant `betrayal.seconds`, perte immédiate éventuelle
+  const B = CONFIG.lieux.betrayal;
+  p.traitorUntil = world.tick + Math.round(B.seconds * CONFIG.tickRate);
+  if (B.loss > 0) for (const b of world.buildings.values()) if (b.owner === pid && isLieu(b)) b.garrison *= 1 - B.loss;
   world.events.push({ e: 'betrayal', player: pid, with: [other], kind: 'nap' });
   return null;
 }
