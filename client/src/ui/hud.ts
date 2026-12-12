@@ -1,16 +1,14 @@
 // Barre du haut et barre du bas. Passage UI : la barre du haut dit d'un regard ce que j'ai (mon blason et mon rang,
 // mes lieux et châteaux, mes hommes face à mon plafond avec une barre, mes recrues par seconde, où sont mes hommes) ;
-// la barre du bas ce que je peux faire (part envoyée 1–4, fortin B, engin E, ban V, chacun avec sa touche en petite case, son
+// la barre du bas ce que je peux faire (part envoyée 1–4, engin E, ban V, chacun avec sa touche en petite case, son
 // état et une infobulle), et le résumé de ce qui partirait.
-import { CONFIG, engineWaitView, fortinRoomView, isLieuKind, type Command, type WorldView } from '@tdr/shared';
+import { CONFIG, engineWaitView, isLieuKind, wallCellHp, wallCost, type Command, type WorldView } from '@tdr/shared';
 import { blasonSvg } from '../render/blason';
 import { el, formatTime, setText } from './dom';
 import { mmss } from './relations';
-import type { Tool, UiState } from './state';
+import type { UiState } from './state';
 
 export interface HudCallbacks {
-  /** Outil : placement d'un fortin (bouton de la barre du bas), ou aucun. */
-  selectTool(tool: Tool): void;
   send(cmd: Command): void;
   nameOf(p: string): string;
   setSpeed?(speed: number): void;
@@ -20,6 +18,8 @@ export interface HudCallbacks {
   toggleEngine?(): void;
   /** Bouton du ban (touche V) : choisir sa cible (clic droit sur un lieu), ou dire pourquoi on ne peut pas. */
   toggleBan?(): void;
+  /** Mur (touche P). */
+  toggleWall?(): void;
   /** Ancien panneau d'un royaume (débranché). */
   openKingdom?: (p: string) => void;
 }
@@ -83,9 +83,9 @@ export class Hud {
   private alive = el('span', 'muted');
   private pcts = new Map<number, HTMLButtonElement>();
   private selInfo = el('span', 'sel-info');
-  private fortinBtn = el('button', 'btn tool-btn');
   private engineBtn = el('button', 'btn tool-btn engine-btn');
   private banBtn = el('button', 'btn tool-btn ban-btn');
+  private wallBtn = el('button', 'btn tool-btn');
   private menBox = el('span', 'stat men-box');
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string } = {}) {
@@ -95,7 +95,7 @@ export class Hud {
     meBox.title = 'Votre royaume et son rang (classement par nombre de lieux). Le dernier royaume debout gagne.';
     const lieuxBox = el('span', 'stat', '<span class="label">Lieux</span> ');
     lieuxBox.append(this.lieux, ' ', this.castles);
-    lieuxBox.title = 'Vos lieux : villages, bourgs, villes, châteaux et fortins. Chacun recrute des hommes jusqu’à son plafond. Entre parenthèses : vos châteaux.';
+    lieuxBox.title = 'Vos lieux : villages, bourgs, villes et châteaux. Chacun recrute des hommes jusqu’à son plafond. Entre parenthèses : vos châteaux.';
     const line = el('span', 'menline', '<span class="label">Hommes</span> ');
     line.append(this.men, ' ', this.cap, el('span', 'spacer-s'), this.rate);
     this.menBox.append(line, this.capBar);
@@ -128,10 +128,10 @@ export class Hud {
       bar.appendChild(b);
       this.pcts.set(p, b);
     });
-    this.fortinBtn.onclick = () => cb.selectTool({ type: 'fortin' });
     this.engineBtn.onclick = () => cb.toggleEngine?.();
     this.banBtn.onclick = () => cb.toggleBan?.();
-    bar.append(el('span', 'sep'), this.fortinBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
+    this.wallBtn.onclick = () => cb.toggleWall?.();
+    bar.append(el('span', 'sep'), this.wallBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
     const sel = el('span', 'sel-box');
     sel.append(this.selInfo, el('span', 'muted help', '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
     bar.append(sel);
@@ -155,10 +155,13 @@ export class Hud {
     const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);
     const rank = alive.findIndex((p) => p.id === me.id);
     this.rank.innerHTML = me.alive && rank >= 0 && view.phase !== 'placement' ? `· ${rank + 1}<sup>${rank === 0 ? 'er' : 'e'}</sup> sur ${alive.length}` : '';
-    const truce = view.phase === 'play' && view.truce > 0;
-    setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}` : '');
-    this.truce.classList.toggle('hidden', !truce);
-    this.truce.title = `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous.`;
+    const truce = view.phase === 'play' && view.truce > 0, castles = view.phase === 'play' && !truce && (view.castleTruce ?? 0) > 0;
+    setText(this.truce, truce ? `🕊 Trêve : seuls les neutres sont attaquables encore ${formatTime(view.truce, 1)}`
+      : castles ? `🏰 Trêve des châteaux : aucun château n’est attaquable encore ${formatTime(view.castleTruce ?? 0, 1)}` : '');
+    this.truce.classList.toggle('hidden', !truce && !castles);
+    this.truce.title = truce
+      ? `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous. Les châteaux restent inattaquables jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min.`
+      : `Jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min de partie, aucun château ne peut être attaqué : les villages, bourgs et villes des autres royaumes, oui. Remplissez votre château avant la fin.`;
     setText(this.time, view.phase === 'placement' ? 'placement' : formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''}`);
     for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);
@@ -176,14 +179,6 @@ export class Hud {
     if (eng.picked && ui.withEngine) parts.push('avec l’engin de siège');
     const selHtml = parts.length ? parts.join(' · ') : '<span class="muted">Choisissez vos lieux : clic, Maj + clic ou cadre</span>';
     if (this.selInfo.innerHTML !== selHtml) this.selInfo.innerHTML = selHtml;
-    // fortin
-    const room = fortinRoomView(view);
-    const F = CONFIG.lieux.fortin;
-    const fh = `${key('B')}<span class="name">Fortin</span><span class="sub ${room.have >= room.max ? 'off' : ''}">${room.have} / ${room.max} possible${room.max > 1 ? 's' : ''}</span>`;
-    if (this.fortinBtn.innerHTML !== fh) this.fortinBtn.innerHTML = fh;
-    this.fortinBtn.classList.toggle('active', ui.tool.type === 'fortin');
-    this.fortinBtn.classList.toggle('dim', room.have >= room.max);
-    this.fortinBtn.title = `Bâtir un fortin dans votre territoire (touche B) : une colonne de ${F.cost} hommes au moins y va, ${F.buildSeconds} s de chantier. Défense ×${String(CONFIG.lieux.kinds.fortin.defense).replace('.', ',')}, ${CONFIG.lieux.kinds.fortin.cap} hommes au plus, ne recrute pas. Un fortin pour ${F.per} lieux : ${room.have} sur ${room.max}.${room.have >= room.max ? ` Grisé : il vous faut ${F.per * (room.have + 1)} lieux (hors fortins) pour un fortin de plus.` : ''}`;
     // engin de siège
     const eh = `${key('E')}<span class="name">Engin</span><span class="sub ${eng.picked ? 'ok' : eng.ready ? '' : 'off'}">${eng.sub}</span>`;
     if (this.engineBtn.innerHTML !== eh) this.engineBtn.innerHTML = eh;
@@ -197,6 +192,12 @@ export class Hud {
     this.banBtn.classList.toggle('active', ui.tool.type === 'ban');
     this.banBtn.classList.toggle('dim', !ban.ready);
     this.banBtn.title = `Ban (touche V, puis clic droit sur un lieu neutre ou ennemi) : ${B.men} hommes qui ne sortent d’aucune garnison partent d’un de vos châteaux libres (celui choisi, sinon le plus proche). Il ne sert qu’à attaquer : il se disperse ${B.afterArrival} s après son arrivée devant le lieu, ou ${B.lifeMax} s après son départ ; s’il prend le lieu, ses survivants y restent. Tout le monde le voit venir. Un toutes les ${B.every / 60} min, le premier à la fin de la trêve.${ban.why ? ` — ${ban.why}` : ''}`;
+    // mur
+    const tc = view.territory?.cell ?? 50, P = CONFIG.lieux.wall, cells = view.walls.filter((w) => w.owner === view.me.id).reduce((n, w) => n + w.cells.length, 0);
+    const ph = `${key('P')}<span class="name">Mur</span><span class="sub">${ui.tool.type === 'wall' ? (ui.tool.stroke ? `${ui.tool.stroke.length * P.menPerCell} hommes` : 'peignez votre frontière') : cells ? `${cells * tc} u` : 'aucun'}</span>`;
+    if (this.wallBtn.innerHTML !== ph) this.wallBtn.innerHTML = ph;
+    this.wallBtn.classList.toggle('active', ui.tool.type === 'wall');
+    this.wallBtn.title = `Mur (touche P, puis glissez le long de votre frontière) : la muraille suit votre frontière, ${P.menPerCell} hommes par tranche de ${tc} u (jusqu’à ${P.maxCells * tc} u, ${wallCost(P.maxCells)} hommes), payés par vos lieux les plus proches, ${P.buildSeconds} s de chantier. Achevé, personne ne passe, ni vous ni l’ennemi, et l’influence ennemie s’y arrête : les villages derrière restent à vous. L’ennemi peut y ouvrir une brèche, en y laissant ${wallCellHp()} hommes par tranche. P puis clic sur un de vos murs : le raser.`;
     this.engineBtn.title = `Engin de siège (touche E) : la prochaine levée vers un lieu l’emmène depuis le château choisi qui en a un de prêt. La colonne marche moins vite (×${String(E.slow).replace('.', ',')}) et tout le monde la voit venir ; à l’arrivée, l’engin abat les remparts et tue ${Math.round(E.kill * 100)} % de la garnison avant la bataille.${eng.why ? ` — ${eng.why}` : ''}`;
   }
 }

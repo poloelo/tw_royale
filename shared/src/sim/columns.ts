@@ -9,39 +9,35 @@
 // - Devant un lieu où d'autres se battent : elle rejoint son camp (alliés compris), ou attend la fin de la bataille.
 // - Une colonne qui en vise une autre lui coupe la route : elle marche vers le premier point de sa route qu'elle peut
 //   atteindre avant elle (à vol d'oiseau, à leurs vitesses du moment), sinon droit sur elle.
-// - Sans cible (colonne visée détruite, lieu disparu), elle rentre à son lieu de départ.
+// - Colonne visée détruite : elle entre dans le plus proche de ses lieux. Lieu visé disparu : elle rentre à son lieu de
+//   départ.
 import { CONFIG } from '../config';
 import type { TargetRef } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
-import { truceLeft } from './endgame';
+import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
+import { breaching, columnPath, hitWall, wallAhead } from './wall';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
 import { atPeace, napMessage } from './treaties';
-import { arriveSite, fortinSiteError } from './works';
+import { followsInfluence, rallyMessage } from './rally';
 
 /** Vitesse d'une colonne : celle des armées, × `engine.slow` si elle emmène un engin de siège. */
 export const columnSpeed = (world: World, a: Army) => armySpeed(world, a.x, a.y, a.count) * (a.engine ? CONFIG.lieux.engine.slow : 1);
 
 const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont attaquables encore ${truceLeft(world)} s`;
+const castleTruceMessage = (world: World) => `Trêve des châteaux : aucun château n'est attaquable avant ${Math.round(CONFIG.lieux.castleTruce / 60)} min (encore ${castleTruceLeft(world)} s)`;
 
 /**
- * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. Un
- * emplacement de fortin proche d'un autre déjà visé par ses colonnes devient celui-là (elles s'y rejoignent).
+ * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. (L'emplacement
+ * de fortin, cible `site`, n'existe plus : le fortin a été retiré, Paul 2026-12-12.)
  */
 export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number; y: number; to: Target } | string {
-  if (target?.t === 'site') {
-    for (const a of world.armies.values()) {
-      if (a.dead || a.owner !== pid || a.target?.t !== 'point') continue;
-      if (Math.hypot(a.target.x - target.x, a.target.y - target.y) < CONFIG.lieux.fortin.spacing) return { x: a.target.x, y: a.target.y, to: { ...a.target } };
-    }
-    const err = fortinSiteError(world, pid, target.x, target.y);
-    return err ?? { x: target.x, y: target.y, to: { t: 'point', x: target.x, y: target.y } };
-  }
+  if (target?.t === 'site') return 'Ordre indisponible';
   const to = (pos: { x: number; y: number }) => ({ x: pos.x, y: pos.y, to: { t: target.t, id: target.id } as Target });
   if (target?.t === 'building') {
     const b = world.buildings.get(target.id);
@@ -49,6 +45,8 @@ export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x:
     if (b.owner !== pid && b.owner !== NEUTRAL && allied(world, b.owner, pid)) return 'Lieu allié';
     if (b.owner !== pid && b.owner !== NEUTRAL && atPeace(world, b.owner, pid)) return napMessage(world, b.owner);
     if (b.owner !== pid && b.owner !== NEUTRAL && truceLeft(world) > 0) return truceMessage(world);
+    if (b.owner !== pid && castleShielded(world, b)) return castleTruceMessage(world);
+    if (b.owner !== pid && followsInfluence(b)) return rallyMessage;
     if (b.owner === pid && b.encircled) return 'Lieu encerclé : vos colonnes ne peuvent plus y entrer';
     return to(b);
   }
@@ -78,11 +76,10 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     const b = world.buildings.get(id);
     if (!b || b.owner !== pid || !isLieu(b)) { err ??= 'Ce lieu n’est pas à vous'; continue; }
     if (target.t === 'building' && target.id === b.id) continue;
-    if (b.kind === 'fortin' && b.buildLeft > 0) { err ??= 'Fortin en chantier'; continue; }
     if (lieuBattle(world, b.id)) { err ??= 'Lieu en bataille : ses hommes se battent'; continue; }
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
-    const path = world.nav.findPath(b, dest);
+    const path = columnPath(world, pid, b, dest);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     b.garrison -= n;
     const a = spawnArmy(world, pid, n, b.x, b.y);
@@ -114,9 +111,10 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     if (target.t === 'army' && target.id === a.id) continue;
     if (a.ban && (target.t !== 'building' || world.buildings.get(target.id)?.owner === pid)) { err ??= 'Le ban ne vise qu’un lieu neutre ou ennemi'; continue; }
     if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
-    const path = world.nav.findPath(a, dest);
+    const path = columnPath(world, pid, a, dest);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     a.sieging = null;
+    a.breach = null;
     a.path = path.slice(1);
     a.target = { ...dest.to };
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
@@ -151,13 +149,16 @@ export function moveColumns(world: World, dt: number) {
     const t = a.target;
     if (t?.t === 'army') {
       const o = world.armies.get(t.id);
-      if (!o || o.dead) homeward(world, a);
+      if (!o || o.dead) homeward(world, a, true);
       else if (world.tick >= a.repathAt) {
-        const p = world.nav.findPath(a, interceptPoint(world, a, o));
+        const p = columnPath(world, a.owner, a, interceptPoint(world, a, o));
         if (p) a.path = p.slice(1);
         a.repathAt = world.tick + every;
       }
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
+    // colonne qui ronge un mur ennemi (`lieux.wall`)
+    if (breaching(world, a, dt)) continue;
+    if (a.dead) continue;
     let budget = columnSpeed(world, a) * dt;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
@@ -165,6 +166,12 @@ export function moveColumns(world: World, dt: number) {
       const step = Math.min(d, budget);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
+      const wall = wallAhead(world, a.x, a.y, nx, ny);
+      if (wall) {
+        // un mur achevé : personne ne passe (`lieux.wall`) ; la colonne s'arrête à son pied
+        hitWall(world, a, wall, nx, ny);
+        break;
+      }
       noteMove(world, a.x, a.y, nx, ny);
       a.x = nx;
       a.y = ny;
@@ -220,11 +227,6 @@ export function resolveColumns(world: World) {
       world.events.push({ e: 'intercept', x: Math.round(prey.x), y: Math.round(prey.y), by: hunter.owner, owner: prey.owner, count: hunter.count, target: prey.count });
     }
   }
-  const fortinR = CONFIG.buildings.fortin.radius;
-  for (const a of world.armies.values()) {
-    if (a.dead || a.battle !== null || a.target?.t !== 'point') continue;
-    if (Math.hypot(a.x - a.target.x, a.y - a.target.y) <= a.r + fortinR + 2) arriveSite(world, a);
-  }
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.target?.t !== 'building') continue;
     const L = world.buildings.get(a.target.id);
@@ -269,6 +271,18 @@ function arrive(world: World, a: Army, L: Building) {
   if (L.owner !== NEUTRAL && truceLeft(world) > 0) {
     world.events.push({ e: 'error', player: a.owner, msg: `${truceMessage(world)} : la colonne rentre` });
     homeward(world, a);
+    return;
+  }
+  // château d'un autre seigneur pendant la trêve des châteaux (devenu château, ou pris, en route) : on rentre
+  if (L.owner !== a.owner && castleShielded(world, L)) {
+    world.events.push({ e: 'error', player: a.owner, msg: `${castleTruceMessage(world)} : la colonne rentre` });
+    homeward(world, a);
+    return;
+  }
+  // village d'un autre royaume (pris ou passé à lui en route) : il suit l'influence, on ne le prend pas (`lieux.rally`)
+  if (L.owner !== a.owner && followsInfluence(L)) {
+    world.events.push({ e: 'error', player: a.owner, msg: `${rallyMessage} : la colonne rentre` });
+    if (a.ban) dissolveBan(world, a); else homeward(world, a);
     return;
   }
   // le ban arrive : il se dispersera `ban.afterArrival` s plus tard au plus

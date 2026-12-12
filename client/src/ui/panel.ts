@@ -4,7 +4,7 @@
 // Avant le passage UI : panneau de droite. Ses lieux choisis (sources d'envoi : hommes, part, ce qui
 // partirait ; un seul : ses aménagements, avec les boutons pour en bâtir), ou l'élément cliqué : un lieu (garnison,
 // plafond, production, défense, aménagements) ou une colonne (maître, effectif, cible).
-import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
+import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, followsInfluence, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
 import { deName, mmss } from './relations';
 
@@ -16,15 +16,14 @@ const f1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 const f2 = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
 
 /** Nom d'un aménagement (avec son niveau pour les remparts). */
-export const STRUCTURE_NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne', tour: 'Tour de guet' };
+export const STRUCTURE_NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne' };
 export const structureName = (kind: StructureKind, level: number) => `${STRUCTURE_NAMES[kind]}${kind === 'remparts' ? (level >= 2 ? ' II' : ' I') : ''}`;
 
 /** Effet d'un aménagement, en une phrase. */
 export function structureEffect(kind: StructureKind, level: number): string {
   const S = CONFIG.lieux.structures;
   if (kind === 'remparts') return `défense ×${f2(S.remparts.defense[Math.max(0, level - 1)])} (au plus ×${f1(CONFIG.lieux.defenseCap)} en tout)`;
-  if (kind === 'caserne') return `recrues +${Math.round((S.caserne.production - 1) * 100)} %`;
-  return `vue à ${S.tour.vision} u, alerte quand une colonne ennemie approche`;
+  return `recrues +${Math.round((S.caserne.production - 1) * 100)} %`;
 }
 
 /** Ligne d'état d'un emplacement : vide, aménagement actif, chantier. */
@@ -97,10 +96,9 @@ export class SelectionPanel {
       const t = a.target;
       const target = t?.t === 'building' ? view.buildings.find((b) => b.id === t.id) : undefined;
       const prey = t?.t === 'army' ? view.armies.find((o) => o.id === t.id) : undefined;
-      const state = a.battle !== undefined ? 'en bataille' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
+      const state = a.battle !== undefined ? 'en bataille' : a.breach ? 'ouvre une brèche dans un mur ennemi (un homme par point de solidité)' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
       const goal = target ? `${target.owner === me ? 'renfort de' : 'attaque'} ${BUILDING_DEFS[target.kind].name.toLowerCase()}${target.owner !== me && target.owner !== NEUTRAL ? ` de ${this.nameOf(target.owner)}` : target.owner === NEUTRAL ? ' neutre' : ''}`
-        : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}`
-        : t?.t === 'site' ? (a.holding && a.count < CONFIG.lieux.fortin.cost ? `attend des renforts pour bâtir un fortin (${a.count} / ${CONFIG.lieux.fortin.cost})` : 'va bâtir un fortin') : '';
+        : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
       const who = mine ? '<span class="who">à vous</span>' : `<span class="who link" data-lord="${a.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(a.owner))} ›</span>`;
       return this.render(`a|${a.id}|${a.count}|${state}|${goal}|${a.ban?.left}`, `<h3>Colonne · ${a.approx ? '~' : ''}${a.count}${who}</h3>
         <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}${a.engine ? '<div class="row warn">Emmène un engin de siège</div>' : ''}${a.ban ? `<div class="row warn">⚑ Ban : se disperse dans ${a.ban.left} s</div>` : ''}
@@ -110,7 +108,7 @@ export class SelectionPanel {
     if (!b || !(b.kind in CONFIG.lieux.kinds)) { this.ui.selected = null; return this.hide(); }
     const who = b.owner === me ? '<span class="who">à vous</span>' : b.owner === NEUTRAL ? '<span class="who">neutre</span>' : `<span class="who link" data-lord="${b.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(b.owner))} ›</span>`;
     const ownerLieux = view.players.find((p) => p.id === b.owner)?.lieux ?? 0;
-    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}|${b.encircled?.by}:${b.encircled?.left}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
+    this.render(`b|${b.id}|${b.owner}|${b.garrison}|${b.battle}|${b.build}|${JSON.stringify(b.structures)}|${b.engine}|${this.wait}|${this.ui.withEngine}|${ownerLieux}|${b.encircled?.by}:${b.encircled?.left}|${b.rally?.to}:${b.rally?.left}`, `<h3>${BUILDING_DEFS[b.kind].name}${who}</h3>${this.lieuRows(b, ownerLieux)}${this.works(b, b.owner === me)}
       ${b.owner !== me && this.ui.picked.length === 0 ? '<div class="hint">Choisissez un ou plusieurs de vos lieux, puis <b>clic droit</b> ici pour l’attaquer.</div>' : ''}`);
   }
 
@@ -129,7 +127,7 @@ export class SelectionPanel {
       s += `<div class="row" title="Recrues par seconde : production de la sorte de lieu × caserne × fertilité des terres. Un lieu plein ou en bataille ne recrute pas."><span>Recrues</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${full ? ' <span class="warn">(plein)</span>' : fight ? ' <span class="err">(bataille)</span>' : ''}</b></div><div class="calc">${prodParts}</div>`;
     } else s += `<div class="row" title="Recrues par seconde une fois pris."><span>Une fois pris</span><b>+${f1(k.production * terres)}/s</b></div><div class="calc">${prodParts}</div>`;
     const def = b.defense ?? k.defense, rem = rempartsMult(b), cap = CONFIG.lieux.defenseCap;
-    const defParts = b.build ? 'fortin en chantier : ×1' : `${name} ${f2(k.defense)}${rem !== 1 ? ` × remparts ${f2(rem)}` : ''} · au plus ×${f1(cap)}`;
+    const defParts = `${name} ${f2(k.defense)}${rem !== 1 ? ` × remparts ${f2(rem)}` : ''} · au plus ×${f1(cap)}`;
     s += `<div class="row" title="Chaque homme de la garnison compte pour autant d’attaquants : défense de la sorte de lieu × remparts, ×${f1(cap)} au plus."><span>Défense</span><b>×${f2(def)}</b></div><div class="calc">${defParts}</div>`;
     if (b.kind === 'castle' && b.owner !== NEUTRAL) {
       // jouabilité 1b : l'influence du château suit le nombre de lieux de son maître
@@ -141,7 +139,11 @@ export class SelectionPanel {
       const E = CONFIG.lieux.encircle, left = b.encircled.left;
       s += `<div class="row err" title="Sa zone ne touche que des terres ennemies (ni eau, ni terre libre, ni terre à son royaume ou à un allié). Il ne recrute plus, perd un homme toutes les ${E.lossEvery} s, et les colonnes de son maître n’y entrent plus. Vide, il passe sans bataille à ${this.nameOf(b.encircled.by)}. Pour le libérer : reprendre un lieu voisin.">⛓ Encerclé par ${this.nameOf(b.encircled.by)}</div><div class="calc">ne recrute plus · −1 homme / ${E.lossEvery} s · plus de renforts${left !== undefined ? ` · passe à lui dans ${mmss(left)}` : ''}</div>`;
     }
-    if (b.build) s += `<div class="row warn">Fortin en chantier : encore ${b.build} s (défense ×1, pas de terres)</div>`;
+    if (followsInfluence(b)) {
+      // villages qui suivent leur seigneur (`lieux.rally`)
+      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont un bourg, une ville ou un château a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
+      s += `<div class="row" title="${tip}">⚑ Suit son seigneur</div><div class="calc">ne se prend pas en bataille${b.rally ? ` · <span class="err">passe à ${this.nameOf(b.rally.to)} dans ${mmss(b.rally.left)}</span>` : ''}</div>`;
+    }
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';
     if (b.stale) s += '<div class="row"><span class="muted">Hors de votre vue : garnison inconnue</span></div>';
     return s;
@@ -166,18 +168,17 @@ export class SelectionPanel {
     const cost = this.nextCastle;
     let why = '';
     if (this.truce > 0) why = `après la trêve (encore ${mmss(this.truce)})`;
-    else if (this.raiseIn > 0) why = `château perdu il y a moins de ${Math.round(R.lostWait / 60)} min (encore ${mmss(this.raiseIn)})`;
+    else if (this.raiseIn > 0) why = `château perdu il y a moins de ${R.lostWait} s (encore ${mmss(this.raiseIn)})`;
     else if (b.encircled) why = 'lieu encerclé';
     else if (b.battle !== undefined) why = 'lieu en bataille';
     else if (b.garrison < cost) why = `il faut ${cost} hommes dans le lieu (il y en a ${b.garrison})`;
-    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier, plus ${R.perLost} par château perdu depuis le début (${this.lost} perdu${this.lost > 1 ? 's' : ''}) ; impossible pendant ${Math.round(R.lostWait / 60)} min après une perte.`;
+    const tip = `Élever en château : ${cost} hommes de la garnison, ${R.buildSeconds} s de chantier (perdu si le lieu est pris avant). Un royaume qui perd son dernier château tombe, et ses lieux passent à celui qui l’a pris : un second château protège vos arrières. Coût : ${R.cost} hommes, plus ${R.perCastle} par château tenu en plus du premier, plus ${R.perLost} par château perdu depuis le début (${this.lost} perdu${this.lost > 1 ? 's' : ''}) ; impossible pendant ${R.lostWait} s après une perte.`;
     return `<div class="works"><div class="sub" title="${tip}">Nouveau château</div><div class="wrow"><button class="btn work wide" data-raise="${b.id}" title="${tip}" ${why ? 'disabled' : ''}><span class="wn">Élever en château</span><span class="wc">${cost} hommes · ${R.buildSeconds} s</span></button>`
       + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : 'votre royaume tient tant qu’il lui reste un château'}</div></div></div>`;
   }
 
   /** Une ligne d'aménagement : le bouton (nom, coût, durée), son effet ou la raison du refus. */
   private workRow(b: BuildingView, kind: StructureKind): string {
-    if (kind === 'caserne' && b.kind === 'fortin') return '';
     const slots = b.structures!, secs = CONFIG.lieux.structures.buildSeconds;
     const sameAt = slots.findIndex((o) => o?.kind === kind);
     const same = sameAt >= 0 ? slots[sameAt]! : null;
@@ -196,7 +197,7 @@ export class SelectionPanel {
     const label = `<span class="wn">${name}</span><span class="wc">${cost} hommes · ${secs} s</span>`;
     if (targets.length === 1) {
       const j = targets[0], cur = slots[j];
-      const repl = cur && !same ? ` · <span class="repl">remplacerait ${structureName(cur.kind, cur.level || cur.next).replace('Remparts', 'les remparts').replace('Caserne', 'la caserne').replace('Tour de guet', 'la tour de guet')} (emplacement ${j + 1})</span>` : '';
+      const repl = cur && !same ? ` · <span class="repl">remplacerait ${structureName(cur.kind, cur.level || cur.next).replace('Remparts', 'les remparts').replace('Caserne', 'la caserne')} (emplacement ${j + 1})</span>` : '';
       return `<div class="wrow"><button class="btn work wide" data-at="${b.id}" data-slot="${j}" data-kind="${kind}" title="${tip}" ${why ? 'disabled' : ''}>${label}</button>`
         + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : `${eff}${repl}`}</div></div>`;
     }

@@ -4,11 +4,11 @@
 // - il ne recrute plus et perd un homme toutes les `lossEvery` s (pas pendant une bataille devant lui) ;
 // - les colonnes de son maître n'y entrent plus : elles rentrent ailleurs ;
 // - à 0 homme, il passe sans bataille au royaume qui tient le plus de terres autour.
-// Pas pendant la trêve ; les lieux neutres (sans zone) et les fortins en chantier ne sont pas concernés. Recalculé une
+// Pas pendant la trêve ; les lieux neutres (sans zone) ne sont pas concernés. Recalculé une
 // fois par seconde d'après le territoire.
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';
-import { truceLeft } from './endgame';
+import { castleShielded, truceLeft } from './endgame';
 import { garrisonSide, isLieu, takeLieu } from './lieux';
 import { allied, type Building, type World } from './state';
 import { territory } from './territory';
@@ -79,7 +79,7 @@ export function stepEncirclement(world: World, dt: number) {
   const fighting = new Set<number>();
   for (const bt of world.battles.values()) { const k = garrisonSide(bt); if (k !== null) fighting.add(bt.sides[k].garrison!); }
   for (const b of [...world.buildings.values()]) {
-    if (!b.encircled || fighting.has(b.id)) continue;
+    if (!b.encircled || fighting.has(b.id) || castleShielded(world, b)) continue;
     const by = b.encircled.by;
     if (b.owner === NEUTRAL || !world.players.get(by)?.alive) { b.encircled = null; continue; }
     b.garrison = Math.max(0, b.garrison - dt / E().lossEvery);

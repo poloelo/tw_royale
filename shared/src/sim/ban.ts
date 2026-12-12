@@ -1,7 +1,7 @@
 // Ban (jouabilité, point 2b, `lieux.ban`) : une seconde source d'hommes, qui ne sert qu'à attaquer.
 // - Toutes les `every` s (le premier à la fin de la trêve), un château libre (à soi, hors bataille, pas encerclé) lève
 //   une colonne de `men` hommes qui ne sortent d'aucune garnison.
-// - Elle ne vise qu'un lieu neutre ou ennemi : pas de renfort, pas d'interception, pas de fortin, pas de fusion.
+// - Elle ne vise qu'un lieu neutre ou ennemi : pas de renfort, pas d'interception, pas de fusion.
 // - Elle se disperse `afterArrival` s après son arrivée devant le lieu, ou `lifeMax` s après son départ, ou si elle
 //   n'a plus de cible ; si elle prend le lieu, ses survivants y restent en garnison.
 // - Elle est vue de tous, à travers le brouillard, et son départ est annoncé.

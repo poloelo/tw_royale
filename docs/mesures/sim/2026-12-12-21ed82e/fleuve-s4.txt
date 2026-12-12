@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Perrine) à 30,7 min
+Éliminations (13) : 6,3 · 6,5 · 6,5 · 6,6 · 6,8 · 6,8 · 7,9 · 10,0 · 10,3 · 12,9 · 17,3 · 21,8 · 30,7 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 30,7 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 207, le plus long 8,8 min, médiane 0,9 min, plus de 3 min 18
+Lieux pris 3 fois ou plus : 89 (le plus pris : 42 fois)
+Plus grand royaume à 3 min : 12,6 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 30 sur 104 au départ ; pris à un royaume 28 (93 %), ailleurs 64 sur 74 (86 %)
+Encerclements : 58 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 262
+Ban : 37 levés, 22 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Brunhild)
+Agonie (moitié du max de lieux → élimination) : médiane 0,7 min, max 3,1 min
+Prises de lieux : 1139 (37,1/min), minutes sans prise : 0 sur 30
+  par minute : 55 39 54 125 81 75 50 46 51 50 43 38 35 26 18 26 34 27 21 16 29 20 29 27 26 17 19 20 14 11 17
+Assauts reçus par royaume : max 340 (Perrine), moyenne 109,7
+  cibles : leader du moment 27 %, moitié faible 42 % (1536 assauts sur des royaumes)
+  le plus attaqué (Perrine) : 118 lieux au plus, 1e sur 14 — le leader
+Batailles : 1684, taille médiane 51 hommes ; interceptions : 0
+Chantiers achevés : remparts I 41, remparts II 5, caserne 5 ; hommes payés 2690
+Murs : 95 achevés (623 cases), 21 brèches (1209 hommes perdus à les ouvrir), 0 rasés par leur maître, 78 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 11,0 min
+Châteaux élevés : commencés 13, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 24 (6,3 · 6,5 · 6,5 · 6,6 · 6,8 · 6,8 · 7,9 · 10,0 · 10,3 · 11,8 · 11,9 · 12,9 … min)
+Engins de siège : bâtis 12, partis 8, arrivés 6, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 13 (expirés 4), alliances 12, trahisons 4 ; tout tombe à 21,8 min
+Assauts contre un lieu à remparts : 29, dont tombés 21 ; niveaux perdus à la prise : 29
+À la fin : 17 lieux aménagés sur 118 (remparts I 17)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,79 ms par tick

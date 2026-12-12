@@ -15,7 +15,7 @@ export function blasonTitle(p: { pattern: number }): string {
 
 export function betrayalBadge(n: number): string {
   if (!n) return '';
-  return ` <span class="betray" title="${n} trahison${n > 1 ? 's' : ''} : pacte rompu ou alliance quittée">🗡${n}</span>`;
+  return ` <span class="betray" title="${n} trahison${n > 1 ? 's' : ''} : pacte rompu">🗡${n}</span>`;
 }
 
 export class DiplomacyPanel {

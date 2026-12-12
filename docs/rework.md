@@ -59,7 +59,7 @@ La cause est à la base : le joueur joue deux jeux à la fois (gestionnaire d'é
    - On ne se bat qu'à l'arrivée, ou en visant une colonne ennemie : deux colonnes qui se croisent passent.
    - Sur un lieu, la garnison est un camp, avec la défense du lieu (base × remparts, au plus ×2). Les suivants rejoignent leur camp. La production s'arrête pendant la bataille.
    - Lieu pris : les survivants forment la garnison, et les structures perdent un niveau.
-   - Interception : poursuite, puis bataille au contact ; le vainqueur reprend son ordre.
+   - Interception : poursuite, puis bataille au contact. Quand la colonne visée meurt (battue, ou tuée ailleurs), la colonne qui la visait entre dans le plus proche des lieux de son maître (décision de Paul du 2026-12-11 ; avant : son lieu de départ).
 4. **Structures**, payées en hommes de la garnison, construites en 20 s :
    - remparts (30 puis 60, ×1,3 puis ×1,6) ;
    - caserne (40, production +50 %) ;
@@ -611,3 +611,146 @@ Mesures (archipel 1-8 et fleuve 1-8, mêmes graines ; référence `-423d71b` = v
 Avec D2 tel quel, les châteaux élevés après 15 min tombent de 10,5 et 14,6 par partie à 0,9 et 0,8 ; les attaques de châteaux après 15 min de 16 et 20 à 3,6 et 3,1 (il n'y a presque plus rien à prendre après 20 min) ; les combats de plus de 5 min sur un même lieu disparaissent dans 3 et 5 parties sur 8 (0 et 2 avant).
 
 Pourquoi le surcoût est un mur pour les bots : ils n'élèvent un château que depuis un bourg ou une ville qui a déjà les hommes, et une ville plafonne à 160. 120 + 60 = 180 dépasse le plafond dès le premier château perdu ; un humain peut renforcer la ville au-delà (la désertion ronge le surplus), un bot ne le fait pas. Avec +20, il en faut 160 après deux pertes.
+
+Décision de Paul (2026-12-11) : D2 adoucie à +20 hommes et 90 s (`451a18a`), D1 et D1 bis pas faits pour l'instant. Mesure de confirmation (`-451a18a`) : parties identiques à la variante « +20, 90 s » à l'octet près. Archipel 7/8 victoires, 4/8 dans 25-35 min (24,1 ; 20,0 ; 27,4 ; 25,0 ; 20,2 ; 29,6 ; 32,9 ; graine 6 sans vainqueur à 45 min), médiane 25,0. Fleuve 8/8, 3/8 dans 25-35 min (22,6 ; 25,2 ; 23,5 ; 18,5 ; 17,9 ; 20,8 ; 25,8 ; 32,8), médiane 23,1. Sur les 16 parties, 9,9 éliminations en moyenne avant 10 min (la plupart entre 3 et 5 min), 1,9 de 10 à 20 min, 1,0 de 20 à 30 min. Cible (5/8 par carte dans 25-35) pas encore atteinte.
+
+Les journaux bruts (`*-evenements.jsonl`, `*-decisions-bots.jsonl`, `*-royaumes.csv`) restent écrits sur le disque mais git les ignore depuis ce commit ; ceux des mesures précédentes ont été retirés de l'index (l'historique les garde).
+
+## 19. Début de partie et royaumes éclatés (étude, aucune règle ne change)
+
+Demande de Paul (2026-12-11) : regarder le début de partie, et les royaumes éclatés en morceaux qui nuisent à la lisibilité. Mesures sur `-451a18a` (journal) et `-0b2b989` (même partie à l'octet près, plus l'éclatement).
+
+Début : 137 des 207 éliminations des 16 parties tombent avant 6 min, 95 avant 4 min (la trêve finit à 2,5 min). Le château éliminé avait une garnison médiane de 43 hommes, soit 9 % des hommes du royaume (480 en médiane, 9 lieux) ; l'assaillant venait avec 158 hommes. Après 6 min, un château qui tombe a 147 hommes (royaume de 1 930). Les bots vident leur château pour prendre les neutres pendant la trêve, puis les châteaux voisins (à environ 850 u) se prennent dans les 30 s qui suivent sa fin, et le preneur reçoit tous les lieux du vaincu.
+
+Éclatement (relevé, `PIECES_MINUTES`) : un morceau = des cases de terre d'un même royaume qui se touchent ; « par l'eau » relie deux morceaux séparés par au plus 4 cases d'eau (200 u, une rivière). Royaume médian, par l'eau : 1 à 2 morceaux à 3-5 min, 3 à 4,5 de 10 à 30 min ; le plus éclaté 6 à 7 ; le plus grand royaume 3 à 5. Hors du morceau principal : 5 à 11 % du territoire (par l'eau). Sans relier par l'eau, 4 à 7,5 morceaux et 23 à 41 % hors du principal : une bonne part du découpage vient des rivières et des bras de mer. Ce sont donc surtout de petites enclaves autour d'un royaume d'un seul tenant.
+
+### Trêve des châteaux (décision de Paul, `23ab434`)
+
+Règle : jusqu'à `lieux.castleTruce` (360 s) de partie, aucun château d'un royaume n'est attaquable ; les villages, bourgs et villes le sont dès la fin de la trêve (150 s). Levée et ban vers un château refusés, colonne qui arrive sur un château (devenu château en route) renvoyée, pas de chute d'un château encerclé. Bandeau « 🏰 Trêve des châteaux » avec compte à rebours après la trêve, ligne au survol d'un château. Bots : pas d'attaque, de ban ni de grande levée contre un château avant la fin (la vue donne `castleTruce`).
+
+Mesures (`-23ab434` contre `-0b2b989`, archipel et fleuve 1-8) :
+
+| | archipel : victoires, dans 25-35 min, médiane | fleuve : victoires, dans 25-35 min, médiane |
+|---|---|---|
+| D2 +20 / 90 s | 7/8, 4/8, 25,0 | 8/8, 3/8, 23,1 |
+| + trêve des châteaux 6 min | 8/8, 6/8, 28,8 | 8/8, 3/8, 27,0 |
+
+Fleuve : 22,5 ; 22,9 ; 23,3 ; 26,2 ; 27,8 ; 32,2 ; 37,1 ; 37,6. Archipel : 22,1 ; 22,6 ; 27,3 ; 27,8 ; 29,7 ; 30,5 ; 32,6 ; 33,3.
+
+Éliminations : aucune avant 6 min (137 avant), 61 sur 208 entre 6 et 7 min, mais de royaumes déjà réduits à 3 lieux et 69 hommes en médiane (avant : 9 lieux, 480 hommes). Éliminations par partie 0-10 min 7,5 (9,9), 10-20 min 3,4 (1,9), 20-30 min 1,7 (1,0). Châteaux pris après 10 min 16,2 par partie (9,9). Plus long combat sur un même lieu 7,4 min en médiane (5,5) : seule 1 partie sur 16 reste sous 5 min (6 avant). Éclatement un peu plus fort au milieu de partie (par l'eau, royaume médian 4,5 à 5,3 morceaux de 15 à 30 min, plus grand royaume 18 % hors du morceau principal à 15 min).
+
+
+## 20. Villages qui suivent leur seigneur (décision de Paul, 2026-12-12)
+
+Pourquoi : 69 % des prises entre royaumes étaient des villages (garnison 10, plafond 60), pris et repris sans fin ; 12 % seulement des prises tenaient (réflexion « Diplomatie, échelle et victoires »). Paul : « on fait ça pour les villages au moins ; les bourgs et villes d'influence, ça peut aider ».
+
+Règle (`lieux.rally`, `sim/rally.ts`) :
+- un village tenu par un royaume ne se prend plus en bataille : levée et ban refusés (« Ce village suit le seigneur le plus influent autour de lui… »), une colonne qui arrive sur un village passé à un autre royaume en route rentre (le ban se disperse) ;
+- il appartient au royaume dont un bourg, une ville, un château ou un fortin a l'influence la plus forte sur lui, avec le calcul du territoire (propagation sur le terrain, 1 − coût / rayon ; un château a l'influence de `castleInfluence`). Les villages ne comptent pas ;
+- quand un royaume qui n'est ni allié ni en paix avec son maître l'emporte strictement pendant `delay` s (10), le village passe à lui, vide (comme une prise : un niveau d'aménagement perdu) ; sa garnison rentre en colonne au plus proche des lieux de son ancien maître. Personne ne l'atteint : il reste à son maître ;
+- un village neutre se prend toujours par bataille (le début de partie ne change pas). Rien pendant la trêve. Recalcul une fois par seconde ;
+- l'encerclement, les rayons d'influence et le reste ne changent pas.
+
+Affichage : sur la carte, un village qui va passer porte un anneau de la couleur du gagnant qui se remplit et l'étiquette « ⚑ Nom · 7 s » ; au survol (ou au choix) d'un bourg, d'une ville, d'un château ou d'un fortin, les villages qu'il tient sont entourés d'or (et au survol d'un village, le lieu qui le tient) ; infobulle et panneau (« ⚑ Suit son seigneur », refus expliqué) ; annonces (un de vos villages passe à X dans 10 s ; un village vous rejoint ; un des vôtres est passé, ses hommes rentrent). La vue donne `rally` et `heldBy`.
+
+Bots : les villages d'un royaume ne sont plus des cibles (comme un château sous la trêve des châteaux). Rien d'autre.
+
+Tests : `lieux-ralliement` (refus, passage au bout du délai et garnison qui rentre, les villages ne comptent pas, ni trêve ni paix, colonne qui rentre). Quatre anciens fichiers de tests attaquaient des villages de royaume (`lieux-ban`, `lieux-engine`, `lieux-regles`, `repli-interception`) : la règle y est coupée (`rally.kinds = []`) pour qu'ils gardent leur sens.
+
+Mesures (archipel et fleuve 1-16, journal complet ; avant : `2026-12-12-5cd1ff6`, rejouée à l'identique ; après : `2026-12-12-90293c8`) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 16/16 | 14/16 (2 à 45 min) | 16/16 | 16/16 |
+| Dans 25-35 min | 13/16 | 10/16 | 6/16 | 9/16 |
+| Minute médiane | 27,6 | 30,3 | 24,6 | 29,0 |
+| Prises entre royaumes par partie (nettes) | 1 160 (13 %) | 1 215 (12 %) | 1 085 (12 %) | 997 (14 %) |
+| dont villages / bourgs / villes | 814 / 195 / 48 | 304 ralliés / 613 / 167 | 710 / 128 / 32 | 210 ralliés / 407 / 114 |
+| Batailles de plus de 50 hommes / petites | 728 / 1 250 | 933 / 871 | 644 / 1 225 | 760 / 807 |
+| Morceaux par royaume à 20 min (médiane) | 7,5 | 5,0 | 6,5 | 5,5 |
+| Tranches de 30 s en conflit (médiane / 10 % les plus calmes) | 100 % / 98 % | 100 % / 93 % | 100 % / 97 % | 100 % / 93 % |
+
+Lecture : les royaumes sont plus d'un seul tenant et les parties un peu plus longues (fleuve dans la cible, archipel un peu au-delà). Mais le ping-pong ne disparaît pas : il passe des villages aux bourgs et aux villes (×3), que les bots prennent et reprennent à leur tour ; les villages suivent (300 ralliements par partie). Le combat reste permanent. Ce qui fait le ping-pong est donc la reprise immédiate d'un lieu tenu par peu de survivants, quelle que soit sa sorte : à voir après les parties de Paul.
+
+## 21. Fortin retiré (décision de Paul, 2026-12-12)
+
+Le fortin ne servait presque à rien (un par partie de Paul, posé par un bot). Il est retiré : il n'est plus une sorte de lieu, la levée vers un emplacement (`site`) est refusée (« Ordre indisponible »), les bots n'en bâtissent plus, le bouton et la touche B disparaissent, ainsi que l'événement `fortinLost` et les statistiques des fortins. Il n'avait ni image ni son propres. Test : `lieux-structures` (« fortin (retiré) »).
+
+Mesures (`docs/mesures/sim/2026-12-12-cd77a73`, archipel et fleuve 1-16, à comparer à `-90293c8`) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 14/16 | 14/16 | 16/16 | 15/16 |
+| Dans 25-35 min | 10 | 5 | 9 | 7 |
+| Minute médiane de victoire | 30,3 | 32,2 | 29,0 | 28,6 |
+| Plus long combat sur un lieu (médiane) | 8,8 | 7,9 | 7,5 | 7,2 |
+
+Sur archipel, plusieurs parties finissent maintenant entre 36 et 44 min : la fin s'allonge un peu, sans que le reste bouge (prises brutes, éclatement, éliminations avant 10 min dans le bruit).
+
+## 22. Palissade de frontière, tour de guet retirée (décision de Paul, 2026-12-12)
+
+Paul voulait des « ralentissements qui coûtent », posés sur un tronçon de sa zone d'influence, pour laisser respirer le joueur assailli. Les anciens murs (or, points de vie, portes, ×1,15 derrière ; retirés en `88c7e30`) ne reviennent pas tels quels : la palissade est un simple segment.
+
+- **Pose** (`lieux.palisade`, `sim/palisade.ts`, commande `palisade`) : un lieu à soi, hors bataille, paie 10 hommes par 100 u (10 au moins) pour un segment de 80 à 300 u dont tous les points sont sur ses terres, à 500 u au plus de lui ; une palissade par lieu ; 30 s de chantier sans effet.
+- **Effet** : une colonne qui n'est ni à son maître ni alliée et qui la franchit s'arrête à son pied 15 s, puis passe (elle repasse sans halte la dernière franchie). Une colonne marche à 58 u/s : un simple ralentissement sur l'épaisseur d'un mur n'aurait coûté qu'une demi-seconde, d'où la halte. Les chemins des autres comptent chaque palissade comme 15 s de marche (`NavGrid.findPath(…, extra)`) : ils la contournent quand le détour est plus court.
+- **Chute** : si son lieu change de maître, ou si moins de la moitié de ses points restent sur les terres de son maître (vérifié chaque seconde).
+- **Bots** : une palissade pour 4 lieux, en travers du chemin entre un de leurs lieux et le lieu ennemi le plus proche à moins de 900 u, 40 u en deçà de leur frontière, 240 u (`lieux.botPalisade`).
+- **Client** : touche P ou bouton « Palissade », deux clics (début, fin) ; aperçu vert ou rouge avec la longueur, le coût, le lieu qui paie et la raison d'un refus ; rang de pieux sur un liseré de la couleur du royaume (pâle en chantier) ; anneau de bois qui se vide autour d'une colonne arrêtée ; annonces (achevée, tombée, colonne arrêtée).
+- **Tour de guet retirée** : plus un aménagement (vision, alerte `spotted`), image du château à la tour plus utilisée.
+
+Mesures (`docs/mesures/sim/2026-12-12-78791cf`, archipel et fleuve 1-16, à comparer à `-cd77a73`) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 14/16 | 14/16 | 15/16 | 14/16 |
+| Dans 25-35 min | 5 | 8 | 7 | 6 |
+| Minute médiane de victoire | 32,2 | 30,0 | 28,6 | 25,9 |
+| Plus long combat sur un lieu (médiane) | 7,9 | 8,6 | 7,2 | 8,9 |
+| Palissades achevées / tombées / colonnes arrêtées (par partie) | — | 98 / 84 / 19 | — | 87 / 74 / 21 |
+
+Royaume pris en sandwich (deux lieux au moins perdus face à chacun de deux voisins en 2 min, avec 5 lieux ou plus, après 6,5 min ; script d'analyse du journal) : archipel 136 → 137 cas, temps tenu ensuite 6,1 → 6,5 min en médiane ; fleuve 125 → 121 cas, 5,0 → 5,2 min. Dans le bruit : chez les bots, la palissade ne sauve pas un royaume pris entre deux voisins. La plupart tombent vite (les frontières bougent sans cesse) et peu de colonnes s'y arrêtent, parce que leurs chemins la contournent. Pour un joueur, elle gagne 15 s sur un front, ou impose un détour, pas plus.
+
+## 23. Mur de frontière peint (décision de Paul, 2026-12-12, remplace la palissade)
+
+Paul a refusé la palissade (une halte de 15 s, sans effet mesurable) : il veut un vrai mur, peint le long de sa frontière d'influence, qui bloque tout le monde, que l'ennemi doit percer en y laissant des hommes, et qui protège son influence, donc ses villages. Coût visé : jusqu'à 50-100 hommes, un vrai investissement (un royaume recrute 6 à 14 hommes par seconde entre 5 et 20 min).
+
+- **Pose** (`lieux.wall`, `sim/wall.ts`, commande `wall` avec des cases du territoire) : touche P, on glisse sur sa frontière ; un pinceau de 70 u ramasse les cases de frontière (à soi, un côté qui touche une terre qui n'est pas à soi), 2 à 24 cases d'un seul tenant (100 à 1 200 u), pas déjà murées. 5 hommes par case, payés par ses lieux hors bataille à moins de 900 u, du plus proche au plus lointain. 30 s de chantier.
+- **Blocage** : achevé, il bloque les cellules de navigation qui touchent ses cases agrandies de 10 u (pas de fente en diagonale). Son maître et ceux qui sont en paix avec lui ne passent pas (chemin qui contourne, sinon retour au plus proche de ses lieux). Les autres le comptent comme 60 s de marche ; s'ils n'ont pas de détour plus court, ils s'arrêtent à son pied et ouvrent une brèche.
+- **Brèche** : la case touchée et ses voisines murées, 20 points chacune (4 × son prix), 3 points par seconde, un homme perdu par point ; une brèche de 3 cases coûte 60 hommes et 20 s. Les cases ouvertes sortent du mur, la colonne reprend sa route.
+- **Influence** : l'influence d'un royaume qui n'est pas allié du maître ne passe ni ses cases ni entre deux de ses cases voisines en diagonale (propagation du territoire avec un masque ; gardée en mémoire selon les cases murées à portée de chaque lieu).
+- **Chute** : une case qui n'est plus à son maître s'écroule (le mur tombe s'il n'en reste aucune) ; son maître le rase d'un clic, gratuitement.
+- **Bots** (`lieux.botWall`) : quand un voisin qui a au moins 1,2 fois leurs lieux vient de leur prendre un lieu (moins de 90 s), ils murent la frontière qui lui fait face, à partir de la case la plus proche de son lieu le plus proche, de proche en proche, 12 cases au plus, une case murée par lieu tenu, et seulement avec deux fois le prix en hommes dans les lieux qui paient.
+- **Rendu** (`client/src/render/walls.ts`, `wallLook`) : muraille à l'encre posée sur la frontière tracée du royaume (mêmes lignes tremblées), pierre claire bordée d'encre, lavis de la couleur du royaume, créneaux vers l'extérieur, tours rondes aux bouts et tous les 170 u, fissures sur les cases entamées ; en chantier, pâle. Pendant la pose : la frontière où l'on peut peindre en trait clair, l'aperçu vert ou rouge, prix et raison d'un refus dans l'infobulle.
+
+Mesures (archipel et fleuve 1-16, 14 bots ; minute médiane en comptant 45 pour une partie sans vainqueur) :
+
+| | palissade (`78791cf`) | mur, bots dès qu'un voisin pas plus petit prend un lieu (`e11a923`) | solidité 2 (archipel) | mur retenu, voisin ×1,2 (`67b05e1`) |
+|---|---|---|---|---|
+| Archipel : victoires / dans 25-35 / médiane | 14 / 8 / 30,3 | 12 / 3 / 42,4 | 12 / 4 / 37,8 | 14 / 8 / 31,6 |
+| Fleuve : victoires / dans 25-35 / médiane | 14 / 6 / 26,6 | 13 / 9 / 31,4 | — | 14 / 3 / 34,8 |
+| Murs achevés / brèches par partie | — | 56 / 10 | — | 39 / 7,6 |
+
+Première version (bots qui murent dès qu'un voisin plus gros les menace ou les attaque) : 115 murs par partie, archipel sans vainqueur dans 11 parties sur 16. Les murs rallongent les parties : les derniers royaumes se murent les uns contre les autres. Version retenue : 39 murs par partie, 218 cases (1 090 hommes), 7,6 brèches (430 hommes perdus à les ouvrir), 34 écroulés avec leurs terres. Royaume pris en sandwich : archipel 146 cas, tenu 5,5 min en médiane (6,5 avec la palissade), fleuve 132 cas, 5,2 min (5,2) : chez les bots, le mur ne sauve pas plus le royaume pris entre deux voisins. Sur le fleuve, les parties s'allongent (médiane 26,6 → 34,8, 3 sur 16 dans la cible au lieu de 6).
+
+
+## 24. Alliances supprimées, marque du traître (décision de Paul, 2026-12-12)
+
+Paul supprime les alliances : seul le pacte de non-agression reste. Il voulait d'abord que rompre un pacte coûte 30 % des hommes de chaque garnison ; cette perte se rattrape en 25 s à 1 min 30, et il a choisi une pénalité qui dure.
+
+- **Alliances** : les ordres `pact`, `acceptPact`, `leaveAlliance`, `breakPact` et la réponse à une alliance sont refusés (« Les alliances n’existent plus : seul le pacte de non-agression reste ») ; le code des alliances reste, débranché. Plus de victoire d'alliance. Quand plus personne ne peut attaquer personne, les pactes tombent (inchangé).
+- **Marque du traître** (`lieux.betrayal`) : rompre un pacte ajoute 1 au compteur de trahisons (inchangé) et donne la marque pendant 240 s : tous les lieux du traître recrutent ×0,5. `loss` (à 0) permettrait en plus une perte immédiate d'une part de chaque garnison.
+- **Affichage** : garnisons du traître sur vélin noirci, chiffre gris ; barre noire en travers de son blason (fiche, « Mes liens », classement) ; bandeau « 🗡 Marque du traître : recrues ×0,5 encore m:ss » ; annonces à la victime et au traître ; le bouton « Rompre le pacte » dit ce qu'il coûte.
+- **Bots** : plus d'alliance contre le leader ; ils refusent le pacte d'un royaume qui porte la marque (en plus de celui qui a trahi 2 fois) et ne lui en proposent pas. Ils trahissent toujours un partenaire devenu leader (1,5 fois leurs lieux).
+
+Mesures (archipel et fleuve 1-16 ; minute médiane en comptant 45 pour une partie sans vainqueur ; trahisons : `docs/mesures/trahisons.py`) :
+
+| | avec alliances (`67b05e1`) | sans alliances, sans malus (`bea0ef7-variante-sans-malus`) | sans alliances, marque ×0,5 4 min (`bea0ef7`) |
+|---|---|---|---|
+| Archipel : victoires / dans 25-35 / médiane | 14 / 8 / 31,6 | 7 / 3 / 45 | 8 / 2 / 43,6 |
+| Fleuve : victoires / dans 25-35 / médiane | 14 / 3 / 34,8 | 11 / 5 / 35,3 | 10 / 5 / 35,7 |
+| Survivants à 20 min (médiane) | 3 | 3 | 2 |
+| Ruptures de pacte par partie | 1,7 (plus 3,4 alliances quittées) | 2,2 | 1,9 |
+| Traître 3 min après : gain de lieux (médiane) / lieux pris à la victime (moyenne) | 0 / 3,4 | +1 / 4,3 | −2 / 3,1 |
+
+- **La trahison** : les bots trahissent un voisin bien plus gros qu'eux (le traître a 8 à 9 lieux, la victime 21 à 24, vers 6-7 min). Sans malus, elle rapporte un peu (+1 lieu en 3 min) ; avec la marque, le traître perd 2 lieux en médiane. Aucune victime presque morte achevée par trahison : la « trahison rentable sur un royaume moribond » n'apparaît pas chez les bots.
+- **La durée des parties** : la suppression des alliances, pas la marque, rallonge les parties. Sans alliance contre le leader, les royaumes tombent plus vite jusqu'à 2, puis le duel final s'enlise : sur archipel 1, Ingrid (96 lieux, 8 300 hommes) et Isolde (32 lieux, 3 000 hommes) s'échangent des châteaux de 20 à 45 min ; les grandes levées arrivent à 400 contre 650 nécessaires, et le perdant relève un château dès qu'il peut.

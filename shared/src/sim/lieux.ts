@@ -1,4 +1,4 @@
-// Lieux de la refonte « Lieux, colonnes et châteaux » (docs/rework.md) : villages, bourgs, villes, châteaux et fortins.
+// Lieux de la refonte « Lieux, colonnes et châteaux » (docs/rework.md) : villages, bourgs, villes et châteaux.
 // Chaque lieu garde ses hommes (sa garnison) et en produit tout seul jusqu'à son plafond, sauf pendant une bataille.
 // Sa garnison se bat avec la défense de base du lieu (× remparts, au plus `lieux.defenseCap`). Une colonne qui la bat
 // prend le lieu : ses survivants deviennent sa garnison. Un royaume sans lieu ni colonne est éliminé ; le dernier
@@ -6,12 +6,12 @@
 import { CONFIG } from '../config';
 import { LIEU_KINDS, NEUTRAL, type EntityId, type LieuKind, type PlayerId } from '../types';
 import { fertilityAt } from '../world/terrain';
-import { spawnArmy } from './armies';
 import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
-import { dissolveIfStuck } from './treaties';
+import { betrayalMult, dissolveIfStuck } from './treaties';
 import { type Army, type Battle, type Building, type World } from './state';
-import { caserneMult, fortinWorks, loseLevels, rempartsMult, slotsFor } from './structures';
+import { columnPath } from './wall';
+import { caserneMult, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
 
 export const isLieuKind = (k: string): k is LieuKind => (LIEU_KINDS as readonly string[]).includes(k);
@@ -44,11 +44,9 @@ export function productionRate(b: Pick<Building, 'kind' | 'owner' | 'prodMult'> 
   return lieuStats(b.kind).production * b.prodMult * caserneMult(b);
 }
 
-/** Défense de la garnison d'un lieu : base de sa sorte × remparts, plafonnée (`lieux.defenseCap`). Fortin en
- *  chantier : ×1. */
+/** Défense de la garnison d'un lieu : base de sa sorte × remparts, plafonnée (`lieux.defenseCap`). */
 export function lieuDefense(b: Pick<Building, 'kind'> & Partial<Pick<Building, 'structures' | 'buildLeft'>>): number {
   if (!isLieuKind(b.kind)) return 1;
-  if (b.kind === 'fortin' && (b.buildLeft ?? 0) > 0) return 1;
   return Math.min(CONFIG.lieux.defenseCap, lieuStats(b.kind).defense * rempartsMult(b));
 }
 
@@ -77,7 +75,7 @@ export function stepLieux(world: World, dt: number) {
       by[b.id] = (by[b.id] ?? 0) + lost;
       continue;
     }
-    const rate = productionRate(b);
+    const rate = productionRate(b) * betrayalMult(world, b.owner);
     if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
     if (b.garrison >= cap) continue;
     const before = b.garrison;
@@ -95,27 +93,16 @@ export function lieuxCount(world: World): Map<PlayerId, number> {
   return out;
 }
 
-/** Le lieu passe à `by`, tenu par `garrison` hommes ; ses aménagements perdent un niveau. Un fortin pris pendant son
- *  chantier est détruit : ses vainqueurs repartent en colonne. */
+/** Le lieu passe à `by`, tenu par `garrison` hommes ; ses aménagements perdent un niveau. */
 export function takeLieu(world: World, b: Building, by: PlayerId, garrison: number) {
   const from = b.owner;
-  if (fortinWorks(b)) {
-    world.buildings.delete(b.id);
-    markTerritoryDirty(world);
-    world.stats.fortinsLost++;
-    world.events.push({ e: 'fortinLost', x: Math.round(b.x), y: Math.round(b.y), owner: from, by });
-    if (garrison >= 1) {
-      const a = spawnArmy(world, by, Math.floor(garrison), b.x, b.y);
-      homeward(world, a);
-    }
-    return;
-  }
   world.stats.structuresLost += loseLevels(b);
   b.engine = null; // un engin qui attendait dans le château (ou son chantier) est perdu
   b.raise = null; // un château en chantier est perdu
   b.owner = by;
   b.garrison = garrison;
   b.encircled = null;
+  b.rally = null;
   markTerritoryDirty(world);
   const loser = world.players.get(from), winner = world.players.get(by);
   if (loser) loser.killedBy = by; // dernier preneur connu (celui qui l'élimine, le cas échéant)
@@ -174,6 +161,7 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
     if (o.owner !== from || !isLieu(o)) continue;
     o.owner = by;
     o.encircled = null;
+    o.rally = null;
     n++;
     if (o.kind === 'castle' && winner && winner.castleId === null) winner.castleId = o.id;
   }
@@ -187,16 +175,17 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
 
 /**
  * Une colonne sans cible rentre à son lieu de départ, ou au plus proche des lieux de son royaume si on le lui a pris.
- * Sans lieu où rentrer, elle s'arrête.
+ * `nearest` : elle va directement au plus proche de ses lieux (colonne visée morte : elle reste près du front, décision
+ * de Paul du 2026-12-11). Sans lieu où rentrer, elle s'arrête.
  */
-export function homeward(world: World, a: Army) {
+export function homeward(world: World, a: Army, nearest = false) {
   // le ban ne rentre nulle part : il se disperse (jouabilité 2b)
   if (a.ban) { dissolveBan(world, a); return; }
   a.sieging = null;
   let dest: Building | null = null;
   const src = a.source !== null ? world.buildings.get(a.source) : undefined;
   // un lieu encerclé ne reçoit plus personne (jouabilité 2a) : on rentre au plus proche des autres
-  if (src && src.owner === a.owner && !src.encircled) dest = src;
+  if (!nearest && src && src.owner === a.owner && !src.encircled) dest = src;
   else {
     let bd = Infinity;
     for (const b of world.buildings.values()) {
@@ -205,7 +194,7 @@ export function homeward(world: World, a: Army) {
       if (d < bd) { bd = d; dest = b; }
     }
   }
-  const path = dest ? world.nav.findPath(a, dest) : null;
+  const path = dest ? columnPath(world, a.owner, a, dest) : null;
   if (!dest || !path) { a.path = []; a.target = null; return; }
   a.path = path.slice(1);
   a.target = { t: 'building', id: dest.id };

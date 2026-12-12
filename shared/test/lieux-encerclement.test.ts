@@ -9,6 +9,7 @@ function ringMatch(ring = 8, own = -1) {
     neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }],
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   const v = addLieu(m.world, 'p0', 'village', 2000, 2000);
   const around: Building[] = [];
   for (let k = 0; k < ring; k++) {

@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Jorund) à 23,2 min
+Éliminations (13) : 6,5 · 6,7 · 6,7 · 7,4 · 8,0 · 8,3 · 8,6 · 9,0 · 9,7 · 11,5 · 13,5 · 19,4 · 23,2 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 23,2 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 190, le plus long 5,0 min, médiane 0,6 min, plus de 3 min 15
+Lieux pris 3 fois ou plus : 83 (le plus pris : 37 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Helga)
+Lieux au bord de l'eau (< 150 u) : 72 sur 113 au départ ; pris à un royaume 52 (72 %), ailleurs 39 sur 41 (95 %)
+Encerclements : 22 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 231
+Ban : 36 levés, 25 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Isolde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,4 min
+Prises de lieux : 973 (42,0/min), minutes sans prise : 0 sur 23
+  par minute : 52 42 71 112 81 82 68 63 46 32 34 36 13 20 25 25 30 25 23 27 20 25 19 2
+Assauts reçus par royaume : max 198 (Helga), moyenne 87,3
+  cibles : leader du moment 27 %, moitié faible 37 % (1222 assauts sur des royaumes)
+  le plus attaqué (Helga) : 86 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1402, taille médiane 52 hommes ; interceptions : 0
+Chantiers achevés : remparts I 49, remparts II 2, caserne 6 ; hommes payés 2230
+Palissades : 79 achevées, 71 tombées, 15 colonnes arrêtées à leur pied
+  premier achevé à 3,5 min, médiane 8,3 min
+Châteaux élevés : commencés 12, achevés 10 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 20 (6,5 · 6,7 · 6,7 · 7,4 · 8,0 · 8,3 · 8,6 · 9,0 · 9,7 · 10,7 · 10,8 · 11,5 … min)
+Engins de siège : bâtis 5, partis 4, arrivés 4, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 15 (expirés 5), alliances 13, trahisons 2 ; tout tombe à 19,4 min
+Assauts contre un lieu à remparts : 24, dont tombés 21 ; niveaux perdus à la prise : 28
+À la fin : 27 lieux aménagés sur 127 (remparts I 25, caserne 3)
+Lieux neutres restants : 3 min 2, 6 min 0, 10 min 0
+Calcul : 0,87 ms par tick

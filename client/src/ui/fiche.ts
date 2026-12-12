@@ -69,7 +69,7 @@ export class KingdomCard {
     const castles = view.buildings.filter((b) => b.owner === o.id && b.kind === 'castle').length;
     const est = mine ? { men: view.me.men, exact: true } : estimateMen(view, o.id, this.lastSeen);
     const menTxt = est.exact ? fr(est.men) : `~${fr(Math.round(est.men / 10) * 10)}`;
-    let h = `<div class="fh">${blasonSvg(o.color, o.pattern, 46, blasonTitle(o))}<div class="ft"><div class="fn">${mine ? 'Votre royaume' : `Royaume ${deName(o.name)}`}</div>`
+    let h = `<div class="fh">${blasonSvg(o.color, o.pattern, 46, blasonTitle(o), !!o.traitorLeft)}<div class="ft"><div class="fn">${mine ? 'Votre royaume' : `Royaume ${deName(o.name)}`}</div>`
       + `<div class="muted">${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup> sur ${ranking.length} par lieux${mine ? '' : o.isBot ? ' · seigneur (ordinateur)' : ' · seigneur'}</div></div>`
       + `<button class="x" data-act="close" title="Fermer (Échap)">×</button></div>`;
     if (!mine && !this.spectate) {
@@ -77,44 +77,32 @@ export class KingdomCard {
         + `<span class="why">${this.relations.reason(view, o)}</span></div>`;
     }
     h += `<div class="stats">`
-      + stat(String(o.lieux), 'lieux', 'Villages, bourgs, villes, châteaux et fortins qu’il possède. Tous les lieux sont visibles sur la carte.')
+      + stat(String(o.lieux), 'lieux', 'Villages, bourgs, villes et châteaux qu’il possède. Tous les lieux sont visibles sur la carte.')
       + stat(String(castles), castles > 1 ? 'châteaux' : 'château', 'Ses châteaux : deux emplacements d’aménagement, et l’engin de siège.')
       + stat(menTxt, est.exact ? 'hommes' : 'hommes (estimés)', est.exact ? 'Tous ses hommes sont dans votre vue.' : 'Garnisons vues, ou dernières connues hors de votre vue (« ~ » : arrondi), et colonnes vues. Rien de caché n’est révélé.')
-      + stat(`${o.betrayals ? '🗡 ' : ''}${o.betrayals}`, o.betrayals > 1 ? 'trahisons' : 'trahison', 'Pactes rompus et alliances quittées, pour toute la partie.', o.betrayals ? 'bad' : '')
+      + stat(`${o.betrayals ? '🗡 ' : ''}${o.betrayals}`, o.betrayals > 1 ? 'trahisons' : 'trahison', 'Pactes rompus, pour toute la partie.', o.betrayals ? 'bad' : '')
       + `</div>`;
-    const allies = o.allies.map((id) => view.players.find((p) => p.id === id)).filter((p): p is PlayerView => !!p);
-    h += `<div class="allies"><span class="muted">${mine ? 'Vos alliés' : 'Ses alliés'} :</span> ${allies.length ? allies.map((a) => `<span class="ally-chip" data-act="open" data-who="${a.id}" title="Ouvrir sa fiche">${blasonSvg(a.color, a.pattern, 16, blasonTitle(a))}${a.id === meId ? 'vous' : a.name}</span>`).join('') : '<span class="muted">aucun</span>'}`
-      + `${1 + allies.length >= CONFIG.pacts.maxMembers ? ` <span class="muted">(alliance complète : ${CONFIG.pacts.maxMembers}/${CONFIG.pacts.maxMembers})</span>` : ''}</div>`;
-    if (!mine && !this.spectate && me && view.me.alive && view.phase === 'play') h += this.actions(view, o, me);
-    else if (mine && me && me.allies.length) h += `<div class="acts">${btn('leave', o.id, '🗡 Quitter l’alliance', 'Vous quittez votre alliance (tous vos alliés) : une trahison, visible de tous, pour toute la partie.')}</div>`;
+    if (o.traitorLeft) h += `<div class="traitor-mark" title="Il a rompu un pacte : tous ses lieux recrutent ×${String(CONFIG.lieux.betrayal.recruitMult).replace('.', ',')} pendant ${Math.round(CONFIG.lieux.betrayal.seconds / 60)} min. Ses garnisons sont grisées sur la carte.">🗡 Marque du traître : recrues ×${String(CONFIG.lieux.betrayal.recruitMult).replace('.', ',')} encore ${mmss(o.traitorLeft)}</div>`;
+    if (!mine && !this.spectate && me && view.me.alive && view.phase === 'play') h += this.actions(view, o);
     h += `<div class="acts">${btn('center', o.id, '⌖ Centrer la carte sur son château', 'La carte se centre sur son château (ou son plus grand lieu).', '', 'plain')}</div>`;
     this.show(h);
   }
 
-  private actions(view: WorldView, o: PlayerView, me: PlayerView): string {
-    const offers = view.me.offers.filter((f) => f.from === o.id && (f.kind === 'nap' || f.kind === 'pact'));
+  private actions(view: WorldView, o: PlayerView): string {
+    const offers = view.me.offers.filter((f) => f.from === o.id && f.kind === 'nap');
     const sent = view.me.offersSent.filter((s) => s.to === o.id).map((s) => s.kind);
-    const allied = me.allies.includes(o.id);
-    const D = CONFIG.lieux.diplomacy, max = CONFIG.pacts.maxMembers;
+    const D = CONFIG.lieux.diplomacy, B = CONFIG.lieux.betrayal;
     let h = '';
     for (const f of offers) {
-      h += `<div class="offer-in"><b>${o.name}</b> vous propose ${f.kind === 'nap' ? `un pacte de non-agression (${Math.round(D.napSeconds / 60)} min)` : 'l’alliance'} <span class="muted">· ${f.left} s</span>`
+      h += `<div class="offer-in"><b>${o.name}</b> vous propose un pacte de non-agression (${Math.round(D.napSeconds / 60)} min) <span class="muted">· ${f.left} s</span>`
         + `<div class="acts row">${btn('yes', o.id, '✓ Accepter', 'Accepter sa proposition', `data-kind="${f.kind}"`, 'ok')}${btn('no', o.id, '✕ Refuser', 'Refuser sa proposition', `data-kind="${f.kind}"`)}</div></div>`;
     }
     h += '<div class="acts">';
-    if (allied) {
-      h += btn('leave', o.id, '🗡 Quitter l’alliance', 'Vous quittez votre alliance (tous vos alliés) : une trahison, visible de tous, pour toute la partie.', '', 'bad');
-    } else {
-      const napSent = sent.includes('nap');
-      h += btnWhy('nap', o.id, `🕊 ${o.nap ? 'Renouveler le pacte' : 'Proposer un pacte de non-agression'} <span class="sub">· ${Math.round(D.napSeconds / 60)} min${o.nap ? '' : ', renouvelable'}</span>`,
-        `Pendant ${Math.round(D.napSeconds / 60)} min, ni vous ni lui ne pouvez attaquer les lieux ou les colonnes de l’autre. Il expire seul ; le laisser expirer n’est pas une trahison.`,
-        napSent ? `Proposition envoyée : il a ${D.offerSeconds} s pour répondre.` : '');
-      const size = 1 + me.allies.length + 1 + o.allies.length;
-      const pactWhy = size > max ? `Impossible : vos deux alliances feraient ${size} royaumes (${max} au plus).` : '';
-      if (sent.includes('pact')) h += btnWhy('unpact', o.id, '🤝 Retirer la proposition d’alliance', 'Retirer votre proposition d’alliance', `Proposition envoyée : en attente de sa réponse.`, false);
-      else h += btnWhy('pact', o.id, '🤝 Proposer l’alliance', `Alliés : même camp en bataille, vision partagée, pas d’attaque entre vous ; ${max} royaumes au plus. Un seul vainqueur : quand il ne reste que des alliés, les alliances tombent.`, pactWhy);
-      if (o.nap) h += btn('breakNap', o.id, '🗡 Rompre le pacte <span class="sub">· une trahison</span>', 'Vous pourrez l’attaquer aussitôt : une trahison, visible de tous, pour toute la partie.', '', 'bad');
-    }
+    const napSent = sent.includes('nap');
+    h += btnWhy('nap', o.id, `🕊 ${o.nap ? 'Renouveler le pacte' : 'Proposer un pacte de non-agression'} <span class="sub">· ${Math.round(D.napSeconds / 60)} min${o.nap ? '' : ', renouvelable'}</span>`,
+      `Pendant ${Math.round(D.napSeconds / 60)} min, ni vous ni lui ne pouvez attaquer les lieux ou les colonnes de l’autre. Il expire seul ; le laisser expirer n’est pas une trahison.`,
+      napSent ? `Proposition envoyée : il a ${D.offerSeconds} s pour répondre.` : '');
+    if (o.nap) h += btn('breakNap', o.id, '🗡 Rompre le pacte <span class="sub">· une trahison</span>', `Vous pourrez l’attaquer aussitôt. Mais vous portez la marque du traître : tous vos lieux recrutent ×${String(B.recruitMult).replace('.', ',')} pendant ${Math.round(B.seconds / 60)} min, et la trahison reste comptée, visible de tous, pour toute la partie.`, '', 'bad');
     return h + '</div>';
   }
 

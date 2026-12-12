@@ -1,6 +1,6 @@
 // Refonte « Lieux, colonnes et châteaux », étape 4 (docs/rework.md, règle 5) : l'engin de siège, sur des petites
 // situations construites à la main (terrain plat, sans neutres tirés au hasard).
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, buildView, columnSpeed, type Building, type GameEvent, type PlayerId } from '../src';
 import { flatTerrain, run } from './helpers';
 
@@ -11,6 +11,7 @@ function lieuxMatch() {
     neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }],
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   return m;
 }
 const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -36,6 +37,13 @@ function readyEngine(m: Match): Building {
   expect(c.engine).toBe(0);
   return c;
 }
+
+
+// Ces scénarios attaquent des villages tenus par un royaume : la règle des villages qui suivent leur seigneur
+// (`lieux.rally`, testée dans lieux-ralliement) est coupée ici pour qu'ils gardent leur sens.
+let rallyKinds = CONFIG.lieux.rally.kinds;
+beforeAll(() => { rallyKinds = CONFIG.lieux.rally.kinds; CONFIG.lieux.rally.kinds = []; });
+afterAll(() => { CONFIG.lieux.rally.kinds = rallyKinds; });
 
 describe('engin de siège', () => {
   it('pas avant la 10e minute ; ensuite, le coût est pris dans la garnison et il faut attendre le chantier', () => {

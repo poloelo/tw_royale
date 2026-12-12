@@ -16,10 +16,12 @@ import { moveColumns, resolveColumns } from './columns';
 import { applyCommand } from './commands';
 import { addLieu, checkEliminations, checkLastStanding, stepLieux } from './lieux';
 import { stepEncirclement } from './encircle';
+import { stepRally } from './rally';
 import { stepBans } from './ban';
 import { finishPlacement, pickSpot, placeStartCastle, placementLayout, spotPhaseTicks, startSpotsInfo } from './placement';
 import { stepRoads } from './roads';
 import { stepWorks } from './works';
+import { stepWalls } from './wall';
 import { stepEngines } from './engines';
 import { stepTreaties } from './treaties';
 import { createWorld, type World } from './state';
@@ -41,6 +43,7 @@ export class Match {
     const w = (this.world = createWorld(seed, terrain));
     w.placementEnds = 0;
     w.truceEnds = Math.round(CONFIG.lieux.truce * CONFIG.tickRate);
+    w.castleTruceEnds = Math.round(CONFIG.lieux.castleTruce * CONFIG.tickRate);
     players.forEach((p) => this.addPlayer(p));
     const placing = opts.placement === true && opts.spots === undefined && spotPhaseTicks() > 0;
     if (placing) {
@@ -108,8 +111,10 @@ export class Match {
     stepBattles(w, dt);
     stepLieux(w, dt);
     stepEncirclement(w, dt);
+    stepRally(w);
     stepBans(w);
     stepWorks(w, dt);
+    stepWalls(w, dt);
     stepEngines(w, dt);
     stepTreaties(w);
     stepRoads(w);

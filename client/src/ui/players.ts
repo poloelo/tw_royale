@@ -71,7 +71,7 @@ export class PlayersPanel {
       const pers = this.debug && l.personality ? ` <span class="pers">${PERSONALITY_NAMES[l.personality]}</span>` : '';
       const badge = (l.id === leader ? ' <span class="leader" title="Le plus de lieux">👑</span>' : '') + betrayalBadge(l.betrayals)
         + (mine?.allies.includes(l.id) ? ' <span class="link ally" title="Votre allié">🤝</span>' : l.nap ? ` <span class="link pact" title="Pacte de non-agression : encore ${Math.ceil(l.nap / 60)} min">🕊</span>` : this.atWar(l.id) ? ' <span class="link war" title="En guerre avec vous : vous vous êtes attaqués ces dernières minutes">⚔</span>' : '');
-      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : ouvrir la fiche du royaume"><span class="rk">${i + 1}</span>${blasonSvg(l.color, l.pattern, 14, blasonTitle(l))}`
+      return `<div class="krow ${i === myIdx ? 'mine' : ''} ${l.id === leader ? 'lead' : ''}" data-lord="${l.id}" title="Cliquer : ouvrir la fiche du royaume"><span class="rk">${i + 1}</span>${blasonSvg(l.color, l.pattern, 14, blasonTitle(l), !!l.traitorLeft)}`
         + `<span class="kn"><span class="knm">${l.name}</span>${l.id === view.me.id ? ' <i>(vous)</i>' : ''}${badge}${pers}</span><span class="muted">${r.power}</span>`
         + `<div class="bar" title="${r.power} lieu${r.power > 1 ? 'x' : ''}"><i style="width:${Math.max(3, (100 * r.power) / max).toFixed(0)}%;background:${hex(l.color)}"></i></div></div>`;
     };

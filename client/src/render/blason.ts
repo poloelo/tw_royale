@@ -106,13 +106,15 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const f = (n: number) => n.toFixed(3);
 
 /** Écu en SVG (HTML), `size` px de large. */
-export function blasonSvg(color: number, pattern: number, size = 14, title = ''): string {
+export function blasonSvg(color: number, pattern: number, size = 14, title = '', traitor = false): string {
   const s = blasonShapes(pattern), dark = hex(charge(color));
   const d = 'M' + SHIELD.map(([u, v]) => `${f(u)} ${f(v)}`).join('L') + 'Z';
   let body = `<path d="${d}" fill="${hex(color)}"/>`;
   for (const p of s.polys) body += `<path d="M${p.map(([u, v]) => `${f(u)} ${f(v)}`).join('L')}Z" fill="${dark}"/>`;
   if (s.lines.length) body += `<path d="${s.lines.map(([a, b]) => `M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`).join('')}" stroke="${dark}" stroke-width="${s.width}" fill="none"/>`;
   for (const [u, v] of s.dots) body += `<circle cx="${f(u)}" cy="${f(v)}" r="0.055" fill="${dark}"/>`;
+  // marque du traître : une barre noire en travers de l'écu (`lieux.betrayal`)
+  if (traitor) body += `<clipPath id="bt"><path d="${d}"/></clipPath><path clip-path="url(#bt)" d="M1.05 -0.05L-0.05 1.25" stroke="#151110" stroke-width="0.2"/>`;
   body += `<path d="${d}" fill="none" stroke="${hex(INK_COLOR)}" stroke-width="0.08" stroke-linejoin="round"/>`;
   return `<svg class="blason" viewBox="-0.06 -0.06 1.12 1.32" width="${size}" height="${Math.round(size * 1.18)}" aria-hidden="true">${title ? `<title>${title}</title>` : ''}${body}</svg>`;
 }

@@ -19,6 +19,7 @@ describe('bots : renvoyer plus après un échec', () => {
     const bot = new StrategicBot('b', t, 4, 'seigneur', 'normal');
     const r = new BotRunner(m, [bot]);
     w.truceEnds = 0;
+    w.castleTruceEnds = 0;
     const sent: { id: number; count: number; at: number }[] = [];
     const end = w.placementEnds + 8 * 60 * CONFIG.tickRate;
     while (w.tick < end) {

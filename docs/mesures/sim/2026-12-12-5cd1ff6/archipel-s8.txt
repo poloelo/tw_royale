@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 8, 14 joueurs, normal)
+Fin : un seul survivant (Ulric) à 33,3 min
+Éliminations (13) : 6,8 · 6,8 · 7,0 · 7,5 · 7,6 · 7,8 · 8,1 · 10,0 · 11,5 · 13,6 · 19,8 · 28,9 · 33,3 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 33,3 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 299, le plus long 6,6 min, médiane 0,6 min, plus de 3 min 21
+Lieux pris 3 fois ou plus : 84 (le plus pris : 52 fois)
+Plus grand royaume à 3 min : 10,5 % de la terre (Aldric)
+Lieux au bord de l'eau (< 150 u) : 65 sur 115 au départ ; pris à un royaume 50 (77 %), ailleurs 45 sur 50 (90 %)
+Encerclements : 83 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 47 levés, 24 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,8 min (Mathilde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,4 min, max 4,5 min
+Prises de lieux : 1412 (42,5/min), minutes sans prise : 0 sur 33
+  par minute : 58 40 57 114 120 117 89 78 67 61 48 49 37 29 25 15 23 29 22 26 31 31 26 24 24 27 19 18 17 24 20 21 20 6
+Assauts reçus par royaume : max 329 (Norbert), moyenne 147,5
+  cibles : leader du moment 22 %, moitié faible 48 % (2065 assauts sur des royaumes)
+  le plus attaqué (Norbert) : 49 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 2228, taille médiane 41 hommes ; interceptions : 0
+Chantiers achevés : remparts I 151, remparts II 15, caserne 17, tour de guet 0 ; fortins 6 (détruits en chantier 0, pris achevés 60) ; hommes payés 7550
+  premier achevé à 2,9 min, médiane 11,5 min
+Châteaux élevés : commencés 13, achevés 13 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 26 (6,8 · 6,8 · 7,0 · 7,1 · 7,5 · 7,6 · 7,8 · 8,1 · 8,5 · 10,0 · 11,5 · 13,0 … min)
+Engins de siège : bâtis 15, partis 8, arrivés 8, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 16 (expirés 3), alliances 14, trahisons 7 ; tout tombe à 28,9 min
+Assauts contre un lieu à remparts : 80, dont tombés 69 ; niveaux perdus à la prise : 84
+À la fin : 97 lieux aménagés sur 135 (remparts I 89, remparts II 1, caserne 8), fortins 6
+Lieux neutres restants : 3 min 2, 6 min 2, 10 min 1
+Calcul : 0,56 ms par tick

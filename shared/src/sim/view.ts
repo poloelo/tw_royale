@@ -2,7 +2,7 @@
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
-import { napLeft } from './treaties';
+import { betrayalMult, napLeft, traitorLeft } from './treaties';
 import { fieldIncome, fieldSupplied, sendingBlocked } from './buildings';
 import type { PositionMod } from './combat';
 import { garrisonSide, isLieu, lieuCap, lieuDefense, lieuxCount, productionRate } from './lieux';
@@ -12,7 +12,7 @@ import { homeCastles, territory } from './territory';
 import { maturity } from './trade';
 import type { Army, Building, Player, World } from './state';
 import { allied, campOf } from './state';
-import { truceLeft } from './endgame';
+import { castleTruceLeft, truceLeft } from './endgame';
 import { banLeft, banLeftOf } from './ban';
 import { raiseCost, raiseWait } from './works';
 export { powers } from './economy';
@@ -35,13 +35,13 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
   if (home !== undefined) v.home = home;
   if (b.raidedBy !== null) v.raided = true;
   if (b.town) v.town = b.town;
-  if ((b.kind === 'castle' || b.kind === 'fortin') && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
+  if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
   if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (isLieu(b)) {
     v.cap = lieuCap(b);
     v.defense = r2(lieuDefense(b));
     v.prodMult = r2(b.prodMult);
-    if (b.owner !== NEUTRAL) v.production = r2(productionRate(b));
+    if (b.owner !== NEUTRAL) v.production = r2(productionRate(b) * betrayalMult(world, b.owner));
     const bt = battleAt?.get(b.id);
     if (bt !== undefined) v.battle = bt;
     if (b.structures.some((s) => s)) v.structures = b.structures.map((s) => (s ? { kind: s.kind, level: s.level, next: s.next, left: Math.ceil(s.left) } : null));
@@ -49,6 +49,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.engine !== null) v.engine = Math.ceil(b.engine);
     if (b.encircled) v.encircled = { by: b.encircled.by, left: Math.ceil(b.garrison * CONFIG.lieux.encircle.lossEvery) };
     if (b.raise) v.raise = Math.ceil(b.raise);
+    if (b.rally) v.rally = { to: b.rally.to, left: Math.max(0, Math.ceil(b.rally.left)) };
+    if (b.heldBy !== undefined && b.heldBy !== null) v.heldBy = b.heldBy;
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -76,6 +78,7 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   if (a.battle !== null) v.battle = a.battle;
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
+  if (a.breach) v.breach = true;
   return v;
 }
 
@@ -118,11 +121,14 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': return true;
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallyStart': return e.owner === pid || e.to === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallied': return e.from === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'rallyEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'assault': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
-    case 'spotted': return e.owner === pid;
+    case 'wall': return e.owner === pid || !vision || vision.sees(e.x, e.y);
+    case 'breach': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'built': return e.kind === 'castle' || e.owner === pid || !vision || vision.sees(e.x, e.y);
-    case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;
     // le ban aussi : son départ est annoncé à tous, sa dispersion à son maître et à qui la voit
@@ -223,6 +229,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
         passageForMe: o.passage.has(pid),
         pactTo: o.id === pid || o.pactTo === pid ? o.pactTo : null,
         traitor: o.alive && world.tick < o.traitorUntil,
+        ...(o.alive && traitorLeft(world, o.id) > 0 ? { traitorLeft: Math.ceil(traitorLeft(world, o.id)) } : {}),
         betrayals: o.betrayals,
         ...(napLeft(world, o.id, pid) > 0 && o.id !== pid ? { nap: Math.ceil(napLeft(world, o.id, pid) / CONFIG.tickRate) } : {}),
         power: lieux.get(o.id) ?? 0,
@@ -231,6 +238,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     }),
     buildings,
     armies,
+    // murs de frontière : vus de tous, comme les lieux
+    walls: [...world.walls.values()].map((w) => ({ id: w.id, owner: w.owner, cells: [...w.cells], hp: w.hp.map((h) => Math.ceil(h)), ...(w.buildLeft > 0 ? { build: Math.ceil(w.buildLeft) } : {}) })),
     marches,
     ...tradeView(world),
     roads: roadsView(world),
@@ -244,6 +253,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     victory: world.victory,
     domination: { lord: null, share: 0, mine: 0 },
     truce: truceLeft(world),
+    castleTruce: castleTruceLeft(world),
   };
 }
 

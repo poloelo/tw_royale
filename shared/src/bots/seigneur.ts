@@ -9,11 +9,10 @@
 //   du leader (nettement plus de lieux que la moyenne) passent devant.
 // - Faute de cible, un lieu plein envoie la moitié de ses hommes vers celui des siens le plus proche de l'ennemi.
 // - Chantiers (étape 3, `lieux.botWorks`), de temps en temps après la trêve : remparts aux lieux du front et près des
-//   gués, caserne à l'arrière, fortin près d'un gué de son territoire face à un autre royaume. Mêmes commandes et même
-//   vue qu'un humain.
+//   gués, caserne à l'arrière. Mêmes commandes et même vue qu'un humain.
 // - Étape 4 (`lieux.botDiplo`) : un royaume cible suivi jusqu'au bout (`focus` s), un lieu manqué plusieurs fois laissé
 //   un temps ; engins de siège bâtis dans un château et emmenés contre les lieux bien défendus ; diplomatie (pactes de
-//   non-agression avec les voisins qui ne sont pas la cible, alliance contre le leader, jamais avec un traître ni le
+//   non-agression avec les voisins qui ne sont pas la cible, jamais avec un traître marqué ou récidiviste ni le
 //   leader ; un partenaire devenu leader peut être trahi). Jamais d'attaque contre un royaume en paix avec lui.
 import { CONFIG, type Difficulty, type LieuBotLimits } from '../config';
 import type { BattleView, BuildingView, Command, WorldView } from '../messages';
@@ -21,16 +20,21 @@ import { Rng } from '../rng';
 import { engineError, engineWaitView } from '../sim/engines';
 import { spotScore } from '../sim/placement';
 import { maxLevel, structureCost } from '../sim/structures';
-import { fortinRoomView, fortinSiteErrorView } from '../sim/works';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
 import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
 import { HumanLayer } from './human';
+import { followsInfluence } from '../sim/rally';
+import { cellCenter, frontierCell, terrainBlocked, wallPayers, wallShapeError } from '../sim/wall';
 
 type Lieu = BuildingView & { kind: LieuKind };
-const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle', 'fortin']);
+const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle']);
 const isLieu = (b: BuildingView): b is Lieu => LIEUX.has(b.kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
+/** Ni château sous la trêve des châteaux, ni village d'un royaume (il suit l'influence, `lieux.rally`) : pas une
+ *  cible d'attaque. */
+const shielded = (view: WorldView, b: { kind: string; owner: PlayerId }) => (b.kind === 'castle' && b.owner !== NEUTRAL && (view.castleTruce ?? 0) > 0) || followsInfluence(b);
 
 export class SeigneurBot implements Bot {
   readonly journal: { t: number; text: string }[] = [];
@@ -83,6 +87,8 @@ export class SeigneurBot implements Bot {
   private lastWhy = '';
   /** Dernière vue perçue (pour `explain`) et pourquoi le royaume cible a été choisi. */
   private lastView: WorldView | null = null;
+  /** Dernière prise d'un de nos lieux par chaque royaume (s de partie) : murs quand on se sent menacé. */
+  private hitBy = new Map<PlayerId, number>();
   private focusWhy = '';
 
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
@@ -97,6 +103,7 @@ export class SeigneurBot implements Bot {
     if (!raw.me.alive || raw.phase !== 'play') return [];
     if (!this.started) { this.human.learn(raw); this.started = true; }
     for (const b of raw.buildings) if (b.owner !== this.id && b.owner !== NEUTRAL && b.garrison >= 0) this.seen.set(b.id, { g: b.garrison, t: this.now });
+    for (const e of raw.events) if ((e.e === 'captured' || e.e === 'rallied') && e.from === this.id) this.hitBy.set(e.by, this.now);
     const view = this.human.perceive(raw);
     this.lastView = view;
     if (!this.human.busy) {
@@ -204,7 +211,7 @@ export class SeigneurBot implements Bot {
     if (!a) return [];
     let best: { b: Lieu; score: number } | null = null;
     for (const b of view.buildings) {
-      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0)) continue;
+      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
       const d = dist(a, b), need = this.need(b, d);
       const score = (need <= a.count ? 0 : 1e9) + need * (1 + d / 800);
       if (!best || score < best.score) best = { b, score };
@@ -282,6 +289,7 @@ export class SeigneurBot implements Bot {
       let verdict = '';
       if (this.peace.has(b.owner)) verdict = 'en paix (allié ou pacte)';
       else if (b.owner !== NEUTRAL && view.truce > 0) verdict = 'trêve';
+      else if (shielded(view, b)) verdict = 'trêve des châteaux';
       else if (need <= 0) verdict = 'assez d’hommes déjà en route';
       else if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) verdict = 'neutre déjà attaqué par un autre';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) verdict = `abandonnée après ${tr.n} essais`;
@@ -314,6 +322,7 @@ export class SeigneurBot implements Bot {
       if (this.gather) decision = this.gather.target === c.id ? 'rassemblement en cours contre lui' : `rassemblement en cours contre le château ${this.gather.target}`;
       else if (this.peace.has(c.owner)) decision = 'renonce : en paix (allié ou pacte)';
       else if (view.truce > 0) decision = 'renonce : trêve';
+      else if (shielded(view, c)) decision = 'renonce : trêve des châteaux';
       else if (d > L.reach) decision = `renonce : hors de portée (${r0(d)} u, portée ${L.reach})`;
       else if (need <= 0) decision = 'attaque : assez d’hommes déjà en route';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) decision = `renonce : ${tr.n} essais récents sans succès`;
@@ -414,7 +423,7 @@ export class SeigneurBot implements Bot {
     let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
-      if (b.owner !== NEUTRAL && view.truce > 0) continue;
+      if ((b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
       // un neutre que d'autres sont en train de prendre : on n'y va pas (il ne sera plus neutre à l'arrivée)
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
@@ -520,7 +529,7 @@ export class SeigneurBot implements Bot {
    */
   private grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const L = this.limits, D = CONFIG.lieux.botDiplo, G = CONFIG.lieux.botGather;
-    if (this.gather || view.truce > 0 || this.now - this.lastGrand < L.grandEvery) return null;
+    if (this.gather || view.truce > 0 || (view.castleTruce ?? 0) > 0 || this.now - this.lastGrand < L.grandEvery) return null;
     const leader = this.leader !== this.id ? this.leader : null;
     const castlesOf = new Map<PlayerId, number>();
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
@@ -626,6 +635,7 @@ export class SeigneurBot implements Bot {
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
+      if (shielded(view, b)) continue;
       const c = castles.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
       const d = dist(c, b);
       if (d > this.limits.reach) continue;
@@ -681,11 +691,10 @@ export class SeigneurBot implements Bot {
     return this.terrain.fords.some((f) => dist(f, p) < r);
   }
 
-  /** Un aménagement ou un fortin, au plus un ordre toutes les `worksEvery` s, après la trêve. */
+  /** Un château, un engin ou un aménagement, au plus un ordre toutes les `worksEvery` s, après la trêve. */
   private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
-    // le fortin d'abord : il est rare (un pour `fortin.per` lieux) et ne se pose que face à un gué disputé
-    const order = this.raiseOrder(view, mine, free) ?? this.fortinOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
+    const order = this.raiseOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.wallOrder(view, mine) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
     return order;
   }
@@ -746,38 +755,73 @@ export class SeigneurBot implements Bot {
     return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
   }
 
-  /** Fortin sur un passage : près d'un gué de son territoire, face à un autre royaume. */
-  private fortinOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
-    const W = CONFIG.lieux.botWorks;
-    const room = fortinRoomView(view);
-    if (room.have >= room.max) return null;
-    let site: Vec | null = null, bestD = Infinity;
-    for (const f of this.terrain.fords) {
-      const fd = this.frontDist(view, f);
-      if (fd > W.front || fd >= bestD) continue;
-      let home = Infinity;
-      for (const m of mine) home = Math.min(home, dist(m, f));
-      if (home > this.limits.reach) continue;
-      // un emplacement de notre côté : le plus près de nos lieux, parmi quelques points autour du gué
-      let pick: Vec | null = null, pickD = Infinity;
-      for (let i = 0; i < 4; i++) {
-        const r = W.fortinFrom + ((W.fortinTo - W.fortinFrom) * i) / 3;
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2, p = { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
-          if (fortinSiteErrorView(view, this.terrain, p.x, p.y, false)) continue;
-          let d = Infinity;
-          for (const m of mine) d = Math.min(d, dist(m, p));
-          if (d < pickD) { pick = p; pickD = d; }
-        }
+  /** Mur de frontière (`lieux.botWall`) quand ils se sentent menacés : un voisin pas plus petit qu'eux qui vient de leur
+   *  prendre un lieu. Ils murent leur frontière face à lui, à partir de la case la plus proche de
+   *  son lieu le plus proche, de proche en proche le long de la frontière. */
+  private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
+    const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
+    const t = view.territory;
+    if (!t || view.truce > 0 || !mine.length) return null;
+    const walled = new Set<number>();
+    let have = 0;
+    for (const w of view.walls) for (const c of w.cells) { walled.add(c); if (w.owner === this.id) have++; }
+    const room = Math.min(B.maxCells, mine.length * B.perLieu - have);
+    if (room < P.minCells) return null;
+    const blocked = terrainBlocked(this.terrain);
+    // voisins menaçants, le plus récent agresseur d'abord, puis le plus gros
+    const foes = view.players
+      .filter((p) => p.alive && p.id !== this.id && !this.peace.has(p.id))
+      .map((p) => ({ p, hit: this.hitBy.get(p.id) ?? -Infinity }))
+      .filter(({ p, hit }) => this.now - hit <= B.attackedSeconds && p.lieux >= mine.length * B.threat)
+      .sort((a, b) => b.hit - a.hit || b.p.lieux - a.p.lieux);
+    if (!foes.length) return null;
+    const n = t.n, me = t.ids.indexOf(this.id);
+    if (me < 0) return null;
+    const front: number[] = [];
+    for (let c = 0; c < n * n; c++) if (t.owner[c] === me && !walled.has(c) && frontierCell(t, blocked, this.id, c)) front.push(c);
+    if (!front.length) return null;
+    const frontSet = new Set(front);
+    for (const { p } of foes) {
+      const fo = t.ids.indexOf(p.id);
+      if (fo < 0) continue;
+      const faces = front.filter((c) => {
+        const i = c % n, j = Math.floor(c / n);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => i + di >= 0 && i + di < n && j + dj >= 0 && j + dj < n && t.owner[(j + dj) * n + i + di] === fo);
+      });
+      if (!faces.length) continue;
+      const theirs = view.buildings.filter((b) => isLieu(b) && b.owner === p.id);
+      let seed = -1, sd = Infinity;
+      for (const c of faces) {
+        const q = cellCenter(t, c);
+        for (const b of theirs) { const d = dist(q, b); if (d < sd) { sd = d; seed = c; } }
       }
-      if (pick) { site = pick; bestD = fd; }
+      if (seed < 0) continue;
+      // de proche en proche le long de la frontière, au plus près de la première case
+      const s0 = cellCenter(t, seed), cells = [seed], got = new Set(cells);
+      while (cells.length < room) {
+        let next = -1, nd = Infinity;
+        for (const c of cells) {
+          const i = c % n, j = Math.floor(c / n);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const q = (j + dj) * n + i + di;
+            if (i + di < 0 || i + di >= n || !frontSet.has(q) || got.has(q)) continue;
+            const d = dist(cellCenter(t, q), s0);
+            if (d < nd) { nd = d; next = q; }
+          }
+        }
+        if (next < 0) break;
+        cells.push(next); got.add(next);
+      }
+      const pay = wallPayers(t, mine, this.id, cells, (b) => b.battle !== undefined);
+      const afford = Math.floor(pay.have / B.keep / P.menPerCell);
+      if (afford < cells.length) cells.length = Math.max(0, afford);
+      if (cells.length < P.minCells) continue;
+      if (wallShapeError(t, blocked, this.id, cells, (c) => walled.has(c))) continue;
+      this.note('mur');
+      this.log(`mur face à ${p.id} (${cells.length} cases)`);
+      return { t: 'wall', cells };
     }
-    if (!site) return null;
-    const p = this.plan({ ...site, id: -1 }, W.fortinMen, free);
-    if (!p) return null;
-    this.note('fortin');
-    this.log(`fortin en ${Math.round(site.x)},${Math.round(site.y)}`);
-    return { t: 'levy', from: p.from, pct: p.pct, target: { t: 'site', x: Math.round(site.x), y: Math.round(site.y) } };
+    return null;
   }
 
   /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */
@@ -823,7 +867,7 @@ export class SeigneurBot implements Bot {
     }
     // réponses
     for (const o of view.me.offers) {
-      if (o.kind !== 'nap' && o.kind !== 'pact') continue;
+      if (o.kind !== 'nap') continue;
       const key = `${o.kind}:${o.from}`;
       if (this.answered.has(key)) continue;
       this.answered.set(key, this.now);
@@ -832,23 +876,18 @@ export class SeigneurBot implements Bot {
       let why: string | null = null;
       if (p.id === this.leader) why = 'Vous êtes déjà trop puissant';
       else if (p.betrayals >= D.trust) why = 'Vous avez trahi trop souvent';
+      else if (p.traitor) why = 'Vous portez encore la marque du traître';
       else if (o.kind === 'nap' && (p.id === this.focusOn?.pid || marching.has(p.id))) why = 'Nos armées sont déjà en marche contre vous';
       else if (o.kind === 'nap' && late) why = 'L’heure n’est plus aux traités';
-      else if (o.kind === 'pact' && (this.leader === null || this.leader === this.id)) why = 'Nous n’avons pas d’ennemi commun';
-      this.note(why ? 'refuse' : o.kind === 'nap' ? 'accepte paix' : 'accepte alliance');
+      this.note(why ? 'refuse' : 'accepte paix');
       this.log(`${why ? 'refuse' : 'accepte'} ${o.kind} de ${o.from}${why ? ` : ${why}` : ''}`);
       return { t: 'answer', kind: o.kind, from: o.from, accept: !why, ...(why ? { reason: why } : {}) };
     }
     if (view.truce > 0 || this.now - this.lastDiplo < this.limits.diploEvery) return null;
     this.lastDiplo = this.now;
     const leader = this.leader !== this.id ? this.leader : null;
-    // trahison : un allié ou un partenaire devenu leader
+    // trahison : un partenaire devenu leader
     if (leader && (players.get(leader)?.lieux ?? 0) >= CONFIG.lieux.botDiplo.betrayAbove * self.lieux && this.rng.next() < this.limits.betray) {
-      if (self.allies.includes(leader)) {
-        this.note('trahit');
-        this.log(`quitte l'alliance : ${leader} est devenu trop puissant`);
-        return { t: 'leaveAlliance' };
-      }
       if ((players.get(leader)?.nap ?? 0) > 0) {
         this.note('trahit');
         this.log(`rompt la paix avec ${leader}, devenu trop puissant`);
@@ -858,20 +897,7 @@ export class SeigneurBot implements Bot {
     if (view.me.offersSent.length) return null;
     const lieuxOf = (pid: PlayerId) => view.buildings.filter((b) => isLieu(b) && b.owner === pid);
     const near = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => a.some((x) => b.some((y) => dist(x, y) <= D.napReach));
-    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !this.peace.has(p.id);
-    // alliance contre le leader : le plus fort de ses voisins, si nous sommes aussi ses voisins
-    if (leader && self.allies.length + 1 < CONFIG.pacts.maxMembers) {
-      const theirs = lieuxOf(leader);
-      if (near(mine, theirs)) {
-        const pick = view.players.filter((p) => ok(p) && p.allies.length + self.allies.length + 2 <= CONFIG.pacts.maxMembers && near(lieuxOf(p.id), theirs))
-          .sort((a, b) => b.lieux - a.lieux)[0];
-        if (pick) {
-          this.note('propose alliance');
-          this.log(`propose l'alliance à ${pick.id} contre ${leader}`);
-          return { t: 'pact', to: pick.id };
-        }
-      }
-    }
+    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !p.traitor && !this.peace.has(p.id);
     // paix sur nos arrières : avec le plus fort voisin qui n'est pas notre cible, quand nous en avons une
     const naps = view.players.filter((p) => (p.nap ?? 0) > 0).length;
     if (this.focusOn && naps < D.maxNaps && !late) {

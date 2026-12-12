@@ -261,7 +261,7 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 .guide .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .select-box { position: fixed; border: 1.5px solid #fff1c8; background: rgba(255,241,200,0.12); pointer-events: none; z-index: 4; }
 
-/* Refonte « Lieux », étape 3 : aménagements et fortin */
+/* Refonte « Lieux », étape 3 : aménagements */
 #panel .works { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 #panel .works .sub { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 #panel .slot { margin-bottom: 6px; }
@@ -270,8 +270,6 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #panel .btn.work { flex: 1 1 30%; width: auto; height: auto; min-height: 34px; flex-direction: column; padding: 3px 2px; font-size: 11px; line-height: 1.2; }
 #panel .btn.work .cost { color: #e9d7a8; font-size: 11px; }
 #panel .btn.work .cost::after { content: ' h.'; font-weight: 400; color: var(--muted); }
-#buildbar.sendbar .btn.fortin-btn { width: 96px; height: 44px; }
-#buildbar.sendbar .btn.fortin-btn .name { font-size: 13px; }
 body.placing #game, body.placing canvas { cursor: crosshair; }
 
 /* Refonte « Lieux », étape 4 : diplomatie (à droite de la liste des royaumes) et trahisons */
@@ -478,3 +476,12 @@ body.spectate #liens { display: none; }
 .placement .dim, .spotcard .dim { color: var(--muted); font-size: 12px; }
 .spotcard { position: fixed; z-index: 30; max-width: 300px; background: rgba(28,21,14,0.97); border: 1px solid #a8844a; border-radius: 6px; padding: 7px 10px; font-size: 13px; line-height: 1.5; color: var(--text); pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 .spotcard svg { vertical-align: -3px; }
+
+/* Réglage du son (barre du haut) */
+#topbar .sound-box { display: inline-flex; align-items: center; gap: 6px; }
+#topbar .sound-btn { padding: 1px 6px; font-size: 14px; line-height: 1.2; }
+#topbar .sound-range { width: 64px; accent-color: #c9a25a; cursor: pointer; }
+#topbar .sound-box.muted-sound .sound-range { opacity: .45; }
+
+/* Marque du traître (`lieux.betrayal`) : bandeau sombre dans la fiche et « Mes liens » */
+.traitor-mark { margin: 6px 0; padding: 4px 8px; border-radius: 4px; background: #2b2420; color: #d8ccb6; font-size: 12px; border-left: 3px solid #8a2b1a; }

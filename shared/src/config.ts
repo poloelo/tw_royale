@@ -5,7 +5,7 @@
 import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 
 /** Réglages d'une sorte de lieu (voir `lieux.kinds`). */
-/** `slots` : emplacements d'aménagement (remparts, caserne, tour de guet). */
+/** `slots` : emplacements d'aménagement (remparts, caserne). */
 export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
 export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number; gatherSeconds: number; grandKeep: number; grandEvery: number }
@@ -259,7 +259,6 @@ export const CONFIG = {
     town: { cost: 0, radius: 30, vision: 320 },
     bourg: { cost: 0, radius: 31, vision: 340 },
     ville: { cost: 0, radius: 36, vision: 380 },
-    fortin: { cost: 0, radius: 22, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
@@ -408,8 +407,17 @@ export const CONFIG = {
     /** Tranches d'effectif affichées de loin (~20, ~50…). */
     buckets: [20, 50, 100, 200, 500, 1000, 2000],
     /** Opacité du voile hors vision (le terrain reste lisible). */
-    shade: 0.3,
+    shade: 0.24,
+    /** Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte)
+     *  et variation de cette couleur par taches (0 à 255). */
+    washRgb: [226, 214, 188] as [number, number, number],
+    washVary: 18,
   },
+
+  /** Rendu du terrain (affichage seulement). Montagnes : roche assombrie (× rockDark), ombrage par la pente
+   *  (intensité, bornes), courbes de niveau et liseré à l'encre (opacités) ; relief des autres terres (intensité, bornes : faible, pour ne pas salir les plaines) ;
+   *  part de la teinte du papier mêlée à tout le terrain. */
+  terrainLook: { rockDark: 0.74, rockShade: 85, shadeMin: 0.42, shadeMax: 1.45, hillShade: 14, hillMin: 0.93, hillMax: 1.07, contourAlpha: 0.45, mountainEdgeAlpha: 0.55, paperMix: 0.05 },
 
   /** Couleurs des joueurs : attribution selon le voisinage (fin du placement). */
   colors: {
@@ -539,13 +547,50 @@ export const CONFIG = {
 
   /** Carte politique : affichage du territoire (calculé par la simulation, voir `territory`). */
   politics: {
-    /** Opacité du remplissage de la zone (et de la bordure sur la minimap). */
-    alpha: 0.16,
+    /** Tache d'encre de chaque royaume. Opacité du lavis au cœur de la zone (et de la bordure sur la minimap). */
+    alpha: 0.2,
+    /** Encre qui bave au-delà du trait : largeur (u), flou (pixels de texture), opacité. */
+    bleedU: 22,
+    bleedBlur: 3,
+    bleedAlpha: 0.3,
+    /** Aquarelle le long de la frontière, à l'intérieur : largeur (unités du monde), opacité cumulée au bord en
+     *  `bandSteps` passes de plus en plus étroites (la couleur s'estompe vers l'intérieur) ; filet de pigment plus
+     *  soutenu au bord (opacité, part de la largeur) ; motif héraldique peint sur cette part de la largeur. */
+    bandU: 90,
+    bandAlpha: 0.4,
+    bandSteps: 7,
+    edgeAlpha: 0.45,
+    edgePart: 0.12,
+    patternPart: 0.45,
+    /** Grain du papier qui retire du pigment (tuile en pixels de texture, opacité retirée au plus). */
+    grainTile: 128,
+    grainAlpha: 0.35,
+    /** Encre qui coule : à chaque changement du territoire, l'encre part des lieux qui ont changé de main et recouvre
+     *  les cases gagnées (ou se retire des cases perdues). Vitesse du front (u/s), retard au plus (s), bord du front
+     *  bruité (échelle et amplitude du bruit, u), état des cases lu à travers une déformation (échelle, amplitude, u)
+     *  pour que rien ne suive la grille. Derrière le front, sur les cases gagnées, l'encre est humide : teinte du
+     *  royaume assombrie (× wetDark, opacité wetAlpha), puis elle sèche en `drySeconds` (plus ou moins vite par
+     *  flaques de `poolU` u) jusqu'à la tache d'encre. Filet foncé du front (largeur u, assombrissement) et trait
+     *  d'encre sur le front (demi-largeur u). */
+    /** Opacité de la carte politique selon le zoom : pleine jusqu'à `fromZoom`, puis − `perZoom` par unité de zoom,
+     *  jamais sous `min` (les taches d'encre restent lisibles de près). */
+    /** Trous enclavés montrés comme au royaume qui les entoure (affichage seulement) : au plus ce nombre de cases. */
+    holeMaxCells: 80,
+    zoomFade: { fromZoom: 0.3, perZoom: 1.6, min: 0.65 },
+    flow: { speedU: 420, maxDelay: 4, noiseU: 140, noiseAmpU: 160, warpU: 150, warpAmpU: 70, drySeconds: 6, wetDark: 0.55, wetAlpha: 0.78, poolU: 80, rimU: 30, rimDark: 0.35, lineU: 6 },
+    /** Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. */
+    wobbleU: 7,
+    wobbleScale: 90,
+    wobbleSeed: 1789,
     border: 0.75,
     minimapAlpha: 0.3,
-    /** Frontières (pixels à l'écran) : liseré du royaume, trait sombre de la frontière exacte. */
-    borderPx: 3.5,
-    inkPx: 1,
+    /** Frontières (pixels à l'écran) : liseré du royaume, trait d'encre de la frontière exacte (épaisseur, opacité). */
+    borderPx: 2,
+    /** Mon royaume : filigrane de copiste à l'intérieur de ma frontière (pixels à l'écran : retrait, épaisseur,
+     *  tiret, vide ; couleurs vermillon et bleu). */
+    filigree: { red: 0xa8301c, redInsetPx: 4, redPx: 1.6, redDashPx: 7, redGapPx: 4, blue: 0x2d3a6e, blueInsetPx: 8.5, bluePx: 2.6, blueGapPx: 7 },
+    inkPx: 1.6,
+    inkAlpha: 0.85,
     /** Sous-frontières entre les sous-zones de deux châteaux d'un même royaume : pointillé d'encre fin (pixels à
      *  l'écran : épaisseur, tiret, vide ; opacité), masqué sous ce zoom (vue très lointaine). */
     subBorderPx: 1,
@@ -568,7 +613,82 @@ export const CONFIG = {
     nameFit: [1, 0.85, 0.7],
   },
 
+  /** Caméra (affichage seulement). */
+  /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné pour `menPerSoldier` hommes, au plus
+   *  `maxSoldiers` par colonne (au-delà, un soldat pour plus d'hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
+   *  dessous de `minZoom`) : taille d'un pixel de soldat (plus grande de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
+   *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
+   *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
+   *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
+  /** Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width` u (au moins `minPx` px à
+   *  l'écran), pierre `stone`, un créneau toutes les `merlonEvery` épaisseurs, une tour tous les `towerEvery` u et aux
+   *  bouts (rayon `towerR` épaisseurs). */
+  wallLook: { width: 20, minPx: 9, stone: 0xd4c4a0, merlonEvery: 1.1, towerEvery: 170, towerR: 0.9 },
+  crowd: {
+    menPerSoldier: 2, maxSoldiers: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 3.2, filePx: 3, aspect: 1.8, spearShare: 0.7,
+    wobblePx: 0.8, stragglePx: 1.8, walkHz: 1.5, blobPx: 2.5, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
+    trailPoints: 600, fallSeconds: 6,
+    /** En marche : amas arrondi (`blob`, sinon files étirées) ; écart entre soldats (px par √rang), allongement le long
+     *  du chemin, grouillement (px). */
+    march: { blob: true, blobPx: 2.6, stretch: 1.25, boilPx: 0.9 },
+  },
+
+  camera: {
+    /** Dézoom maximal : la carte entière occupe cette part du plus petit côté de l'écran (le reste : hors-carte). */
+    minFit: 0.6,
+    maxZoom: 2.2,
+    /** Le centre de la vue peut sortir de la carte de cette marge (pixels à l'écran), pour centrer un château du bord
+     *  même quand un panneau le cache. */
+    edgePadPx: 160,
+    /** Hors-carte : fond (table sous le parchemin), ombre portée de la carte (pixels à l'écran, opacité) et filet
+     *  d'encre sur le bord de la carte (pixels à l'écran, opacité). */
+    outside: 0x2a2218,
+    shadowPx: 18,
+    shadowAlpha: 0.35,
+    framePx: 1.5,
+    frameColor: 0x3b2d20,
+    frameAlpha: 0.9,
+  },
+
   /** Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. */
+  /** Effets sonores (client, fichiers dans client/public/sfx). Volume et coupure : barre du haut (touche M), mémorisés. */
+  sound: {
+    /** Volume général au premier lancement (0 à 1). */
+    defaultVolume: 0.6,
+    /** Sons ponctuels joués en même temps, au plus (boucles de bataille et de marche à part). Au-delà, un son plus
+     *  important coupe le moins important en cours ; sinon le nouveau n'est pas joué. */
+    maxVoices: 6,
+    /** Un même son : au plus `maxSame` exemplaires à la fois, et pas deux départs à moins de `sameGapMs` ms. */
+    maxSame: 2,
+    sameGapMs: 160,
+    /** Vitesse de lecture tirée dans 1 ± `pitchJitter` (évite la répétition à l'identique). */
+    pitchJitter: 0.07,
+    /** Ce qui arrive aux autres royaumes ne s'entend que dans l'écran (plus `marginPx` pixels autour) et si le zoom
+     *  est d'au moins `minZoom` ; volume ×`othersGain`, de 1 au centre de l'écran à `edgeGain` au bord, réduit en
+     *  dessous du zoom `fullZoom`. Ce qui me touche (mes lieux, mes colonnes, ma diplomatie) s'entend partout. */
+    nearby: { marginPx: 120, minZoom: 0.22, fullZoom: 0.6, edgeGain: 0.35, othersGain: 0.7 },
+    /** Boucle de mêlée : jouée tant qu'une bataille est à portée d'oreille (mêmes règles), volume `gain` × proximité ;
+     *  fondu de `fadeMs` ms. Chocs d'armes au hasard pendant ce temps, un toutes les `clashEvery` s (intervalle), dont
+     *  une part `arrowShare` de flèches quand une garnison se défend. */
+    battleLoop: { gain: 0.32, fadeMs: 500, clashEvery: [0.8, 2.2] as [number, number], clashGain: 0.55, arrowShare: 0.35 },
+    /** Boucle de marche : tant qu'une de mes colonnes marche dans l'écran. */
+    marchLoop: { gain: 0.12, fadeMs: 600 },
+    /** Cloche d'alarme : au plus une fois toutes les `alarmGapSeconds` s pour un même lieu. */
+    alarmGapSeconds: 25,
+    /** Survol d'un bouton : au plus un son toutes les `hoverGapMs` ms. */
+    hoverGapMs: 120,
+    /** Volume de base (0 à 1) et importance (0 à 3, pour la limite de sons simultanés) de chaque son. */
+    sounds: {
+      ui_click: [0.45, 0], ui_hover: [0.15, 0], ui_confirm: [0.5, 1], ui_cancel: [0.45, 1], ui_error: [0.5, 1],
+      ui_panel_open: [0.4, 0], ui_panel_close: [0.4, 0], ui_select_unit: [0.45, 1], ui_notification: [0.5, 1],
+      ui_scroll_open: [0.6, 2], ui_coins: [0.5, 1],
+      castle_placed: [0.7, 2], castle_captured: [0.85, 3], village_captured: [0.6, 2], bell_alarm: [0.75, 3],
+      horn_war: [0.75, 3], troops_send: [0.55, 1], troops_arrive: [0.5, 1], troops_recruited: [0.5, 1],
+      sword_clash_1: [0.5, 1], sword_clash_2: [0.5, 1], sword_clash_3: [0.5, 1], arrow: [0.45, 1], arrow_volley: [0.55, 1],
+      build_hammer: [0.55, 1], building_destroyed: [0.7, 2], alliance_formed: [0.7, 2], alliance_broken: [0.75, 3],
+      fanfare_victory: [0.9, 3], fanfare_defeat: [0.9, 3], battle_loop: [1, 0], troops_march_loop: [1, 0],
+    } as Record<string, [number, number]>,
+  },
   power: {
     perSoldier: 1,
     perIncome: 25,
@@ -596,16 +716,40 @@ export const CONFIG = {
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
       ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400, slots: 1 },
       castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
-      fortin: { production: 0, cap: 80, neutral: 0, defense: 1.8, influence: 200, slots: 1 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
     startGarrison: 30,
-    /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux et fortins
+    /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
     encircle: { lossEvery: 3 },
+    /** Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne
+     *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château
+     *  (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
+     *  n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison
+     *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
+     *  Pas pendant la trêve. Recalculé une fois par seconde. */
+    rally: { kinds: ['village'] as LieuKind[], delay: 10 },
+    /** Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de
+     *  sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à
+     *  soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case,
+     *  pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s
+     *  de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le
+     *  contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes
+     *  ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint
+     *  ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son
+     *  prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme
+     *  `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut,
+     *  gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui
+     *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). */
+    wall: { menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
+    /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un
+     *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
+     *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu
+     *  tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
+    botWall: { threat: 1.2, attackedSeconds: 90, maxCells: 12, perLieu: 1, keep: 2 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
@@ -637,39 +781,37 @@ export const CONFIG = {
     /** Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de
      *  chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement
      *  remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste
-     *  plafonnée à `defenseCap`). Caserne : production × `production` (pas dans un fortin). Tour de guet : vision du
-     *  lieu portée à `vision` u et alerte quand une colonne ennemie entre à `alert` u. Un lieu pris perd un niveau de
+     *  plafonnée à `defenseCap`). Caserne : production × `production` (la tour de guet a été retirée, Paul 2026-12-12). Un lieu pris perd un niveau de
      *  chaque aménagement (un chantier en cours est perdu). */
     structures: {
       buildSeconds: 20,
       remparts: { cost: [30, 60], defense: [1.3, 1.6] },
       caserne: { cost: 40, production: 1.5 },
-      tour: { cost: 15, vision: 600, alert: 600 },
     },
-    /** Fortin (étape 3) : bâti en y envoyant une colonne, dans son territoire, à `spacing` u au moins de tout lieu ;
-     *  `cost` hommes pris sur la colonne à l'arrivée (le reste forme sa garnison), `buildSeconds` s de chantier (défense
-     *  ×1, pas d'influence ; pris, il est détruit). Un fortin pour `per` lieux possédés (hors fortins). */
-    fortin: { cost: 40, buildSeconds: 30, spacing: 200, per: 3 },
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
      *  château est éliminé : protéger ses arrières a un prix.
-     *  D2 (Paul, 2026-12-11) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
+     *  D2 (Paul, 2026-12-11 ; adouci à 20 et 90 s le même jour) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
      *  pendant `lostWait` s après en avoir perdu un. */
-    raise: { cost: 120, perCastle: 80, perLost: 60, lostWait: 180, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
+    raise: { cost: 120, perCastle: 80, perLost: 20, lostWait: 90, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },
     /** Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque
      *  seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas). */
     desertion: { perSecond: 0.01 },
+    /** Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque
+     *  du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa
+     *  garnison. Visible de tous (garnisons grisées, marque sur le blason). */
+    betrayal: { seconds: 240, recruitMult: 0.5, loss: 0 },
     /** Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison,
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
      *  et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt. */
     engine: { from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
     /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
-     *  valables `offerSeconds` s. Alliances : `pacts.maxMembers` royaumes au plus. */
+     *  valables `offerSeconds` s. Les alliances sont supprimées (Paul, 2026-12-12) : seul le pacte reste. */
     diplomacy: { napSeconds: 300, offerSeconds: 60 },
     /** L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire
      *  avec une case sur `stride`), rejouées en `seconds` s environ. */
@@ -677,7 +819,19 @@ export const CONFIG = {
     /** Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a
      *  attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur,
      *  tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. */
-    ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, offerToastSeconds: 20 },
+    /** Menaces sur mes lieux (client, affichage seulement : rien que ce qu'on voit). Une colonne ennemie vue menace un de
+     *  mes lieux si elle l'attaque, ou si elle marche vers lui (cap mesuré sur `headingSeconds` s, à `coneDeg` degrés
+     *  près ou en le frôlant) et l'atteint en `seconds` s au plus à son allure, ou si, arrêtée, elle est à moins de
+     *  `near` u. Allure en dessous de `minSpeed` u/s : arrêtée. */
+    threat: { seconds: 60, coneDeg: 20, near: 220, headingSeconds: 2, minSpeed: 4 },
+    /** Lieux dessinés (images de `client/public/lieux/`, affichage seulement) : plus grande dimension de l'image en
+     *  rayons du lieu, par sorte, et point d'ancrage vertical (0 en haut, 1 en bas) posé sur le centre du lieu ; halo d'encre dessous (taille,
+     *  décalage vers le bas en part de l'image, opacité) pour détacher le lieu du terrain. */
+    /** Lieux dessinés à l'encre (client, `render/lieuInk.ts`) : épaisseurs du trait (unités), trait fin du détail (au
+     *  moins 0,6 px d'écran) et son opacité, zoom à partir duquel le détail fin est tracé. */
+    ink: { line: 2.4, thin: 1.4, hair: 0.8, hairAlpha: 0.55, fineZoom: 0.35 },
+    sprites: { enabled: false, castle: 3.2, village: 2.6, bourg: 2.8, ville: 3.2, anchorY: 0.6, haloScale: 1.1, haloDrop: 0.02, haloAlpha: 0.55 },
+    ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
     pick: { minRadius: 14, tolerance: 8, labelHalfWidth: 24, labelBelow: 32 },
@@ -686,6 +840,9 @@ export const CONFIG = {
     roadDraw: { smooth: 3, minCells: 3, simplify: 0.9 },
     /** Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. */
     truce: 150,
+    /** Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est
+     *  attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. */
+    castleTruce: 360,
     /** Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit
      *  un emplacement parmi ceux de N + `extraSpots` joueurs (chacun avec ses villages de départ ; sans eux, écarté s'il
      *  en reste au moins N) ; on peut changer d'avis. À la fin, qui n'a pas choisi reçoit le meilleur emplacement restant : score = fertilité + `waterBonus` si
@@ -745,10 +902,8 @@ export const CONFIG = {
     /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
      *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
      *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à
-     *  l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne. Fortin : sur
-     *  un emplacement à `fortinFrom`–`fortinTo` u d'un gué de son territoire, si un autre royaume est à moins de `front`
-     *  u ; la levée y envoie `fortinMen` hommes au moins. */
-    botWorks: { front: 700, fordNear: 180, back: 1000, spare: 0.3, fortinFrom: 90, fortinTo: 330, fortinMen: 60 },
+     *  l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne. */
+    botWorks: { front: 700, fordNear: 180, back: 1000, spare: 0.3 },
     leaderAbove: 1.5,
     /** Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le
      *  lieu des siens le plus proche de l'ennemi. */

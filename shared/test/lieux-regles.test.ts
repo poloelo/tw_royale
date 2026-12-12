@@ -1,6 +1,6 @@
 // Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : règles de base, sur des petites situations
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, addLieu, applyCommand, takeLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
@@ -12,6 +12,7 @@ function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
     neutrals: false, spots: castles.map(([x, y]) => ({ x, y })),
   });
   m.world.truceEnds = 0;
+  m.world.castleTruceEnds = 0;
   return m;
 }
 const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
@@ -19,6 +20,13 @@ const levy = (m: Match, pid: PlayerId, from: Building[], pct: number, target: Ta
   m.queueCommand(pid, { t: 'levy', from: from.map((b) => b.id), pct, target });
 const at = (b: Building) => ({ t: 'building' as const, id: b.id });
 const columns = (m: Match, pid: PlayerId) => [...m.world.armies.values()].filter((a) => !a.dead && a.owner === pid);
+
+
+// Ces scénarios attaquent des villages tenus par un royaume : la règle des villages qui suivent leur seigneur
+// (`lieux.rally`, testée dans lieux-ralliement) est coupée ici pour qu'ils gardent leur sens.
+let rallyKinds = CONFIG.lieux.rally.kinds;
+beforeAll(() => { rallyKinds = CONFIG.lieux.rally.kinds; CONFIG.lieux.rally.kinds = []; });
+afterAll(() => { CONFIG.lieux.rally.kinds = rallyKinds; });
 
 describe('lieux : production et plafond', () => {
   it('un lieu possédé produit selon sa sorte et sa fertilité, jusqu’à son plafond ; un neutre ne produit pas', () => {
@@ -353,6 +361,32 @@ describe('trêve', () => {
     const m = new Match(3, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 3600, y: 3600 }] });
     expect(m.world.truceEnds).toBe(CONFIG.lieux.truce * CONFIG.tickRate);
     expect(m.world.phase).toBe('play');
+  });
+
+  it('trêve des châteaux : après la trêve, les autres lieux sont attaquables, pas les châteaux avant lieux.castleTruce', () => {
+    const m = lieuxMatch([[600, 600], [1300, 600]]);
+    const w = m.world;
+    w.castleTruceEnds = w.tick + 60 * CONFIG.tickRate;
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const v = addLieu(w, 'p1', 'village', 600, 1000);
+    v.garrison = 5;
+    a.garrison = 200;
+    // le château refuse la levée, le village non
+    expect(applyCommand(w, 'p0', { t: 'levy', from: [a.id], pct: 25, target: at(b) })).toMatch(/Trêve des châteaux/);
+    levy(m, 'p0', [a], 25, at(v));
+    run(m, 15);
+    expect(v.owner).toBe('p0');
+    // une colonne lancée sur un lieu qui devient château en route rentre chez elle
+    const t = addLieu(w, 'p1', 'ville', 1300, 1000);
+    levy(m, 'p0', [a], 25, at(t));
+    m.step();
+    t.kind = 'castle';
+    run(m, 20);
+    expect(t.owner).toBe('p1');
+    // la trêve des châteaux finie, le château s'attaque
+    run(m, 40);
+    expect(applyCommand(w, 'p0', { t: 'levy', from: [a.id], pct: 25, target: at(b) })).toBeNull();
+    expect(new Match(3, [{ id: 'a', name: 'A', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 600, y: 600 }] }).world.castleTruceEnds).toBe(CONFIG.lieux.castleTruce * CONFIG.tickRate);
   });
 });
 

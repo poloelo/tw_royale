@@ -14,9 +14,10 @@ import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
 import { buildStructure, raiseCastle } from './works';
+import { buildWall, razeWall } from './wall';
 import { buildEngine } from './engines';
 import { callBan } from './ban';
-import { answerTreaty, breakNap, leaveAlliance, offerAlliance, offerNap } from './treaties';
+import { answerTreaty, breakNap, NO_ALLIANCE, offerNap } from './treaties';
 
 /** Refonte (docs/rework.md) : la levée, le changement d'ordre des colonnes et les aménagements ; la diplomatie revient à l'étape 4. */
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
@@ -30,13 +31,14 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
   if (cmd.t === 'raiseCastle') return raiseCastle(world, pid, cmd.at);
+  if (cmd.t === 'wall') return buildWall(world, pid, cmd.cells);
+  if (cmd.t === 'razeWall') return razeWall(world, pid, cmd.id);
   // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
   if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);
   if (cmd.t === 'breakNap') return breakNap(world, pid, cmd.with);
-  if (cmd.t === 'pact') return offerAlliance(world, pid, cmd.to);
-  if (cmd.t === 'leaveAlliance' || cmd.t === 'breakPact') return leaveAlliance(world, pid);
-  if (cmd.t === 'answer' && (cmd.kind === 'nap' || cmd.kind === 'pact')) return answerTreaty(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
-  if (cmd.t === 'acceptPact') return answerTreaty(world, pid, 'pact', cmd.from, true);
+  // alliances supprimées (Paul, 2026-12-12) : seul le pacte de non-agression reste
+  if (cmd.t === 'pact' || cmd.t === 'leaveAlliance' || cmd.t === 'breakPact' || cmd.t === 'acceptPact' || (cmd.t === 'answer' && cmd.kind === 'pact')) return NO_ALLIANCE;
+  if (cmd.t === 'answer' && cmd.kind === 'nap') return answerTreaty(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
   return 'Ordre indisponible';
 }
 

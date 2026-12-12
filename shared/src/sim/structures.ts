@@ -28,9 +28,6 @@ export function caserneMult(b: { structures?: (Pick<Structure, 'kind' | 'level'>
   return activeLevel(b, 'caserne') > 0 ? STRUCTURES().caserne.production : 1;
 }
 
-/** Tour de guet active ? */
-export const hasTower = (b: { structures?: (Pick<Structure, 'kind' | 'level'> | null)[] }): boolean => activeLevel(b, 'tour') > 0;
-
 /** Coût du prochain niveau d'un aménagement (remparts : niveau 1 ou 2). */
 export function structureCost(kind: StructureKind, level: number): number {
   const S = STRUCTURES();
@@ -40,9 +37,6 @@ export function structureCost(kind: StructureKind, level: number): number {
 
 /** Niveau maximal d'un aménagement. */
 export const maxLevel = (kind: StructureKind): number => (kind === 'remparts' ? STRUCTURES().remparts.cost.length : 1);
-
-/** Fortin encore en chantier (défense ×1, pas d'influence). */
-export const fortinWorks = (b: Pick<Building, 'kind' | 'buildLeft'>): boolean => b.kind === 'fortin' && b.buildLeft > 0;
 
 /**
  * Lieu pris : chaque aménagement perd un niveau (remparts 2 → 1, les autres disparaissent) ; un chantier en cours est

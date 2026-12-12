@@ -3,7 +3,6 @@ import { CONFIG } from '../config';
 import type { PlayerId } from '../types';
 import { T, typeAt } from '../world/terrain';
 import { visionOf } from './buildings';
-import { hasTower } from './structures';
 import { SpatialHash } from './spatial';
 import { allied, type World } from './state';
 import { territory, type TerritoryGrid } from './territory';
@@ -61,8 +60,7 @@ export function computeVision(world: World, pid: PlayerId): Vision {
   v.setTerritory(territory(world), (o) => allied(world, o, pid));
   for (const b of world.buildings.values()) {
     if (!allied(world, b.owner, pid)) continue;
-    // tour de guet (refonte) : le lieu voit plus loin
-    v.add({ x: b.x, y: b.y, r: hasTower(b) ? Math.max(visionOf(b), CONFIG.lieux.structures.tour.vision) : visionOf(b) });
+    v.add({ x: b.x, y: b.y, r: visionOf(b) });
   }
   for (const a of world.armies.values()) {
     if (!a.dead && allied(world, a.owner, pid)) v.add({ x: a.x, y: a.y, r: CONFIG.army.vision });

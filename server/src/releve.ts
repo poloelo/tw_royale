@@ -16,6 +16,22 @@ export const CURVE_STEP = 5;
 const CURVE_END = 45;
 /** Relevé seulement : un combat sur un lieu dure tant qu'il reçoit un assaut au moins toutes les `SIEGE_GAP` s. */
 const SIEGE_GAP = 60;
+/** Relevé seulement : minutes où l'on note l'éclatement des royaumes (morceaux de territoire). */
+export const PIECES_MINUTES = [3, 5, 10, 15, 20, 25, 30];
+/** Relevé seulement : « par l'eau », deux morceaux séparés par au plus tant de cases d'eau (50 u) se rejoignent
+ *  (une rivière, un bras de mer étroit ; pas la mer). */
+const PIECES_WATER_CELLS = 4;
+
+/** Éclatement des royaumes en vie à une minute donnée. Un morceau : cases de terre d'un même royaume qui se touchent
+ *  (8 voisines). « Par l'eau » : deux morceaux séparés seulement par une eau étroite (`PIECES_WATER_CELLS`) comptent pour un. */
+export interface Pieces {
+  /** Morceaux par royaume : médiane et maximum ; morceaux du plus grand royaume. */
+  med: number; max: number; big: number;
+  /** Part du territoire hors du plus grand morceau (%) : médiane des royaumes et plus grand royaume. */
+  outMed: number; outBig: number;
+  /** Mêmes comptes en reliant les morceaux par l'eau. */
+  waterMed: number; waterMax: number; waterBig: number; waterOutBig: number;
+}
 
 export interface Sample {
   min: number; alive: number; neutral: number; columns: number;
@@ -42,6 +58,8 @@ export interface Resume {
   grand: number;
   castlesLate: number;
   computeSeconds: number;
+  /** Éclatement des royaumes aux minutes de `PIECES_MINUTES` atteintes. */
+  pieces: Record<number, Pieces>;
 }
 
 export class Releve {
@@ -55,6 +73,7 @@ export class Releve {
   private longest = { seconds: 0, kind: '-', assaults: 0, atMin: 0 };
   private maxGar = { men: 0, kind: '-', atMin: 0 };
   private castlesLate = 0;
+  private pieces = new Map<number, Pieces>();
   private everyTicks: number;
   private land = 0;
 
@@ -81,6 +100,7 @@ export class Releve {
     }
     if (w.tick % CONFIG.tickRate === 0) this.second();
     for (const m of RELEVE_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.atMinute(m);
+    for (const m of PIECES_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.pieces.set(m, this.piecesNow());
     if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) this.curve.push(this.aliveCount());
     if (w.tick % this.everyTicks === 0) this.sample();
   }
@@ -138,6 +158,48 @@ export class Releve {
     return per;
   }
 
+  /** Morceaux de territoire de chaque royaume en vie (voir `Pieces`). */
+  private piecesNow(): Pieces {
+    const w = this.w, t = territory(w), n = t.n;
+    this.landShare();
+    const mask = this.landMask!;
+    const comp = (own: number, viaWater: boolean) => {
+      // run[k] : cases d'eau traversées d'affilée pour l'atteindre (255 : pas vue) ; une terre à soi remet à 0.
+      const run = new Uint8Array(n * n).fill(255), sizes: number[] = [];
+      for (let k0 = 0; k0 < n * n; k0++) {
+        if (run[k0] !== 255 || t.owner[k0] !== own || !mask[k0]) continue;
+        let size = 0; const stack = [k0]; run[k0] = 0;
+        while (stack.length) {
+          const k = stack.pop()!, i = k % n, j = (k - i) / n;
+          if (mask[k]) size++;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const a = i + di, b = j + dj, q = b * n + a;
+            if (!(di || dj) || a < 0 || b < 0 || a >= n || b >= n) continue;
+            const r = t.owner[q] === own && mask[q] ? 0 : viaWater && !mask[q] && t.owner[q] < 0 ? run[k] + 1 : 255;
+            if (r <= PIECES_WATER_CELLS && r < run[q]) { run[q] = r; stack.push(q); }
+          }
+        }
+        sizes.push(size);
+      }
+      const total = sizes.reduce((x, y) => x + y, 0);
+      return { count: sizes.length, out: total ? (100 * (total - Math.max(...sizes))) / total : 0, total };
+    };
+    const strict: { count: number; out: number; total: number }[] = [], water: typeof strict = [];
+    t.ids.forEach((id, o) => {
+      if (!w.players.get(id)?.alive) return;
+      const s = comp(o, false);
+      if (!s.count) return;
+      strict.push(s); water.push(comp(o, true));
+    });
+    const big = strict.reduce((bi, s, i) => (s.total > (strict[bi]?.total ?? -1) ? i : bi), 0);
+    const med = (v: number[]) => { if (!v.length) return 0; const a = [...v].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+    return {
+      med: med(strict.map((s) => s.count)), max: Math.max(0, ...strict.map((s) => s.count)), big: strict[big]?.count ?? 0,
+      outMed: med(strict.map((s) => s.out)), outBig: strict[big]?.out ?? 0,
+      waterMed: med(water.map((s) => s.count)), waterMax: Math.max(0, ...water.map((s) => s.count)), waterBig: water[big]?.count ?? 0, waterOutBig: water[big]?.out ?? 0,
+    };
+  }
+
   private sample(keep = true): Sample {
     const w = this.w;
     const lieux = new Map<PlayerId, number>(), men = new Map<PlayerId, number>();
@@ -184,6 +246,7 @@ export class Releve {
       deserted: Math.round(w.stats.deserted ?? 0),
       grand: this.g.bots.reduce((n, b) => n + (b.decisions['grande levée'] ?? 0), 0),
       castlesLate: this.castlesLate,
+      pieces: Object.fromEntries(this.pieces),
     };
   }
 }

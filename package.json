@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit",
     "build": "npm run build -w client",
+    "jouer": "npm run build && npm run preview -w client",
     "sim": "npm run sim -w server --",
     "diag": "npm run diag -w server --",
     "diag:report": "npm run diag:report -w server --"

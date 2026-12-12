@@ -39,8 +39,12 @@ export class LinksBlock {
     const offers = view.me.offers.filter((o) => o.kind === 'nap' || o.kind === 'pact');
     const sent = view.me.offersSent.filter((s) => s.kind === 'nap' || s.kind === 'pact');
     const wars = others.filter((p) => this.relations.of(view, p.id) === 'war').sort((a, b) => this.relations.assaults(b.id) - this.relations.assaults(a.id));
-    const name = (p: PlayerView) => `${blasonSvg(p.color, p.pattern, 16, blasonTitle(p))}<span class="nm">${p.name}</span>${betrayalBadge(p.betrayals)}`;
-    let h = `<div class="lt" title="Vos alliances, pactes et propositions. Cliquez un royaume pour ouvrir sa fiche.">Mes liens <span class="muted">· clic : fiche</span></div>`;
+    const name = (p: PlayerView) => `${blasonSvg(p.color, p.pattern, 16, blasonTitle(p), !!p.traitorLeft)}<span class="nm">${p.name}</span>${betrayalBadge(p.betrayals)}`;
+    let h = `<div class="lt" title="Vos pactes de non-agression et propositions. Cliquez un royaume pour ouvrir sa fiche.">Mes liens <span class="muted">· clic : fiche</span></div>`;
+    if (me.traitorLeft) {
+      const B = CONFIG.lieux.betrayal;
+      h += `<div class="traitor-mark" title="Vous avez rompu un pacte : tous vos lieux recrutent ×${String(B.recruitMult).replace('.', ',')} pendant ${Math.round(B.seconds / 60)} min ; vos garnisons sont grisées sur la carte, et les bots refusent vos pactes tant que la marque dure.">🗡 Marque du traître : recrues ×${String(B.recruitMult).replace('.', ',')} encore ${mmss(me.traitorLeft)}</div>`;
+    }
     if (offers.length) {
       h += `<div class="sec">Propositions reçues</div>`;
       for (const o of offers) {
@@ -77,8 +81,8 @@ export class LinksBlock {
         h += `<div class="lk" data-lord="${p.id}" title="${this.relations.reason(view, p)}. Ouvrir sa fiche.">${name(p)}<span class="muted"> · ${n ? `${n} assaut${n > 1 ? 's' : ''}` : 'attaqué par vous'}</span><span class="rel war">Guerre</span></div>`;
       }
     }
-    if (!offers.length && !allies.length && !pacts.length && !wars.length && !sent.length) {
-      h += `<div class="empty muted">Aucun lien. Cliquez un royaume (sur la carte ou dans le classement) pour lui proposer un pacte ou l’alliance.</div>`;
+    if (!me.traitorLeft && !offers.length && !allies.length && !pacts.length && !wars.length && !sent.length) {
+      h += `<div class="empty muted">Aucun lien. Cliquez un royaume (sur la carte ou dans le classement) pour lui proposer un pacte de non-agression.</div>`;
     }
     this.show(h);
   }

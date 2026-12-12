@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 16, 14 joueurs, normal)
+Fin : un seul survivant (Zoran) à 40,6 min
+Éliminations (13) : 6,4 · 6,4 · 6,5 · 6,5 · 6,6 · 6,8 · 7,7 · 8,6 · 16,0 · 19,2 · 25,1 · 29,9 · 40,6 min
+Survivants : 25 min 4, 35 min 2, 45 min 1 ; survivant unique à 40,6 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 219, le plus long 8,9 min, médiane 0,9 min, plus de 3 min 31
+Lieux pris 3 fois ou plus : 97 (le plus pris : 72 fois)
+Plus grand royaume à 3 min : 11,1 % de la terre (Valdemar)
+Lieux au bord de l'eau (< 150 u) : 21 sur 104 au départ ; pris à un royaume 17 (81 %), ailleurs 79 sur 83 (95 %)
+Encerclements : 108 commencés, 10 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 471
+Ban : 44 levés, 29 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,4 min (Valdemar)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,6 min
+Prises de lieux : 1493 (36,8/min), minutes sans prise : 0 sur 40
+  par minute : 53 40 56 125 100 74 44 53 29 30 43 45 42 41 34 42 41 32 40 16 30 20 28 27 9 31 35 28 29 30 23 29 21 21 25 21 17 28 23 24 14
+Assauts reçus par royaume : max 394 (Kunigunde), moyenne 122,4
+  cibles : leader du moment 31 %, moitié faible 39 % (1714 assauts sur des royaumes)
+  le plus attaqué (Kunigunde) : 33 lieux au plus, 5e sur 14 — au milieu
+Batailles : 1857, taille médiane 61 hommes ; interceptions : 0
+Chantiers achevés : remparts I 84, remparts II 9, caserne 26 ; hommes payés 5700
+Palissades : 109 achevées, 93 tombées, 35 colonnes arrêtées à leur pied
+  premier achevé à 3,5 min, médiane 14,4 min
+Châteaux élevés : commencés 21, achevés 18 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 30 (6,4 · 6,4 · 6,5 · 6,5 · 6,6 · 6,8 · 6,9 · 7,7 · 8,6 · 9,0 · 10,4 · 10,5 … min)
+Engins de siège : bâtis 20, partis 14, arrivés 13, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 12 (expirés 1), alliances 14, trahisons 6 ; tout tombe à 29,9 min
+Assauts contre un lieu à remparts : 57, dont tombés 44 ; niveaux perdus à la prise : 72
+À la fin : 36 lieux aménagés sur 118 (remparts I 28, caserne 8, remparts II 2)
+Lieux neutres restants : 3 min 3, 6 min 2, 10 min 0
+Calcul : 0,53 ms par tick

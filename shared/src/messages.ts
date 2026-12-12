@@ -5,7 +5,7 @@ import type { PositionMod } from './sim/combat';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
-/** Cible d'un ordre : un lieu, une colonne, ou un emplacement de son territoire où bâtir un fortin (`site`). */
+/** Cible d'un ordre : un lieu, une colonne (`site`, l'emplacement d'un fortin, est refusé : fortin retiré, Paul 2026-12-12). */
 export type TargetRef = { t: 'building' | 'army'; id: EntityId } | { t: 'site'; x: number; y: number };
 
 export type Command =
@@ -17,6 +17,11 @@ export type Command =
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
   | { t: 'engine'; at: EntityId }
   | { t: 'raiseCastle'; at: EntityId }
+  /** Mur de frontière (`lieux.wall`) : des cases de sa frontière (index de la grille du territoire), payées par ses
+   *  lieux les plus proches. */
+  | { t: 'wall'; cells: number[] }
+  /** Raser un de ses murs (gratuit, tout de suite). */
+  | { t: 'razeWall'; id: EntityId }
   /** Ban (jouabilité 2b) : une colonne de `lieux.ban.men` hommes part du château `from` vers un lieu. */
   | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
@@ -106,16 +111,23 @@ export type GameEvent =
   | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Une colonne rattrape la colonne ennemie qu'elle visait. */
   | { e: 'intercept'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number }
-  /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
-  | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
-  /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
-  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
+  /** Mur de frontière : chantier commencé, achevé, brèche ouverte (par `by`), ou tombé (ses terres perdues, percé de
+   *  part en part, rasé par son maître). */
+  | { e: 'wall'; what: 'started' | 'built' | 'opened' | 'fell'; id: EntityId; owner: PlayerId; x: number; y: number; why?: 'terres' | 'breche' | 'rase'; by?: PlayerId }
+  /** Une colonne de `owner` commence une brèche dans un mur de `by`. */
+  | { e: 'breach'; army: EntityId; owner: PlayerId; by: PlayerId; x: number; y: number }
+  /** Aménagement, engin ou château achevé (refonte, étape 3). */
+  | { e: 'built'; id: EntityId; kind: StructureKind | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
   /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
   | { e: 'kingdomFell'; player: PlayerId; by: PlayerId; lieux: number; x: number; y: number }
-  | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
   | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   | { e: 'encircleEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }
+  /** Village qui suit son seigneur (`lieux.rally`) : un autre royaume y devient plus influent (il passera à `to` dans
+   *  `seconds` s), cela cesse, ou il passe à lui (`men` : la garnison qui rentre chez son ancien maître). */
+  | { e: 'rallyStart'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; to: PlayerId; seconds: number }
+  | { e: 'rallyEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }
+  | { e: 'rallied'; id: EntityId; kind: BuildingKind; x: number; y: number; from: PlayerId; by: PlayerId; men: number }
   | { e: 'encircleFall'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Engin de siège (étape 4), annoncé à tous : il part (vers `tx`, `ty`), il frappe un lieu, il est détruit. */
   | { e: 'engineOut'; army: EntityId; owner: PlayerId; x: number; y: number; tx: number; ty: number; target: EntityId | null }
@@ -182,6 +194,10 @@ export interface BuildingView {
   engine?: number;
   /** Lieu encerclé (visible de tous) : par qui, et dans combien de secondes il passe à lui (garnison connue seulement). */
   encircled?: { by: PlayerId; left?: number };
+  /** Village d'un royaume (`lieux.rally`) : il suit l'influence et ne se prend pas en bataille. `rally` : il passe à
+   *  `to` dans `left` s ; `heldBy` : le lieu de son maître le plus influent sur lui (visible de tous). */
+  rally?: { to: PlayerId; left: number };
+  heldBy?: EntityId;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }
@@ -208,7 +224,12 @@ export interface ArmyView {
   engine?: { tx: number; ty: number };
   /** Colonne du ban : vue de tous, avec le lieu qu'elle vise et les secondes avant qu'elle se disperse. */
   ban?: { tx: number; ty: number; left: number };
+  /** Ronge un mur ennemi. */
+  breach?: boolean;
 }
+
+/** Mur de frontière, vu de tous : ses cases du territoire et leur solidité (`build` : secondes de chantier restantes). */
+export interface WallView { id: EntityId; owner: PlayerId; cells: number[]; hp: number[]; build?: number }
 
 /** Charrette de grain (vue si dans la vision). */
 export interface CartView {
@@ -304,6 +325,8 @@ export interface PlayerView {
   pactTo: PlayerId | null;
   /** A rompu un pacte récemment (étiquette « Traître »). */
   traitor: boolean;
+  /** Marque du traître (`lieux.betrayal`) : secondes restantes de recrutement réduit (absent : aucune). */
+  traitorLeft?: number;
   /** Puissance estimée (soldats + revenu + châteaux), arrondie sauf pour soi. Refonte : le nombre de lieux. */
   power: number;
   /** Lieux possédés (visibles de tous sur la carte politique). */
@@ -401,6 +424,7 @@ export interface WorldView {
   players: PlayerView[];
   buildings: BuildingView[];
   armies: ArmyView[];
+  walls: WallView[];
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];
   routes: RouteView[];
@@ -423,6 +447,8 @@ export interface WorldView {
   domination: { lord: PlayerId | null; share: number; mine: number };
   /** Trêve du début : secondes restantes pendant lesquelles les châteaux sont inattaquables (0 : finie). */
   truce: number;
+  /** Trêve des châteaux : secondes restantes pendant lesquelles aucun château n'est attaquable (0 : finie). */
+  castleTruce?: number;
 }
 
 export type VictoryKind = 'kingdom' | 'domination' | 'score';

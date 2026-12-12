@@ -152,10 +152,8 @@ export class Tooltip {
     if (b.owner === NEUTRAL) s += `<br>Une fois pris : +${f(k.production * (b.prodMult ?? 1))} homme/s, plafond ${k.cap}`;
     else s += `<br>Recrues : <b>+${f(b.production ?? k.production * (b.prodMult ?? 1))}/s</b>${b.garrison >= (b.cap ?? k.cap) ? ' <span class="muted">(plafond atteint : plus de recrues)</span>' : ''}`;
     const walls = rempartsMult(b);
-    const fortinWorks = b.kind === 'fortin' && (b.build ?? 0) > 0;
-    const parts = fortinWorks ? ' <span class="warn">(fortin en chantier)</span>' : walls > 1 ? ` <span class="muted">(${f(k.defense)} × remparts ${f(walls)}${k.defense * walls > CONFIG.lieux.defenseCap ? `, plafond ×${f(CONFIG.lieux.defenseCap)}` : ''})</span>` : '';
+    const parts = walls > 1 ? ` <span class="muted">(${f(k.defense)} × remparts ${f(walls)}${k.defense * walls > CONFIG.lieux.defenseCap ? `, plafond ×${f(CONFIG.lieux.defenseCap)}` : ''})</span>` : '';
     s += `<br>Défense : ×${f(b.defense ?? k.defense)}${parts} <span class="muted">· terres ×${f(b.prodMult ?? 1)}</span>`;
-    if (fortinWorks) s += `<br><span class="warn">Fortin en chantier : ${Math.ceil(b.build!)} s. Pris avant, il est détruit.</span>`;
     const built = (b.structures ?? []).filter((x) => x);
     if (built.length) s += built.map((x) => `<br>${slotText(x)}`).join('');
     if (b.kind === 'castle' && b.engine !== undefined) s += `<br><b>Engin de siège</b> ${b.engine > 0 ? `<span class="warn">en chantier : ${b.engine} s</span>` : 'prêt à partir'}`;
