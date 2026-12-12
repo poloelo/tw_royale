@@ -624,6 +624,9 @@ export const CONFIG = {
     menPerSoldier: 2, maxSoldiers: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 3.2, filePx: 3, aspect: 1.8, spearShare: 0.7,
     wobblePx: 0.8, stragglePx: 1.8, walkHz: 1.5, blobPx: 2.5, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
     trailPoints: 600, fallSeconds: 6,
+    /** En marche : amas arrondi (`blob`, sinon files étirées) ; écart entre soldats (px par √rang), allongement le long
+     *  du chemin, grouillement (px). */
+    march: { blob: true, blobPx: 2.6, stretch: 1.25, boilPx: 0.9 },
   },
 
   camera: {

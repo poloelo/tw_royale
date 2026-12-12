@@ -127,7 +127,19 @@ export class Crowds {
       const ease = Math.min(1, dt * C.ease);
       h.soldiers.forEach((s, i) => {
         let tx: number, ty: number, dir: number;
-        if (marching) {
+        if (marching && C.march.blob) {
+          // en marche : un amas arrondi qui avance (goutte un peu allongée, le gros derrière la tête), qui suit la courbe du chemin
+          const M = C.march;
+          const r = Math.sqrt(i + 0.5) * M.blobPx, th = i * 2.39996 + s.seed * 0.05;
+          const rMax = Math.sqrt(h.soldiers.length + 0.5) * M.blobPx;
+          const boil = Math.sin(now * 1.3 + s.seed) * M.boilPx;
+          const back = (rMax - Math.cos(th) * r) * M.stretch + boil;
+          const [px, py, ang] = this.along(tr, cum, back * u, hx, hy);
+          const lat = Math.sin(th) * r + Math.cos(now * 1.1 + s.seed * 1.7) * M.boilPx;
+          tx = px - Math.sin(ang) * lat * u;
+          ty = py + Math.cos(ang) * lat * u;
+          dir = Math.cos(ang) >= 0 ? 1 : -1;
+        } else if (marching) {
           const straggle = Math.sin(now * 0.7 + s.seed) * C.stragglePx;
           const [px, py, ang] = this.along(tr, cum, (s.back + straggle) * u, hx, hy);
           const wob = Math.sin(now * 1.1 + s.seed * 1.7) * C.wobblePx;
