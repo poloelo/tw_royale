@@ -755,8 +755,8 @@ export class SeigneurBot implements Bot {
     return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
   }
 
-  /** Mur de frontière (`lieux.botWall`) quand ils se sentent menacés : un voisin qui a nettement plus de lieux qu'eux,
-   *  ou qui vient de leur prendre un lieu. Ils murent leur frontière face à lui, à partir de la case la plus proche de
+  /** Mur de frontière (`lieux.botWall`) quand ils se sentent menacés : un voisin pas plus petit qu'eux qui vient de leur
+   *  prendre un lieu. Ils murent leur frontière face à lui, à partir de la case la plus proche de
    *  son lieu le plus proche, de proche en proche le long de la frontière. */
   private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
     const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
@@ -772,7 +772,7 @@ export class SeigneurBot implements Bot {
     const foes = view.players
       .filter((p) => p.alive && p.id !== this.id && !this.peace.has(p.id))
       .map((p) => ({ p, hit: this.hitBy.get(p.id) ?? -Infinity }))
-      .filter(({ p, hit }) => this.now - hit <= B.attackedSeconds || p.lieux > mine.length * B.threat)
+      .filter(({ p, hit }) => this.now - hit <= B.attackedSeconds && p.lieux >= mine.length * B.threat)
       .sort((a, b) => b.hit - a.hit || b.p.lieux - a.p.lieux);
     if (!foes.length) return null;
     const n = t.n, me = t.ids.indexOf(this.id);

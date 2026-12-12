@@ -82,7 +82,7 @@ export function attachCastle<C extends TerritoryShape>(b: { x: number; y: number
  */
 /** `attach` : rattacher chaque bâtiment à un château (sous-zones, ancien jeu) ; la refonte s'en passe. `walls(owner)` :
  *  cases murées que l'influence de `owner` ne passe pas (murs de frontière des autres royaumes, `lieux.wall`). */
-export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache, attach = true, walls?: (owner: PlayerId) => { mask: Uint8Array; key: string } | null): TerritoryGrid {
+export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p: PlayerId) => boolean, costs: TerritoryCosts, version = 0, cache: Map<string, Spread> | null = costs.cache, attach = true, walls?: (owner: PlayerId) => { mask: Uint8Array } | null): TerritoryGrid {
   const { n, cell } = costs, N = n * n;
   const best = new Float32Array(N), owner = new Int16Array(N).fill(-1), src = new Int16Array(N).fill(-1);
   const ids: PlayerId[] = [], idx = new Map<PlayerId, number>();
@@ -96,8 +96,12 @@ export function computeTerritory(buildings: Iterable<TerritoryShape>, alive: (p:
     const s = sources.length;
     let sp = spreadOf(costs, b.x, b.y, R, cache);
     const wl = walls?.(b.owner);
-    // un mur d'un autre royaume sur son chemin : propagation qui ne le passe pas
-    if (wl && sp.cells.some((c) => wl.mask[c])) sp = spreadOf(costs, b.x, b.y, R, cache, wl);
+    if (wl) {
+      // un mur d'un autre royaume à sa portée : propagation qui ne le passe pas (gardée en mémoire selon ces murs-là)
+      let key = '';
+      for (let k = 0; k < sp.cells.length; k++) if (wl.mask[sp.cells[k]]) key += `${sp.cells[k]}.`;
+      if (key) sp = spreadOf(costs, b.x, b.y, R, cache, { mask: wl.mask, key });
+    }
     sources.push(b); spreads.push(sp); radii.push(R);
     for (let k = 0; k < sp.cells.length; k++) {
       const c = sp.cells[k], v = 1 - sp.cost[k] / R;
@@ -235,20 +239,19 @@ export function territory(world: World): TerritoryGrid {
 
 /** Murs de frontière achevés (`lieux.wall`) : pour chaque royaume, les cases murées par un royaume qui n'est pas son
  *  allié (son influence ne les passe pas). */
-function wallBlocks(world: World, n: number): ((owner: PlayerId) => { mask: Uint8Array; key: string } | null) | undefined {
+function wallBlocks(world: World, n: number): ((owner: PlayerId) => { mask: Uint8Array } | null) | undefined {
   const done = [...world.walls.values()].filter((w) => w.buildLeft <= 0 && w.cells.length);
   if (!done.length) return undefined;
-  const memo = new Map<PlayerId, { mask: Uint8Array; key: string } | null>();
+  const memo = new Map<PlayerId, { mask: Uint8Array } | null>();
   return (owner) => {
     if (memo.has(owner)) return memo.get(owner)!;
     const cells: number[] = [];
     for (const w of done) if (!allied(world, w.owner, owner)) cells.push(...w.cells);
-    let out: { mask: Uint8Array; key: string } | null = null;
+    let out: { mask: Uint8Array } | null = null;
     if (cells.length) {
-      cells.sort((a, b) => a - b);
       const mask = new Uint8Array(n * n);
       for (const c of cells) mask[c] = 1;
-      out = { mask, key: cells.join('.') };
+      out = { mask };
     }
     memo.set(owner, out);
     return out;

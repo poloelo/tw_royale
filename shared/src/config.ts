@@ -745,11 +745,11 @@ export const CONFIG = {
      *  gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui
      *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). */
     wall: { menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
-    /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui a plus de
-     *  `threat` fois leurs hommes, ou qui leur a pris un lieu depuis moins de `attackedSeconds` s. Ils murent la frontière
-     *  qui lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par
-     *  lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
-    botWall: { threat: 1.25, attackedSeconds: 90, maxCells: 14, perLieu: 2, keep: 2 },
+    /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un
+     *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
+     *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu
+     *  tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
+    botWall: { threat: 0.8, attackedSeconds: 90, maxCells: 12, perLieu: 1, keep: 2 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
