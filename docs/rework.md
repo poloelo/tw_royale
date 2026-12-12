@@ -671,3 +671,18 @@ Mesures (archipel et fleuve 1-16, journal complet ; avant : `2026-12-12-5cd1ff6`
 | Tranches de 30 s en conflit (médiane / 10 % les plus calmes) | 100 % / 98 % | 100 % / 93 % | 100 % / 97 % | 100 % / 93 % |
 
 Lecture : les royaumes sont plus d'un seul tenant et les parties un peu plus longues (fleuve dans la cible, archipel un peu au-delà). Mais le ping-pong ne disparaît pas : il passe des villages aux bourgs et aux villes (×3), que les bots prennent et reprennent à leur tour ; les villages suivent (300 ralliements par partie). Le combat reste permanent. Ce qui fait le ping-pong est donc la reprise immédiate d'un lieu tenu par peu de survivants, quelle que soit sa sorte : à voir après les parties de Paul.
+
+## 21. Fortin retiré (décision de Paul, 2026-12-12)
+
+Le fortin ne servait presque à rien (un par partie de Paul, posé par un bot). Il est retiré : il n'est plus une sorte de lieu, la levée vers un emplacement (`site`) est refusée (« Ordre indisponible »), les bots n'en bâtissent plus, le bouton et la touche B disparaissent, ainsi que l'événement `fortinLost` et les statistiques des fortins. Il n'avait ni image ni son propres. Test : `lieux-structures` (« fortin (retiré) »).
+
+Mesures (`docs/mesures/sim/2026-12-12-cd77a73`, archipel et fleuve 1-16, à comparer à `-90293c8`) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| Victoires | 14/16 | 14/16 | 16/16 | 15/16 |
+| Dans 25-35 min | 10 | 5 | 9 | 7 |
+| Minute médiane de victoire | 30,3 | 32,2 | 29,0 | 28,6 |
+| Plus long combat sur un lieu (médiane) | 8,8 | 7,9 | 7,5 | 7,2 |
+
+Sur archipel, plusieurs parties finissent maintenant entre 36 et 44 min : la fin s'allonge un peu, sans que le reste bouge (prises brutes, éclatement, éliminations avant 10 min dans le bruit).

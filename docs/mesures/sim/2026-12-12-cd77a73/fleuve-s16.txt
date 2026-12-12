@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 16, 14 joueurs, normal)
+Fin : un seul survivant (Kunigunde) à 18,4 min
+Éliminations (13) : 6,5 · 6,7 · 6,7 · 6,9 · 6,9 · 7,3 · 8,0 · 9,3 · 9,6 · 13,1 · 13,5 · 14,8 · 18,4 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 18,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 136, le plus long 6,2 min, médiane 0,9 min, plus de 3 min 12
+Lieux pris 3 fois ou plus : 89 (le plus pris : 31 fois)
+Plus grand royaume à 3 min : 11,4 % de la terre (Valdemar)
+Lieux au bord de l'eau (< 150 u) : 21 sur 104 au départ ; pris à un royaume 17 (81 %), ailleurs 70 sur 83 (84 %)
+Encerclements : 56 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 268
+Ban : 33 levés, 21 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Godric)
+Agonie (moitié du max de lieux → élimination) : médiane 0,7 min, max 3,3 min
+Prises de lieux : 925 (50,3/min), minutes sans prise : 0 sur 18
+  par minute : 53 40 57 137 95 64 69 46 44 45 44 44 38 27 35 32 23 22 10
+Assauts reçus par royaume : max 187 (Ximena), moyenne 69,9
+  cibles : leader du moment 19 %, moitié faible 43 % (979 assauts sur des royaumes)
+  le plus attaqué (Ximena) : 77 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1122, taille médiane 56 hommes ; interceptions : 0
+Chantiers achevés : remparts I 84, remparts II 11, caserne 11, tour de guet 0 ; hommes payés 4180
+  premier achevé à 2,8 min, médiane 8,5 min
+Châteaux élevés : commencés 11, achevés 11 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,5 · 6,7 · 6,7 · 6,9 · 6,9 · 7,3 · 8,0 · 9,0 · 9,3 · 9,6 · 10,1 · 10,4 … min)
+Engins de siège : bâtis 7, partis 4, arrivés 3, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 12 (expirés 2), alliances 18, trahisons 4 ; tout tombe à 13,5 min
+Assauts contre un lieu à remparts : 45, dont tombés 41 ; niveaux perdus à la prise : 58
+À la fin : 45 lieux aménagés sur 118 (remparts I 42, caserne 3, remparts II 2)
+Lieux neutres restants : 3 min 3, 6 min 0, 10 min 0
+Calcul : 0,61 ms par tick
