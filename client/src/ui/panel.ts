@@ -99,8 +99,7 @@ export class SelectionPanel {
       const prey = t?.t === 'army' ? view.armies.find((o) => o.id === t.id) : undefined;
       const state = a.battle !== undefined ? 'en bataille' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
       const goal = target ? `${target.owner === me ? 'renfort de' : 'attaque'} ${BUILDING_DEFS[target.kind].name.toLowerCase()}${target.owner !== me && target.owner !== NEUTRAL ? ` de ${this.nameOf(target.owner)}` : target.owner === NEUTRAL ? ' neutre' : ''}`
-        : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}`
-        : t?.t === 'site' ? (a.holding && a.count < CONFIG.lieux.fortin.cost ? `attend des renforts pour bâtir un fortin (${a.count} / ${CONFIG.lieux.fortin.cost})` : 'va bâtir un fortin') : '';
+        : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
       const who = mine ? '<span class="who">à vous</span>' : `<span class="who link" data-lord="${a.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(a.owner))} ›</span>`;
       return this.render(`a|${a.id}|${a.count}|${state}|${goal}|${a.ban?.left}`, `<h3>Colonne · ${a.approx ? '~' : ''}${a.count}${who}</h3>
         <div class="row">${state}</div>${goal ? `<div class="row"><span>Ordre</span><b>${goal}</b></div>` : ''}${a.engine ? '<div class="row warn">Emmène un engin de siège</div>' : ''}${a.ban ? `<div class="row warn">⚑ Ban : se disperse dans ${a.ban.left} s</div>` : ''}
@@ -129,7 +128,7 @@ export class SelectionPanel {
       s += `<div class="row" title="Recrues par seconde : production de la sorte de lieu × caserne × fertilité des terres. Un lieu plein ou en bataille ne recrute pas."><span>Recrues</span><b>${b.production ? `+${f1(b.production)}/s` : '—'}${full ? ' <span class="warn">(plein)</span>' : fight ? ' <span class="err">(bataille)</span>' : ''}</b></div><div class="calc">${prodParts}</div>`;
     } else s += `<div class="row" title="Recrues par seconde une fois pris."><span>Une fois pris</span><b>+${f1(k.production * terres)}/s</b></div><div class="calc">${prodParts}</div>`;
     const def = b.defense ?? k.defense, rem = rempartsMult(b), cap = CONFIG.lieux.defenseCap;
-    const defParts = b.build ? 'fortin en chantier : ×1' : `${name} ${f2(k.defense)}${rem !== 1 ? ` × remparts ${f2(rem)}` : ''} · au plus ×${f1(cap)}`;
+    const defParts = `${name} ${f2(k.defense)}${rem !== 1 ? ` × remparts ${f2(rem)}` : ''} · au plus ×${f1(cap)}`;
     s += `<div class="row" title="Chaque homme de la garnison compte pour autant d’attaquants : défense de la sorte de lieu × remparts, ×${f1(cap)} au plus."><span>Défense</span><b>×${f2(def)}</b></div><div class="calc">${defParts}</div>`;
     if (b.kind === 'castle' && b.owner !== NEUTRAL) {
       // jouabilité 1b : l'influence du château suit le nombre de lieux de son maître
@@ -143,10 +142,9 @@ export class SelectionPanel {
     }
     if (followsInfluence(b)) {
       // villages qui suivent leur seigneur (`lieux.rally`)
-      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont un bourg, une ville, un château ou un fortin a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
+      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont un bourg, une ville ou un château a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
       s += `<div class="row" title="${tip}">⚑ Suit son seigneur</div><div class="calc">ne se prend pas en bataille${b.rally ? ` · <span class="err">passe à ${this.nameOf(b.rally.to)} dans ${mmss(b.rally.left)}</span>` : ''}</div>`;
     }
-    if (b.build) s += `<div class="row warn">Fortin en chantier : encore ${b.build} s (défense ×1, pas de terres)</div>`;
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';
     if (b.stale) s += '<div class="row"><span class="muted">Hors de votre vue : garnison inconnue</span></div>';
     return s;
@@ -182,7 +180,6 @@ export class SelectionPanel {
 
   /** Une ligne d'aménagement : le bouton (nom, coût, durée), son effet ou la raison du refus. */
   private workRow(b: BuildingView, kind: StructureKind): string {
-    if (kind === 'caserne' && b.kind === 'fortin') return '';
     const slots = b.structures!, secs = CONFIG.lieux.structures.buildSeconds;
     const sameAt = slots.findIndex((o) => o?.kind === kind);
     const same = sameAt >= 0 ? slots[sameAt]! : null;

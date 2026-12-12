@@ -9,8 +9,7 @@
 //   du leader (nettement plus de lieux que la moyenne) passent devant.
 // - Faute de cible, un lieu plein envoie la moitié de ses hommes vers celui des siens le plus proche de l'ennemi.
 // - Chantiers (étape 3, `lieux.botWorks`), de temps en temps après la trêve : remparts aux lieux du front et près des
-//   gués, caserne à l'arrière, fortin près d'un gué de son territoire face à un autre royaume. Mêmes commandes et même
-//   vue qu'un humain.
+//   gués, caserne à l'arrière. Mêmes commandes et même vue qu'un humain.
 // - Étape 4 (`lieux.botDiplo`) : un royaume cible suivi jusqu'au bout (`focus` s), un lieu manqué plusieurs fois laissé
 //   un temps ; engins de siège bâtis dans un château et emmenés contre les lieux bien défendus ; diplomatie (pactes de
 //   non-agression avec les voisins qui ne sont pas la cible, alliance contre le leader, jamais avec un traître ni le
@@ -21,7 +20,6 @@ import { Rng } from '../rng';
 import { engineError, engineWaitView } from '../sim/engines';
 import { spotScore } from '../sim/placement';
 import { maxLevel, structureCost } from '../sim/structures';
-import { fortinRoomView, fortinSiteErrorView } from '../sim/works';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
 import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
@@ -29,7 +27,7 @@ import { HumanLayer } from './human';
 import { followsInfluence } from '../sim/rally';
 
 type Lieu = BuildingView & { kind: LieuKind };
-const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle', 'fortin']);
+const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle']);
 const isLieu = (b: BuildingView): b is Lieu => LIEUX.has(b.kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
@@ -689,11 +687,10 @@ export class SeigneurBot implements Bot {
     return this.terrain.fords.some((f) => dist(f, p) < r);
   }
 
-  /** Un aménagement ou un fortin, au plus un ordre toutes les `worksEvery` s, après la trêve. */
+  /** Un château, un engin ou un aménagement, au plus un ordre toutes les `worksEvery` s, après la trêve. */
   private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
-    // le fortin d'abord : il est rare (un pour `fortin.per` lieux) et ne se pose que face à un gué disputé
-    const order = this.raiseOrder(view, mine, free) ?? this.fortinOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
+    const order = this.raiseOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
     return order;
   }
@@ -752,40 +749,6 @@ export class SeigneurBot implements Bot {
     this.note(best.kind);
     this.log(`${best.kind} à ${best.b.kind} ${best.b.id}`);
     return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
-  }
-
-  /** Fortin sur un passage : près d'un gué de son territoire, face à un autre royaume. */
-  private fortinOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
-    const W = CONFIG.lieux.botWorks;
-    const room = fortinRoomView(view);
-    if (room.have >= room.max) return null;
-    let site: Vec | null = null, bestD = Infinity;
-    for (const f of this.terrain.fords) {
-      const fd = this.frontDist(view, f);
-      if (fd > W.front || fd >= bestD) continue;
-      let home = Infinity;
-      for (const m of mine) home = Math.min(home, dist(m, f));
-      if (home > this.limits.reach) continue;
-      // un emplacement de notre côté : le plus près de nos lieux, parmi quelques points autour du gué
-      let pick: Vec | null = null, pickD = Infinity;
-      for (let i = 0; i < 4; i++) {
-        const r = W.fortinFrom + ((W.fortinTo - W.fortinFrom) * i) / 3;
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2, p = { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
-          if (fortinSiteErrorView(view, this.terrain, p.x, p.y, false)) continue;
-          let d = Infinity;
-          for (const m of mine) d = Math.min(d, dist(m, p));
-          if (d < pickD) { pick = p; pickD = d; }
-        }
-      }
-      if (pick) { site = pick; bestD = fd; }
-    }
-    if (!site) return null;
-    const p = this.plan({ ...site, id: -1 }, W.fortinMen, free);
-    if (!p) return null;
-    this.note('fortin');
-    this.log(`fortin en ${Math.round(site.x)},${Math.round(site.y)}`);
-    return { t: 'levy', from: p.from, pct: p.pct, target: { t: 'site', x: Math.round(site.x), y: Math.round(site.y) } };
   }
 
   /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */

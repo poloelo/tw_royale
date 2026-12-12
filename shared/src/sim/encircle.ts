@@ -4,7 +4,7 @@
 // - il ne recrute plus et perd un homme toutes les `lossEvery` s (pas pendant une bataille devant lui) ;
 // - les colonnes de son maître n'y entrent plus : elles rentrent ailleurs ;
 // - à 0 homme, il passe sans bataille au royaume qui tient le plus de terres autour.
-// Pas pendant la trêve ; les lieux neutres (sans zone) et les fortins en chantier ne sont pas concernés. Recalculé une
+// Pas pendant la trêve ; les lieux neutres (sans zone) ne sont pas concernés. Recalculé une
 // fois par seconde d'après le territoire.
 import { CONFIG } from '../config';
 import { NEUTRAL, type PlayerId } from '../types';

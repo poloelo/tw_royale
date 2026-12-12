@@ -35,7 +35,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
   if (home !== undefined) v.home = home;
   if (b.raidedBy !== null) v.raided = true;
   if (b.town) v.town = b.town;
-  if ((b.kind === 'castle' || b.kind === 'fortin') && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
+  if (b.kind === 'castle' && b.buildLeft > 0) v.build = Math.ceil(b.buildLeft);
   if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (isLieu(b)) {
     v.cap = lieuCap(b);
@@ -127,7 +127,6 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'spotted': return e.owner === pid;
     case 'built': return e.kind === 'castle' || e.owner === pid || !vision || vision.sees(e.x, e.y);
-    case 'fortinLost': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;
     // le ban aussi : son départ est annoncé à tous, sa dispersion à son maître et à qui la voit

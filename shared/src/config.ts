@@ -259,7 +259,6 @@ export const CONFIG = {
     town: { cost: 0, radius: 30, vision: 320 },
     bourg: { cost: 0, radius: 31, vision: 340 },
     ville: { cost: 0, radius: 36, vision: 380 },
-    fortin: { cost: 0, radius: 22, vision: 320 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
@@ -710,19 +709,18 @@ export const CONFIG = {
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
       ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400, slots: 1 },
       castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
-      fortin: { production: 0, cap: 80, neutral: 0, defense: 1.8, influence: 200, slots: 1 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
     startGarrison: 30,
-    /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux et fortins
+    /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
     encircle: { lossEvery: 3 },
     /** Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne
-     *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville, un château
-     *  ou un fortin (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
+     *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château
+     *  (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
      *  n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison
      *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
      *  Pas pendant la trêve. Recalculé une fois par seconde. */
@@ -758,7 +756,7 @@ export const CONFIG = {
     /** Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de
      *  chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement
      *  remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste
-     *  plafonnée à `defenseCap`). Caserne : production × `production` (pas dans un fortin). Tour de guet : vision du
+     *  plafonnée à `defenseCap`). Caserne : production × `production`. Tour de guet : vision du
      *  lieu portée à `vision` u et alerte quand une colonne ennemie entre à `alert` u. Un lieu pris perd un niveau de
      *  chaque aménagement (un chantier en cours est perdu). */
     structures: {
@@ -767,10 +765,6 @@ export const CONFIG = {
       caserne: { cost: 40, production: 1.5 },
       tour: { cost: 15, vision: 600, alert: 600 },
     },
-    /** Fortin (étape 3) : bâti en y envoyant une colonne, dans son territoire, à `spacing` u au moins de tout lieu ;
-     *  `cost` hommes pris sur la colonne à l'arrivée (le reste forme sa garnison), `buildSeconds` s de chantier (défense
-     *  ×1, pas d'influence ; pris, il est détruit). Un fortin pour `per` lieux possédés (hors fortins). */
-    fortin: { cost: 40, buildSeconds: 30, spacing: 200, per: 3 },
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
@@ -878,10 +872,8 @@ export const CONFIG = {
     /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
      *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
      *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à
-     *  l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne. Fortin : sur
-     *  un emplacement à `fortinFrom`–`fortinTo` u d'un gué de son territoire, si un autre royaume est à moins de `front`
-     *  u ; la levée y envoie `fortinMen` hommes au moins. */
-    botWorks: { front: 700, fordNear: 180, back: 1000, spare: 0.3, fortinFrom: 90, fortinTo: 330, fortinMen: 60 },
+     *  l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne. */
+    botWorks: { front: 700, fordNear: 180, back: 1000, spare: 0.3 },
     leaderAbove: 1.5,
     /** Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le
      *  lieu des siens le plus proche de l'ennemi. */

@@ -77,7 +77,7 @@ export class KingdomCard {
         + `<span class="why">${this.relations.reason(view, o)}</span></div>`;
     }
     h += `<div class="stats">`
-      + stat(String(o.lieux), 'lieux', 'Villages, bourgs, villes, châteaux et fortins qu’il possède. Tous les lieux sont visibles sur la carte.')
+      + stat(String(o.lieux), 'lieux', 'Villages, bourgs, villes et châteaux qu’il possède. Tous les lieux sont visibles sur la carte.')
       + stat(String(castles), castles > 1 ? 'châteaux' : 'château', 'Ses châteaux : deux emplacements d’aménagement, et l’engin de siège.')
       + stat(menTxt, est.exact ? 'hommes' : 'hommes (estimés)', est.exact ? 'Tous ses hommes sont dans votre vue.' : 'Garnisons vues, ou dernières connues hors de votre vue (« ~ » : arrondi), et colonnes vues. Rien de caché n’est révélé.')
       + stat(`${o.betrayals ? '🗡 ' : ''}${o.betrayals}`, o.betrayals > 1 ? 'trahisons' : 'trahison', 'Pactes rompus et alliances quittées, pour toute la partie.', o.betrayals ? 'bad' : '')

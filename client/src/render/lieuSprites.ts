@@ -1,5 +1,5 @@
 // Lieux dessinés (assets de Paul, `public/lieux/`) : château (selon son aménagement le plus visible), village, bourg,
-// ville. Tant que les images ne sont pas chargées, ou pour une sorte sans image (fortin), le dessin vectoriel reste.
+// ville. Tant que les images ne sont pas chargées, ou pour une sorte sans image, le dessin vectoriel reste.
 import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { CONFIG, INK_COLOR, type BuildingView, type StructureKind } from '@tdr/shared';
 

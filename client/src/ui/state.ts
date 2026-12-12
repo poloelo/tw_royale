@@ -1,14 +1,14 @@
 import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
 
-/** Outil en cours : aucun, placement d'un fortin (étape 3), ou ancien outil de construction (débranché). */
-export type Tool = { type: 'none' } | { type: 'fortin' } | { type: 'ban' } | { type: 'build'; kind: 'castle' | BuildableKind };
+/** Outil en cours : aucun, ban (touche V), ou ancien outil de construction (débranché). */
+export type Tool = { type: 'none' } | { type: 'ban' } | { type: 'build'; kind: 'castle' | BuildableKind };
 export type Selection = { t: 'building' | 'army'; id: EntityId } | null;
 /** Cadre de sélection en cours (coordonnées écran). */
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /** État d'interface partagé entre saisie, rendu et panneaux. */
 export interface UiState {
-  /** Outil : `fortin` pour placer un fortin (touche B ou bouton de la barre du bas). */
+  /** Outil : `ban` pour viser la cible du ban (touche V). */
   tool: Tool;
   /** Souris en coordonnées monde / écran (null hors carte). */
   hover: Vec | null;

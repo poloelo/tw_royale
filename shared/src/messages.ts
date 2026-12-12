@@ -5,7 +5,7 @@ import type { PositionMod } from './sim/combat';
 
 // ---- Commandes (client → serveur) -----------------------------------------
 
-/** Cible d'un ordre : un lieu, une colonne, ou un emplacement de son territoire où bâtir un fortin (`site`). */
+/** Cible d'un ordre : un lieu, une colonne (`site`, l'emplacement d'un fortin, est refusé : fortin retiré, Paul 2026-12-12). */
 export type TargetRef = { t: 'building' | 'army'; id: EntityId } | { t: 'site'; x: number; y: number };
 
 export type Command =
@@ -108,11 +108,10 @@ export type GameEvent =
   | { e: 'intercept'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number }
   /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
   | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
-  /** Aménagement achevé, fortin bâti ou détruit (refonte, étape 3). */
-  | { e: 'built'; id: EntityId; kind: StructureKind | 'fortin' | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
+  /** Aménagement, engin ou château achevé (refonte, étape 3). */
+  | { e: 'built'; id: EntityId; kind: StructureKind | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
   /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
   | { e: 'kingdomFell'; player: PlayerId; by: PlayerId; lieux: number; x: number; y: number }
-  | { e: 'fortinLost'; x: number; y: number; owner: PlayerId; by: PlayerId }
   /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
   | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   | { e: 'encircleEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }

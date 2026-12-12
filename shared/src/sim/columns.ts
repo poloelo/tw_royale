@@ -23,7 +23,6 @@ import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
 import { atPeace, napMessage } from './treaties';
-import { arriveSite, fortinSiteError } from './works';
 import { followsInfluence, rallyMessage } from './rally';
 
 /** Vitesse d'une colonne : celle des armées, × `engine.slow` si elle emmène un engin de siège. */
@@ -33,18 +32,11 @@ const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont at
 const castleTruceMessage = (world: World) => `Trêve des châteaux : aucun château n'est attaquable avant ${Math.round(CONFIG.lieux.castleTruce / 60)} min (encore ${castleTruceLeft(world)} s)`;
 
 /**
- * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. Un
- * emplacement de fortin proche d'un autre déjà visé par ses colonnes devient celui-là (elles s'y rejoignent).
+ * Vérifie la cible d'une levée : sa position et la cible que gardera la colonne, ou un message de refus. (L'emplacement
+ * de fortin, cible `site`, n'existe plus : le fortin a été retiré, Paul 2026-12-12.)
  */
 export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number; y: number; to: Target } | string {
-  if (target?.t === 'site') {
-    for (const a of world.armies.values()) {
-      if (a.dead || a.owner !== pid || a.target?.t !== 'point') continue;
-      if (Math.hypot(a.target.x - target.x, a.target.y - target.y) < CONFIG.lieux.fortin.spacing) return { x: a.target.x, y: a.target.y, to: { ...a.target } };
-    }
-    const err = fortinSiteError(world, pid, target.x, target.y);
-    return err ?? { x: target.x, y: target.y, to: { t: 'point', x: target.x, y: target.y } };
-  }
+  if (target?.t === 'site') return 'Ordre indisponible';
   const to = (pos: { x: number; y: number }) => ({ x: pos.x, y: pos.y, to: { t: target.t, id: target.id } as Target });
   if (target?.t === 'building') {
     const b = world.buildings.get(target.id);
@@ -83,7 +75,6 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     const b = world.buildings.get(id);
     if (!b || b.owner !== pid || !isLieu(b)) { err ??= 'Ce lieu n’est pas à vous'; continue; }
     if (target.t === 'building' && target.id === b.id) continue;
-    if (b.kind === 'fortin' && b.buildLeft > 0) { err ??= 'Fortin en chantier'; continue; }
     if (lieuBattle(world, b.id)) { err ??= 'Lieu en bataille : ses hommes se battent'; continue; }
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
@@ -224,11 +215,6 @@ export function resolveColumns(world: World) {
       world.stats.interceptions++;
       world.events.push({ e: 'intercept', x: Math.round(prey.x), y: Math.round(prey.y), by: hunter.owner, owner: prey.owner, count: hunter.count, target: prey.count });
     }
-  }
-  const fortinR = CONFIG.buildings.fortin.radius;
-  for (const a of world.armies.values()) {
-    if (a.dead || a.battle !== null || a.target?.t !== 'point') continue;
-    if (Math.hypot(a.x - a.target.x, a.y - a.target.y) <= a.r + fortinR + 2) arriveSite(world, a);
   }
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.target?.t !== 'building') continue;

@@ -41,9 +41,6 @@ export function structureCost(kind: StructureKind, level: number): number {
 /** Niveau maximal d'un aménagement. */
 export const maxLevel = (kind: StructureKind): number => (kind === 'remparts' ? STRUCTURES().remparts.cost.length : 1);
 
-/** Fortin encore en chantier (défense ×1, pas d'influence). */
-export const fortinWorks = (b: Pick<Building, 'kind' | 'buildLeft'>): boolean => b.kind === 'fortin' && b.buildLeft > 0;
-
 /**
  * Lieu pris : chaque aménagement perd un niveau (remparts 2 → 1, les autres disparaissent) ; un chantier en cours est
  * perdu. Renvoie le nombre de niveaux perdus.

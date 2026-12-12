@@ -40,10 +40,9 @@ export function castleReach(lieux: number): number {
 
 /** Rayon d'influence d'un bâtiment (0 : aucun). `reach` : rayon déjà calculé (château selon les lieux de son maître). */
 export function territoryRadius(b: { kind: BuildingKind; level: number; town?: TownKind | null; buildLeft?: number; build?: number; reach?: number }): number {
-  // lieux de la refonte : rayon d'influence de leur sorte (un lieu neutre n'a pas de zone : voir computeTerritory) ;
-  // un fortin en chantier n'en a pas encore
+  // lieux de la refonte : rayon d'influence de leur sorte (un lieu neutre n'a pas de zone : voir computeTerritory)
   const lieu = (CONFIG.lieux.kinds as Record<string, { influence: number } | undefined>)[b.kind];
-  if (lieu) return b.kind === 'fortin' && ((b.buildLeft ?? 0) > 0 || (b.build ?? 0) > 0) ? 0 : b.reach ?? lieu.influence;
+  if (lieu) return b.reach ?? lieu.influence;
   const R = CONFIG.territory.radius[b.kind] ?? 0;
   // ville de passage prise : sa zone couvre le gué ou le col qu'elle tient
   if (b.kind === 'village' && b.town === 'passage') return CONFIG.towns.passage.zone;

@@ -3,7 +3,7 @@
 // - éliminations (minute de chacune, la première surtout) et agonie (de la moitié de son maximum de lieux à l'élimination) ;
 // - prises de lieux par minute ; attaques reçues par royaume (le plus attaqué est-il le leader ou un faible ?) ;
 // - batailles (nombre, taille médiane), interceptions ; lieux neutres restants à 3, 6 et 10 min.
-// - chantiers (étape 3) : aménagements et fortins achevés, hommes payés, assauts contre des lieux à remparts, niveaux
+// - chantiers (étape 3) : aménagements achevés, hommes payés, assauts contre des lieux à remparts, niveaux
 //   perdus à la prise, ce qui tient encore à la fin.
 // - jouabilité (après le passage UI) : survivants à 25, 35 et 45 min ; sièges (un lieu attaqué au moins une fois par
 //   minute : la plus longue suite, la médiane) ; lieux pris 3 fois ou plus ; part de la terre tenue par le plus grand
@@ -49,7 +49,6 @@ export class Jouabilite {
   private walled = new Set<number>();
   private walledAssaults = 0;
   private walledTaken = 0;
-  private fortinsTaken = 0;
   /** Châteaux pris à un royaume (minute de chaque prise). */
   private castlesTaken: number[] = [];
   /** Diplomatie (étape 4) : pactes de non-agression conclus, alliances conclues, trahisons, chute générale. */
@@ -63,7 +62,7 @@ export class Jouabilite {
   private takenBy = new Map<number, number>();
   private changed = new Set<number>();
   private waterside: Set<number> | null = null;
-  /** Lieux présents au départ (les fortins bâtis ensuite ne comptent pas pour les bords de l'eau). */
+  /** Lieux présents au départ. */
   private initial = new Set<number>();
   /** Châteaux tombés par encerclement. */
   private encircleCastles = 0;
@@ -111,7 +110,6 @@ export class Jouabilite {
         this.takenBy.set(e.id, (this.takenBy.get(e.id) ?? 0) + 1);
         if (e.from !== NEUTRAL) this.changed.add(e.id);
         if (this.walled.delete(e.id)) this.walledTaken++;
-        if (e.kind === 'fortin') this.fortinsTaken++;
         if (e.kind === 'castle' && e.from !== NEUTRAL) this.castlesTaken.push(w.tick / this.minuteTicks);
       } else if (e.e === 'encircleFall') {
         if (e.kind === 'castle') this.encircleCastles++;
@@ -238,14 +236,14 @@ export class Jouabilite {
   private worksReport(): string[] {
     const w = this.g.match.world, st = w.stats;
     const n = (k: string) => this.built.get(k) ?? 0;
-    let men = st.fortins * CONFIG.lieux.fortin.cost + st.engines.built * CONFIG.lieux.engine.cost;
+    let men = st.engines.built * CONFIG.lieux.engine.cost;
     for (const [k, v] of this.built) {
-      if (k.startsWith('fortin') || k.startsWith('engine') || k.startsWith('castle')) continue;
+      if (k.startsWith('engine') || k.startsWith('castle')) continue;
       const [kind, level] = k.split(' ');
       men += v * structureCost(kind as 'remparts', Number(level));
     }
     const out: string[] = [];
-    out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')}, tour de guet ${n('tour 1')} ; fortins ${st.fortins} (détruits en chantier ${st.fortinsLost}, pris achevés ${this.fortinsTaken}) ; hommes payés ${men}`);
+    out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')}, tour de guet ${n('tour 1')} ; hommes payés ${men}`);
     const at = this.builtAt.sort((a, b) => a - b);
     if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
     const en = st.engines;
@@ -257,16 +255,15 @@ export class Jouabilite {
     out.push(`Diplomatie : pactes de non-agression ${dp.naps} (expirés ${dp.napEnds}), alliances ${dp.pacts}, trahisons ${dp.betrayals}${dp.endAt >= 0 ? ` ; tout tombe à ${f1(dp.endAt)} min` : ''}`);
     out.push(`Assauts contre un lieu à remparts : ${this.walledAssaults}, dont tombés ${this.walledTaken} ; niveaux perdus à la prise : ${st.structuresLost}`);
     const standing = new Map<string, number>();
-    let lieux = 0, equipped = 0, fortins = 0;
+    let lieux = 0, equipped = 0;
     for (const b of w.buildings.values()) {
       if (!isLieu(b) || b.owner === NEUTRAL) continue;
       lieux++;
-      if (b.kind === 'fortin') fortins++;
       let any = false;
       for (const s of b.structures) if (s && s.level > 0) { any = true; const k = s.kind === 'remparts' ? `remparts ${s.level === 2 ? 'II' : 'I'}` : s.kind; standing.set(k, (standing.get(k) ?? 0) + 1); }
       if (any) equipped++;
     }
-    out.push(`À la fin : ${equipped} lieux aménagés sur ${lieux} (${[...standing].map(([k, v]) => `${k} ${v}`).join(', ') || 'rien'}), fortins ${fortins}`);
+    out.push(`À la fin : ${equipped} lieux aménagés sur ${lieux} (${[...standing].map(([k, v]) => `${k} ${v}`).join(', ') || 'rien'})`);
     return out;
   }
 

@@ -144,17 +144,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       }
       break;
     }
-    case 'fortin': {
-      // fortin (refonte) : palissade de pieux autour d'une tour carrée
-      shadow(g, x, y + r * 0.3, r, r * 0.7, alpha);
-      for (let k = 0; k < 14; k++) {
-        const a = (k / 14) * Math.PI * 2, px = x + Math.cos(a) * r * 0.85, py = y + Math.sin(a) * r * 0.7;
-        g.rect(px - 2, py - 5, 4, 7).fill({ color: 0x8a6e4e, alpha }).stroke({ width: 0.8, color: INK, alpha });
-      }
-      tower(g, x, y + r * 0.1, r * 0.32, color, alpha);
-      banner(g, x, y - r * 0.6, r * 0.5, color, alpha);
-      break;
-    }
     case 'ville':
     case 'riche': {
       // ville (et ancienne ville riche) : remparts circulaires, maisons, grande tour ; pièces d'or pour la riche

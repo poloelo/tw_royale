@@ -1,5 +1,5 @@
 // Villages qui suivent leur seigneur (Paul, 2026-12-12, `lieux.rally`). Un village qui appartient à un royaume ne se
-// prend plus en bataille : il suit le royaume dont un bourg, une ville, un château ou un fortin a l'influence la plus
+// prend plus en bataille : il suit le royaume dont un bourg, une ville ou un château a l'influence la plus
 // forte sur lui (influence du territoire, qui suit le terrain ; les villages n'y comptent pas). Quand un royaume qui
 // n'est ni son allié ni en paix avec son maître y dépasse son maître pendant `delay` s, le village passe à lui, vide ;
 // sa garnison rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par

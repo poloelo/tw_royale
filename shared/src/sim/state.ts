@@ -122,7 +122,7 @@ export interface Building {
   raidedBy: PlayerId | null;
   /** Lieu : facteur de production tiré de la fertilité du sol (`lieux.fertilityFactor`), fixé à sa création. */
   prodMult: number;
-  /** Lieu : ses emplacements d'aménagement (null : vide). Fortin en chantier : `buildLeft` s restantes. */
+  /** Lieu : ses emplacements d'aménagement (null : vide). */
   structures: (Structure | null)[];
   /** Château : engin de siège (s de chantier restantes, 0 : prêt ; null : aucun). */
   engine: number | null;
@@ -130,7 +130,7 @@ export interface Building {
   encircled?: { by: PlayerId } | null;
   /** Village d'un royaume (`lieux.rally`) : passe à `to` dans `left` s si rien ne change ; null ou absent : il reste. */
   rally?: { to: PlayerId; left: number } | null;
-  /** Village d'un royaume : le bourg, la ville, le château ou le fortin de son maître le plus influent sur lui (null :
+  /** Village d'un royaume : le bourg, la ville ou le château de son maître le plus influent sur lui (null :
    *  aucun ne l'atteint). Le prendre peut faire passer le village. */
   heldBy?: EntityId | null;
   /** Bourg ou ville en train de devenir un château (`lieux.raise`) : secondes de chantier restantes. */
@@ -214,7 +214,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; fortins: number; fortinsLost: number; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -327,7 +327,7 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     resources: [],
     carts: new Map(),
     battles: new Map(),
-    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, fortins: 0, fortinsLost: 0, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 }, encircled: 0, encircleTaken: 0, bans: 0, banTaken: 0, banCastles: 0 },
+    stats: { battles: 0, battleTicks: 0, castleSieges: 0, castleSiegesWon: 0, castleSiegesLost: 0, lootTransferred: 0, lootBattles: 0, sieges: 0, matureRoutesLost: 0, matureArrivals: 0, interceptions: 0, assaults: 0, structures: {}, structuresLost: 0, engines: { built: 0, launched: 0, arrived: 0, lost: 0 }, encircled: 0, encircleTaken: 0, bans: 0, banTaken: 0, banCastles: 0 },
   };
 }
 

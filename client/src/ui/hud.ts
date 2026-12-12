@@ -1,16 +1,14 @@
 // Barre du haut et barre du bas. Passage UI : la barre du haut dit d'un regard ce que j'ai (mon blason et mon rang,
 // mes lieux et châteaux, mes hommes face à mon plafond avec une barre, mes recrues par seconde, où sont mes hommes) ;
-// la barre du bas ce que je peux faire (part envoyée 1–4, fortin B, engin E, ban V, chacun avec sa touche en petite case, son
+// la barre du bas ce que je peux faire (part envoyée 1–4, engin E, ban V, chacun avec sa touche en petite case, son
 // état et une infobulle), et le résumé de ce qui partirait.
-import { CONFIG, engineWaitView, fortinRoomView, isLieuKind, type Command, type WorldView } from '@tdr/shared';
+import { CONFIG, engineWaitView, isLieuKind, type Command, type WorldView } from '@tdr/shared';
 import { blasonSvg } from '../render/blason';
 import { el, formatTime, setText } from './dom';
 import { mmss } from './relations';
-import type { Tool, UiState } from './state';
+import type { UiState } from './state';
 
 export interface HudCallbacks {
-  /** Outil : placement d'un fortin (bouton de la barre du bas), ou aucun. */
-  selectTool(tool: Tool): void;
   send(cmd: Command): void;
   nameOf(p: string): string;
   setSpeed?(speed: number): void;
@@ -83,7 +81,6 @@ export class Hud {
   private alive = el('span', 'muted');
   private pcts = new Map<number, HTMLButtonElement>();
   private selInfo = el('span', 'sel-info');
-  private fortinBtn = el('button', 'btn tool-btn');
   private engineBtn = el('button', 'btn tool-btn engine-btn');
   private banBtn = el('button', 'btn tool-btn ban-btn');
   private menBox = el('span', 'stat men-box');
@@ -95,7 +92,7 @@ export class Hud {
     meBox.title = 'Votre royaume et son rang (classement par nombre de lieux). Le dernier royaume debout gagne.';
     const lieuxBox = el('span', 'stat', '<span class="label">Lieux</span> ');
     lieuxBox.append(this.lieux, ' ', this.castles);
-    lieuxBox.title = 'Vos lieux : villages, bourgs, villes, châteaux et fortins. Chacun recrute des hommes jusqu’à son plafond. Entre parenthèses : vos châteaux.';
+    lieuxBox.title = 'Vos lieux : villages, bourgs, villes et châteaux. Chacun recrute des hommes jusqu’à son plafond. Entre parenthèses : vos châteaux.';
     const line = el('span', 'menline', '<span class="label">Hommes</span> ');
     line.append(this.men, ' ', this.cap, el('span', 'spacer-s'), this.rate);
     this.menBox.append(line, this.capBar);
@@ -128,10 +125,9 @@ export class Hud {
       bar.appendChild(b);
       this.pcts.set(p, b);
     });
-    this.fortinBtn.onclick = () => cb.selectTool({ type: 'fortin' });
     this.engineBtn.onclick = () => cb.toggleEngine?.();
     this.banBtn.onclick = () => cb.toggleBan?.();
-    bar.append(el('span', 'sep'), this.fortinBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
+    bar.append(el('span', 'sep'), this.engineBtn, this.banBtn, el('span', 'sep'));
     const sel = el('span', 'sel-box');
     sel.append(this.selInfo, el('span', 'muted help', '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
     bar.append(sel);
@@ -179,14 +175,6 @@ export class Hud {
     if (eng.picked && ui.withEngine) parts.push('avec l’engin de siège');
     const selHtml = parts.length ? parts.join(' · ') : '<span class="muted">Choisissez vos lieux : clic, Maj + clic ou cadre</span>';
     if (this.selInfo.innerHTML !== selHtml) this.selInfo.innerHTML = selHtml;
-    // fortin
-    const room = fortinRoomView(view);
-    const F = CONFIG.lieux.fortin;
-    const fh = `${key('B')}<span class="name">Fortin</span><span class="sub ${room.have >= room.max ? 'off' : ''}">${room.have} / ${room.max} possible${room.max > 1 ? 's' : ''}</span>`;
-    if (this.fortinBtn.innerHTML !== fh) this.fortinBtn.innerHTML = fh;
-    this.fortinBtn.classList.toggle('active', ui.tool.type === 'fortin');
-    this.fortinBtn.classList.toggle('dim', room.have >= room.max);
-    this.fortinBtn.title = `Bâtir un fortin dans votre territoire (touche B) : une colonne de ${F.cost} hommes au moins y va, ${F.buildSeconds} s de chantier. Défense ×${String(CONFIG.lieux.kinds.fortin.defense).replace('.', ',')}, ${CONFIG.lieux.kinds.fortin.cap} hommes au plus, ne recrute pas. Un fortin pour ${F.per} lieux : ${room.have} sur ${room.max}.${room.have >= room.max ? ` Grisé : il vous faut ${F.per * (room.have + 1)} lieux (hors fortins) pour un fortin de plus.` : ''}`;
     // engin de siège
     const eh = `${key('E')}<span class="name">Engin</span><span class="sub ${eng.picked ? 'ok' : eng.ready ? '' : 'off'}">${eng.sub}</span>`;
     if (this.engineBtn.innerHTML !== eh) this.engineBtn.innerHTML = eh;

@@ -261,7 +261,7 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 .guide .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .select-box { position: fixed; border: 1.5px solid #fff1c8; background: rgba(255,241,200,0.12); pointer-events: none; z-index: 4; }
 
-/* Refonte « Lieux », étape 3 : aménagements et fortin */
+/* Refonte « Lieux », étape 3 : aménagements */
 #panel .works { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 #panel .works .sub { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 #panel .slot { margin-bottom: 6px; }
@@ -270,8 +270,6 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #panel .btn.work { flex: 1 1 30%; width: auto; height: auto; min-height: 34px; flex-direction: column; padding: 3px 2px; font-size: 11px; line-height: 1.2; }
 #panel .btn.work .cost { color: #e9d7a8; font-size: 11px; }
 #panel .btn.work .cost::after { content: ' h.'; font-weight: 400; color: var(--muted); }
-#buildbar.sendbar .btn.fortin-btn { width: 96px; height: 44px; }
-#buildbar.sendbar .btn.fortin-btn .name { font-size: 13px; }
 body.placing #game, body.placing canvas { cursor: crosshair; }
 
 /* Refonte « Lieux », étape 4 : diplomatie (à droite de la liste des royaumes) et trahisons */

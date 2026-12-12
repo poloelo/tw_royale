@@ -86,7 +86,7 @@ export class SoundDirector {
         if (ev.kind === 'castle') sfx.play('castle_placed', this.at(ev.owner === me, ev.x, ev.y));
         else if (ev.owner === me) sfx.play('build_hammer');
         break;
-      case 'fortinLost': case 'engineLost':
+      case 'engineLost':
         sfx.play('building_destroyed', this.at(ev.owner === me || ('by' in ev && ev.by === me), ev.x, ev.y));
         break;
       case 'engineStrike': sfx.play('building_destroyed', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;

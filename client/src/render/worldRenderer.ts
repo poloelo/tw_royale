@@ -250,8 +250,8 @@ export class WorldRenderer {
         drawStructures(g, b, z);
       }
       if (b.build) {
-        // chantier (fortin ; château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
-        const R = b.r + 6, done = 1 - b.build / (b.kind === 'fortin' ? CONFIG.lieux.fortin.buildSeconds : CONFIG.castles.buildSeconds);
+        // chantier (château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
+        const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
         for (let k = 0; k < 12; k++) {
           const a0 = (k / 12) * Math.PI * 2;
           g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 12).stroke({ width: 2.5 / z, color: 0x6b4a2a, alpha: 0.9 });
@@ -764,24 +764,14 @@ export class WorldRenderer {
     const z = this.cam.zoom;
     g.clear();
     if (ui.tool.type === 'none' || ui.tool.type === 'ban' || !s.previewPos) return;
-    // refonte (étape 3) : l'outil fortin ; l'ancien outil de construction suit le même chemin
-    const kind = ui.tool.type === 'fortin' ? 'fortin' : ui.tool.kind;
+    // ancien outil de construction (débranché)
+    const kind = ui.tool.kind;
     const ok = s.previewError === null;
     const color = ok ? 0x5bd17a : 0xff4d4d;
     const p = s.previewPos;
     const fake: BuildingView = { id: -1, owner: s.me, kind, x: p.x, y: p.y, r: CONFIG.buildings[kind].radius, level: 0, garrison: 0, income: 0, growth: 1 };
     drawBuilding(g, fake, s.colorOf(s.me), 0.65);
     g.circle(p.x, p.y, fake.r + 6).stroke({ width: 3 / z, color });
-    if (kind === 'fortin') {
-      // écart à tenir avec les autres lieux
-      const R = CONFIG.lieux.fortin.spacing;
-      for (let k = 0; k < 24; k++) {
-        const a0 = (k / 24) * Math.PI * 2;
-        g.moveTo(p.x + Math.cos(a0) * R, p.y + Math.sin(a0) * R).arc(p.x, p.y, R, a0, a0 + Math.PI / 24);
-      }
-      g.stroke({ width: 1.5 / z, color, alpha: 0.7 });
-      if (!ok) return;
-    }
     // zone qu'il gagnerait : les cases calculées comme le territoire (le terrain et les zones voisines la limitent)
     const t = s.view.territory;
     if (t && territoryRadius({ kind, level: 0 }) > 0) {
@@ -819,7 +809,7 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville', 'fortin']);
+    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville']);
     const lieu = (k: string) => k in CONFIG.lieux.kinds;
     for (const b of s.view.buildings) {
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;

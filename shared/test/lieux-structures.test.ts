@@ -1,16 +1,16 @@
 // Refonte « Lieux, colonnes et châteaux », étape 3 (docs/rework.md) : aménagements (remparts, caserne, tour de guet)
-// et fortins, sur des petites situations construites à la main (terrain plat, sans neutres tirés au hasard).
+// (le fortin a été retiré, Paul 2026-12-12), sur des petites situations construites à la main (terrain plat, sans neutres tirés au hasard).
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, addLieu, buildView, lieuDefense, productionRate, territory, territoryAt, type Building, type PlayerId, type StructureKind,
+  CONFIG, Match, NEUTRAL, addLieu, buildView, lieuDefense, productionRate, type Building, type PlayerId, type StructureKind,
   type TargetRef,
 } from '../src';
 import { fixedCastleInfluence, flatTerrain, run } from './helpers';
 
-// les fortins se bâtissent dans son territoire : ces scénarios gardent l'influence fixe du château
+// ces scénarios gardent l'influence fixe du château (posés avant le point 1b de la jouabilité)
 fixedCastleInfluence();
 
-const S = CONFIG.lieux.structures, F = CONFIG.lieux.fortin;
+const S = CONFIG.lieux.structures;
 
 function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
   const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), flatTerrain(), {
@@ -29,7 +29,6 @@ const build = (m: Match, pid: PlayerId, b: Building, slot: number, kind: Structu
 const levy = (m: Match, pid: PlayerId, from: Building[], pct: number, target: TargetRef) =>
   m.queueCommand(pid, { t: 'levy', from: from.map((b) => b.id), pct, target });
 const at = (b: Building) => ({ t: 'building' as const, id: b.id });
-const fortins = (m: Match, pid: PlayerId) => [...m.world.buildings.values()].filter((b) => b.kind === 'fortin' && b.owner === pid);
 
 describe('aménagements', () => {
   it('le coût est pris dans la garnison ; l’effet n’agit qu’à la fin du chantier', () => {
@@ -73,7 +72,7 @@ describe('aménagements', () => {
     expect(build(m, 'p0', c, 0, 'remparts')?.e).toBe('error'); // niveau maximum
   });
 
-  it('caserne : production × sa valeur ; pas de caserne dans un fortin ; une sorte par lieu', () => {
+  it('caserne : production × sa valeur ; une sorte par lieu', () => {
     const m = lieuxMatch();
     const c = castleOf(m, 'p0');
     c.garrison = 200;
@@ -82,9 +81,6 @@ describe('aménagements', () => {
     run(m, S.buildSeconds + 1);
     expect(productionRate(c)).toBeCloseTo(base * S.caserne.production);
     expect(build(m, 'p0', c, 0, 'caserne')?.e).toBe('error'); // déjà dans l'autre emplacement
-    const f = addLieu(m.world, 'p0', 'fortin', 900, 900);
-    f.garrison = 60;
-    expect(build(m, 'p0', f, 0, 'caserne')?.e).toBe('error');
   });
 
   it('un aménagement en remplace un autre dans le même emplacement', () => {
@@ -155,79 +151,15 @@ describe('aménagements', () => {
   });
 });
 
-describe('fortins', () => {
-  it('une colonne bâtit un fortin dans son territoire : coût pris sur elle, chantier sans influence, défense ×1', () => {
+describe('fortin (retiré, Paul 2026-12-12)', () => {
+  it('une levée vers un emplacement de son territoire est refusée, rien ne part', () => {
     const m = lieuxMatch();
     const c = castleOf(m, 'p0');
-    for (const [x, y] of [[600, 1000], [1000, 600]]) addLieu(m.world, 'p0', 'village', x, y);
-    c.garrison = 200;
-    const site = { x: 900, y: 900 };
-    expect(territoryAt(territory(m.world), site.x, site.y)).toBe('p0');
-    levy(m, 'p0', [c], 50, { t: 'site', ...site }); // 100 hommes
-    run(m, 25);
-    const [f] = fortins(m, 'p0');
-    expect(f).toBeDefined();
-    expect(f.garrison).toBe(100 - F.cost);
-    expect(f.buildLeft).toBeGreaterThan(0);
-    expect(lieuDefense(f)).toBe(1);
-    expect(m.world.stats.fortins).toBe(1);
-    // pendant le chantier, il ne gagne pas de terres ; après, si (au-delà de la zone des autres lieux)
-    const out = { x: f.x + 110, y: f.y + 110 };
-    const owner0 = territoryAt(territory(m.world), out.x, out.y);
-    run(m, F.buildSeconds + 1);
-    expect(f.buildLeft).toBe(0);
-    expect(lieuDefense(f)).toBe(CONFIG.lieux.kinds.fortin.defense);
-    expect(owner0).toBeNull();
-    expect(territoryAt(territory(m.world), out.x, out.y)).toBe('p0');
-  });
-
-  it('refusé hors de son territoire, trop près d’un lieu, ou au-delà d’un fortin pour 3 lieux', () => {
-    const m = lieuxMatch();
-    const c = castleOf(m, 'p0');
-    c.garrison = 300;
-    const errorOf = (x: number, y: number) => {
-      levy(m, 'p0', [c], 25, { t: 'site', x, y });
-      m.step();
-      return m.world.events.find((e) => e.e === 'error' && e.player === 'p0');
-    };
-    expect(errorOf(2000, 2000)?.e).toBe('error'); // hors territoire
-    expect(errorOf(700, 650)?.e).toBe('error'); // trop près du château
-    expect(errorOf(900, 900)?.e).toBe('error'); // 1 lieu : aucun fortin permis
-    for (const [x, y] of [[600, 1000], [1000, 600]]) addLieu(m.world, 'p0', 'village', x, y);
-    expect(errorOf(900, 900)).toBeUndefined(); // 3 lieux : un fortin
-    expect(errorOf(300, 300)?.e).toBe('error'); // le second dépasse la limite (colonne en route comptée)
-  });
-
-  it('pris pendant son chantier, il est détruit ; les vainqueurs repartent en colonne', () => {
-    const m = lieuxMatch([[600, 600], [1600, 600]]);
-    const f = addLieu(m.world, 'p0', 'fortin', 1000, 900);
-    f.buildLeft = F.buildSeconds;
-    f.garrison = 5;
-    const b = castleOf(m, 'p1');
-    b.garrison = 100;
-    levy(m, 'p1', [b], 50, at(f));
-    run(m, 20);
-    expect(m.world.buildings.has(f.id)).toBe(false);
-    expect(m.world.stats.fortinsLost).toBe(1);
-    expect([...m.world.armies.values()].some((a) => !a.dead && a.owner === 'p1')).toBe(true);
-  });
-
-  it('trop peu d’hommes : la colonne attend sur place que d’autres la rejoignent', () => {
-    const m = lieuxMatch();
-    const c = castleOf(m, 'p0');
-    const v = addLieu(m.world, 'p0', 'village', 600, 1000);
-    addLieu(m.world, 'p0', 'village', 1000, 600);
-    c.garrison = 50;
-    v.garrison = 40;
-    const site = { x: 900, y: 900 };
-    levy(m, 'p0', [c], 50, { t: 'site', ...site }); // 25 hommes
-    run(m, 25);
-    expect(fortins(m, 'p0')).toHaveLength(0);
-    v.garrison = 40;
-    levy(m, 'p0', [v], 100, { t: 'site', x: site.x + 30, y: site.y }); // même emplacement (rejoint)
-    run(m, 25);
-    const [f] = fortins(m, 'p0');
-    expect(f).toBeDefined();
-    expect(f.garrison).toBe(25 + 40 - F.cost);
+    c.garrison = 100;
+    levy(m, 'p0', [c], 100, { t: 'site', x: 900, y: 900 });
+    m.step();
+    expect(m.world.events.find((e) => e.e === 'error' && e.player === 'p0')?.e).toBe('error');
+    expect([...m.world.armies.values()].filter((a) => !a.dead && a.owner === 'p0')).toHaveLength(0);
+    expect(c.garrison).toBeGreaterThanOrEqual(100);
   });
 });

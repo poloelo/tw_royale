@@ -51,9 +51,9 @@ export function showReplay(replay: Replay, terrain: Terrain, onClose: () => void
       const o = f.owners[l];
       if (o === -2) continue;
       const L = replay.lieux[l], x = L.x * k, y = L.y * k;
-      const r = L.kind === 'castle' ? 5.5 : L.kind === 'ville' ? 4 : L.kind === 'fortin' ? 3 : 3.2;
+      const r = L.kind === 'castle' ? 5.5 : L.kind === 'ville' ? 4 : 3.2;
       g.beginPath();
-      if (L.kind === 'castle' || L.kind === 'fortin') g.rect(x - r, y - r, r * 2, r * 2); else g.arc(x, y, r, 0, Math.PI * 2);
+      if (L.kind === 'castle') g.rect(x - r, y - r, r * 2, r * 2); else g.arc(x, y, r, 0, Math.PI * 2);
       g.fillStyle = o < 0 ? NEUTRAL_COLOR : colors[o];
       g.fill();
       g.lineWidth = 1.2;
