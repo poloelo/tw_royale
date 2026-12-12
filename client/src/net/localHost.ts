@@ -1,6 +1,6 @@
 import {
   BotRunner, CONFIG, Match, createGame, type CustomChange, type CustomSettings, type Difficulty, type MapType, type Personality, type Command,
-  type SeigneurBot, type Terrain, type ViewObserve, type WorldView,
+  type PlayerId, type SeigneurBot, type Terrain, type ViewObserve, type WorldView,
 } from '@tdr/shared';
 import type { GameHost, HostInfo } from './host';
 
@@ -27,6 +27,8 @@ export class LocalHost implements GameHost {
   private dirty = false;
   /** Les bots de la partie (calques d'observation). */
   readonly bots: SeigneurBot[];
+  /** Lieux pris et perdus par chaque royaume depuis le début (panneau Stats ; neutres compris dans les prises). */
+  readonly tally = new Map<PlayerId, { won: number; lost: number }>();
 
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
   constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
@@ -51,6 +53,7 @@ export class LocalHost implements GameHost {
 
   /** La partie elle-même (observation : panneau Stats, calques). */
   get world() { return this.match.world; }
+  observed() { return { world: this.match.world, bots: this.bots, tally: this.tally }; }
 
   /** L'accéléré noté par la simulation. */
   replay() { return this.match.replay.replay; }
@@ -74,7 +77,14 @@ export class LocalHost implements GameHost {
         steps++;
         this.runner.tick();
         this.match.step();
-        for (const e of this.match.world.events) events.push(e);
+        for (const e of this.match.world.events) {
+          events.push(e);
+          if (e.e === 'lieuTaken') {
+            const by = this.tally.get(e.by) ?? { won: 0, lost: 0 }, from = this.tally.get(e.from) ?? { won: 0, lost: 0 };
+            by.won++; from.lost++;
+            this.tally.set(e.by, by).set(e.from, from);
+          }
+        }
       }
       if (steps >= 40) this.acc = 0;
       if (steps > 0 || this.dirty) {

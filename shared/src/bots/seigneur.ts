@@ -256,6 +256,16 @@ export class SeigneurBot implements Bot {
       .reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
   }
 
+  /** Ce que le bot vise en ce moment, pour l'observation d'une partie personnalisée (client) : lecture seule, sans
+   *  effet sur ses décisions. Heures en s de partie. */
+  observed() {
+    return {
+      difficulty: this.difficulty, reach: this.limits.reach, now: this.now, leader: this.leader,
+      focus: this.focusOn ? { pid: this.focusOn.pid, until: this.focusOn.until, why: this.focusWhy } : null,
+      gather: this.gather ? { target: this.gather.target, rally: this.gather.rally, until: this.gather.until } : null,
+    };
+  }
+
   /**
    * État d'esprit du bot, pour le journal des mesures (`server/src/journal.ts`) : royaume cible et pourquoi, les trois
    * meilleures attaques envisagées (besoin, hommes réunissables, verdict) et le château ennemi le plus proche. Calculé

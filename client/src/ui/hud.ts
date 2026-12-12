@@ -87,6 +87,8 @@ export class Hud {
   private banBtn = el('button', 'btn tool-btn ban-btn');
   private wallBtn = el('button', 'btn tool-btn');
   private menBox = el('span', 'stat men-box');
+  /** Pause ou reprise (touche Pause, observation d'une partie personnalisée) ; sans effet sans bouton de pause. */
+  togglePause: () => void = () => {};
 
   constructor(cb: HudCallbacks, seed: number, spectate = false, opts: { speed?: number; mapName?: string; custom?: { name?: string; changes: CustomChange[] }; speeds?: number[] } = {}) {
     const top = document.getElementById('topbar')!;
@@ -113,15 +115,19 @@ export class Hud {
     this.alive.title = 'Royaumes encore en vie (avec au moins un lieu ou une colonne)';
     if (cb.setSpeed) {
       const btns: HTMLButtonElement[] = [];
+      const speeds = opts.speeds ?? (spectate ? [1, 2, 4, 8] : [1, 2, 4]);
+      let current = opts.speed ?? 1, before = current || 1;
       const box = el('span', 'speeds');
       top.appendChild(box);
-      for (const s of opts.speeds ?? (spectate ? [1, 2, 4, 8] : [1, 2, 4])) {
+      for (const s of speeds) {
         const b = el('button', s === (opts.speed ?? 1) ? 'on' : '', s === 0 ? '❚❚' : `×${s}`);
         b.title = s === 0 ? 'Pause (observation)' : `Vitesse de la partie ×${s}`;
-        b.onclick = () => { cb.setSpeed!(s); btns.forEach((o) => o.classList.toggle('on', o === b)); };
+        b.onclick = () => { if (current) before = current; current = s; cb.setSpeed!(s); btns.forEach((o) => o.classList.toggle('on', o === b)); };
         btns.push(b);
         box.appendChild(b);
       }
+      // touche Pause (observation) : pause, puis la vitesse d'avant
+      if (speeds.includes(0)) this.togglePause = () => btns[speeds.indexOf(current === 0 ? (speeds.includes(before) ? before : 1) : 0)]?.click();
     }
     // barre du bas : part envoyée, outils et rappel des commandes
     const bar = document.getElementById('buildbar')!;

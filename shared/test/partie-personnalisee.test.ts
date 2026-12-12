@@ -190,10 +190,17 @@ describe('montage de la partie', () => {
   });
 
   it('avec les réglages par défaut, une partie personnalisée donne exactement la partie normale (même graine)', () => {
-    /** Tout l'état qui compte, après 7 min de partie : lieux, colonnes, batailles, royaumes, statistiques. */
-    const play = (g: Game) => {
+    /** Tout l'état qui compte, après 7 min de partie : lieux, colonnes, batailles, royaumes, statistiques.
+     *  `observe` : on regarde la partie toutes les 10 s comme l'observation du client (vision totale, garnisons
+     *  exactes, état d'esprit des bots), ce qui ne doit rien y changer. */
+    const play = (g: Game, observe = false) => {
       const w = g.match.world;
-      while (w.tick < 7 * 60 * CONFIG.tickRate && w.phase !== 'over') { g.runner.tick(); g.match.step(); }
+      while (w.tick < 7 * 60 * CONFIG.tickRate && w.phase !== 'over') {
+        g.runner.tick(); g.match.step();
+        if (observe && w.tick % (10 * CONFIG.tickRate) === 0) {
+          for (const b of g.bots) { g.match.viewFor(b.id, [], { reveal: true, exact: true }); b.observed(); }
+        }
+      }
       return JSON.stringify({
         tick: w.tick, size: CONFIG.world.size,
         lieux: [...w.buildings.values()].map((b) => [b.id, b.kind, b.owner, b.garrison, b.structures]),
@@ -210,6 +217,10 @@ describe('montage de la partie', () => {
       difficulties: Array(8).fill('normal'), placement: true };
     const g = createGame({ ...opts, custom: all });
     expect(g.changes).toEqual([]);
-    expect(play(g)).toBe(normal);
+    expect(play(g, true)).toBe(normal);
+    // observation : hors de vue, la garnison d'un lieu d'un royaume est inconnue, sauf avec « garnisons exactes »
+    const id = g.bots[0].id;
+    expect(g.match.viewFor(id).buildings.some((b) => b.stale)).toBe(true);
+    expect(g.match.viewFor(id, [], { exact: true }).buildings.some((b) => b.stale)).toBe(false);
   }, 120_000);
 });

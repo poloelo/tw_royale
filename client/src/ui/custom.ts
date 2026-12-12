@@ -16,8 +16,8 @@ export interface ObserveOption { key: string; label: string; tip: string; def: b
 export const OBSERVE_OPTIONS: ObserveOption[] = [
   { key: 'reveal', label: 'Vision totale', tip: 'Toute la carte visible, colonnes comprises, même en jouant.', def: false },
   { key: 'exact', label: 'Garnisons exactes', tip: 'La garnison de chaque lieu, même hors de vue.', def: false },
-  { key: 'influence', label: 'Calque : influence des lieux', tip: 'Un cercle autour de chaque lieu d’un royaume, au rayon de son influence.', def: false },
-  { key: 'reach', label: 'Calque : portée des bots', tip: 'Un cercle autour des châteaux de chaque bot, à la portée de ses attaques.', def: false },
+  { key: 'influence', label: 'Calque : influence des lieux', tip: 'Un cercle autour de chaque lieu d’un royaume, au rayon de son influence (le terrain la freine ensuite).', def: false },
+  { key: 'reach', label: 'Calque : portée des bots', tip: 'Un lavis autour des lieux du bot dont la fiche est ouverte (clic sur son nom), à la portée de ses attaques.', def: false },
   { key: 'targets', label: 'Calque : cibles et décisions des bots', tip: 'Le trait de chaque colonne de bot vers sa cible, et le royaume que chaque bot vise.', def: false },
   { key: 'gather', label: 'Calque : rassemblements', tip: 'Le lieu où un bot rassemble ses hommes et le château qu’il vise.', def: false },
   { key: 'rally', label: 'Calque : villages sur le point de passer', tip: 'Partout sur la carte, les villages qui vont suivre un autre seigneur, et dans combien de temps.', def: false },

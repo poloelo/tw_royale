@@ -220,12 +220,15 @@ export class WorldRenderer {
     this.frameG.clear().rect(0, 0, S, S).stroke({ width: C.framePx / z, color: C.frameColor, alpha: C.frameAlpha, alignment: 0 });
   }
 
+  /** Observation (partie personnalisée) : vision totale, pas de voile hors de vue. */
+  revealAll = false;
+
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
     this.terrain.update(now / 1000);
     if (z !== this.frameZoom) this.drawFrame(z);
-    this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive;
+    this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive && !this.revealAll;
     this.drawZone(s, ui);
     // carte politique : nette de loin, discrète de près (le détail prime)
     const zf = CONFIG.politics.zoomFade;

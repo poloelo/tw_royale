@@ -838,8 +838,10 @@ export const CONFIG = {
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
     pick: { minRadius: 14, tolerance: 8, labelHalfWidth: 24, labelBelow: 32 },
     /** Observation d'une partie personnalisée (client seulement, sans effet sur la partie) : vitesses proposées
-     *  (0 : pause). */
-    observe: { speeds: [0, 1, 2, 4, 8, 16] },
+     *  (0 : pause) ; panneau Stats rafraîchi toutes les `statsEvery` ms, recrues par minute mesurées sur les
+     *  `rateWindow` dernières s de partie ; calques : trait de `linePx` px d'écran, cercles d'influence à `influenceAlpha`,
+     *  lavis de la portée des bots à `reachAlpha`. */
+    observe: { speeds: [0, 1, 2, 4, 8, 16], statsEvery: 500, rateWindow: 60, linePx: 2, influenceAlpha: 0.55, reachAlpha: 0.12 },
     /** Dessin des routes (client) : axe des bandes de route simplifié (écart toléré `simplify` cellule) puis lissé
      *  `smooth` fois (Chaikin) ; bouts de moins de `minCells` cellules non dessinés. */
     roadDraw: { smooth: 3, minCells: 3, simplify: 0.9 },

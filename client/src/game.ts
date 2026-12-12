@@ -21,7 +21,9 @@ import type { ArmyDisplay } from './render/shapes';
 import { visionCircles } from './render/vision';
 import { WorldRenderer, type Scene } from './render/worldRenderer';
 import { showGameOver } from './ui/gameover';
-import { observeOn, type CustomInfo } from './ui/custom';
+import { OBSERVE_OPTIONS, observeOn, type CustomInfo } from './ui/custom';
+import { ObservePanel, StatsPanel } from './ui/observe';
+import { ObserveLayer } from './render/observeLayer';
 import { showReplay } from './ui/replay';
 import { MatchJournal } from './ui/journal';
 import { displayColors } from './ui/colors';
@@ -104,6 +106,8 @@ export class GameClient {
   private ficheShown = false;
   /** Partie personnalisée (null : partie normale). */
   private custom: CustomInfo | null;
+  /** Observation d'une partie personnalisée : options allumées, calques, panneaux Stats (K) et Observation (O). */
+  private obs: { on: Record<string, boolean>; layer: ObserveLayer; stats: StatsPanel; panel: ObservePanel } | null = null;
 
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; custom?: CustomInfo; onReplay?: () => void; onMenu?: () => void } = {}) {
     this.custom = opts.custom ?? null;
@@ -132,6 +136,15 @@ export class GameClient {
     mini.source.scaleMode = 'linear';
     this.minimap = new Minimap(mini, this.renderer.fog.texture, this.cam, this.renderer.politics.flatTexture);
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
+    if (this.custom && host.observed) {
+      const on: Record<string, boolean> = {};
+      for (const o of OBSERVE_OPTIONS) on[o.key] = observeOn(this.custom.settings, o.key);
+      const layer = new ObserveLayer();
+      worldLayer.addChild(layer.root);
+      app.stage.addChildAt(layer.labels.root, app.stage.getChildIndex(this.minimap.root));
+      this.obs = { on, layer, stats: new StatsPanel(on.stats), panel: new ObservePanel(on, (k, v) => { on[k] = v; this.applyObserve(); }) };
+      this.applyObserve();
+    }
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
     this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, {
@@ -658,6 +671,11 @@ export class GameClient {
       previewError: null, previewPos: null, wallPreview: this.wallPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
     };
     this.renderer.render(scene, this.ui, now);
+    if (this.obs && this.host.observed) {
+      const src = this.host.observed(), obs = this.obs;
+      obs.layer.draw(src, (k) => obs.on[k], this.cam, { colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p) }, this.fiche.lord, now);
+      obs.stats.update(src, now, (p) => this.colorOf(p), (p) => this.patternOf(p));
+    }
     this.sound.frame(view, armies);
     const ficheShown = this.fiche.lord !== null;
     if (ficheShown !== this.ficheShown) { this.ficheShown = ficheShown; sfx.play(ficheShown ? 'ui_panel_open' : 'ui_panel_close'); }
@@ -970,5 +988,15 @@ export class GameClient {
       e.preventDefault();
       this.renderer.labels.showAll = true;
     } else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
+    else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
+    else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
+    else if (code === 'Pause' && this.obs) this.hud.togglePause();
+  }
+
+  /** Observation : vision totale et garnisons exactes (la vue), voile hors de vue retiré. */
+  private applyObserve() {
+    if (!this.obs) return;
+    this.host.setObserve?.({ reveal: this.obs.on.reveal, exact: this.obs.on.exact });
+    this.renderer.revealAll = this.obs.on.reveal;
   }
 }
