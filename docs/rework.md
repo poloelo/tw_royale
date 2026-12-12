@@ -732,3 +732,25 @@ Mesures (archipel et fleuve 1-16, 14 bots ; minute médiane en comptant 45 pour 
 
 Première version (bots qui murent dès qu'un voisin plus gros les menace ou les attaque) : 115 murs par partie, archipel sans vainqueur dans 11 parties sur 16. Les murs rallongent les parties : les derniers royaumes se murent les uns contre les autres. Version retenue : 39 murs par partie, 218 cases (1 090 hommes), 7,6 brèches (430 hommes perdus à les ouvrir), 34 écroulés avec leurs terres. Royaume pris en sandwich : archipel 146 cas, tenu 5,5 min en médiane (6,5 avec la palissade), fleuve 132 cas, 5,2 min (5,2) : chez les bots, le mur ne sauve pas plus le royaume pris entre deux voisins. Sur le fleuve, les parties s'allongent (médiane 26,6 → 34,8, 3 sur 16 dans la cible au lieu de 6).
 
+
+## 24. Alliances supprimées, marque du traître (décision de Paul, 2026-12-12)
+
+Paul supprime les alliances : seul le pacte de non-agression reste. Il voulait d'abord que rompre un pacte coûte 30 % des hommes de chaque garnison ; cette perte se rattrape en 25 s à 1 min 30, et il a choisi une pénalité qui dure.
+
+- **Alliances** : les ordres `pact`, `acceptPact`, `leaveAlliance`, `breakPact` et la réponse à une alliance sont refusés (« Les alliances n’existent plus : seul le pacte de non-agression reste ») ; le code des alliances reste, débranché. Plus de victoire d'alliance. Quand plus personne ne peut attaquer personne, les pactes tombent (inchangé).
+- **Marque du traître** (`lieux.betrayal`) : rompre un pacte ajoute 1 au compteur de trahisons (inchangé) et donne la marque pendant 240 s : tous les lieux du traître recrutent ×0,5. `loss` (à 0) permettrait en plus une perte immédiate d'une part de chaque garnison.
+- **Affichage** : garnisons du traître sur vélin noirci, chiffre gris ; barre noire en travers de son blason (fiche, « Mes liens », classement) ; bandeau « 🗡 Marque du traître : recrues ×0,5 encore m:ss » ; annonces à la victime et au traître ; le bouton « Rompre le pacte » dit ce qu'il coûte.
+- **Bots** : plus d'alliance contre le leader ; ils refusent le pacte d'un royaume qui porte la marque (en plus de celui qui a trahi 2 fois) et ne lui en proposent pas. Ils trahissent toujours un partenaire devenu leader (1,5 fois leurs lieux).
+
+Mesures (archipel et fleuve 1-16 ; minute médiane en comptant 45 pour une partie sans vainqueur ; trahisons : `docs/mesures/trahisons.py`) :
+
+| | avec alliances (`67b05e1`) | sans alliances, sans malus (`bea0ef7-variante-sans-malus`) | sans alliances, marque ×0,5 4 min (`bea0ef7`) |
+|---|---|---|---|
+| Archipel : victoires / dans 25-35 / médiane | 14 / 8 / 31,6 | 7 / 3 / 45 | 8 / 2 / 43,6 |
+| Fleuve : victoires / dans 25-35 / médiane | 14 / 3 / 34,8 | 11 / 5 / 35,3 | 10 / 5 / 35,7 |
+| Survivants à 20 min (médiane) | 3 | 3 | 2 |
+| Ruptures de pacte par partie | 1,7 (plus 3,4 alliances quittées) | 2,2 | 1,9 |
+| Traître 3 min après : gain de lieux (médiane) / lieux pris à la victime (moyenne) | 0 / 3,4 | +1 / 4,3 | −2 / 3,1 |
+
+- **La trahison** : les bots trahissent un voisin bien plus gros qu'eux (le traître a 8 à 9 lieux, la victime 21 à 24, vers 6-7 min). Sans malus, elle rapporte un peu (+1 lieu en 3 min) ; avec la marque, le traître perd 2 lieux en médiane. Aucune victime presque morte achevée par trahison : la « trahison rentable sur un royaume moribond » n'apparaît pas chez les bots.
+- **La durée des parties** : la suppression des alliances, pas la marque, rallonge les parties. Sans alliance contre le leader, les royaumes tombent plus vite jusqu'à 2, puis le duel final s'enlise : sur archipel 1, Ingrid (96 lieux, 8 300 hommes) et Isolde (32 lieux, 3 000 hommes) s'échangent des châteaux de 20 à 45 min ; les grandes levées arrivent à 400 contre 650 nécessaires, et le perdant relève un château dès qu'il peut.
