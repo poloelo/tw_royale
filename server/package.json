@@ -7,7 +7,8 @@
     "dev": "tsx watch src/index.ts",
     "sim": "tsx src/sim.ts",
     "diag": "tsx src/diag.ts",
-    "diag:report": "tsx src/diagReport.ts"
+    "diag:report": "tsx src/diagReport.ts",
+    "config-usage": "tsx src/configUsage.ts"
   },
   "dependencies": {
     "@tdr/shared": "*",

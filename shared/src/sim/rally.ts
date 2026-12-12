@@ -17,7 +17,7 @@ import { atPeace } from './treaties';
 const R = () => CONFIG.lieux.rally;
 
 /** Ce lieu suit-il l'influence (village d'un royaume) ? Alors il ne se prend pas en bataille. */
-export const followsInfluence = (b: { kind: string; owner: PlayerId }) => b.owner !== NEUTRAL && (R().kinds as string[]).includes(b.kind);
+export const followsInfluence = (b: { kind: string; owner: PlayerId }) => R().enabled && b.owner !== NEUTRAL && (R().kinds as string[]).includes(b.kind);
 
 /** Message de refus d'une attaque contre un village qui suit son seigneur. */
 export const rallyMessage = 'Ce village suit le seigneur le plus influent autour de lui : prenez le bourg, la ville ou le château qui le tient';

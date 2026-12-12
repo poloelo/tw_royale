@@ -3,6 +3,8 @@
 //                  [out=dossier] [csv=partie.csv] [rapport=partie.txt]
 // Plusieurs parties en parallèle (un processus par partie, voir server/README.md) :
 //   npm run sim -- seeds=1-8 map=archipel [jobs=4] [out=mesures/lot]
+// Partie personnalisée : `preset=<nom>` (presets/<nom>.json) ou `config=<fichier.json>`, le texte exporté par l'écran
+// « Partie personnalisée » (customArgs.ts) ; la partie est marquée dans le tableau, le journal et le résumé.
 // La partie est montée comme depuis le menu (createGame) : mêmes valeurs que les options d'URL ?map, ?size, ?difficulty ;
 // sans `size`, taille équilibrée pour le nombre de joueurs ; « random » : type tiré de la graine.
 // En fin de partie, le tableau de jouabilité de la refonte « Lieux » (jouabilite.ts) ; sans survivant unique, la partie
@@ -19,13 +21,16 @@ import { Jouabilite } from './jouabilite';
 import { Journal } from './journal';
 import { Releve } from './releve';
 import { gameLabel, outputDir, runBatch } from './lot';
+import { customLine, loadCustomArgs, withPresetGame } from './customArgs';
 
-const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))) as Record<string, string>;
-if (args.seeds || args.games) await runBatch(args);
+const raw = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))) as Record<string, string>;
+const custom = loadCustomArgs(raw);
+const args = withPresetGame(raw, custom);
+if (args.seeds || args.games) await runBatch(args, custom);
 else runOne();
 
 function runOne() {
-  const opts = gameOptionsFromArgs(args);
+  const opts = { ...gameOptionsFromArgs(args), custom: custom?.custom ?? null };
   const seed = opts.seed, n = opts.bots, maxMin = Number(args.minutes ?? CONFIG.lieux.safetyMinutes);
   /** Lancée par un lot : pas de tableau, le résumé part au processus parent. */
   const worker = typeof process.send === 'function';
@@ -41,7 +46,7 @@ function runOne() {
   // trace brute (ancien `log=<chemin>`) : chaque événement, et les ordres des bots avec `cmds=1`
   const logPath = args.trace ? resolve(process.env.INIT_CWD ?? process.cwd(), args.trace) : null;
   // journal complet de la partie (server/src/journal.ts) : `log=full` par défaut, `log=off` pour s'en passer
-  const journal = (args.log ?? 'full') === 'off' ? null : new Journal(game);
+  const journal = (args.log ?? 'full') === 'off' ? null : new Journal(game, custom?.name);
   if (logPath) mkdirSync(dirname(logPath), { recursive: true });
   const out = logPath ? createWriteStream(logPath) : null;
   const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -72,7 +77,7 @@ function runOne() {
     }
   }
 
-  log('start', { seed, bots: n, map: game.map, size: CONFIG.world.size, difficulty: opts.difficulty, config: CONFIG, players: specs.map((s) => ({ id: s.id, name: s.name, personality: s.personality })) });
+  log('start', { seed, bots: n, map: game.map, size: CONFIG.world.size, difficulty: opts.difficulty, config: CONFIG, custom: custom ? { name: custom.name, changes: game.changes } : null, players: specs.map((s) => ({ id: s.id, name: s.name, personality: s.personality })) });
   const pers = new Map(specs.map((s) => [s.id, s.personality]));
   const min = (tick: number) => (tick / CONFIG.tickRate / 60).toFixed(1);
 
@@ -106,16 +111,18 @@ function runOne() {
   releve.finish();
   const resume = releve.resume({ seed, map: game.map, bots: n, difficulty: opts.difficulty ?? 'normal', computeSeconds: (Date.now() - t0) / 1000 });
   // Sorties : chemins donnés par le lot, sinon docs/mesures/sim/<date>-<commit court>/<carte>-s<graine>.csv / .txt
-  const cwd = process.env.INIT_CWD ?? process.cwd(), label = gameLabel(game.map, seed, n, opts.difficulty ?? 'normal');
+  const cwd = process.env.INIT_CWD ?? process.cwd(), label = gameLabel(game.map, seed, n, opts.difficulty ?? 'normal', custom?.name);
   const csvPath = resolve(cwd, args.csv ?? `${outputDir(args)}/${label}.csv`);
   const reportPath = resolve(cwd, args.rapport ?? `${outputDir(args)}/${label}.txt`);
   mkdirSync(dirname(csvPath), { recursive: true });
   mkdirSync(dirname(reportPath), { recursive: true });
   writeFileSync(csvPath, releve.csv());
   const journalFiles = journal?.write(csvPath.replace(/\.csv$/, '')) ?? [];
-  writeFileSync(reportPath, `Tableau de jouabilité (${game.map}, graine ${seed}, ${n} joueurs, ${opts.difficulty})\n${table.report()}\n`);
+  const mark = customLine(custom, opts.difficulty);
+  writeFileSync(reportPath, `Tableau de jouabilité (${game.map}, graine ${seed}, ${n} joueurs, ${opts.difficulty})\n${mark ? `${mark}\n` : ''}${table.report()}\n`);
   if (worker) process.send!(resume);
   say(`\n=== Tableau de jouabilité (${game.map}, graine ${seed}, ${n} bots) ===`);
+  if (mark) say(mark);
   say(table.report());
   say(`(${((Date.now() - t0) / 1000).toFixed(1)} s de calcul)`);
   say(`Relevé et tableau : ${csvPath.replace(/\.csv$/, '')}.csv / .txt`);

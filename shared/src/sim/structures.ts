@@ -36,6 +36,9 @@ export function structureCost(kind: StructureKind, level: number): number {
 }
 
 /** Niveau maximal d'un aménagement. */
+/** Cet aménagement existe-t-il dans cette partie (`structures.<sorte>.enabled`, coupé par une partie personnalisée) ? */
+export const structureEnabled = (kind: StructureKind): boolean => STRUCTURES()[kind].enabled;
+
 export const maxLevel = (kind: StructureKind): number => (kind === 'remparts' ? STRUCTURES().remparts.cost.length : 1);
 
 /**

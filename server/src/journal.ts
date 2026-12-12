@@ -42,7 +42,12 @@ export class Journal {
   /** Lieux et hommes de chaque royaume à la dernière seconde (pour une élimination, avant la chute). */
   private last = new Map<PlayerId, { lieux: number; men: number }>();
 
-  constructor(private g: Game) {}
+  /** `custom` : nom de la partie personnalisée (préréglage) ; ses options changées ouvrent le journal des événements. */
+  constructor(private g: Game, custom?: string) {
+    if (custom !== undefined || g.changes.length) {
+      this.push('partie_personnalisee', { nom: custom ?? null, options: g.changes.map((c) => ({ option: c.label, cle: c.key, valeur: c.value, normal: c.def })) }, 0);
+    }
+  }
 
   private get w() { return this.g.match.world; }
   private min(tick = this.w.tick) { return Math.round((tick / CONFIG.tickRate / 60) * 100) / 100; }

@@ -34,6 +34,7 @@ export function banFromError(world: World, pid: PlayerId, from: EntityId): strin
 
 /** Lève le ban : une colonne de `ban.men` hommes part du château `from` vers le lieu `target`. */
 export function callBan(world: World, pid: PlayerId, from: EntityId, target: TargetRef): string | null {
+  if (!B().enabled) return 'Pas de ban dans cette partie';
   const left = banLeft(world, pid);
   if (left > 0) return `Ban prêt dans ${left} s`;
   if (target?.t !== 'building') return 'Le ban ne vise qu’un lieu';

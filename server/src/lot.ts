@@ -8,7 +8,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONFIG } from '@tdr/shared';
+import { CONFIG, type Difficulty } from '@tdr/shared';
+import { customLine, type CustomArgs } from './customArgs';
 import { journalStats, LATE, type JournalStats } from './journalStats';
 import { CURVE_STEP, PIECES_MINUTES, RELEVE_MINUTES, type Resume } from './releve';
 
@@ -39,10 +40,12 @@ export function outputDir(args: Record<string, string>): string {
   return join(root, 'docs', 'mesures', 'sim', `${date}-${hash}${dirty ? '-modifie' : ''}`);
 }
 
-/** Nom d'une partie dans le dossier : carte, graine, et joueurs / difficulté s'ils changent du réglage par défaut. */
-export function gameLabel(map: string, seed: number, bots: number, difficulty: string): string {
-  return `${map}-s${seed}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}`;
+/** Nom d'une partie dans le dossier : carte, graine, et joueurs / difficulté / préréglage s'ils changent du défaut. */
+export function gameLabel(map: string, seed: number, bots: number, difficulty: string, preset?: string): string {
+  return `${map}-s${seed}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}${preset ? `-perso-${slug(preset)}` : ''}`;
 }
+
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'perso';
 
 /** `1-8`, `1,3,5` ou `2-4,9`. */
 function parseSeeds(spec: string): number[] {
@@ -55,7 +58,7 @@ function parseSeeds(spec: string): number[] {
   return out;
 }
 
-export async function runBatch(args: Record<string, string>) {
+export async function runBatch(args: Record<string, string>, custom: CustomArgs | null = null) {
   const seeds = args.seeds ? parseSeeds(args.seeds) : Array.from({ length: Number(args.games) }, (_, i) => Number(args.seed ?? 1) + i);
   const maps = (args.map ?? 'random').split(',');
   const bots = Number(args.bots ?? 14), difficulty = args.difficulty ?? 'normal';
@@ -63,7 +66,9 @@ export async function runBatch(args: Record<string, string>) {
   const dir = outputDir(args);
   mkdirSync(dir, { recursive: true });
   const pass = ['bots', 'difficulty', 'size', 'minutes', 'every', 'log'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
-  const games = maps.flatMap((map) => seeds.map((seed) => ({ map, seed, label: gameLabel(map, seed, bots, difficulty) })));
+  // partie personnalisée : le même fichier pour chaque partie (chemin absolu : les parties tournent dans le dossier de sortie)
+  if (custom) pass.push(args.preset ? `preset=${args.preset}` : `config=${custom.file}`);
+  const games = maps.flatMap((map) => seeds.map((seed) => ({ map, seed, label: gameLabel(map, seed, bots, difficulty, custom?.name) })));
   const sim = fileURLToPath(new URL('./sim.ts', import.meta.url));
   console.log(`${games.length} parties (${maps.join(', ')} ; graines ${seeds.join(', ')} ; ${bots} joueurs, ${difficulty}), ${Math.min(jobs, games.length)} à la fois → ${dir}`);
 
@@ -96,8 +101,9 @@ export async function runBatch(args: Record<string, string>) {
   await Promise.all(Array.from({ length: Math.min(jobs, games.length) }, worker));
 
   results.sort((a, b) => games.findIndex((g) => g.label === a.label) - games.findIndex((g) => g.label === b.label));
-  const name = `resume-${maps.join('+')}-s${args.seeds ?? `${seeds[0]}-${seeds[seeds.length - 1]}`}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}`.replace(/,/g, '_');
-  const text = summaryText(results, failed, { bots, difficulty, seconds: (Date.now() - t0) / 1000, jobs });
+  const name = `resume-${maps.join('+')}-s${args.seeds ?? `${seeds[0]}-${seeds[seeds.length - 1]}`}${bots !== 14 ? `-${bots}j` : ''}${difficulty !== 'normal' ? `-${difficulty}` : ''}${custom ? `-perso-${slug(custom.name)}` : ''}`.replace(/,/g, '_');
+  const mark = customLine(custom, difficulty as Difficulty);
+  const text = (mark ? `${mark}\n` : '') + summaryText(results, failed, { bots, difficulty, seconds: (Date.now() - t0) / 1000, jobs });
   writeFileSync(join(dir, `${name}.txt`), text);
   writeFileSync(join(dir, `${name}.csv`), summaryCsv(results));
   console.log('\n' + text);

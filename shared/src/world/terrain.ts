@@ -418,11 +418,11 @@ export function inWorld(t: Terrain, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < t.size && y < t.size;
 }
 
-const SPEEDS: number[] = [CONFIG.speed.plain, CONFIG.speed.forest, CONFIG.speed.mountain, 0, 0, CONFIG.speed.ford, 0];
-
-/** Multiplicateur de vitesse d'un terrain (0 = infranchissable). */
+/** Multiplicateur de vitesse d'un terrain (0 = infranchissable). Lu dans CONFIG à chaque appel : une partie
+ *  personnalisée peut changer `speed` (avant, une table figée au chargement du module). */
 export function terrainSpeed(type: number): number {
-  return SPEEDS[type];
+  const S = CONFIG.speed;
+  return type === T.plain ? S.plain : type === T.forest ? S.forest : type === T.mountain ? S.mountain : type === T.ford ? S.ford : 0;
 }
 
 export const isWater = (type: number) => type === T.river || type === T.ford || type === T.lake;

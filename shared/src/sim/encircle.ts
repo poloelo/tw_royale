@@ -58,7 +58,7 @@ export const isEncircled = (b: Building) => !!b.encircled;
 
 /** Chaque tick : détection une fois par seconde, perte d'hommes, passage au royaume qui encercle. */
 export function stepEncirclement(world: World, dt: number) {
-  if (truceLeft(world) > 0) return;
+  if (!CONFIG.lieux.encircle.enabled || truceLeft(world) > 0) return;
   if (world.tick % CONFIG.tickRate === 0) {
     const now = detectEncirclements(world);
     for (const b of world.buildings.values()) {

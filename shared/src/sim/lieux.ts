@@ -66,7 +66,7 @@ export function stepLieux(world: World, dt: number) {
   for (const b of world.buildings.values()) {
     if (!isLieu(b) || fighting.has(b.id)) continue;
     const cap = lieuCap(b);
-    if (b.owner !== NEUTRAL && b.garrison > cap) {
+    if (CONFIG.lieux.desertion.enabled && b.owner !== NEUTRAL && b.garrison > cap) {
       // au-dessus du plafond, les hommes en trop désertent peu à peu (`lieux.desertion`)
       const lost = (b.garrison - cap) * CONFIG.lieux.desertion.perSecond * dt;
       b.garrison -= lost;

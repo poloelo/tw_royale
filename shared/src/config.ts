@@ -722,16 +722,18 @@ export const CONFIG = {
     /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
+    /** Interrupteurs `enabled` (rallye des villages, encerclement, désertion, remparts, caserne, mur, ban, engin,
+     *  diplomatie) : toujours vrais dans la partie normale ; une partie personnalisée peut couper un système. */
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
-    encircle: { lossEvery: 3 },
+    encircle: { enabled: true, lossEvery: 3 },
     /** Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne
      *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château
      *  (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
      *  n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison
      *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
      *  Pas pendant la trêve. Recalculé une fois par seconde. */
-    rally: { kinds: ['village'] as LieuKind[], delay: 10 },
+    rally: { enabled: true, kinds: ['village'] as LieuKind[], delay: 10 },
     /** Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de
      *  sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à
      *  soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case,
@@ -744,7 +746,7 @@ export const CONFIG = {
      *  `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut,
      *  gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui
      *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). */
-    wall: { menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
+    wall: { enabled: true, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
     /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un
      *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
      *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu
@@ -754,7 +756,7 @@ export const CONFIG = {
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
      *  survivants y restent en garnison. Vue de tous et annoncée. */
-    ban: { every: 240, men: 100, afterArrival: 90, lifeMax: 150 },
+    ban: { enabled: true, every: 240, men: 100, afterArrival: 90, lifeMax: 150 },
     /** Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus
      *  prenable à leur portée que le ban suffit à prendre (estimation comme une attaque, colonnes en route déduites) ;
      *  un lieu déjà attaqué sans succès compte × `triedBias`. */
@@ -785,8 +787,8 @@ export const CONFIG = {
      *  chaque aménagement (un chantier en cours est perdu). */
     structures: {
       buildSeconds: 20,
-      remparts: { cost: [30, 60], defense: [1.3, 1.6] },
-      caserne: { cost: 40, production: 1.5 },
+      remparts: { enabled: true, cost: [30, 60], defense: [1.3, 1.6] },
+      caserne: { enabled: true, cost: 40, production: 1.5 },
     },
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
@@ -800,7 +802,7 @@ export const CONFIG = {
     castleTaken: { becomes: 'ville' as LieuKind },
     /** Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque
      *  seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas). */
-    desertion: { perSecond: 0.01 },
+    desertion: { enabled: true, perSecond: 0.01 },
     /** Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque
      *  du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa
      *  garnison. Visible de tous (garnisons grisées, marque sur le blason). */
@@ -809,10 +811,10 @@ export const CONFIG = {
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
      *  et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt. */
-    engine: { from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
+    engine: { enabled: true, from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
     /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
      *  valables `offerSeconds` s. Les alliances sont supprimées (Paul, 2026-12-12) : seul le pacte reste. */
-    diplomacy: { napSeconds: 300, offerSeconds: 60 },
+    diplomacy: { enabled: true, napSeconds: 300, offerSeconds: 60 },
     /** L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire
      *  avec une case sur `stride`), rejouées en `seconds` s environ. */
     replay: { every: 5, seconds: 20, stride: 2 },

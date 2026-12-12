@@ -139,13 +139,17 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
   }
 }
 
+/** Observation (partie personnalisée) : `reveal`, toute la carte visible comme pour un spectateur ; `exact`, la
+ *  garnison de chaque lieu connue même hors de vue. */
+export interface ViewObserve { reveal?: boolean; exact?: boolean }
+
 /** `events` : événements à filtrer (par défaut ceux du tick courant). */
-export function buildView(world: World, pid: PlayerId, events: GameEvent[] = world.events): WorldView {
+export function buildView(world: World, pid: PlayerId, events: GameEvent[] = world.events, observe: ViewObserve = {}): WorldView {
   // spectateur : identifiant hors partie, sans royaume, qui voit toute la carte
   const spectator = !world.players.has(pid);
   const p: Player = world.players.get(pid) ?? spectatorPlayer(pid);
   // Pendant le placement, toute la carte est visible. Un joueur éliminé devient spectateur.
-  const vision = world.phase === 'placement' || !p.alive ? null : computeVision(world, pid);
+  const vision = world.phase === 'placement' || !p.alive || observe.reveal ? null : computeVision(world, pid);
   const battleAt = new Map<EntityId, EntityId>();
   for (const bt of world.battles.values()) { const k = garrisonSide(bt); if (k !== null) battleAt.set(bt.sides[k].garrison!, bt.id); }
   const buildings: BuildingView[] = [];
@@ -159,7 +163,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       // royaume seulement en vue
       const bv = buildingView(world, b, false, world.tick);
       // hors de vue : l'encerclement se voit, pas le temps qu'il lui reste (il dirait la garnison)
-      buildings.push(b.owner === NEUTRAL ? bv : { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) });
+      buildings.push(b.owner === NEUTRAL || observe.exact ? bv : { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) });
     } else if (b.kind === 'town') {
       // ville libre : toujours visible, avec sa garnison (connue de tous)
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);

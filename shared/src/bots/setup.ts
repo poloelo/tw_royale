@@ -26,7 +26,9 @@ export function botSpecs(n: number, seed: number): (PlayerSpec & { personality: 
   return out;
 }
 
-export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number, difficulty: Difficulty = 'normal'): SeigneurBot[] {
-  // refonte « Lieux » : le bot minimal remplace l'ancien bot (`strategic.ts`, débranché)
-  return specs.map((s, i) => new SeigneurBot(s.id, terrain, seed * 31 + i * 977, s.personality, difficulty));
+export function makeBots(specs: (PlayerSpec & { personality: Personality })[], terrain: Terrain, seed: number, difficulty: Difficulty = 'normal',
+  each?: (Difficulty | null)[]): SeigneurBot[] {
+  // refonte « Lieux » : le bot minimal remplace l'ancien bot (`strategic.ts`, débranché) ; `each` : difficulté de chaque
+  // bot (partie personnalisée), sinon `difficulty`
+  return specs.map((s, i) => new SeigneurBot(s.id, terrain, seed * 31 + i * 977, s.personality, each?.[i] ?? difficulty));
 }

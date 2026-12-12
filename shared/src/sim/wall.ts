@@ -107,6 +107,7 @@ export const payError = (cost: number, have: number) => `Il faut ${cost} hommes 
 
 /** Commande : peindre un mur sur ces cases de sa frontière. */
 export function buildWall(world: World, pid: PlayerId, cells: number[]): string | null {
+  if (!P().enabled) return 'Pas de mur de frontière dans cette partie';
   const t = territory(world);
   const err = wallShapeError(t, terrainBlocked(world.terrain), pid, cells, (c) => world.wallTerr.has(c));
   if (err) return err;

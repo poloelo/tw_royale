@@ -19,6 +19,7 @@ export const engineWaitView = (view: { tick: number }) => Math.max(0, Math.ceil(
 
 /** Raison pour laquelle on ne peut pas bâtir d'engin dans `b`, ou null. Partagé avec le client et les bots (vue). */
 export function engineError(b: { kind: string; owner: PlayerId; garrison: number; engine?: number | null; battle?: unknown }, pid: PlayerId, wait: number, inBattle: boolean): string | null {
+  if (!E().enabled) return 'Pas d’engin de siège dans cette partie';
   if (b.kind !== 'castle') return 'Un engin se bâtit dans un château';
   if (b.owner !== pid) return 'Ce château n’est pas à vous';
   if (wait > 0) return `Engin de siège à partir de la ${Math.round(E().from / 60)}e minute (encore ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')})`;

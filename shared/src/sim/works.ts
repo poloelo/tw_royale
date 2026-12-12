@@ -4,7 +4,7 @@
 import { CONFIG } from '../config';
 import { STRUCTURE_KINDS, type EntityId, type PlayerId, type StructureKind } from '../types';
 import { isLieu, lieuBattle } from './lieux';
-import { maxLevel, slotsFor, structureCost } from './structures';
+import { maxLevel, slotsFor, structureCost, structureEnabled } from './structures';
 import { truceLeft } from './endgame';
 import { type Building, type World } from './state';
 import { markTerritoryDirty } from './territory';
@@ -18,6 +18,7 @@ const NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'C
  */
 export function buildStructure(world: World, pid: PlayerId, at: EntityId, slot: number, kind: StructureKind): string | null {
   if (!STRUCTURE_KINDS.includes(kind)) return 'Aménagement inconnu';
+  if (!structureEnabled(kind)) return `${NAMES[kind]} : pas dans cette partie`;
   const b = world.buildings.get(at);
   if (!b || b.owner !== pid || !isLieu(b)) return 'Ce lieu n’est pas à vous';
   if (!Number.isInteger(slot) || slot < 0 || slot >= b.structures.length) return 'Emplacement inconnu';

@@ -19,6 +19,8 @@ const D = () => CONFIG.lieux.diplomacy;
 
 /** Refus d'un ordre d'alliance (alliances supprimées, Paul, 2026-12-12). */
 export const NO_ALLIANCE = 'Les alliances n’existent plus : seul le pacte de non-agression reste';
+/** Refus quand la diplomatie est coupée (`diplomacy.enabled`, partie personnalisée). */
+export const NO_DIPLOMACY = 'Pas de diplomatie dans cette partie';
 
 /** Marque du traître (`lieux.betrayal`) : secondes restantes (0 : aucune). */
 export function traitorLeft(world: World, pid: PlayerId): number {
@@ -57,6 +59,7 @@ const live = (world: World, id: PlayerId) => !!world.players.get(id)?.alive;
 
 /** Propose (ou renouvelle) un pacte de non-agression à `to`. Si `to` en proposait déjà un, il est conclu. */
 export function offerNap(world: World, pid: PlayerId, to: PlayerId): string | null {
+  if (!D().enabled) return NO_DIPLOMACY;
   if (!live(world, pid) || !live(world, to) || to === pid) return 'Royaume inconnu';
   if (allied(world, pid, to)) return 'Vous êtes déjà alliés';
   const theirs = world.offers.findIndex((f) => f.kind === 'nap' && f.from === to && f.to === pid);
@@ -77,6 +80,7 @@ export function offerAlliance(world: World, pid: PlayerId, to: PlayerId | null):
 
 /** Répond à une proposition de non-agression ou d'alliance. */
 export function answerTreaty(world: World, pid: PlayerId, kind: 'nap' | 'pact', from: PlayerId, accept: boolean, reason?: string): string | null {
+  if (!D().enabled) return NO_DIPLOMACY;
   if (!live(world, from) || !live(world, pid)) return 'Royaume inconnu';
   if (kind === 'nap') {
     const k = world.offers.findIndex((f) => f.kind === 'nap' && f.from === from && f.to === pid);

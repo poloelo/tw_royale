@@ -1,6 +1,7 @@
 // Montage d'une partie, le même pour le navigateur (LocalHost) et pour les scripts sans rendu (sim, diag, bench) :
 // taille de carte, type, terrain, joueurs, bots. Ainsi un script mesure exactement la partie qu'on lancerait du menu.
 import { CONFIG, resolveMapType, scaleWorld, type Difficulty, type MapType } from './config';
+import { applyCustomConfig, customChanges, type CustomChange, type CustomSettings } from './custom';
 import { BotRunner } from './bots/runner';
 import { botSpecs, makeBots } from './bots/setup';
 import { SeigneurBot } from './bots/seigneur';
@@ -21,6 +22,9 @@ export interface GameOptions {
   difficulty?: Difficulty;
   /** Phase de placement avant la partie (`lieux.placement`) ; par défaut oui. */
   placement?: boolean;
+  /** Partie personnalisée (`custom.ts`) : CONFIG remis à la partie normale puis changé pour cette partie, difficulté de
+   *  chaque bot, placement imposé. Absente : CONFIG tel quel. */
+  custom?: CustomSettings | null;
 }
 
 export interface Game {
@@ -31,9 +35,15 @@ export interface Game {
   specs: ReturnType<typeof botSpecs>;
   map: MapType;
   players: number;
+  /** Options changées d'une partie personnalisée (vide : partie normale), et les clés ignorées. */
+  changes: CustomChange[];
+  ignored: string[];
 }
 
 export function createGame(o: GameOptions): Game {
+  // partie personnalisée : réglages appliqués avant tout (taille, terrain, lieux, bots)
+  const ignored = o.custom ? applyCustomConfig(o.custom) : [];
+  const changes = o.custom ? customChanges(o.custom, o.difficulty ?? 'normal') : [];
   const n = Math.max(0, Math.min(CONFIG.bots.maxCount, Math.floor(o.bots)));
   const map = resolveMapType(o.map ?? 'continent', o.seed);
   const players = n + (o.human ? 1 : 0);
@@ -43,10 +53,11 @@ export function createGame(o: GameOptions): Game {
   const terrain = generateTerrain(o.seed, map);
   const specs = botSpecs(n, o.seed);
   const h = o.human;
-  const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain, { placement: o.placement ?? true });
-  const bots = makeBots(specs, terrain, o.seed, o.difficulty ?? 'normal');
+  const placement = (o.placement ?? true) && o.custom?.placement !== false;
+  const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain, { placement });
+  const bots = makeBots(specs, terrain, o.seed, o.difficulty ?? 'normal', o.custom?.difficulties);
   if (h?.auto) bots.push(new SeigneurBot(h.id, terrain, o.seed * 7 + 1, h.auto));
-  return { match, runner: new BotRunner(match, bots), bots, terrain, specs, map, players };
+  return { match, runner: new BotRunner(match, bots), bots, terrain, specs, map, players, changes, ignored };
 }
 
 export const DIFFICULTY_ALIASES: Record<string, Difficulty> = { easy: 'easy', facile: 'easy', normal: 'normal', hard: 'hard', difficile: 'hard' };

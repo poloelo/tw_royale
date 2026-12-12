@@ -1,0 +1,155 @@
+# Clés de CONFIG lues par la simulation, les bots, la génération et la vue (server/src/configUsage.ts)
+# 5 cartes générées et jouées 3 min, 3 parties complètes (archipel normal, fleuve hard, continent easy).
+# Une clé lue seulement par le client (rendu, interface) est comptée « non lue ».
+
+## Lues au chargement des modules (valeur figée : la changer pour une partie n'aurait pas d'effet)
+aucune
+
+## lieux : 176 lues, 43 non lues
+lues : lieux.kinds.village.production, lieux.kinds.village.cap, lieux.kinds.village.neutral, lieux.kinds.village.defense, lieux.kinds.village.influence, lieux.kinds.village.slots, lieux.kinds.bourg.production, lieux.kinds.bourg.cap, lieux.kinds.bourg.neutral, lieux.kinds.bourg.defense, lieux.kinds.bourg.influence, lieux.kinds.bourg.slots, lieux.kinds.ville.production, lieux.kinds.ville.cap, lieux.kinds.ville.neutral, lieux.kinds.ville.defense, lieux.kinds.ville.influence, lieux.kinds.ville.slots, lieux.kinds.castle.production, lieux.kinds.castle.cap, lieux.kinds.castle.defense, lieux.kinds.castle.influence, lieux.kinds.castle.slots, lieux.startGarrison, lieux.castleInfluence.base, lieux.castleInfluence.perLieu, lieux.encircle.enabled, lieux.encircle.lossEvery, lieux.rally.enabled, lieux.rally.kinds, lieux.rally.delay, lieux.wall.enabled, lieux.wall.menPerCell, lieux.wall.minCells, lieux.wall.maxCells, lieux.wall.payReach, lieux.wall.buildSeconds, lieux.wall.solidity, lieux.wall.breachRate, lieux.wall.breachRadius, lieux.wall.enemyPathSeconds, lieux.wall.navPad, lieux.botWall.threat, lieux.botWall.attackedSeconds, lieux.botWall.maxCells, lieux.botWall.perLieu, lieux.botWall.keep, lieux.ban.enabled, lieux.ban.every, lieux.ban.men, lieux.ban.afterArrival, lieux.ban.lifeMax, lieux.botBan.triedBias, lieux.fertilityFactor, lieux.defenseCap, lieux.perPlayer, lieux.spacing, lieux.edge, lieux.mix.village, lieux.mix.bourg, lieux.start.villages, lieux.start.distance, lieux.start.margin, lieux.passageReach, lieux.candidates, lieux.structures.buildSeconds, lieux.structures.remparts.enabled, lieux.structures.remparts.cost, lieux.structures.remparts.defense, lieux.structures.caserne.enabled, lieux.structures.caserne.cost, lieux.structures.caserne.production, lieux.raise.cost, lieux.raise.perCastle, lieux.raise.perLost, lieux.raise.lostWait, lieux.raise.buildSeconds, lieux.raise.kinds, lieux.castleTaken.becomes, lieux.desertion.enabled, lieux.desertion.perSecond, lieux.betrayal.seconds, lieux.betrayal.recruitMult, lieux.betrayal.loss, lieux.engine.enabled, lieux.engine.from, lieux.engine.cost, lieux.engine.buildSeconds, lieux.engine.slow, lieux.engine.kill, lieux.diplomacy.enabled, lieux.diplomacy.napSeconds, lieux.diplomacy.offerSeconds, lieux.replay.every, lieux.replay.stride, lieux.truce, lieux.castleTruce, lieux.placement.seconds, lieux.placement.extraSpots, lieux.placement.near, lieux.placement.waterReach, lieux.placement.waterBonus, lieux.placement.lieuBonus, lieux.placement.botDelay, lieux.placement.botTaste, lieux.placement.infoReach, lieux.sendPercents, lieux.bots.easy.margin, lieux.bots.easy.keep, lieux.bots.easy.castleKeep, lieux.bots.easy.reach, lieux.bots.easy.leaderBias, lieux.bots.easy.worksEvery, lieux.bots.easy.sources, lieux.bots.easy.focus, lieux.bots.easy.engines, lieux.bots.easy.diploEvery, lieux.bots.easy.betray, lieux.bots.easy.gatherSeconds, lieux.bots.easy.grandKeep, lieux.bots.easy.grandEvery, lieux.bots.normal.margin, lieux.bots.normal.keep, lieux.bots.normal.castleKeep, lieux.bots.normal.reach, lieux.bots.normal.leaderBias, lieux.bots.normal.worksEvery, lieux.bots.normal.sources, lieux.bots.normal.focus, lieux.bots.normal.engines, lieux.bots.normal.diploEvery, lieux.bots.normal.betray, lieux.bots.normal.gatherSeconds, lieux.bots.normal.grandKeep, lieux.bots.normal.grandEvery, lieux.bots.hard.margin, lieux.bots.hard.keep, lieux.bots.hard.castleKeep, lieux.bots.hard.reach, lieux.bots.hard.leaderBias, lieux.bots.hard.worksEvery, lieux.bots.hard.sources, lieux.bots.hard.focus, lieux.bots.hard.engines, lieux.bots.hard.diploEvery, lieux.bots.hard.betray, lieux.bots.hard.gatherSeconds, lieux.bots.hard.grandKeep, lieux.bots.hard.grandEvery, lieux.botGather.step, lieux.botGather.wait, lieux.botGather.surplus, lieux.botGather.launch, lieux.botDiplo.focusBias, lieux.botDiplo.castleBias, lieux.botDiplo.lastCastleBias, lieux.botDiplo.finishAt, lieux.botDiplo.finishBias, lieux.botDiplo.betrayAbove, lieux.botDiplo.tries, lieux.botDiplo.triesReset, lieux.botDiplo.engineDefense, lieux.botDiplo.engineGain, lieux.botDiplo.trust, lieux.botDiplo.napReach, lieux.botDiplo.maxNaps, lieux.botDiplo.napAlive, lieux.botRaise.minLieux, lieux.botRaise.perLieux, lieux.botWorks.front, lieux.botWorks.fordNear, lieux.botWorks.back, lieux.botWorks.spare, lieux.leaderAbove, lieux.regroupAt, lieux.regroupPct
+non lues : lieux.kinds.castle.neutral, lieux.wall.brush, lieux.mix.ville, lieux.interceptStep, lieux.replay.seconds, lieux.threat.seconds, lieux.threat.coneDeg, lieux.threat.near, lieux.threat.headingSeconds, lieux.threat.minSpeed, lieux.ink.line, lieux.ink.thin, lieux.ink.hair, lieux.ink.hairAlpha, lieux.ink.fineZoom, lieux.sprites.enabled, lieux.sprites.castle, lieux.sprites.village, lieux.sprites.bourg, lieux.sprites.ville, lieux.sprites.anchorY, lieux.sprites.haloScale, lieux.sprites.haloDrop, lieux.sprites.haloAlpha, lieux.ui.warSeconds, lieux.ui.relationPx, lieux.ui.relationDash, lieux.ui.relationGap, lieux.ui.warTickLen, lieux.ui.warTickGap, lieux.ui.warTickPx, lieux.ui.offerToastSeconds, lieux.pick.minRadius, lieux.pick.tolerance, lieux.pick.labelHalfWidth, lieux.pick.labelBelow, lieux.roadDraw.smooth, lieux.roadDraw.minCells, lieux.roadDraw.simplify, lieux.safetyMinutes, lieux.guide.count, lieux.guide.reach, lieux.guide.seconds
+
+## bots : 29 lues, 217 non lues
+lues : bots.human.easy.reaction, bots.human.easy.focusZones, bots.human.easy.focusRadius, bots.human.easy.glance, bots.human.easy.discovery, bots.human.easy.alertNotice, bots.human.easy.actionGap, bots.human.easy.outbox, bots.human.easy.commit, bots.human.normal.reaction, bots.human.normal.focusZones, bots.human.normal.focusRadius, bots.human.normal.glance, bots.human.normal.discovery, bots.human.normal.alertNotice, bots.human.normal.actionGap, bots.human.normal.outbox, bots.human.normal.commit, bots.human.hard.reaction, bots.human.hard.focusZones, bots.human.hard.focusRadius, bots.human.hard.glance, bots.human.hard.discovery, bots.human.hard.alertNotice, bots.human.hard.actionGap, bots.human.hard.outbox, bots.human.hard.commit, bots.perceiveInterval, bots.maxCount
+non lues : bots.thinkInterval, bots.quality, bots.difficulty.easy.quality, bots.difficulty.easy.attackRatio, bots.difficulty.easy.attackDelay, bots.difficulty.normal.quality, bots.difficulty.normal.attackRatio, bots.difficulty.normal.attackDelay, bots.difficulty.hard.quality, bots.difficulty.hard.attackRatio, bots.difficulty.hard.attackDelay, bots.human.easy.strengthError, bots.human.easy.timingError, bots.human.normal.strengthError, bots.human.normal.timingError, bots.human.hard.strengthError, bots.human.hard.timingError, bots.graveCount, bots.graveRange, bots.graveAlert, bots.defaultCount, bots.debugLabels, bots.attackRange, bots.attackRangePerMinute, bots.minContingent, bots.gatherDistance, bots.gatherRadius, bots.gatherWait, bots.gatherAbort, bots.pactRange, bots.diplo.firstAt, bots.diplo.firstSpread, bots.diplo.cooldown, bots.diplo.minInterest, bots.diplo.tooStrong, bots.offerRetry, bots.tradeEvery, bots.caravanHuntRange, bots.placeTownWeight, bots.placeMoveGain, bots.placeThink, bots.resourceRange, bots.villageMinValue, bots.siegeMinShare, bots.castleMargin, bots.expandRange, bots.expandDistCost, bots.richCastleValue, bots.passageValue, bots.townYield, bots.townCampaign, bots.expandGrace, bots.retryWindow, bots.retryMax, bots.retryNeedStep, bots.neighborMin, bots.neighborFactor, bots.targetDistCost, bots.neighborBonus, bots.crossCost, bots.crossNeed, bots.crossWidth, bots.farWeakShare, bots.farWeakMin, bots.exposedShare, bots.profiles.seigneur.fieldsEarly, bots.profiles.seigneur.fieldsLate, bots.profiles.seigneur.villages, bots.profiles.seigneur.towers, bots.profiles.seigneur.upgradeFrom, bots.profiles.seigneur.attackFrom, bots.profiles.seigneur.attackRatio, bots.profiles.seigneur.neutralsFrom, bots.profiles.seigneur.raidSize, bots.profiles.seigneur.wantsCenter, bots.profiles.seigneur.opportunist, bots.profiles.seigneur.risk, bots.profiles.seigneur.reserveBase, bots.profiles.seigneur.reservePerMin, bots.profiles.seigneur.reserveMax, bots.profiles.seigneur.routes, bots.profiles.seigneur.farTrade, bots.profiles.seigneur.caravanHunter, bots.profiles.seigneur.pacts, bots.profiles.tortue.fieldsEarly, bots.profiles.tortue.fieldsLate, bots.profiles.tortue.villages, bots.profiles.tortue.towers, bots.profiles.tortue.upgradeFrom, bots.profiles.tortue.attackFrom, bots.profiles.tortue.attackRatio, bots.profiles.tortue.neutralsFrom, bots.profiles.tortue.raidSize, bots.profiles.tortue.wantsCenter, bots.profiles.tortue.opportunist, bots.profiles.tortue.risk, bots.profiles.tortue.reserveBase, bots.profiles.tortue.reservePerMin, bots.profiles.tortue.reserveMax, bots.profiles.tortue.routes, bots.profiles.tortue.farTrade, bots.profiles.tortue.caravanHunter, bots.profiles.tortue.pacts, bots.profiles.pillard.fieldsEarly, bots.profiles.pillard.fieldsLate, bots.profiles.pillard.villages, bots.profiles.pillard.towers, bots.profiles.pillard.upgradeFrom, bots.profiles.pillard.attackFrom, bots.profiles.pillard.attackRatio, bots.profiles.pillard.neutralsFrom, bots.profiles.pillard.raidSize, bots.profiles.pillard.wantsCenter, bots.profiles.pillard.opportunist, bots.profiles.pillard.risk, bots.profiles.pillard.reserveBase, bots.profiles.pillard.reservePerMin, bots.profiles.pillard.reserveMax, bots.profiles.pillard.routes, bots.profiles.pillard.farTrade, bots.profiles.pillard.caravanHunter, bots.profiles.pillard.pacts, bots.profiles.rusher.fieldsEarly, bots.profiles.rusher.fieldsLate, bots.profiles.rusher.villages, bots.profiles.rusher.towers, bots.profiles.rusher.upgradeFrom, bots.profiles.rusher.attackFrom, bots.profiles.rusher.attackRatio, bots.profiles.rusher.neutralsFrom, bots.profiles.rusher.raidSize, bots.profiles.rusher.wantsCenter, bots.profiles.rusher.opportunist, bots.profiles.rusher.risk, bots.profiles.rusher.reserveBase, bots.profiles.rusher.reservePerMin, bots.profiles.rusher.reserveMax, bots.profiles.rusher.routes, bots.profiles.rusher.farTrade, bots.profiles.rusher.caravanHunter, bots.profiles.rusher.pacts, bots.profiles.avide.fieldsEarly, bots.profiles.avide.fieldsLate, bots.profiles.avide.villages, bots.profiles.avide.towers, bots.profiles.avide.upgradeFrom, bots.profiles.avide.attackFrom, bots.profiles.avide.attackRatio, bots.profiles.avide.neutralsFrom, bots.profiles.avide.raidSize, bots.profiles.avide.wantsCenter, bots.profiles.avide.opportunist, bots.profiles.avide.risk, bots.profiles.avide.reserveBase, bots.profiles.avide.reservePerMin, bots.profiles.avide.reserveMax, bots.profiles.avide.routes, bots.profiles.avide.farTrade, bots.profiles.avide.caravanHunter, bots.profiles.avide.pacts, bots.profiles.opportuniste.fieldsEarly, bots.profiles.opportuniste.fieldsLate, bots.profiles.opportuniste.villages, bots.profiles.opportuniste.towers, bots.profiles.opportuniste.upgradeFrom, bots.profiles.opportuniste.attackFrom, bots.profiles.opportuniste.attackRatio, bots.profiles.opportuniste.neutralsFrom, bots.profiles.opportuniste.raidSize, bots.profiles.opportuniste.wantsCenter, bots.profiles.opportuniste.opportunist, bots.profiles.opportuniste.risk, bots.profiles.opportuniste.reserveBase, bots.profiles.opportuniste.reservePerMin, bots.profiles.opportuniste.reserveMax, bots.profiles.opportuniste.routes, bots.profiles.opportuniste.farTrade, bots.profiles.opportuniste.caravanHunter, bots.profiles.opportuniste.pacts, bots.profiles.diplomate.fieldsEarly, bots.profiles.diplomate.fieldsLate, bots.profiles.diplomate.villages, bots.profiles.diplomate.towers, bots.profiles.diplomate.upgradeFrom, bots.profiles.diplomate.attackFrom, bots.profiles.diplomate.attackRatio, bots.profiles.diplomate.neutralsFrom, bots.profiles.diplomate.raidSize, bots.profiles.diplomate.wantsCenter, bots.profiles.diplomate.opportunist, bots.profiles.diplomate.risk, bots.profiles.diplomate.reserveBase, bots.profiles.diplomate.reservePerMin, bots.profiles.diplomate.reserveMax, bots.profiles.diplomate.routes, bots.profiles.diplomate.farTrade, bots.profiles.diplomate.caravanHunter, bots.profiles.diplomate.pacts, bots.profiles.marchand.fieldsEarly, bots.profiles.marchand.fieldsLate, bots.profiles.marchand.villages, bots.profiles.marchand.towers, bots.profiles.marchand.upgradeFrom, bots.profiles.marchand.attackFrom, bots.profiles.marchand.attackRatio, bots.profiles.marchand.neutralsFrom, bots.profiles.marchand.raidSize, bots.profiles.marchand.wantsCenter, bots.profiles.marchand.opportunist, bots.profiles.marchand.risk, bots.profiles.marchand.reserveBase, bots.profiles.marchand.reservePerMin, bots.profiles.marchand.reserveMax, bots.profiles.marchand.routes, bots.profiles.marchand.farTrade, bots.profiles.marchand.caravanHunter, bots.profiles.marchand.pacts
+
+## maps : 26 lues, 0 non lues
+lues : maps.archipel.worldScale, maps.archipel.terrain.lakeShare, maps.archipel.terrain.mountainShare, maps.archipel.terrain.peakShare, maps.archipel.terrain.elevationScale, maps.archipel.terrain.rivers, maps.archipel.water.minRegion, maps.fleuve.terrain.lakeShare, maps.fleuve.terrain.mountainShare, maps.fleuve.terrain.peakShare, maps.fleuve.terrain.rivers, maps.fleuve.fertility.waterRange, maps.fleuve.fertility.max, maps.fleuve.river.halfWidth, maps.fleuve.river.meander, maps.fleuve.river.fordEvery, maps.montagnes.terrain.lakeShare, maps.montagnes.terrain.mountainShare, maps.montagnes.terrain.peakShare, maps.montagnes.terrain.elevationScale, maps.montagnes.terrain.rivers, maps.plaines.terrain.lakeShare, maps.plaines.terrain.mountainShare, maps.plaines.terrain.peakShare, maps.plaines.terrain.forestMoisture, maps.plaines.terrain.rivers
+
+## fertility : 11 lues, 0 non lues
+lues : fertility.cell, fertility.min, fertility.max, fertility.waterRange, fertility.noiseScale, fertility.richFrom, fertility.richFull, fertility.forest, fertility.mountain, fertility.curve, fertility.base
+
+## terrain : 11 lues, 0 non lues
+lues : terrain.lakeShare, terrain.mountainShare, terrain.peakShare, terrain.forestMoisture, terrain.elevationScale, terrain.moistureScale, terrain.rivers, terrain.riverWidth, terrain.minRiverLength, terrain.fordEvery, terrain.fordRadius
+
+## territory : 9 lues, 5 non lues
+lues : territory.cell, territory.terrainCost.plain, territory.terrainCost.forest, territory.terrainCost.mountain, territory.terrainCost.peak, territory.terrainCost.river, territory.terrainCost.ford, territory.terrainCost.lake, territory.spreadCache
+non lues : territory.radius.castle, territory.radius.village, territory.radius.tower, territory.castleLevelGrowth, territory.fieldCache
+
+## army : 8 lues, 5 non lues
+lues : army.radiusBase, army.radiusPerSqrt, army.speedBySize[], army.vision, army.forestRevealRange, army.visibilityPerSoldier, army.visibilityMax, army.chaseRepath
+non lues : army.perCastle, army.maxCampaign, army.mergeDistance, army.marchAnnounce, army.marchAnnounceEvery
+
+## buildings : 7 lues, 17 non lues
+lues : buildings.castle.radius, buildings.village.radius, buildings.village.vision, buildings.bourg.radius, buildings.bourg.vision, buildings.ville.radius, buildings.ville.vision
+non lues : buildings.castle.cost, buildings.castle.vision, buildings.field.cost, buildings.field.radius, buildings.field.vision, buildings.market.cost, buildings.market.radius, buildings.market.vision, buildings.tower.cost, buildings.tower.radius, buildings.tower.vision, buildings.village.cost, buildings.town.cost, buildings.town.radius, buildings.town.vision, buildings.bourg.cost, buildings.ville.cost
+
+## mapSize : 6 lues, 2 non lues
+lues : mapSize.min, mapSize.max, mapSize.margin, mapSize.balancedSpacing, mapSize.minSpacing, mapSize.spotCandidates
+non lues : mapSize.density.tight, mapSize.density.loose
+
+## roads : 6 lues, 0 non lues
+lues : roads.on, roads.off, roads.halfLife, roads.speed, roads.refresh, roads.smoothSlack
+
+## speed : 5 lues, 0 non lues
+lues : speed.base, speed.plain, speed.forest, speed.mountain, speed.ford
+
+## colors : 4 lues, 0 non lues
+lues : colors.neighborRadius, colors.contrast, colors.reusePenalty, colors.patternBelow
+
+## battle : 3 lues, 4 non lues
+lues : battle.seconds, battle.minRate, battle.fordMult
+non lues : battle.retreatGrace, battle.retreatLoss, battle.summarySeconds, battle.summaryMinZoom
+
+## defense : 2 lues, 0 non lues
+lues : defense.mountain, defense.cap
+
+## fog : 2 lues, 3 non lues
+lues : fog.farExtra, fog.buckets
+non lues : fog.shade, fog.washRgb, fog.washVary
+
+## water : 2 lues, 0 non lues
+lues : water.minRegion, water.fordHalfWidth
+
+## world : 2 lues, 0 non lues
+lues : world.size, world.navCell
+
+## castle : 1 lues, 1 non lues
+lues : castle.vision
+non lues : castle.upgradeCost
+
+## placement : 1 lues, 3 non lues
+lues : placement.minCastleDistance
+non lues : placement.duration, placement.neutralClearance, placement.moveRadius
+
+## siege : 1 lues, 12 non lues
+lues : siege.blocksSending
+non lues : siege.seconds.castle, siege.seconds.village, siege.seconds.other, siege.fullArmy.castle, siege.fullArmy.village, siege.fullArmy.other, siege.sizeExponent, siege.decayPerSecond, siege.decayGrace, siege.alertEvery, siege.smallAlert, siege.alertGroupSeconds
+
+## tickRate : 1 lues, 0 non lues
+lues : tickRate
+
+## camera : 0 lues, 9 non lues
+non lues : camera.minFit, camera.maxZoom, camera.edgePadPx, camera.outside, camera.shadowPx, camera.shadowAlpha, camera.framePx, camera.frameColor, camera.frameAlpha
+
+## carts : 0 lues, 5 non lues
+non lues : carts.capacity, carts.storage, carts.speed, carts.respawn, carts.repath
+
+## castleDefense : 0 lues, 2 non lues
+non lues : castleDefense.range, castleDefense.perSecond
+
+## castles : 0 lues, 6 non lues
+non lues : castles.extraCost, castles.growth, castles.minDistance, castles.buildSeconds, castles.rebuildBan.seconds, castles.rebuildBan.radius
+
+## conquest : 0 lues, 3 non lues
+non lues : conquest.lootMult, conquest.consolidation.seconds, conquest.consolidation.share
+
+## convoys : 0 lues, 1 non lues
+non lues : convoys.lootRadius
+
+## crowd : 0 lues, 24 non lues
+non lues : crowd.menPerSoldier, crowd.maxSoldiers, crowd.pixel, crowd.pixelNear, crowd.bigZoom, crowd.minZoom, crowd.rowPx, crowd.filePx, crowd.aspect, crowd.spearShare, crowd.wobblePx, crowd.stragglePx, crowd.walkHz, crowd.blobPx, crowd.idleJitterPx, crowd.fightJitterPx, crowd.ease, crowd.trailStepU, crowd.trailPoints, crowd.fallSeconds, crowd.march.blob, crowd.march.blobPx, crowd.march.stretch, crowd.march.boilPx
+
+## diplomacy : 0 lues, 2 non lues
+non lues : diplomacy.offerSeconds, diplomacy.trespassEvery
+
+## domination : 0 lues, 2 non lues
+non lues : domination.powerShare, domination.powerFrom
+
+## economy : 0 lues, 12 non lues
+non lues : economy.startGold, economy.castleIncome, economy.fieldCost, economy.fieldCostGrowth, economy.fieldIncome, economy.fieldGrowTime, economy.demolishRefund, economy.recruitCost, economy.upkeep, economy.armyUpkeepMult, economy.desertPerSecond, economy.treasuryPerCastle
+
+## loot : 0 lues, 3 non lues
+non lues : loot.share.village, loot.share.other, loot.perKill
+
+## pacts : 0 lues, 3 non lues
+non lues : pacts.maxMembers, pacts.offerSeconds, pacts.traitorSeconds
+
+## politics : 0 lues, 58 non lues
+non lues : politics.alpha, politics.bleedU, politics.bleedBlur, politics.bleedAlpha, politics.bandU, politics.bandAlpha, politics.bandSteps, politics.edgeAlpha, politics.edgePart, politics.patternPart, politics.grainTile, politics.grainAlpha, politics.holeMaxCells, politics.zoomFade.fromZoom, politics.zoomFade.perZoom, politics.zoomFade.min, politics.flow.speedU, politics.flow.maxDelay, politics.flow.noiseU, politics.flow.noiseAmpU, politics.flow.warpU, politics.flow.warpAmpU, politics.flow.drySeconds, politics.flow.wetDark, politics.flow.wetAlpha, politics.flow.poolU, politics.flow.rimU, politics.flow.rimDark, politics.flow.lineU, politics.wobbleU, politics.wobbleScale, politics.wobbleSeed, politics.border, politics.minimapAlpha, politics.borderPx, politics.filigree.red, politics.filigree.redInsetPx, politics.filigree.redPx, politics.filigree.redDashPx, politics.filigree.redGapPx, politics.filigree.blue, politics.filigree.blueInsetPx, politics.filigree.bluePx, politics.filigree.blueGapPx, politics.inkPx, politics.inkAlpha, politics.subBorderPx, politics.subBorderDash, politics.subBorderGap, politics.subBorderAlpha, politics.subBorderMinZoom, politics.takeawayFill, politics.takeawayLine, politics.previewEvery, politics.nameMinPx, politics.nameMaxPx, politics.nameHideZoom, politics.nameFit
+
+## power : 0 lues, 4 non lues
+non lues : power.perSoldier, power.perIncome, power.perCastleLevel, power.digits
+
+## reserve : 0 lues, 3 non lues
+non lues : reserve.start, reserve.castleProduction, reserve.castleCap
+
+## resources : 0 lues, 7 non lues
+non lues : resources.perPlayers, resources.min, resources.spacing, resources.snap, resources.gold.yield, resources.gold.cartLoad, resources.fish.income
+
+## score : 0 lues, 2 non lues
+non lues : score.at, score.announceFrom
+
+## sound : 0 lues, 51 non lues
+non lues : sound.defaultVolume, sound.maxVoices, sound.maxSame, sound.sameGapMs, sound.pitchJitter, sound.nearby.marginPx, sound.nearby.minZoom, sound.nearby.fullZoom, sound.nearby.edgeGain, sound.nearby.othersGain, sound.battleLoop.gain, sound.battleLoop.fadeMs, sound.battleLoop.clashEvery, sound.battleLoop.clashGain, sound.battleLoop.arrowShare, sound.marchLoop.gain, sound.marchLoop.fadeMs, sound.alarmGapSeconds, sound.hoverGapMs, sound.sounds.ui_click, sound.sounds.ui_hover, sound.sounds.ui_confirm, sound.sounds.ui_cancel, sound.sounds.ui_error, sound.sounds.ui_panel_open, sound.sounds.ui_panel_close, sound.sounds.ui_select_unit, sound.sounds.ui_notification, sound.sounds.ui_scroll_open, sound.sounds.ui_coins, sound.sounds.castle_placed, sound.sounds.castle_captured, sound.sounds.village_captured, sound.sounds.bell_alarm, sound.sounds.horn_war, sound.sounds.troops_send, sound.sounds.troops_arrive, sound.sounds.troops_recruited, sound.sounds.sword_clash_1, sound.sounds.sword_clash_2, sound.sounds.sword_clash_3, sound.sounds.arrow, sound.sounds.arrow_volley, sound.sounds.build_hammer, sound.sounds.building_destroyed, sound.sounds.alliance_formed, sound.sounds.alliance_broken, sound.sounds.fanfare_victory, sound.sounds.fanfare_defeat, sound.sounds.battle_loop, sound.sounds.troops_march_loop
+
+## terrainLook : 0 lues, 10 non lues
+non lues : terrainLook.rockDark, terrainLook.rockShade, terrainLook.shadeMin, terrainLook.shadeMax, terrainLook.hillShade, terrainLook.hillMin, terrainLook.hillMax, terrainLook.contourAlpha, terrainLook.mountainEdgeAlpha, terrainLook.paperMix
+
+## tower : 0 lues, 8 non lues
+non lues : tower.slowRange, tower.slow, tower.shotEvery, tower.damage, tower.spare, tower.minTarget, tower.alertSeconds, tower.minSpacing
+
+## towns : 0 lues, 34 non lues
+non lues : towns.kinds.bourg.garrison, towns.kinds.bourg.defense, towns.kinds.bourg.income, towns.kinds.bourg.loot, towns.kinds.fertile.garrison, towns.kinds.fertile.defense, towns.kinds.fertile.income, towns.kinds.fertile.loot, towns.kinds.passage.garrison, towns.kinds.passage.defense, towns.kinds.passage.income, towns.kinds.passage.loot, towns.kinds.riche.garrison, towns.kinds.riche.defense, towns.kinds.riche.income, towns.kinds.riche.loot, towns.start.perPlayer, towns.start.distance, towns.perPlayer, towns.mix.bourg, towns.mix.fertile, towns.mix.passage, towns.mix.riche, towns.betweenRatio, towns.betweenMax, towns.fromCastle, towns.spacing, towns.minFertility, towns.passage.reach, towns.passage.zone, towns.richRadius, towns.growth.perMinute, towns.growth.max, towns.candidates
+
+## trade : 0 lues, 11 non lues
+non lues : trade.goldPer1000, trade.exponent, trade.caravanEvery, trade.partners, trade.maxDistance, trade.repath, trade.refIncome, trade.econMin, trade.econMax, trade.maxMult, trade.matureSeconds
+
+## truce : 0 lues, 1 non lues
+non lues : truce.seconds
+
+## villages : 0 lues, 7 non lues
+non lues : villages.production, villages.cap, villages.decay, villages.distance.full, villages.distance.far, villages.distance.min, villages.perCastle
+
+## wallLook : 0 lues, 6 non lues
+non lues : wallLook.width, wallLook.minPx, wallLook.stone, wallLook.merlonEvery, wallLook.towerEvery, wallLook.towerR

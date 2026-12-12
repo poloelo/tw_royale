@@ -19,7 +19,7 @@ import type { BattleView, BuildingView, Command, WorldView } from '../messages';
 import { Rng } from '../rng';
 import { engineError, engineWaitView } from '../sim/engines';
 import { spotScore } from '../sim/placement';
-import { maxLevel, structureCost } from '../sim/structures';
+import { maxLevel, structureCost, structureEnabled } from '../sim/structures';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
 import type { Terrain } from '../world/terrain';
 import type { Bot } from './bot';
@@ -75,7 +75,7 @@ export class SeigneurBot implements Bot {
   private taste: number[] = [];
   private placeRng: Rng;
 
-  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, difficulty: Difficulty = 'normal') {
+  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, readonly difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
     this.placeRng = new Rng((seed * 31) ^ 0x9a1ace);
     this.limits = CONFIG.lieux.bots[difficulty];
@@ -140,6 +140,11 @@ export class SeigneurBot implements Bot {
   }
 
   // ------------------------------------------------------------------ estimations
+
+  /** Engins de siège : selon la difficulté, et s'ils existent dans cette partie (`engine.enabled`). */
+  private get useEngines(): boolean {
+    return this.limits.engines && CONFIG.lieux.engine.enabled;
+  }
 
   /** Plus grand pourcentage d'envoi qui garde la part voulue des hommes dans le lieu. */
   private maxPct(b: Lieu, keepOther = this.limits.keep): number {
@@ -419,7 +424,7 @@ export class SeigneurBot implements Bot {
     const castlesOf = new Map<PlayerId, number>();
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
     for (const p of view.players) this.peak.set(p.id, Math.max(this.peak.get(p.id) ?? 0, p.lieux));
-    const engines = this.limits.engines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
+    const engines = this.useEngines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
     let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
@@ -513,7 +518,7 @@ export class SeigneurBot implements Bot {
   private gatherNeed(c: Lieu, rally: Lieu, inbound: Map<EntityId, number>): { need: number; engine: boolean } {
     const d = dist(rally, c);
     const need = this.need(c, d) - (inbound.get(c.id) ?? 0);
-    if (this.limits.engines && rally.kind === 'castle' && rally.engine === 0) {
+    if (this.useEngines && rally.kind === 'castle' && rally.engine === 0) {
       const needE = this.needWithEngine(c, d) - (inbound.get(c.id) ?? 0);
       if (needE <= need * (1 - CONFIG.lieux.botDiplo.engineGain)) return { need: needE, engine: true };
     }
@@ -627,7 +632,7 @@ export class SeigneurBot implements Bot {
   /** Ban (jouabilité 2b) : dès qu'il est prêt, vers le lieu le plus prenable qu'il suffit à prendre, un lieu déjà
    *  attaqué sans succès devant. */
   private ban(view: WorldView, mine: Lieu[], inbound: Map<EntityId, number>): Command | null {
-    if ((view.me.banIn ?? 1) > 0 || view.truce > 0) return null;
+    if (!CONFIG.lieux.ban.enabled || (view.me.banIn ?? 1) > 0 || view.truce > 0) return null;
     const castles = mine.filter((b) => b.kind === 'castle' && b.battle === undefined && !b.encircled);
     if (!castles.length) return null;
     const leader = this.leader !== this.id ? this.leader : null;
@@ -731,7 +736,7 @@ export class SeigneurBot implements Bot {
       const atFront = front < W.front || this.nearFord(b, W.fordNear);
       const atBack = front > W.back && (b.kind === 'castle' || b.kind === 'ville' || b.kind === 'bourg');
       const want: StructureKind | null = atFront ? 'remparts' : atBack ? 'caserne' : null;
-      if (!want) continue;
+      if (!want || !structureEnabled(want)) continue;
       const cur = slots.findIndex((x) => x?.kind === want);
       let slot = -1, level = 1;
       if (cur >= 0) {
@@ -761,7 +766,7 @@ export class SeigneurBot implements Bot {
   private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
     const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
     const t = view.territory;
-    if (!t || view.truce > 0 || !mine.length) return null;
+    if (!P.enabled || !t || view.truce > 0 || !mine.length) return null;
     const walled = new Set<number>();
     let have = 0;
     for (const w of view.walls) for (const c of w.cells) { walled.add(c); if (w.owner === this.id) have++; }
@@ -826,7 +831,7 @@ export class SeigneurBot implements Bot {
 
   /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */
   private engineOrder(view: WorldView, free: Lieu[]): Command | null {
-    if (!this.limits.engines) return null;
+    if (!this.useEngines) return null;
     const wait = engineWaitView(view);
     if (wait > 0) return null;
     // un engin à la fois : en chantier, prêt ou en route
@@ -851,6 +856,7 @@ export class SeigneurBot implements Bot {
 
   /** Répond aux propositions reçues, puis, de temps en temps, trahit un partenaire devenu leader ou propose un traité. */
   private diplomacy(view: WorldView, mine: Lieu[]): Command | null {
+    if (!CONFIG.lieux.diplomacy.enabled) return null; // diplomatie coupée (partie personnalisée)
     const D = CONFIG.lieux.botDiplo;
     const players = new Map(view.players.map((p) => [p.id, p]));
     const self = players.get(this.id);

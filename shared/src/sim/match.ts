@@ -25,7 +25,7 @@ import { stepWalls } from './wall';
 import { stepEngines } from './engines';
 import { stepTreaties } from './treaties';
 import { createWorld, type World } from './state';
-import { buildView } from './view';
+import { buildView, type ViewObserve } from './view';
 
 export interface PlayerSpec { id: PlayerId; name: string; isBot: boolean; personality?: Personality | null }
 
@@ -124,7 +124,8 @@ export class Match {
     this.replay.record(w);
   }
 
-  viewFor(pid: PlayerId, events?: GameEvent[]): WorldView {
-    return buildView(this.world, pid, events);
+  /** `observe` (partie personnalisée, observation) : tout voir, ou les garnisons exactes de tous les lieux. */
+  viewFor(pid: PlayerId, events?: GameEvent[], observe?: ViewObserve): WorldView {
+    return buildView(this.world, pid, events, observe);
   }
 }
