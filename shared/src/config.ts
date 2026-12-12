@@ -924,6 +924,10 @@ export const CONFIG = {
      *  (ordre de chantier, même rythme que les autres). Le dernier château d'un rival compte × `botDiplo.lastCastleBias`
      *  dans le choix de leurs cibles (il vaut tout son royaume). */
     botRaise: { minLieux: 8, perLieux: 10 },
+    /** Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` royaumes ou moins, leur portée contre
+     *  un château (grande levée et rassemblement) vaut `reachMult` × `bots.<difficulté>.reach` : ils vont chercher le
+     *  dernier château d'un rival même loin (sur une autre île), au lieu d'y renoncer. */
+    botFinish: { alive: 3, reachMult: 3 },
     /** Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et
      *  seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume
      *  est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à

@@ -58,6 +58,9 @@ export class SeigneurBot implements Bot {
   private tries = new Map<EntityId, { n: number; t: number }>();
   /** Dernière grande levée contre un château (`grandEvery`), depuis le début de son rassemblement. */
   private lastGrand = -1e9;
+  /** Portée contre un château (grande levée, rassemblement) : `reach`, × `botFinish.reachMult` quand il ne reste que
+   *  `botFinish.alive` royaumes ou moins (on achève le dernier rival, même loin). Recalculée à chaque décision. */
+  private castleReach = 0;
   /** Rassemblement en cours contre un château : lieu de rassemblement, vagues à faire partir (s, lieux, part), début et
    *  heure limite (s). Ses lieux ne servent à rien d'autre en attendant. */
   private gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[] } | null = null;
@@ -175,6 +178,7 @@ export class SeigneurBot implements Bot {
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
     if (!mine.length) return this.idleColumns(view);
     this.leader = this.leaderOf(view);
+    this.castleReach = this.castleReachOf(view);
     const self = view.players.find((p) => p.id === this.id);
     this.peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
     if (this.focusOn && (this.now > this.focusOn.until || this.peace.has(this.focusOn.pid) || !view.players.some((p) => p.id === this.focusOn!.pid && p.alive))) this.focusOn = null;
@@ -271,9 +275,16 @@ export class SeigneurBot implements Bot {
    * meilleures attaques envisagées (besoin, hommes réunissables, verdict) et le château ennemi le plus proche. Calculé
    * sur la dernière vue perçue, sans rien changer à ses décisions.
    */
+  /** Portée contre un château : voir `castleReach`. */
+  private castleReachOf(view: WorldView): number {
+    const F = CONFIG.lieux.botFinish, alive = view.players.filter((p) => p.alive).length;
+    return this.limits.reach * (alive <= F.alive ? F.reachMult : 1);
+  }
+
   explain() {
     const view = this.lastView;
     if (!view || !view.me.alive || view.phase !== 'play') return null;
+    this.castleReach = this.castleReachOf(view);
     const L = this.limits, D = CONFIG.lieux.botDiplo;
     const name = (pid: PlayerId) => (pid === NEUTRAL ? 'neutre' : view.players.find((p) => p.id === pid)?.name ?? pid);
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
@@ -339,7 +350,7 @@ export class SeigneurBot implements Bot {
       else if (this.peace.has(c.owner)) decision = 'renonce : en paix (allié ou pacte)';
       else if (view.truce > 0) decision = 'renonce : trêve';
       else if (shielded(view, c)) decision = 'renonce : trêve des châteaux';
-      else if (d > L.reach) decision = `renonce : hors de portée (${r0(d)} u, portée ${L.reach})`;
+      else if (d > this.castleReach) decision = `renonce : hors de portée (${r0(d)} u, portée ${r0(this.castleReach)})`;
       else if (need <= 0) decision = 'attaque : assez d’hommes déjà en route';
       else if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) decision = `renonce : ${tr.n} essais récents sans succès`;
       else if (avail < need && (needE === null || avail < needE)) decision = `renonce : pas assez d’hommes (besoin ${need}${needE !== null ? `, ${needE} avec un engin` : ''}, réunissables ${avail})`;
@@ -508,7 +519,7 @@ export class SeigneurBot implements Bot {
    */
   private gatherPlan(c: Lieu, free: Lieu[], want = Infinity): { rally: Lieu; sources: { b: Lieu; pct: number; s: number }[]; total: number } | null {
     const L = this.limits;
-    const spots = free.filter((b) => b.id !== c.id && !b.encircled && dist(b, c) <= L.reach);
+    const spots = free.filter((b) => b.id !== c.id && !b.encircled && dist(b, c) <= (this.castleReach || L.reach));
     if (!spots.length) return null;
     const rally = spots.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y));
     const sources: { b: Lieu; pct: number; s: number }[] = [];
@@ -557,7 +568,7 @@ export class SeigneurBot implements Bot {
       if (tr && this.now - tr.t <= D.triesReset && tr.n >= D.tries) continue;
       let d = Infinity;
       for (const m of mine) d = Math.min(d, dist(m, b));
-      if (d > L.reach) continue;
+      if (d > this.castleReach) continue;
       const all = this.gatherPlan(b, free);
       if (!all) continue;
       const { need } = this.gatherNeed(b, all.rally, inbound);
