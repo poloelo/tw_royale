@@ -754,3 +754,95 @@ Mesures (archipel et fleuve 1-16 ; minute médiane en comptant 45 pour une parti
 
 - **La trahison** : les bots trahissent un voisin bien plus gros qu'eux (le traître a 8 à 9 lieux, la victime 21 à 24, vers 6-7 min). Sans malus, elle rapporte un peu (+1 lieu en 3 min) ; avec la marque, le traître perd 2 lieux en médiane. Aucune victime presque morte achevée par trahison : la « trahison rentable sur un royaume moribond » n'apparaît pas chez les bots.
 - **La durée des parties** : la suppression des alliances, pas la marque, rallonge les parties. Sans alliance contre le leader, les royaumes tombent plus vite jusqu'à 2, puis le duel final s'enlise : sur archipel 1, Ingrid (96 lieux, 8 300 hommes) et Isolde (32 lieux, 3 000 hommes) s'échangent des châteaux de 20 à 45 min ; les grandes levées arrivent à 400 contre 650 nécessaires, et le perdant relève un château dès qu'il peut.
+
+## 25. Remparts : quand ils tombent, comment les bots s'en servent (analyse, aucune règle ne change)
+
+Demande de Paul (2026-12-12) : des remparts semblent parfois disparaître à cause d'un changement d'influence, et pas d'une
+vraie prise. Principe posé par Paul : **un rempart ne tombe que par une vraie bataille (ou un engin), jamais par un simple
+recalcul d'influence.** Code analysé : `ef8a716` (après les villages qui suivent leur seigneur, le fortin retiré, le mur
+de frontière et D2 adoucie). Test : `shared/test/lieux-remparts.test.ts`.
+
+### Tous les cas où des remparts perdent un niveau ou disparaissent
+
+| Cas | Code | Effet | Avec bataille ? | Par partie (archipel / fleuve 1-16) |
+|---|---|---|---|---|
+| Garnison battue, lieu pris | `settleLieuBattle` → `takeLieu` → `loseLevels` | un niveau (II → I, I → rien), chantier perdu | oui | 62,4 / 59,1 |
+| Engin de siège à l'arrivée | `engineStrike` | tous les remparts, chantier compris, avant la bataille | engin | 2,9 / 2,6 |
+| **Village qui suit son seigneur, passé au plus influent** | `stepRally` → `rallyVillage` → `takeLieu` | un niveau | **non** | **9,4 / 8,1** (tous des villages) |
+| Lieu vide pris par une colonne qui arrive | `resolveColumns` → `takeLieu` | un niveau | non | 0,1 / 0,1 |
+| Lieu encerclé vidé, passé à celui qui l'encercle | `stepEncirclement` → `takeLieu` | un niveau | non | 0 / 0 |
+| Château pris devenu ville | `demoteCastle` (après `takeLieu`) | un seul emplacement : le meilleur aménagement restant | comme la prise | — |
+| Un autre aménagement bâti à leur place | `buildStructure` | remplacés | choix du maître | — |
+
+Rien ne tombe : au recalcul du territoire ; pendant un encerclement tant que la garnison n'est pas vide ; quand un royaume
+tombe (ses lieux passent tels quels au vainqueur) ; par le mur de frontière.
+
+**Le cas vu par Paul** (reproduit par le test « un village fortifié dont le seigneur perd son bourg… ») : une colonne
+ennemie envoyée sur un village fortifié est refusée (un village d'un royaume ne se prend pas en bataille) ; la colonne
+prend le bourg qui tenait le village ; 10 s plus tard, le village passe à l'ennemi par l'influence, vide, et perd ses
+remparts, sans aucune bataille devant lui. **Ce n'est pas une règle voulue** : la règle des villages qui suivent leur
+seigneur (section 20) dit « il le reçoit vide », rien sur les aménagements ; elle réutilise `takeLieu`, écrit pour la
+prise en bataille (« un niveau perdu à la prise », étape 3). Même chose pour le lieu vide pris sans combat et pour
+l'encerclement.
+
+**Correction proposée (pas codée)** : `takeLieu` reçoit la manière dont le lieu change de maître ; seule la prise à la fin
+d'une bataille fait perdre un niveau. Passage par l'influence, encerclement et lieu vide pris sans combat : remparts,
+caserne et chantiers passent tels quels au nouveau maître. L'engin et le château devenu ville ne changent pas. Les trois
+tests marqués « aujourd'hui » changent d'attente. Effet attendu sur les parties : aucun mesurable (voir plus bas : des
+remparts de village ne servent à rien), seulement la cohérence de ce que l'on voit.
+
+### Les bots et les remparts (`SeigneurBot.structureOrder`, `need`, `needWithEngine`)
+
+- **Quand** : après la trêve, un ordre d'aménagement au plus toutes les `worksEvery` s (Normal 30 s), après l'élévation
+  d'un château, l'engin et le mur. Chantier médian vers 9-10 min.
+- **Où** : remparts sur tout lieu à moins de `botWorks.front` (700 u) d'un lieu d'un royaume ni neutre ni en paix, ou à
+  moins de `fordNear` (180 u) d'un gué ; caserne à l'arrière (plus de 1 000 u, bourg, ville ou château). Le plus gros
+  lieu d'abord (plafond × 2 pour les remparts). Il faut qu'il reste `spare` (30 %) du plafond après le paiement. Le
+  niveau II seulement au château. **Aucune exclusion des villages.**
+- **Combien** : 122-132 chantiers par partie, 4 000 à 4 300 hommes, soit 3,6 % des 110 000 à 120 000 recrues d'une
+  partie. 98 % à moins de 700 u d'un rival (médiane 365-386 u). Par sorte (chantiers / hommes par partie, archipel) :
+  village 23,8 / 714, bourg 45,0 / 1 350, ville 39,2 / 1 178, château 24,4 / 1 054 (dont 10,8 niveaux II, 650 hommes).
+- **En attaque** : le besoin vaut garnison estimée à l'arrivée × `defense` de la vue (remparts achevés compris, pas un
+  chantier) × la marge (Normal 1,3). Avec un engin (contre une défense ≥ 1,25 : tout château, ville ou bourg fortifié),
+  le besoin est compté sans remparts et avec 30 % de garnison en moins. En défense, le renfort compte la défense du lieu.
+  Les bots voient donc les remparts et amènent plus d'hommes.
+
+### Mesures (archipel et fleuve 1-16, `docs/mesures/sim/2026-12-12-ef8a716`, détail dans `remparts.txt`)
+
+| | archipel | fleuve |
+|---|---|---|
+| Lieux fortifiés par partie / attaqués avec leurs remparts debout | 79,0 / 39,8 (50 %) | 71,4 / 37,6 (53 %) |
+| Batailles (plus de 50 hommes) devant un bourg avec / sans remparts : part prise | 59 % / 66 % | 60 % / 63 % |
+| Ville avec / sans | 54 % / 55 % | 53 % / 55 % |
+| Château avec / sans | 68 % / 71 % | 70 % / 69 % |
+| Assaillants par défenseur quand le lieu tombe, bourg avec / sans | 2,44 / 1,95 | 2,48 / 1,95 |
+| Ville avec / sans | 2,69 / 2,20 | 2,60 / 2,19 |
+| Château avec / sans | 3,50 / 2,94 | 3,39 / 2,60 |
+| Remparts décisifs (la garnison tient, l'assaillant aurait gagné sans eux) | 12,5 | 10,9 |
+| Remparts achevés perdus ensuite, au bout de (médiane) | 70 sur 127, 3,3 min | 66 sur 117, 3,6 min |
+| Pertes par cause : bataille / influence / engin / sans combat | 62,4 / 9,4 / 2,9 / 0,1 | 59,1 / 8,1 / 2,6 / 0,1 |
+
+- **Ils font payer plus cher, ils ne sauvent presque jamais un lieu** : la part prise est à peine plus basse avec
+  remparts, parce que les bots en tiennent compte et amènent 20 à 30 % d'hommes en plus par défenseur. Ils ne décident
+  de l'issue que dans 11 à 12 batailles par partie sur 93 à 101 devant un lieu fortifié. 94 % des lieux fortifiés
+  attaqués finissent pris au moins une fois.
+- **Près d'un tiers de la dépense ne sert à rien** :
+  - remparts de village, 19 à 24 chantiers et 560 à 710 hommes par partie : un village d'un royaume ne se prend plus en
+    bataille, ils ne combattent jamais (0 bataille) et tombent par l'influence ;
+  - remparts II au château, environ 630 hommes par partie : le plafond ×2 les réduit à ×1,95 → ×2,00. Environ
+    100 assaillants tués en plus par partie, décisifs 0,3 à 0,6 fois.
+- **Là où ils servent** : bourgs et villes du front, et remparts I au château (×1,5 → ×1,95). Pour un homme payé, ils
+  coûtent aux assaillants de 0,5 (bourg) à 1,2 (château) homme de plus (estimation haute : garnison × gain de défense).
+
+### Proposition de deux changements (non codés)
+
+1. **Pas de remparts sur un village d'un royaume** (règle) : ordre refusé, avec la raison (« ce village suit son
+   seigneur : il ne se prend pas en bataille, des remparts n'y serviraient à rien ») ; les bots n'en bâtissent plus. Un
+   débutant ne perd plus 30 hommes pour rien, et le cas « remparts tombés par l'influence » disparaît presque entièrement
+   (tous les cas mesurés sont des villages). Attendu : 560 à 710 hommes par partie gardés par les bots, partie inchangée
+   dans le bruit.
+2. **Remparts II là où ils comptent** (bots et panneau, aucune règle) : les bots bâtissent le niveau II sur les bourgs et
+   villes du front (bourg ×1,43 → ×1,76, ville ×1,63 → ×2,00) plutôt qu'au château (×1,95 → ×2,00). Le panneau du lieu
+   donne la défense totale avant et après, plafond compris (au château : « ×1,95 → ×2,00 »), pour que le joueur le voie
+   aussi. Attendu : la même dépense, mais plus de batailles où les remparts décident devant les bourgs et villes
+   disputés (de 11-12 vers 15-20 par partie, à mesurer) ; durée des parties dans le bruit (3,6 % des recrues).
