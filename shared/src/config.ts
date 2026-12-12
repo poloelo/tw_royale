@@ -442,8 +442,10 @@ export const CONFIG = {
      *  niveau de château, chantier achevé, élimination). */
     cell: 50,
     /** L'influence suit le terrain : elle se propage de case en case, un pas coûtant sa longueur × le coût du terrain
-     *  traversé ; influence = 1 − coût / rayon. Infinity : bloquant (l'eau ne se franchit qu'aux gués ; mer = lac). */
-    terrainCost: { plain: 1, forest: 1, mountain: 1.5, peak: Infinity, river: Infinity, ford: 1, lake: Infinity },
+     *  traversé ; influence = 1 − coût / rayon. Infinity : bloquant (lacs et mer ne se franchissent qu'aux gués). Les
+     *  rivières ne bloquent plus l'influence (Paul, 2026-12-12) : elles se traversent comme la plaine ; les colonnes,
+     *  elles, ne les passent toujours qu'aux gués. */
+    terrainCost: { plain: 1, forest: 1, mountain: 1.5, peak: Infinity, river: 1, ford: 1, lake: Infinity },
     /** Propagations gardées en mémoire (une par bâtiment, position et rayon) avant de tout vider. */
     spreadCache: 4000,
     /** Coûts sans limite depuis un château (rattachement hors de portée), gardés en mémoire avant de tout vider. */

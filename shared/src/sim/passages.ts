@@ -43,7 +43,9 @@ export interface Seeds { cells: number[]; cost: number[] }
 /** Les 8 directions des passages : est, sud-est, sud, sud-ouest, ouest, nord-ouest, nord, nord-est. */
 export const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
-const isWaterType = (t: number) => t === T.river || t === T.lake;
+/** Eau qui arrête l'influence : rivière ou lac (mer comprise) dont le coût est Infinity. Une rivière à coût fini
+ *  (Paul, 2026-12-12 : l'influence ignore les rivières) se traverse comme une terre. */
+const isWaterType = (table: number[], t: number) => (t === T.river || t === T.lake) && !(table[t] < Infinity);
 
 /** Coût de chaque type de terrain (index = valeur de T), lu dans la configuration. */
 function costTable(): number[] {
@@ -64,7 +66,7 @@ function segmentCost(t: Terrain, table: number[], x0: number, y0: number, x1: nu
     let c = table[type];
     if (type === T.ford) ford = true;
     if (!(c < Infinity)) {
-      if (!isWaterType(type)) return Infinity; // sommet
+      if (!isWaterType(table, type)) return Infinity; // sommet
       water = true;
       c = table[T.ford];
     }
@@ -91,7 +93,7 @@ function buildCosts(t: Terrain): TerritoryCosts {
     for (let i = 0; i < n; i++) {
       const c = j * n + i, cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
       ax[c] = cx; ay[c] = cy;
-      if (!isWaterType(typeAt(t, cx, cy))) continue;
+      if (!isWaterType(table, typeAt(t, cx, cy))) continue;
       // centre sur l'eau : ancrée sur le gué le plus proche du centre parmi les cases de 20 u de la case, sinon eau
       let bd = Infinity;
       const ti0 = Math.floor((i * cell) / t.cell), ti1 = Math.min(t.w - 1, Math.floor(((i + 1) * cell - 1e-6) / t.cell));
