@@ -645,6 +645,44 @@ export const CONFIG = {
   },
 
   /** Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. */
+  /** Effets sonores (client, fichiers dans client/public/sfx). Volume et coupure : barre du haut (touche M), mémorisés. */
+  sound: {
+    /** Volume général au premier lancement (0 à 1). */
+    defaultVolume: 0.6,
+    /** Sons ponctuels joués en même temps, au plus (boucles de bataille et de marche à part). Au-delà, un son plus
+     *  important coupe le moins important en cours ; sinon le nouveau n'est pas joué. */
+    maxVoices: 6,
+    /** Un même son : au plus `maxSame` exemplaires à la fois, et pas deux départs à moins de `sameGapMs` ms. */
+    maxSame: 2,
+    sameGapMs: 160,
+    /** Vitesse de lecture tirée dans 1 ± `pitchJitter` (évite la répétition à l'identique). */
+    pitchJitter: 0.07,
+    /** Ce qui arrive aux autres royaumes ne s'entend que dans l'écran (plus `marginPx` pixels autour) et si le zoom
+     *  est d'au moins `minZoom` ; volume ×`othersGain`, de 1 au centre de l'écran à `edgeGain` au bord, réduit en
+     *  dessous du zoom `fullZoom`. Ce qui me touche (mes lieux, mes colonnes, ma diplomatie) s'entend partout. */
+    nearby: { marginPx: 120, minZoom: 0.22, fullZoom: 0.6, edgeGain: 0.35, othersGain: 0.7 },
+    /** Boucle de mêlée : jouée tant qu'une bataille est à portée d'oreille (mêmes règles), volume `gain` × proximité ;
+     *  fondu de `fadeMs` ms. Chocs d'armes au hasard pendant ce temps, un toutes les `clashEvery` s (intervalle), dont
+     *  une part `arrowShare` de flèches quand une garnison se défend. */
+    battleLoop: { gain: 0.32, fadeMs: 500, clashEvery: [0.8, 2.2] as [number, number], clashGain: 0.55, arrowShare: 0.35 },
+    /** Boucle de marche : tant qu'une de mes colonnes marche dans l'écran. */
+    marchLoop: { gain: 0.12, fadeMs: 600 },
+    /** Cloche d'alarme : au plus une fois toutes les `alarmGapSeconds` s pour un même lieu. */
+    alarmGapSeconds: 25,
+    /** Survol d'un bouton : au plus un son toutes les `hoverGapMs` ms. */
+    hoverGapMs: 120,
+    /** Volume de base (0 à 1) et importance (0 à 3, pour la limite de sons simultanés) de chaque son. */
+    sounds: {
+      ui_click: [0.45, 0], ui_hover: [0.15, 0], ui_confirm: [0.5, 1], ui_cancel: [0.45, 1], ui_error: [0.5, 1],
+      ui_panel_open: [0.4, 0], ui_panel_close: [0.4, 0], ui_select_unit: [0.45, 1], ui_notification: [0.5, 1],
+      ui_scroll_open: [0.6, 2], ui_coins: [0.5, 1],
+      castle_placed: [0.7, 2], castle_captured: [0.85, 3], village_captured: [0.6, 2], bell_alarm: [0.75, 3],
+      horn_war: [0.75, 3], troops_send: [0.55, 1], troops_arrive: [0.5, 1], troops_recruited: [0.5, 1],
+      sword_clash_1: [0.5, 1], sword_clash_2: [0.5, 1], sword_clash_3: [0.5, 1], arrow: [0.45, 1], arrow_volley: [0.55, 1],
+      build_hammer: [0.55, 1], building_destroyed: [0.7, 2], alliance_formed: [0.7, 2], alliance_broken: [0.75, 3],
+      fanfare_victory: [0.9, 3], fanfare_defeat: [0.9, 3], battle_loop: [1, 0], troops_march_loop: [1, 0],
+    } as Record<string, [number, number]>,
+  },
   power: {
     perSoldier: 1,
     perIncome: 25,

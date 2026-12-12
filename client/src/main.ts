@@ -4,6 +4,7 @@ import { GameClient } from './game';
 import { LocalHost } from './net/localHost';
 import { loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
 import { showMenu } from './ui/menu';
+import { bindUiSounds } from './ui/soundControl';
 
 /** Lance une partie avec ces réglages (menu, options d'URL ou « Rejouer »). */
 async function startGame(s: GameSettings) {
@@ -44,6 +45,8 @@ function showFps(app: Application) {
     frames = 0; worst = 0; last = now;
   });
 }
+
+bindUiSounds();
 
 // « Rejouer » d'abord, puis les options d'URL (directement en partie), sinon le menu
 const direct = takeReplay() ?? settingsFromUrl(location.search);

@@ -41,6 +41,9 @@ import { createUiState, type Box } from './ui/state';
 import { Toasts } from './ui/toasts';
 import { Alerts } from './ui/alerts';
 import { Tooltip } from './ui/tooltip';
+import { soundControl } from './ui/soundControl';
+import { SoundDirector } from './audio/director';
+import { sfx } from './audio/sfx';
 
 type Pick = { t: 'army'; a: ArmyView } | { t: 'building'; b: BuildingView; ghost: boolean } | null;
 const isLieuView = (b: BuildingView) => isLieuKind(b.kind);
@@ -94,6 +97,10 @@ export class GameClient {
   private endShown = false;
   private journal = new MatchJournal();
   private boxEl = el('div', 'select-box hidden');
+  /** Effets sonores de la partie (qui entend quoi). */
+  private sound: SoundDirector;
+  /** Fiche d'un royaume ouverte à l'image précédente (son d'ouverture et de fermeture). */
+  private ficheShown = false;
 
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; onReplay?: () => void; onMenu?: () => void } = {}) {
     this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined };
@@ -114,6 +121,7 @@ export class GameClient {
     this.players.atWar = (lord) => { const v = this.buffer.latest; return !!v && this.relations.of(v, lord) === 'war'; };
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
+    this.sound = new SoundDirector(me, this.cam, this.spectate);
     this.renderer = new WorldRenderer(terrain, this.cam);
     worldLayer.addChild(this.renderer.world);
     const mini = Texture.from(renderTerrain(terrain));
@@ -123,6 +131,9 @@ export class GameClient {
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
     this.hud = new Hud({ selectTool: (t) => this.setTool(t.type === 'fortin' && this.ui.tool.type !== 'fortin' ? t : { type: 'none' }), send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    // réglage du son : à gauche de la partie droite de la barre (qui déborde sur les petits écrans)
+    const top = document.getElementById('topbar')!;
+    top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
@@ -240,6 +251,7 @@ export class GameClient {
     this.patterns = new Map(view.players.map((p) => [p.id, p.pattern]));
     this.buffer.push(view);
     this.headings.update(view);
+    const prevThreats = this.threats;
     this.threats = this.spectate || !view.me.alive ? new Map() : threatsOn(view, this.me, this.headings, this.isFoe);
     this.memory.update(view, visionCircles(view.buildings, view.armies, this.isFriend));
     if (view.phase === 'placement' && !this.placeFit) {
@@ -264,6 +276,7 @@ export class GameClient {
     this.journal.observe(view);
     this.relations.observe(view);
     this.handleEvents(view);
+    this.sound.onSnapshot(view, this.isFoe, [...this.threats.keys()].filter((id) => !prevThreats.has(id)));
     // une proposition à laquelle on a répondu (ou périmée) : son annonce disparaît
     for (const k of this.offerToasts) {
       const [kind, from] = k.slice(6).split('|');
@@ -281,6 +294,7 @@ export class GameClient {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;
       this.toasts.clear();
+      this.sound.gameOver(view);
       showGameOver(view, this.journal, (p) => this.nameOf(p), () => {}, this.endActions);
     }
   }
@@ -531,6 +545,9 @@ export class GameClient {
       previewError: placing ? this.fortinError(view, this.ui.hover!) : null, previewPos: placing ? this.ui.hover : null, showFertility: this.ui.showFertility, threats: this.threats,
     };
     this.renderer.render(scene, this.ui, now);
+    this.sound.frame(view, armies);
+    const ficheShown = this.fiche.lord !== null;
+    if (ficheShown !== this.ficheShown) { this.ficheShown = ficheShown; sfx.play(ficheShown ? 'ui_panel_open' : 'ui_panel_close'); }
     this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive);
     this.updateTooltip(view, armies);
   }
@@ -716,6 +733,7 @@ export class GameClient {
       if (!s || this.spectate) return;
       if (s.by !== null && s.by !== this.me) { this.toasts.show(`Emplacement déjà pris par ${this.nameOf(s.by)}`, 'quiet', 2000); return; }
       this.host.send({ t: 'pickSpot', spot: i });
+      sfx.play('castle_placed');
       this.renderer.effects.ring(s.x, s.y, 10, 80, 0xfff1c8, 500);
       return;
     }
@@ -731,6 +749,7 @@ export class GameClient {
       if (shift) this.ui.columns = toggle(this.ui.columns, id);
       else { this.ui.columns = [id]; this.ui.picked = []; }
       this.ui.selected = { t: 'army', id };
+      sfx.play('ui_select_unit');
       return;
     }
     if (p?.t === 'building' && p.b.owner === this.me && isLieuView(p.b) && !this.spectate) {
@@ -738,6 +757,7 @@ export class GameClient {
       if (shift) this.ui.picked = toggle(this.ui.picked, id);
       else { this.ui.picked = [id]; this.ui.columns = []; }
       this.ui.selected = { t: 'building', id };
+      sfx.play('ui_select_unit');
       return;
     }
     this.ui.selected = p ? (p.t === 'army' ? { t: 'army', id: p.a.id } : { t: 'building', id: p.b.id }) : null;
@@ -758,6 +778,7 @@ export class GameClient {
     const cols = this.displayed.filter((a) => a.owner === this.me && In(a)).map((a) => a.id);
     this.ui.picked = shift ? [...new Set([...this.ui.picked, ...inside])] : inside;
     this.ui.columns = shift ? [...new Set([...this.ui.columns, ...cols])] : cols;
+    if (inside.length || cols.length) sfx.play('ui_select_unit');
     this.ui.selected = this.ui.picked.length === 1 && !this.ui.columns.length ? { t: 'building', id: this.ui.picked[0] }
       : this.ui.columns.length === 1 && !this.ui.picked.length ? { t: 'army', id: this.ui.columns[0] } : null;
   }
@@ -775,19 +796,20 @@ export class GameClient {
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'fortin') return this.placeFortin(w, false);
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
-    if (!this.ui.picked.length && !this.ui.columns.length) { this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
+    if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
-    if (!t) { this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
+    if (!t) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
     const target: TargetRef = t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
     const from = this.ui.picked.filter((id) => !(t.t === 'building' && id === t.b.id));
     const armies = this.ui.columns.filter((id) => !(t.t === 'army' && id === t.a.id));
-    if (!from.length && !armies.length) { this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
+    if (!from.length && !armies.length) { sfx.play('ui_error'); this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
     // l'engin de siège part avec la levée si on l'a demandé (touche E), vers un lieu, depuis un château qui en a un de prêt
     const engine = this.ui.withEngine && target.t === 'building' && view.buildings.some((b) => from.includes(b.id) && b.kind === 'castle' && b.engine === 0);
     if (from.length) this.host.send(engine ? { t: 'levy', from, pct: this.ui.sendPercent, target, engine } : { t: 'levy', from, pct: this.ui.sendPercent, target });
     if (engine) this.ui.withEngine = false;
     // mes colonnes choisies : nouvel ordre, elles partent de là où elles sont
     if (armies.length) this.host.send({ t: 'redirect', armies, target });
+    if (!from.length) sfx.play('ui_confirm'); // une levée s'entend à son départ (troops_send)
     const dest = t.t === 'army' ? t.a : t.b;
     this.renderer.effects.ring(dest.x, dest.y, 6, 40, 0xfff1c8, 500);
   }
@@ -806,6 +828,7 @@ export class GameClient {
     } else if (code === 'Escape') {
       if (this.ui.tool.type !== 'none') { this.setTool({ type: 'none' }); return; }
       if (this.fiche.lord) { this.fiche.close(); return; }
+      if (this.ui.selected || this.ui.picked.length || this.ui.columns.length) sfx.play('ui_cancel');
       this.ui.selected = null;
       this.ui.picked = [];
       this.ui.columns = [];

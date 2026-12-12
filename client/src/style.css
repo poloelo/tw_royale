@@ -478,3 +478,9 @@ body.spectate #liens { display: none; }
 .placement .dim, .spotcard .dim { color: var(--muted); font-size: 12px; }
 .spotcard { position: fixed; z-index: 30; max-width: 300px; background: rgba(28,21,14,0.97); border: 1px solid #a8844a; border-radius: 6px; padding: 7px 10px; font-size: 13px; line-height: 1.5; color: var(--text); pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 .spotcard svg { vertical-align: -3px; }
+
+/* Réglage du son (barre du haut) */
+#topbar .sound-box { display: inline-flex; align-items: center; gap: 6px; }
+#topbar .sound-btn { padding: 1px 6px; font-size: 14px; line-height: 1.2; }
+#topbar .sound-range { width: 64px; accent-color: #c9a25a; cursor: pointer; }
+#topbar .sound-box.muted-sound .sound-range { opacity: .45; }
