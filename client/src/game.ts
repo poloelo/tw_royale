@@ -37,6 +37,7 @@ import { SelectionPanel } from './ui/panel';
 import { PlayersPanel } from './ui/players';
 import { KingdomCard } from './ui/fiche';
 import { LinksBlock } from './ui/liens';
+import { ReservoirsBlock } from './ui/reservoirs';
 import { Headings, threatLine, threatsOn, type Threat } from './ui/threats';
 import { Relations } from './ui/relations';
 import { bindTips } from './ui/tips';
@@ -53,6 +54,9 @@ const isLieuView = (b: BuildingView) => isLieuKind(b.kind);
 /** Sources dont on trace le trajet prévu (les plus proches de la cible). */
 const MAX_PLANNED = 8;
 
+/** Ajoute un id à une liste, ou l'en retire s'il y est déjà (Maj + clic). */
+const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
+
 export class GameClient {
   private ui = createUiState();
   private buffer = new SnapshotBuffer();
@@ -66,6 +70,7 @@ export class GameClient {
   /** Passage UI : fiche d'un royaume, bloc « Mes liens », relation de chacun avec moi. */
   private fiche!: KingdomCard;
   private links!: LinksBlock;
+  private reservoirs!: ReservoirsBlock;
   private relations: Relations;
   /** Cap des colonnes vues et menaces sur mes lieux (affichage seulement). */
   private headings = new Headings();
@@ -157,6 +162,7 @@ export class GameClient {
     top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
+    this.reservoirs = new ReservoirsBlock(this.ui, (id, add) => this.pickReservoir(id, add));
     this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
     this.placement = new PlacementUi((p) => this.nameOf(p), (p) => this.blasonOf(p, 14));
@@ -190,6 +196,17 @@ export class GameClient {
     const v = this.buffer.latest;
     const c = v?.buildings.find((b) => b.kind === 'castle' && b.owner === lord) ?? v?.buildings.find((b) => isLieuView(b) && b.owner === lord);
     if (c) this.cam.centerOn(c.x, c.y, Math.max(this.cam.zoom, 0.35));
+  }
+
+  /** « Mes réservoirs » : clic = centrer la carte sur le lieu et le choisir ; Maj + clic = l'ajouter au choix ou l'en retirer. */
+  private pickReservoir(id: EntityId, add: boolean) {
+    const b = this.buffer.latest?.buildings.find((o) => o.id === id);
+    if (!b || this.spectate) return;
+    if (add) { this.ui.picked = toggle(this.ui.picked, id); return; }
+    this.ui.picked = [id];
+    this.ui.columns = [];
+    this.ui.selected = { t: 'building', id };
+    this.cam.centerOn(b.x, b.y, Math.max(this.cam.zoom, 0.35));
   }
 
   /** Engin de siège (touche E, bouton) : l'emmener avec la prochaine levée, ou dire pourquoi on ne peut pas. */
@@ -306,6 +323,7 @@ export class GameClient {
     }
     this.hud.update(view, this.ui);
     this.panel.update(view);
+    this.reservoirs.update(view);
     this.links.update(view);
     this.fiche.update(view);
     this.guide.update(view);
@@ -885,7 +903,6 @@ export class GameClient {
     if (this.ui.tool.type === 'wall') return;
     const p = this.pick(view, this.displayed, w);
     if (this.ui.tool.type === 'ban' && p?.t === 'building' && isLieuView(p.b) && p.b.owner !== this.me) return this.sendBan(view, w);
-    const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
     if (p?.t === 'army' && p.a.owner === this.me && !this.spectate) {
       // une de mes colonnes : choisie pour un nouvel ordre
       const id = p.a.id;
@@ -987,7 +1004,8 @@ export class GameClient {
     } else if (code === 'Tab') {
       e.preventDefault();
       this.renderer.labels.showAll = true;
-    } else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
+    } else if (code === 'KeyR' && !this.spectate) this.reservoirs.toggle();
+    else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
     else if (code === 'Pause' && this.obs) this.hud.togglePause();

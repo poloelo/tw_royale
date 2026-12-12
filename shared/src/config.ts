@@ -833,6 +833,11 @@ export const CONFIG = {
      *  moins 0,6 px d'écran) et son opacité, zoom à partir duquel le détail fin est tracé. */
     ink: { line: 2.4, thin: 1.4, hair: 0.8, hairAlpha: 0.55, fineZoom: 0.35 },
     sprites: { enabled: false, castle: 3.2, village: 2.6, bourg: 2.8, ville: 3.2, anchorY: 0.6, haloScale: 1.1, haloDrop: 0.02, haloAlpha: 0.55 },
+    /** Réservoirs (affichage seulement) : repérer d'un coup d'œil ses lieux les plus pleins. Sous chacun de ses lieux qui a au
+     *  moins `markFrom` hommes, une tache de sa couleur qui dépasse le lieu de `markPer` u par racine d'homme (au plus
+     *  `markMax` u, opacité `markAlpha`) ; chiffre de garnison agrandi d'un point par `labelStep` hommes (au plus
+     *  `labelMax` points de plus) ; liste « Mes réservoirs » (touche R) de `listMax` lieux au plus. */
+    reservoir: { markFrom: 20, markPer: 1.6, markMax: 44, markAlpha: 0.3, labelStep: 100, labelMax: 6, listMax: 40 },
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */

@@ -249,6 +249,15 @@ export class WorldRenderer {
     const pics = CONFIG.lieux.sprites.enabled;
     if (pics) this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
     this.lieuSprites.container.visible = pics;
+    // réservoirs (`lieux.reservoir`) : sous chacun de mes lieux, une tache de ma couleur qui grandit avec sa garnison,
+    // dessinée avant tous les lieux pour ne jamais en recouvrir un
+    const RV = CONFIG.lieux.reservoir;
+    for (const b of view.buildings) {
+      if (b.owner !== s.me || !b.cap || b.garrison < RV.markFrom) continue;
+      const R = b.r * (b.kind === 'castle' ? 1.5 : 1) + Math.min(RV.markMax, RV.markPer * Math.sqrt(b.garrison));
+      const c = s.colorOf(b.owner);
+      g.circle(b.x, b.y, R).fill({ color: c, alpha: RV.markAlpha }).stroke({ width: 1.5 / Math.max(z, 0.3), color: darken(c, 0.7), alpha: 0.6 });
+    }
     for (const b of view.buildings) {
       const pic = pics ? this.lieuSprites.pick(b) : undefined;
       if (pic) {
@@ -898,7 +907,11 @@ export class WorldRenderer {
         const last = b.garrison >= 0 ? null : this.lastSeen.get(b.id);
         const txt = b.garrison >= 0 ? String(b.garrison) : last !== undefined && last !== null && last >= 0 ? `${last}?` : '?';
         const big = castle || focus || b.kind === 'ville';
-        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11), b.garrison >= 0 ? 0xffffff : 0xd8ccb0, big ? 17 : 14, prio + (mine ? 5 : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
+        // réservoirs : le chiffre grossit avec la garnison (`lieux.reservoir`), les gros se lisent de loin
+        const RV = CONFIG.lieux.reservoir, grow = b.garrison >= 0 ? Math.min(RV.labelMax, Math.floor(b.garrison / RV.labelStep)) : 0;
+        L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11) + grow, b.garrison >= 0 ? 0xffffff : 0xd8ccb0, (big ? 17 : 14) + grow, prio + (mine ? 5 + grow : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
+        // plein : garnison au plafond, il ne recrute plus (réglage de « Mes réservoirs »)
+        if (mine && ui.showFull && b.cap && b.garrison >= b.cap) L.add('plein', p.x, p.y - b.r * z * (castle ? 1.5 : 1) - 9, 0xfff1c8, 11, prio + 4, 0x7a5a1a, 'pill');
       } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
       // encerclement (jouabilité 2a) : chaîne et temps avant qu'il passe à celui qui l'encercle
       if (b.encircled && (!far || mine || b.encircled.by === s.me)) {

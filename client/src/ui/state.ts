@@ -37,9 +37,11 @@ export interface UiState {
   guide: EntityId[];
   /** Placement : emplacement de départ survolé (−1 : aucun). */
   spotHover: number;
+  /** Signaler les lieux pleins (garnison au plafond : ils ne recrutent plus), réglage de « Mes réservoirs ». */
+  showFull: boolean;
 }
 
 export const createUiState = (): UiState => ({
   tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
-  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false, spotHover: -1,
+  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false, spotHover: -1, showFull: true,
 });
