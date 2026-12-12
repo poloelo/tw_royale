@@ -575,6 +575,8 @@ export const CONFIG = {
      *  d'encre sur le front (demi-largeur u). */
     /** Opacité de la carte politique selon le zoom : pleine jusqu'à `fromZoom`, puis − `perZoom` par unité de zoom,
      *  jamais sous `min` (les taches d'encre restent lisibles de près). */
+    /** Trous enclavés montrés comme au royaume qui les entoure (affichage seulement) : au plus ce nombre de cases. */
+    holeMaxCells: 80,
     zoomFade: { fromZoom: 0.3, perZoom: 1.6, min: 0.65 },
     flow: { speedU: 420, maxDelay: 4, noiseU: 140, noiseAmpU: 160, warpU: 150, warpAmpU: 70, drySeconds: 6, wetDark: 0.55, wetAlpha: 0.78, poolU: 80, rimU: 30, rimDark: 0.35, lineU: 6 },
     /** Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. */
@@ -615,12 +617,12 @@ export const CONFIG = {
   /** Caméra (affichage seulement). */
   /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné par homme, au plus `maxSoldiers` par
    *  colonne (au-delà, un soldat pour plusieurs hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
-   *  dessous de `minZoom`) : taille d'un pixel de soldat (doublée de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
+   *  dessous de `minZoom`) : taille d'un pixel de soldat (plus grande de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
    *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
    *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
    *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
   crowd: {
-    maxSoldiers: 300, pixel: 1, bigZoom: 0.8, minZoom: 0.12, rowPx: 4.2, filePx: 3.8, aspect: 1.8, spearShare: 0.7, wobblePx: 1.1,
+    maxSoldiers: 300, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 4.4, filePx: 4, aspect: 1.8, spearShare: 0.7, wobblePx: 1.1,
     stragglePx: 2.5, walkHz: 1.5, blobPx: 3.4, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
     trailPoints: 600, fallSeconds: 6,
   },

@@ -90,7 +90,7 @@ export class Crowds {
 
   update(armies: ArmyDisplay[], colorOf: (a: ArmyDisplay) => number, zoom: number, dtMs: number) {
     const C = CONFIG.crowd, now = performance.now() / 1000, dt = Math.min(0.05, dtMs / 1000);
-    const z = Math.max(zoom, C.minZoom), u = (zoom >= C.bigZoom ? 2 : 1) / z; // unités du monde par pixel de soldat
+    const z = Math.max(zoom, C.minZoom), u = (zoom >= C.bigZoom ? C.pixelNear : C.pixel) / z; // unités du monde par pixel de soldat
     this.frame++;
     const out: Particle[] = [];
     for (const a of armies) {
@@ -148,7 +148,7 @@ export class Crowds {
         const p = s.p;
         p.texture = this.tex[(s.spear ? 2 : 0) + step];
         p.x = s.x; p.y = s.y;
-        p.scaleX = dir * C.pixel * u; p.scaleY = C.pixel * u;
+        p.scaleX = dir * u; p.scaleY = u;
         p.tint = tint; p.alpha = alpha;
         out.push(p);
       });
@@ -163,7 +163,7 @@ export class Crowds {
     this.falls = this.falls.filter((f) => now - f.t < C.fallSeconds);
     for (const f of this.falls) {
       const k = 1 - (now - f.t) / C.fallSeconds;
-      fg.rect(f.x - 1.5 * u * C.pixel, f.y - 0.5 * u * C.pixel, 3 * u * C.pixel, u * C.pixel).fill({ color: 0x3b2d20, alpha: 0.7 * k });
+      fg.rect(f.x - 1.5 * u, f.y - 0.5 * u, 3 * u, u).fill({ color: 0x3b2d20, alpha: 0.7 * k });
     }
   }
 }

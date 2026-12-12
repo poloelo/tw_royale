@@ -3,6 +3,7 @@
 // léger est peint le long de ces mêmes contours. Les sous-frontières séparent les sous-zones de deux châteaux d'un
 // même royaume (ce qui partirait avec chacun). Sert aussi à la minimap, au nom des royaumes et à l'infobulle de zone.
 import { BufferImageSource, Texture } from 'pixi.js';
+import { fillHoles } from './holes';
 import { CONFIG, NEUTRAL, makeNoise2D, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
 
 /** Points de contrôle (en largeur, en hauteur) de la boîte d'un nom de royaume, pour savoir s'il tient dans sa zone. */
@@ -364,8 +365,10 @@ export class PoliticalMap {
     // encre qui coule : on garde l'image d'avant et on note d'où part l'encre
     const now = performance.now() / 1000;
     this.snapshotPrev(now);
+    // trous enclavés (pics, lacs, rivières) montrés comme au royaume qui les entoure
+    const own = t ? fillHoles(t.owner, n, P.holeMaxCells) : null;
     const newLord: (PlayerId | null)[] = new Array(n * n).fill(null);
-    if (t) for (let c = 0; c < n * n; c++) if (t.owner[c] >= 0) newLord[c] = t.ids[t.owner[c]];
+    if (t && own) for (let c = 0; c < n * n; c++) if (own[c] >= 0) newLord[c] = t.ids[own[c]];
     this.computeDelays(newLord, buildings, now);
     this.changedAt = now;
     const byId = new Map(players.map((p) => [p.id, p]));
@@ -378,9 +381,9 @@ export class PoliticalMap {
       if (i === undefined) { i = this.lords.length; this.lords.push(id); lordIdx.set(id, i); }
       return i;
     }) : [];
-    if (t) {
+    if (t && own) {
       for (let c = 0; c < n * n; c++) {
-        const o = t.owner[c];
+        const o = own[c];
         if (o < 0) continue;
         this.kingdom[c] = kOf[o];
         this.zone[c] = zoneCastleOfCell(t, c) ?? -1;
