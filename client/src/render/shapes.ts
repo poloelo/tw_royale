@@ -3,10 +3,10 @@
 import type { Graphics } from 'pixi.js';
 import { CONFIG, INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
 import { drawBlason } from './blason';
+import { inkBourg, inkCastle, inkVillage, inkVille } from './lieuInk';
 
 export const INK = INK_COLOR;
 const STONE = 0xcfc4ae;
-const STONE_DARK = 0xa89c84;
 const SHADOW = { color: 0x2a2015, alpha: 0.22 };
 
 export const darken = (c: number, f: number) =>
@@ -26,47 +26,20 @@ function banner(g: Graphics, x: number, y: number, h: number, color: number, alp
   g.poly([x, y - h, x + h * 0.62, y - h * 0.82, x, y - h * 0.62]).fill({ color, alpha }).stroke({ width: 1.2, color: INK, alpha });
 }
 
-function tower(g: Graphics, x: number, y: number, r: number, roof: number, alpha: number) {
-  const line = { width: 2, color: INK, alpha };
-  g.rect(x - r, y - r * 0.6, r * 2, r * 1.6).fill({ color: STONE, alpha }).stroke(line);
-  g.poly([x - r * 1.25, y - r * 0.55, x, y - r * 2.1, x + r * 1.25, y - r * 0.55]).fill({ color: roof, alpha }).stroke(line);
-}
-
-/** `pattern` : motif du blason du propriétaire (−1 : pas de blason), peint sur le donjon d'un château. */
-export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1, tick = 0, pattern = -1) {
+/** `pattern` : motif du blason du propriétaire (−1 : pas de blason), peint sur le donjon d'un château ; `z` : zoom
+ *  (détail fin des lieux à l'encre seulement de près). */
+export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1, tick = 0, pattern = -1, z = 1) {
   const line = { width: 2.4, color: INK, alpha };
   const thin = { width: 1.4, color: INK, alpha };
   const { x, y, r } = b;
   // ville libre (et ville prise, sauf la riche devenue château) : dessin selon sa sorte
   const shape = b.town && b.kind !== 'castle' ? b.town : b.kind;
+  // lieux de la refonte : dessin à l'encre détaillé (`lieuInk.ts`)
+  if (shape === 'castle') return inkCastle(g, x, y, r, color, pattern, b.level, alpha, z);
+  if (shape === 'village') return inkVillage(g, x, y, r, color, alpha, z);
+  if (shape === 'bourg') return inkBourg(g, x, y, r, color, alpha, z);
+  if (shape === 'ville' || shape === 'riche') return inkVille(g, x, y, r, color, alpha, z, shape === 'riche');
   switch (shape) {
-    case 'castle': {
-      shadow(g, x, y + r * 0.35, r * 1.15, r * 0.9, alpha);
-      const h = r * 0.72;
-      // enceinte, donjon et quatre tours aux toits colorés
-      g.roundRect(x - h, y - h * 0.8, h * 2, h * 1.75, 3).fill({ color: STONE_DARK, alpha }).stroke(line);
-      for (let k = -3; k <= 3; k++) g.rect(x + k * h * 0.27 - 3, y - h * 0.8 - 5, 6, 5).fill({ color: STONE_DARK, alpha }).stroke(thin);
-      g.rect(x - h * 0.42, y - h * 1.15, h * 0.84, h * 1.5).fill({ color: STONE, alpha }).stroke(line);
-      g.poly([x - h * 0.55, y - h * 1.1, x, y - h * 1.85, x + h * 0.55, y - h * 1.1]).fill({ color, alpha }).stroke(line);
-      g.roundRect(x - h * 0.16, y + h * 0.05, h * 0.32, h * 0.32, 4).fill({ color: INK, alpha });
-      for (const [dx, dy] of [[-1, -0.75], [1, -0.75], [-1, 0.9], [1, 0.9]]) tower(g, x + dx * h, y + dy * h * 0.9, r * 0.2, color, alpha);
-      banner(g, x, y - h * 1.85, r * 0.55, color, alpha);
-      if (pattern >= 0) drawBlason(g, x, y - h * 0.5, h * 0.62, color, pattern, alpha);
-      for (let l = 0; l <= b.level; l++) g.star(x - (b.level * 7) + l * 14, y + h * 0.62, 5, 4.5, 2).fill({ color: 0xf6e6a8, alpha }).stroke({ width: 1, color: INK, alpha });
-      break;
-    }
-    case 'village': {
-      shadow(g, x, y + r * 0.3, r * 1.1, r * 0.8, alpha);
-      // trois maisons au toit coloré autour d'une place
-      const houses: [number, number, number][] = [[-0.45, 0.1, 0.5], [0.42, 0.2, 0.46], [0, -0.35, 0.56]];
-      for (const [dx, dy, s] of houses) {
-        const hx = x + dx * r, hy = y + dy * r, w = r * s;
-        g.rect(hx - w * 0.6, hy - w * 0.1, w * 1.2, w * 0.8).fill({ color: 0xe9dcc0, alpha }).stroke(thin);
-        g.poly([hx - w * 0.78, hy - w * 0.05, hx, hy - w * 0.8, hx + w * 0.78, hy - w * 0.05]).fill({ color, alpha }).stroke(thin);
-      }
-      banner(g, x + r * 0.05, y - r * 0.95, r * 0.5, color, alpha);
-      break;
-    }
     case 'field': {
       const grow = b.growth ?? 1;
       g.roundRect(x - r * 0.95, y - r * 0.7, r * 1.9, r * 1.4, 5).fill({ color: grow < 1 ? 0xb89a68 : 0xe0c56c, alpha }).stroke({ width: 3, color, alpha });
@@ -100,17 +73,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
       banner(g, x, y - r * 1.2, r * 0.9, color, alpha);
       break;
     }
-    case 'bourg': {
-      // bourg : deux maisons et un puits
-      shadow(g, x, y + r * 0.3, r, r * 0.7, alpha);
-      for (const [dx, dy, sz] of [[-0.35, 0.1, 0.55], [0.4, -0.1, 0.5]] as [number, number, number][]) {
-        const hx = x + dx * r, hy = y + dy * r, w = r * sz;
-        g.rect(hx - w * 0.6, hy - w * 0.1, w * 1.2, w * 0.8).fill({ color: 0xe9dcc0, alpha }).stroke(thin);
-        g.poly([hx - w * 0.78, hy - w * 0.05, hx, hy - w * 0.75, hx + w * 0.78, hy - w * 0.05]).fill({ color, alpha }).stroke(thin);
-      }
-      g.circle(x, y + r * 0.6, r * 0.14).fill({ color: STONE, alpha }).stroke(thin);
-      break;
-    }
     case 'fertile': {
       // ville fertile : maisons entourées de parcelles de blé mûr
       shadow(g, x, y + r * 0.3, r * 1.2, r * 0.9, alpha);
@@ -142,22 +104,6 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
         g.rect(hx - w * 0.6, hy - w * 0.1, w * 1.2, w * 0.8).fill({ color: 0xe9dcc0, alpha }).stroke(thin);
         g.poly([hx - w * 0.78, hy - w * 0.05, hx, hy - w * 0.75, hx + w * 0.78, hy - w * 0.05]).fill({ color, alpha }).stroke(thin);
       }
-      break;
-    }
-    case 'ville':
-    case 'riche': {
-      // ville (et ancienne ville riche) : remparts circulaires, maisons, grande tour ; pièces d'or pour la riche
-      shadow(g, x, y + r * 0.3, r * 1.1, r * 0.9, alpha);
-      g.circle(x, y, r * 0.95).fill({ color: STONE_DARK, alpha }).stroke(line);
-      g.circle(x, y, r * 0.78).fill({ color: 0xe6d8b8, alpha }).stroke(thin);
-      for (let k = 0; k < 6; k++) {
-        const a = (k * Math.PI) / 3 + 0.3;
-        const hx = x + Math.cos(a) * r * 0.5, hy = y + Math.sin(a) * r * 0.5, w = r * 0.2;
-        g.poly([hx - w, hy + w * 0.6, hx - w, hy - w * 0.1, hx, hy - w * 0.8, hx + w, hy - w * 0.1, hx + w, hy + w * 0.6]).fill({ color, alpha }).stroke(thin);
-      }
-      tower(g, x, y + r * 0.05, r * 0.2, color, alpha);
-      banner(g, x, y - r * 0.4, r * 0.4, color, alpha);
-      if (shape === 'riche') for (const [dx, dy] of [[0.55, 0.62], [0.72, 0.5]]) g.circle(x + dx * r, y + dy * r, r * 0.14).fill({ color: 0xe8c04a, alpha }).stroke({ width: 1, color: INK, alpha });
       break;
     }
   }

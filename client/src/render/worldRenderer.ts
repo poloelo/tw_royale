@@ -238,10 +238,12 @@ export class WorldRenderer {
     const sel = ui.selected;
     // villages qui suivent leur seigneur (`lieux.rally`) : ceux que tient le lieu survolé ou choisi sont entourés d'or
     const holder = view.buildings.find((o) => this.hovered(ui, o))?.id ?? (sel?.t === 'building' ? sel.id : undefined);
-    // lieux dessinés (images) : château, village, bourg, ville ; les autres gardent le dessin vectoriel
-    this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
+    // lieux en images (assets de Paul, débranchés par `lieux.sprites.enabled`) ; sinon dessin à l'encre
+    const pics = CONFIG.lieux.sprites.enabled;
+    if (pics) this.lieuSprites.update(view.buildings, (b) => (b.build ? 0.45 : 1));
+    this.lieuSprites.container.visible = pics;
     for (const b of view.buildings) {
-      const pic = this.lieuSprites.pick(b);
+      const pic = pics ? this.lieuSprites.pick(b) : undefined;
       if (pic) {
         // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
         if (b.owner === s.me) g.circle(b.x, b.y, b.r + 4).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
@@ -251,7 +253,7 @@ export class WorldRenderer {
       } else {
         // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
         if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-        drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner));
+        drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
         drawStructures(g, b, z);
       }
       if (b.build) {
