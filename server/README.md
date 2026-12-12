@@ -32,6 +32,28 @@ npm run sim -- games=6 seed=10 map=montagnes difficulty=hard bots=20
 | `out=` | autre dossier de sortie |
 | `log=full` | journal complet de chaque partie (par défaut) ; `log=off` pour s'en passer |
 
+## Partie personnalisée
+
+Les réglages de l'écran « Partie personnalisée » du jeu (menu, « ⚙ Partie personnalisée… ») se rejouent ici à
+l'identique :
+
+```bash
+npm run sim -- preset=normal
+npm run sim -- config=chemin/vers/reglages.json seeds=1-4
+```
+
+| Réglage | Effet |
+|---|---|
+| `preset=<nom>` | lit `presets/<nom>.json` à la racine du dépôt (`presets/normal.json` : la partie normale) |
+| `config=<fichier>` | lit ce fichier : le texte du bouton « Exporter / importer » (ou le `.json` téléchargé) |
+
+Le fichier donne les options changées (`config`), la difficulté de chaque rival, le placement imposé et, s'il a été
+exporté depuis le jeu, la partie du menu (`game` : carte, graine, taille, joueurs, difficulté) : les réglages de la
+ligne de commande passent avant (`map=`, `seed=`, `seeds=`, `bots=`, `difficulty=`). Une clé inconnue ou une valeur hors
+bornes est signalée et ignorée. La partie est marquée : libellé `<carte>-s<graine>-perso-<nom>`, ligne « Partie
+personnalisée » en tête du tableau et du résumé de série, événement `partie_personnalisee` au début du journal.
+Sans aucune option changée, la partie est exactement la partie normale (test `partie-personnalisee`).
+
 C'est le **processeur** qui travaille (un cœur par partie), pas la carte graphique. Une partie de 45 min dure de l'ordre
 d'une à deux minutes de calcul. Si le PC rame pendant ce temps, baisse `jobs`.
 

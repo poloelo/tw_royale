@@ -846,3 +846,84 @@ remparts de village ne servent à rien), seulement la cohérence de ce que l'on 
    donne la défense totale avant et après, plafond compris (au château : « ×1,95 → ×2,00 »), pour que le joueur le voie
    aussi. Attendu : la même dépense, mais plus de batailles où les remparts décident devant les bourgs et villes
    disputés (de 11-12 vers 15-20 par partie, à mesurer) ; durée des parties dans le bruit (3,6 % des recrues).
+
+## 26. Partie personnalisée (bac à sable, demande de Paul, 2026-12-12 ; aucune règle de la partie normale ne change)
+
+Depuis le menu, « ⚙ Partie personnalisée… » ouvre un écran à onglets : chaque option change **une clé de `CONFIG`
+pour cette partie seulement**, sans règle dupliquée. Le menu de la partie normale (seigneurs, taille, rivaux, carte,
+graine, vitesse) ne change pas ; il donne la carte, la graine et les rivaux de la partie personnalisée.
+
+### Ce qui est réglable
+
+Catalogue : `shared/src/custom.ts` (`CUSTOM_OPTIONS`, 277 options). Chacune a sa valeur par défaut, un curseur et un
+champ bornés, une infobulle d'une phrase et un bouton ↺ ; « Réinitialiser l'onglet » et « Tout réinitialiser ».
+
+| Onglet | Options | Blocs |
+|---|---|---|
+| Carte et terrain | 49 | taille de la carte (marge, espacements), terrain de base, préréglages de chaque carte, fertilité, vitesse de marche |
+| Lieux | 34 | nombre et répartition, chaque sorte (production, plafond, garnison neutre, défense, influence, emplacements), plafond de défense, fertilité, influence du château, château pris |
+| Départ et trêve | 13 + placement imposé | départ, placement (et « placement imposé » : pas de phase de placement), trêves |
+| Combat et territoire | 25 | villages qui suivent leur seigneur, encerclement, désertion (chacun avec son interrupteur), batailles, colonnes, parts de levée, limite des mesures |
+| Aménagements et outils | 38 | remparts, caserne, mur, ban, engin (chacun avec son interrupteur), chantiers, nouveau château |
+| Diplomatie | 6 | interrupteur, pacte, trahison |
+| Bots | 112 + difficulté de chaque rival | limites par difficulté, limites humaines par difficulté, rassemblement, cibles et diplomatie, châteaux / chantiers / murs des bots, comportement général |
+| Observation | 10 | voir plus bas (client seulement, sans effet sur la partie) |
+
+Interrupteurs ajoutés (`enabled: true` par défaut, partie normale inchangée) : `lieux.rally`, `lieux.encircle`,
+`lieux.desertion`, `lieux.structures.remparts`, `lieux.structures.caserne`, `lieux.wall`, `lieux.ban`, `lieux.engine`,
+`lieux.diplomacy`. Coupé, le système ne joue plus : l'ordre est refusé avec une raison (« Pas de ban dans cette
+partie »…), les bots ne le tentent plus.
+
+**Seulement des clés que le modèle actuel lit.** Inventaire par traçage des lectures de `CONFIG` pendant 5 générations
+de carte et 3 parties complètes (`npm run config-usage`, `server/src/configUsage.ts`, `docs/mesures/config-usage.txt`).
+Clés écartées parce que le jeu ne les lit plus : sections entières de l'ancien jeu (économie, commerce, convois,
+charrettes, châteaux, réserve, villages, siège, conquête, butin, domination, score, puissance, ressources, villes
+libres, ancienne trêve, ancienne diplomatie, `territory.radius`, coûts des bâtiments), `pacts.maxMembers`,
+`castleDefense.*`, `tower.*`, `mapSize.density` (simple étiquette du menu), `battle.retreatLoss` et `retreatGrace` (pas
+de retraite), `army.mergeDistance`, `lieux.kinds.castle.neutral`, `bots.human.*.strengthError` et `timingError`,
+`bots.thinkInterval`, `bots.quality`, `bots.difficulty.*`, `bots.profiles.*` et les autres clés de l'ancien bot. Les
+personnalités n'existent pas dans le bot actuel (rangées, jamais lues) : seule la difficulté distingue les rivaux.
+`lieux.interceptStep` est lue mais pas proposée (détail du calcul de l'interception).
+
+### Préréglages, export, lien, mesures
+
+- Préréglages nommés (« Normal », « Mes réglages 1, 2… »), dans le navigateur ; les derniers réglages sont gardés
+  d'une partie à l'autre ; « Rejouer » garde les réglages.
+- « Exporter / importer » : le texte JSON (options changées, difficulté de chaque rival, placement, observation et la
+  partie du menu), à copier, coller ou télécharger ; « Copier le lien » donne `?custom=…`, qui relance exactement la
+  même partie (même carte, même graine, mêmes réglages).
+- Le même fichier sert aux mesures : `npm run sim -- config=<fichier.json>` ou `preset=<nom>` (`presets/<nom>.json`,
+  `presets/normal.json` fourni). Voir `server/README.md`.
+
+### Partie marquée
+
+Bandeau « ⚙ Perso. (n) » (les options changées dans l'infobulle) ; écran de fin : la liste des options changées
+(valeur de la partie et valeur normale) et « Copier le lien de la partie » ; mesures : libellé `-perso-<nom>`, ligne
+en tête du tableau et du résumé, événement `partie_personnalisee` au début du journal.
+
+### Observation en partie (client seulement)
+
+Réglée dans l'onglet « Observation », changeable en jouant (touche O) :
+
+- vision totale (plus de voile hors de vue, colonnes comprises) et garnisons exactes hors de vue ;
+- calques : influence de chaque lieu (cercle au rayon d'influence), portée d'un bot (lavis autour de ses lieux, pour
+  le royaume dont la fiche est ouverte : tous ensemble couvrent la carte), colonnes des bots vers leur cible et
+  royaume visé, rassemblements (lieu de rassemblement → château visé, temps restant), villages sur le point de passer
+  partout sur la carte, étiquettes des bots (difficulté, royaume visé) ; une fiche ouverte limite les calques à ce
+  royaume ;
+- panneau Stats (touche K) : pour chaque royaume, en direct, lieux par sorte, châteaux, hommes en garnison et en
+  colonnes, recrues par minute (mesurées sur la dernière minute), pactes, trahisons (🗡 : marque en cours), lieux pris
+  et perdus, royaume visé par le bot ;
+- vitesses ×8 et ×16 et pause (bouton ❚❚ ou touche Pause).
+
+Les calques lisent la partie locale elle-même et l'état des bots par un accesseur en lecture seule
+(`SeigneurBot.observed()`) ; rien ne change dans la partie (vérifié par le test).
+
+### Vérification
+
+- Test `shared/test/partie-personnalisee.test.ts` : catalogue (types, bornes, aucune ancienne clé), application et
+  retour à la partie normale, bornes, texte et lien, libellés, chaque interrupteur, difficulté par rival et placement
+  imposé, et **avec toutes les options à leur valeur par défaut, une partie personnalisée donne exactement la partie
+  normale** (fleuve, graine 6, 8 bots, 7 min, état complet comparé), y compris en regardant la partie comme
+  l'observation toutes les 10 s.
+- Partie de contrôle (graine 1, 14 bots, archipel) : relevé identique à celui de `ef8a716`.

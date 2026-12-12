@@ -46,6 +46,9 @@ Séparateur `;`, virgule décimale. Une ligne par royaume en vie, toutes les 10 
 
 Une ligne JSON par événement, toujours avec `minute` et `type`. Types :
 
+**`partie_personnalisee`** : en tête du journal (minute 0), seulement pour une partie lancée avec `preset=` ou `config=`.
+- `nom` : nom du préréglage (ou `null`) ; `options` : chaque option changée, `{option, cle, valeur, normal}` (libellé de l'écran, clé de `CONFIG`, valeur de la partie, valeur de la partie normale). Liste vide : aucune option changée, la partie normale.
+
 **`levee`** : une levée décidée (par un bot), écrite au pas où elle part.
 - `royaume` ; `depuis` : lieux de départ ; `colonnes` : colonnes réellement parties ; `part` : pourcentage levé ; `hommes` : hommes partis.
 - `cible` : `{lieu, sorte, maitre}` (maître au moment de l'ordre) ; `{colonne}` pour une interception ; `{site}` pour un fortin.
