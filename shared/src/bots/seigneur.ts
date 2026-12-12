@@ -304,6 +304,7 @@ export class SeigneurBot implements Bot {
       let verdict = '';
       if (this.peace.has(b.owner)) verdict = 'en paix (allié ou pacte)';
       else if (b.owner !== NEUTRAL && view.truce > 0) verdict = 'trêve';
+      else if (followsInfluence(b)) verdict = 'village qui suit son seigneur (ne se prend pas)';
       else if (shielded(view, b)) verdict = 'trêve des châteaux';
       else if (need <= 0) verdict = 'assez d’hommes déjà en route';
       else if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) verdict = 'neutre déjà attaqué par un autre';
