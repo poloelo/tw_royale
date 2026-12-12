@@ -243,7 +243,9 @@ export class Jouabilite {
       men += v * structureCost(kind as 'remparts', Number(level));
     }
     const out: string[] = [];
-    out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')}, tour de guet ${n('tour 1')} ; hommes payés ${men}`);
+    out.push(`Chantiers achevés : remparts I ${n('remparts 1')}, remparts II ${n('remparts 2')}, caserne ${n('caserne 1')} ; hommes payés ${men}`);
+    const pal = st.palisades ?? { built: 0, fell: 0, halts: 0 };
+    out.push(`Palissades : ${pal.built} achevées, ${pal.fell} tombées, ${pal.halts} colonnes arrêtées à leur pied`);
     const at = this.builtAt.sort((a, b) => a - b);
     if (at.length) out.push(`  premier achevé à ${f1(at[0])} min, médiane ${f1(median(at))} min`);
     const en = st.engines;

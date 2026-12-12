@@ -76,7 +76,6 @@ export class SoundDirector {
         if (ev.owner === me) this.alarm(ev.id);
         sfx.play('arrow_volley', this.at(ev.owner === me || ev.by === me, ev.x, ev.y));
         break;
-      case 'spotted': if (ev.owner === me) this.alarm(ev.id); break;
       case 'encircled': if (ev.owner === me) this.alarm(ev.id); break;
       case 'encircleEnd': if (ev.owner === me) sfx.play('ui_notification'); break;
       case 'intercept': sfx.play(CLASHES[Math.floor(Math.random() * 3)], this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;

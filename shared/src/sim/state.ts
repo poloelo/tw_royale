@@ -166,8 +166,6 @@ export interface Army {
   dead: boolean;
   /** Renfort en route vers une de ses armées : hors limite d'armées, il s'y fond au contact. */
   reinforce: boolean;
-  /** Colonne : lieux dont une tour de guet a déjà signalé son approche. */
-  spotted?: EntityId[];
   /** Colonne : lieu d'où elle est partie (elle y rentre quand elle n'a plus de cible). `sieging` : lieu devant lequel
    *  elle attend la fin d'une bataille qui n'est pas la sienne. */
   source: EntityId | null;
@@ -175,6 +173,27 @@ export interface Army {
   engine?: boolean;
   /** Colonne du ban (jouabilité 2b) : elle se disperse au tick `until`. */
   ban?: { until: number };
+  /** Colonne arrêtée au pied d'une palissade ennemie (`lieux.palisade`) jusqu'au tick `until`. */
+  halt?: { pal: EntityId; until: number } | null;
+  /** Dernière palissade franchie : on la repasse sans halte (retour). */
+  crossed?: EntityId;
+}
+
+/** Palissade de frontière (décision de Paul, 2026-12-12) : un segment posé sur ses terres, payé en hommes par un lieu.
+ *  Une colonne ni à son maître ni alliée s'arrête à son pied `lieux.palisade.halt` s avant de passer. */
+export interface Palisade {
+  id: EntityId;
+  owner: PlayerId;
+  /** Lieu qui l'a payée : s'il change de maître, elle tombe. */
+  lieu: EntityId;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Chantier : secondes restantes (sans effet tant qu'il dure). */
+  buildLeft: number;
+  /** Cellules de navigation qu'elle couvre (coût ajouté aux chemins des autres). */
+  cells: number[];
 }
 
 export interface World {
@@ -194,6 +213,9 @@ export interface World {
   players: Map<PlayerId, Player>;
   buildings: Map<EntityId, Building>;
   armies: Map<EntityId, Army>;
+  /** Palissades de frontière, et celles qui couvrent chaque cellule de navigation. */
+  palisades: Map<EntityId, Palisade>;
+  palisadeCells: Map<number, EntityId[]>;
   nextId: number;
   events: GameEvent[];
   winners: PlayerId[];
@@ -214,7 +236,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number; palisades?: { built: number; fell: number; halts: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -314,6 +336,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     players: new Map(),
     buildings: new Map(),
     armies: new Map(),
+    palisades: new Map(),
+    palisadeCells: new Map(),
     nextId: 1,
     events: [],
     winners: [],

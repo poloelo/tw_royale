@@ -5,7 +5,7 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, positionMods, type ArmyView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, palisadeCost, palisadeError, positionMods, type ArmyView,
   type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
@@ -130,7 +130,7 @@ export class GameClient {
     app.stage.addChild(worldLayer, this.renderer.labels.root, this.minimap.root);
     this.nav = new ClientNav(terrain);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
-    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
+    this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), togglePalisade: () => this.togglePalisade(), ...extra }, seed, this.spectate, { speed: opts.speed, mapName: opts.mapName });
     // réglage du son : à gauche de la partie droite de la barre (qui déborde sur les petits écrans)
     const top = document.getElementById('topbar')!;
     top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
@@ -349,13 +349,11 @@ export class GameClient {
           if (ev.cause.startsWith('Dernier château') && ev.player !== this.me) break; // annoncé par kingdomFell
           this.toasts.show(ev.player === this.me ? ev.cause : `${this.nameOf(ev.player)} est éliminé${ev.by ? ` par ${this.nameOf(ev.by)}` : ''}`, ev.player === this.me ? 'error big' : '');
           break;
-        case 'spotted':
-          if (ev.owner === this.me) this.toasts.show(`👁 Tour de guet : une colonne de ${this.nameOf(ev.by)} (${ev.count} hommes) approche de votre ${this.lieuName(ev.kind).toLowerCase()}`, 'error', 4000, () => this.goTo(ev.x, ev.y, ev.id));
           break;
         case 'built':
           fx.ring(ev.x, ev.y, 10, 60, 0xf0c060, 900);
           if (ev.kind === 'castle') this.toasts.show(ev.owner === this.me ? 'Nouveau château achevé : tant qu’il tient, votre royaume aussi' : `${this.nameOf(ev.owner)} élève un nouveau château`, ev.owner === this.me ? 'big' : 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
-          else if (ev.owner === this.me) this.toasts.show(ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' || ev.kind === 'tour' ? 'e' : ''}`, 'quiet', 2200);
+          else if (ev.owner === this.me) this.toasts.show(ev.kind === 'engine' ? 'Engin de siège prêt : choisissez le château, puis « Avec l’engin » (E) avant la levée' : `${STRUCTURE_NAMES[ev.kind]}${ev.kind === 'remparts' ? (ev.level >= 2 ? ' II' : ' I') : ''} achevé${ev.kind === 'remparts' ? 's' : ev.kind === 'caserne' ? 'e' : ''}`, 'quiet', 2200);
           break;
         case 'encircled': {
           // jouabilité 2a : au plus une annonce par lieu et par minute (la frontière bouge souvent)
@@ -387,6 +385,15 @@ export class GameClient {
           fx.ring(ev.x, ev.y, 12, 110, this.colorOf(ev.by), 1000);
           if (ev.owner === this.me) this.toasts.show(`⛓ Votre ${this.lieuName(ev.kind).toLowerCase()} encerclé est tombé, vide, aux mains de ${this.nameOf(ev.by)}`, 'error', 4000, () => this.goTo(ev.x, ev.y, ev.id));
           else if (ev.by === this.me) this.toasts.show(`⛓ Le ${this.lieuName(ev.kind).toLowerCase()} encerclé de ${this.nameOf(ev.owner)} passe à vous`, 'quiet', 3000, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'palisade':
+          if (ev.owner !== this.me) break;
+          if (ev.what === 'built') this.toasts.show('Palissade achevée : les colonnes ennemies s’arrêteront à son pied', 'quiet', 2500);
+          else if (ev.what === 'fell') this.toasts.show(ev.why === 'lieu' ? 'Votre palissade est tombée : son lieu a été pris' : 'Votre palissade est tombée : ses terres ne sont plus à vous', 'error', 3000, () => this.goTo(ev.x, ev.y));
+          break;
+        case 'halted':
+          if (ev.by === this.me) this.toasts.show(`Une colonne de ${this.nameOf(ev.owner)} s’arrête au pied de votre palissade (${CONFIG.lieux.palisade.halt} s)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
+          else if (ev.owner === this.me) this.toasts.show(`Votre colonne s’arrête au pied d’une palissade de ${this.nameOf(ev.by)} (${CONFIG.lieux.palisade.halt} s)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
           break;
         case 'engineOut': {
           // annoncé à tous : un engin de siège part
@@ -480,9 +487,76 @@ export class GameClient {
     if (id !== undefined) this.ui.selected = { t: 'building', id };
   }
 
-  private setTool(t: { type: 'none' } | { type: 'ban' }) {
+  private setTool(t: { type: 'none' } | { type: 'ban' } | { type: 'palisade'; start: Vec | null }) {
     this.ui.tool = t;
-    document.body.classList.toggle('placing', t.type === 'ban');
+    document.body.classList.toggle('placing', t.type === 'ban' || t.type === 'palisade');
+  }
+
+  /** Palissade (touche P) : deux clics sur ses terres, début puis fin ; payée par le lieu choisi (un seul), sinon le plus
+   *  proche des siens qui n'en tient pas. */
+  private togglePalisade() {
+    const v = this.buffer.latest;
+    if (!v || this.spectate || !v.me.alive) return;
+    if (this.ui.tool.type === 'palisade') { this.setTool({ type: 'none' }); return; }
+    this.setTool({ type: 'palisade', start: null });
+    this.toasts.show('Palissade : cliquez son début puis sa fin, sur vos terres · Échap ou clic droit pour annuler', 'quiet', 3500);
+  }
+
+  /** Segment de la palissade en cours de pose (fin bornée à la longueur maximale), ou null. */
+  private palSegment(w: Vec): { x1: number; y1: number; x2: number; y2: number } | null {
+    const t = this.ui.tool;
+    if (t.type !== 'palisade' || !t.start) return null;
+    const P = CONFIG.lieux.palisade, d = Math.hypot(w.x - t.start.x, w.y - t.start.y), k = d > P.maxLength ? P.maxLength / d : 1;
+    return { x1: Math.round(t.start.x), y1: Math.round(t.start.y), x2: Math.round(t.start.x + (w.x - t.start.x) * k), y2: Math.round(t.start.y + (w.y - t.start.y) * k) };
+  }
+
+  private palPreview(view: WorldView): { x1: number; y1: number; x2: number; y2: number; ok: boolean } | null {
+    const h = this.ui.hover;
+    if (this.ui.tool.type !== 'palisade' || !h) return null;
+    const seg = this.palSegment(h);
+    if (!seg) return null;
+    return { ...seg, ok: this.palCheck(view, seg).err === null };
+  }
+
+  private palLieu(view: WorldView, mx: number, my: number): BuildingView | undefined {
+    const holds = new Set(view.palisades.filter((p) => p.owner === this.me).map((p) => p.lieu));
+    const picked = this.ui.picked.map((id) => view.buildings.find((b) => b.id === id)).filter((b): b is BuildingView => !!b && b.owner === this.me && isLieuView(b));
+    if (picked.length === 1) return picked[0];
+    let best: BuildingView | undefined, bd = Infinity;
+    for (const b of view.buildings) {
+      if (b.owner !== this.me || !isLieuView(b) || holds.has(b.id)) continue;
+      const d = Math.hypot(b.x - mx, b.y - my);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  private palCheck(view: WorldView, seg: { x1: number; y1: number; x2: number; y2: number }): { lieu?: BuildingView; err: string | null; cost: number } {
+    const lieu = this.palLieu(view, (seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2);
+    const has = !!lieu && view.palisades.some((p) => p.lieu === lieu.id);
+    const err = palisadeError(view.territory, this.me, lieu, seg.x1, seg.y1, seg.x2, seg.y2, has, lieu?.battle !== undefined);
+    return { lieu, err, cost: palisadeCost(Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1)) };
+  }
+
+  private palisadeTip(view: WorldView, w: Vec): string {
+    const P = CONFIG.lieux.palisade, seg = this.palSegment(w);
+    let s = `<b>Palissade</b> <span class="muted">(P ou Échap pour sortir)</span><br>`;
+    if (!seg) return s + `Cliquez son début, sur vos terres. ${P.minLength} à ${P.maxLength} u, ${P.menPer100} hommes pour 100 u, payés par le lieu choisi (sinon le plus proche).<br><span class="muted">Une colonne ennemie s’arrête ${P.halt} s à son pied avant de passer ; les chemins ennemis la contournent quand c’est plus court. Elle tombe si son lieu est pris ou si ses terres changent de main.</span>`;
+    const c = this.palCheck(view, seg), len = Math.round(Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1));
+    s += `${len} u · <b>${c.cost}</b> hommes${c.lieu ? ` du ${this.lieuName(c.lieu.kind).toLowerCase()} (${Math.floor(c.lieu.garrison)})` : ''} · ${P.buildSeconds} s de chantier`;
+    return s + (c.err ? `<br><span class="err">${c.err}</span>` : '<br><span class="muted">Clic pour la poser (Maj : en poser d’autres)</span>');
+  }
+
+  private placePalisade(view: WorldView, w: Vec, shift: boolean) {
+    const t = this.ui.tool;
+    if (t.type !== 'palisade') return;
+    if (!t.start) { this.setTool({ type: 'palisade', start: { x: w.x, y: w.y } }); return; }
+    const seg = this.palSegment(w)!;
+    const c = this.palCheck(view, seg);
+    if (c.err || !c.lieu) { sfx.play('ui_error'); this.toasts.show(c.err ?? 'Aucun lieu pour la payer', 'error', 2500); return; }
+    this.host.send({ t: 'palisade', at: c.lieu.id, ...seg });
+    sfx.play('ui_confirm');
+    this.setTool(shift ? { type: 'palisade', start: null } : { type: 'none' });
   }
 
   private setPercent(p: number) {
@@ -512,7 +586,7 @@ export class GameClient {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
-      previewError: null, previewPos: null, showFertility: this.ui.showFertility, threats: this.threats,
+      previewError: null, previewPos: null, palPreview: this.palPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
     };
     this.renderer.render(scene, this.ui, now);
     this.sound.frame(view, armies);
@@ -585,6 +659,7 @@ export class GameClient {
       if (this.ui.spotHover >= 0) return this.tooltip.hide();
     } else if (this.ui.spotHover >= 0) { this.ui.spotHover = -1; this.placement.hover(null, this.me, null); }
     if (!s || !w) return this.tooltip.hide();
+    if (this.ui.tool.type === 'palisade') return this.tooltip.show(s.x, s.y, this.palisadeTip(view, w));
     if (this.ui.tool.type === 'ban') {
       const bt = this.banTarget(view, w);
       if (bt) return this.tooltip.show(s.x, s.y, this.banTip(view, bt));
@@ -720,6 +795,7 @@ export class GameClient {
       this.renderer.effects.ring(s.x, s.y, 10, 80, 0xfff1c8, 500);
       return;
     }
+    if (this.ui.tool.type === 'palisade') return this.placePalisade(view, w, shift);
     const p = this.pick(view, this.displayed, w);
     if (this.ui.tool.type === 'ban' && p?.t === 'building' && isLieuView(p.b) && p.b.owner !== this.me) return this.sendBan(view, w);
     const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
@@ -775,6 +851,7 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
+    if (this.ui.tool.type === 'palisade') { this.setTool({ type: 'none' }); return; }
     if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
@@ -800,6 +877,8 @@ export class GameClient {
       if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
     } else if (code === 'KeyE' && !this.spectate) {
       this.toggleEngine();
+    } else if (code === 'KeyP' && !this.spectate) {
+      this.togglePalisade();
     } else if (code === 'KeyV' && !this.spectate) {
       this.toggleBan();
     } else if (code === 'Escape') {

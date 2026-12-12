@@ -1,16 +1,16 @@
-// Chantiers de la refonte « Lieux, colonnes et châteaux », étape 3 : aménagements des lieux (remparts, caserne, tour de
-// guet) et nouveaux châteaux. Tout se paie en hommes de la garnison du lieu (le fortin a été retiré : Paul, 2026-12-12).
-// Pendant le chantier, l'effet n'est pas actif. La tour de guet signale les colonnes ennemies qui approchent.
+// Chantiers de la refonte « Lieux, colonnes et châteaux », étape 3 : aménagements des lieux (remparts, caserne) et
+// nouveaux châteaux. Tout se paie en hommes de la garnison du lieu ; pendant le chantier, l'effet n'est pas actif.
+// Le fortin et la tour de guet ont été retirés (Paul, 2026-12-12) ; la palissade est dans `palisade.ts`.
 import { CONFIG } from '../config';
-import { NEUTRAL, STRUCTURE_KINDS, type EntityId, type PlayerId, type StructureKind } from '../types';
+import { STRUCTURE_KINDS, type EntityId, type PlayerId, type StructureKind } from '../types';
 import { isLieu, lieuBattle } from './lieux';
-import { hasTower, maxLevel, slotsFor, STRUCTURES, structureCost } from './structures';
+import { maxLevel, slotsFor, structureCost } from './structures';
 import { truceLeft } from './endgame';
-import { allied, type Building, type World } from './state';
+import { type Building, type World } from './state';
 import { markTerritoryDirty } from './territory';
 
 const S = () => CONFIG.lieux.structures;
-const NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne', tour: 'Tour de guet' };
+const NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne' };
 
 /**
  * Aménagement `kind` dans l'emplacement `slot` du lieu `at` : nouveau (il remplace ce qui s'y trouve), ou remparts du
@@ -109,23 +109,6 @@ export function stepWorks(world: World, dt: number) {
       s.next = 0;
       world.stats.structures[s.kind] = (world.stats.structures[s.kind] ?? 0) + 1;
       world.events.push({ e: 'built', id: b.id, kind: s.kind, level: s.level, x: Math.round(b.x), y: Math.round(b.y), owner: b.owner });
-    }
-  }
-  watchTowers(world);
-}
-
-/** Tours de guet : une colonne ennemie qui entre à portée d'alerte d'un lieu est signalée une fois à son maître. */
-function watchTowers(world: World) {
-  const R = STRUCTURES().tour.alert;
-  const towers = [...world.buildings.values()].filter((b) => isLieu(b) && b.owner !== NEUTRAL && hasTower(b));
-  if (!towers.length) return;
-  for (const a of world.armies.values()) {
-    if (a.dead) continue;
-    for (const t of towers) {
-      if (allied(world, t.owner, a.owner) || Math.hypot(a.x - t.x, a.y - t.y) > R) continue;
-      if (a.spotted?.includes(t.id)) continue;
-      (a.spotted ??= []).push(t.id);
-      world.events.push({ e: 'spotted', id: t.id, kind: t.kind, x: Math.round(t.x), y: Math.round(t.y), owner: t.owner, by: a.owner, count: a.count });
     }
   }
 }

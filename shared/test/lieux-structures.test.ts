@@ -1,8 +1,8 @@
-// Refonte « Lieux, colonnes et châteaux », étape 3 (docs/rework.md) : aménagements (remparts, caserne, tour de guet)
-// (le fortin a été retiré, Paul 2026-12-12), sur des petites situations construites à la main (terrain plat, sans neutres tirés au hasard).
+// Refonte « Lieux, colonnes et châteaux », étape 3 (docs/rework.md) : aménagements (remparts, caserne)
+// (le fortin et la tour de guet ont été retirés, Paul 2026-12-12), sur des petites situations construites à la main (terrain plat, sans neutres tirés au hasard).
 import { describe, expect, it } from 'vitest';
 import {
-  CONFIG, Match, NEUTRAL, addLieu, buildView, lieuDefense, productionRate, type Building, type PlayerId, type StructureKind,
+  CONFIG, Match, addLieu, lieuDefense, productionRate, type Building, type PlayerId, type StructureKind,
   type TargetRef,
 } from '../src';
 import { fixedCastleInfluence, flatTerrain, run } from './helpers';
@@ -87,9 +87,9 @@ describe('aménagements', () => {
     const m = lieuxMatch();
     const v = addLieu(m.world, 'p0', 'village', 900, 600);
     v.garrison = 60;
-    build(m, 'p0', v, 0, 'tour');
+    build(m, 'p0', v, 0, 'remparts');
     run(m, S.buildSeconds + 1);
-    expect(v.structures[0]).toMatchObject({ kind: 'tour', level: 1 });
+    expect(v.structures[0]).toMatchObject({ kind: 'remparts', level: 1 });
     build(m, 'p0', v, 0, 'caserne');
     expect(v.structures[0]).toMatchObject({ kind: 'caserne', level: 0, next: 1 });
   });
@@ -125,29 +125,6 @@ describe('aménagements', () => {
     for (let i = 0; i < 15 * CONFIG.tickRate && v.owner !== 'p0'; i++) m.step();
     expect(v.owner).toBe('p0');
     expect(v.structures).toEqual([null]);
-  });
-
-  it('tour de guet : vision étendue, et alerte quand une colonne ennemie approche', () => {
-    const m = lieuxMatch([[600, 600], [1700, 600]]);
-    const c = castleOf(m, 'p0');
-    c.garrison = 100;
-    build(m, 'p0', c, 0, 'tour');
-    run(m, S.buildSeconds + 1);
-    const far = CONFIG.buildings.castle.radius + S.tour.vision - 40;
-    const probe = addLieu(m.world, NEUTRAL, 'village', 600 + far, 600);
-    const seen = buildView(m.world, 'p0').buildings.find((b) => b.id === probe.id);
-    expect(seen).toBeDefined();
-    const b = castleOf(m, 'p1');
-    b.garrison = 100;
-    levy(m, 'p1', [b], 50, at(c));
-    let spotted = 0;
-    for (let i = 0; i < 40 * CONFIG.tickRate && spotted === 0; i++) {
-      m.step();
-      spotted = m.world.events.filter((e) => e.e === 'spotted' && e.owner === 'p0').length;
-    }
-    expect(spotted).toBe(1);
-    run(m, 3);
-    expect(m.world.events.some((e) => e.e === 'spotted')).toBe(false); // une seule fois par colonne
   });
 });
 

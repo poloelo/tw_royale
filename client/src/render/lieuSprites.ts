@@ -3,11 +3,11 @@
 import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { CONFIG, INK_COLOR, type BuildingView, type StructureKind } from '@tdr/shared';
 
-const FILES = ['chateau_base', 'chateau_remparts', 'chateau_caserne', 'chateau_tour_guet', 'village_hameau', 'village_ville'] as const;
+const FILES = ['chateau_base', 'chateau_remparts', 'chateau_caserne', 'village_hameau', 'village_ville'] as const;
 type Key = (typeof FILES)[number];
 
 /** Aménagement achevé montré par l'image du château, par ordre de priorité. */
-const CASTLE_VARIANT: [StructureKind, Key][] = [['remparts', 'chateau_remparts'], ['caserne', 'chateau_caserne'], ['tour', 'chateau_tour_guet']];
+const CASTLE_VARIANT: [StructureKind, Key][] = [['remparts', 'chateau_remparts'], ['caserne', 'chateau_caserne']];
 
 export class LieuSprites {
   readonly container = new Container({ sortableChildren: true });

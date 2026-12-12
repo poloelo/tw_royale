@@ -28,9 +28,6 @@ export function caserneMult(b: { structures?: (Pick<Structure, 'kind' | 'level'>
   return activeLevel(b, 'caserne') > 0 ? STRUCTURES().caserne.production : 1;
 }
 
-/** Tour de guet active ? */
-export const hasTower = (b: { structures?: (Pick<Structure, 'kind' | 'level'> | null)[] }): boolean => activeLevel(b, 'tour') > 0;
-
 /** Coût du prochain niveau d'un aménagement (remparts : niveau 1 ou 2). */
 export function structureCost(kind: StructureKind, level: number): number {
   const S = STRUCTURES();

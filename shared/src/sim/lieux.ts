@@ -10,6 +10,7 @@ import { createBuilding } from './buildings';
 import { leavePacts } from './pacts';
 import { dissolveIfStuck } from './treaties';
 import { type Army, type Battle, type Building, type World } from './state';
+import { columnPath } from './palisade';
 import { caserneMult, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
 
@@ -193,7 +194,7 @@ export function homeward(world: World, a: Army, nearest = false) {
       if (d < bd) { bd = d; dest = b; }
     }
   }
-  const path = dest ? world.nav.findPath(a, dest) : null;
+  const path = dest ? columnPath(world, a.owner, a, dest) : null;
   if (!dest || !path) { a.path = []; a.target = null; return; }
   a.path = path.slice(1);
   a.target = { t: 'building', id: dest.id };

@@ -18,6 +18,7 @@ import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
 import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
+import { columnPath, haltAt, halted, palisadeCrossing } from './palisade';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
@@ -78,7 +79,7 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     if (lieuBattle(world, b.id)) { err ??= 'Lieu en bataille : ses hommes se battent'; continue; }
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
-    const path = world.nav.findPath(b, dest);
+    const path = columnPath(world, pid, b, dest);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     b.garrison -= n;
     const a = spawnArmy(world, pid, n, b.x, b.y);
@@ -110,7 +111,7 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     if (target.t === 'army' && target.id === a.id) continue;
     if (a.ban && (target.t !== 'building' || world.buildings.get(target.id)?.owner === pid)) { err ??= 'Le ban ne vise qu’un lieu neutre ou ennemi'; continue; }
     if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
-    const path = world.nav.findPath(a, dest);
+    const path = columnPath(world, pid, a, dest);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     a.sieging = null;
     a.path = path.slice(1);
@@ -149,11 +150,13 @@ export function moveColumns(world: World, dt: number) {
       const o = world.armies.get(t.id);
       if (!o || o.dead) homeward(world, a, true);
       else if (world.tick >= a.repathAt) {
-        const p = world.nav.findPath(a, interceptPoint(world, a, o));
+        const p = columnPath(world, a.owner, a, interceptPoint(world, a, o));
         if (p) a.path = p.slice(1);
         a.repathAt = world.tick + every;
       }
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
+    // halte au pied d'une palissade ennemie (`lieux.palisade`)
+    if (halted(world, a)) continue;
     let budget = columnSpeed(world, a) * dt;
     while (budget > 0 && a.path.length > 0) {
       const next = a.path[0];
@@ -161,6 +164,14 @@ export function moveColumns(world: World, dt: number) {
       const step = Math.min(d, budget);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
+      const cross = palisadeCrossing(world, a, a.x, a.y, nx, ny);
+      if (cross) {
+        noteMove(world, a.x, a.y, cross.x, cross.y);
+        a.x = cross.x;
+        a.y = cross.y;
+        haltAt(world, a, cross.p);
+        break;
+      }
       noteMove(world, a.x, a.y, nx, ny);
       a.x = nx;
       a.y = ny;

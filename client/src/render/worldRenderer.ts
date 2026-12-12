@@ -34,6 +34,8 @@ export interface Scene {
   /** Résultat de la vérification de l'aperçu de construction (null = ok). */
   previewError: string | null;
   previewPos: Vec | null;
+  /** Palissade en cours de pose (touche P) : segment et validité. */
+  palPreview?: { x1: number; y1: number; x2: number; y2: number; ok: boolean } | null;
   /** Calque de fertilité forcé (touche F). */
   showFertility: boolean;
   /** Passage UI : relation d'un royaume avec moi, pour le liseré de relation sur la carte. */
@@ -48,6 +50,8 @@ const THREAT_BG = 0x5a2414;
 const THREAT_STRONG = 0x9a1c10;
 
 /** Couleurs des sortes de villes libres (mêmes que l'aperçu du menu). */
+/** Palissade : bois des pieux. */
+const PALISADE_WOOD = 0x8a6440;
 /** Ban (jouabilité 2b) : or de sa bannière et de sa flèche d'annonce. */
 const BAN_GOLD = 0xe0b040;
 const TOWN_COLORS: Record<string, number> = { bourg: 0xc8bca8, fertile: 0x8fd06a, passage: 0xb07a48, riche: 0xf2c84a };
@@ -74,6 +78,7 @@ export class WorldRenderer {
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
   private armiesG = new Graphics();
+  private palisadesG = new Graphics();
   private crowds = new Crowds();
   private lieuSprites = new LieuSprites();
   private lastFrame = 0;
@@ -125,7 +130,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.palisadesG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -336,6 +341,7 @@ export class WorldRenderer {
     this.drawRoutes(s, now, ui);
     this.drawResources(s, ui);
 
+    this.drawPalisades(s);
     const ag = this.armiesG;
     ag.clear();
     // armées en nuée : une foule de soldats minuscules par colonne ; la bannière du royaume à côté
@@ -348,6 +354,12 @@ export class WorldRenderer {
         ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
       } else if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+      if (a.halt !== undefined) {
+        // arrêtée au pied d'une palissade : anneau de bois et ce qui reste de la halte
+        const R = a.r + 6, left = Math.min(1, a.halt / CONFIG.lieux.palisade.halt);
+        ag.circle(a.x, a.y, R).stroke({ width: 2 / z, color: INK, alpha: 0.35 });
+        ag.arc(a.x, a.y, R, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).stroke({ width: 3.5 / z, color: PALISADE_WOOD, alpha: 0.95, cap: 'round' });
+      }
       if (a.ban) {
         // ban : flèche d'annonce dorée vers le lieu visé (vue de tous) et une bannière au-dessus de la colonne
         const { tx, ty } = a.ban, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), zz = Math.max(z, 0.15);
@@ -759,11 +771,38 @@ export class WorldRenderer {
     for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
   }
 
+  /** Palissades : un rang de pieux à l'encre le long du segment, sur un liseré de la couleur du royaume ; en chantier,
+   *  pâles et en pointillés. */
+  private drawPalisades(s: Scene) {
+    const g = this.palisadesG, z = this.cam.zoom;
+    g.clear();
+    const pals = s.view.palisades ?? [];
+    for (const p of pals) {
+      const dx = p.x2 - p.x1, dy = p.y2 - p.y1, len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const ux = dx / len, uy = dy / len, nx = -uy, ny = ux, works = (p.build ?? 0) > 0, alpha = works ? 0.45 : 1;
+      const w = Math.max(12, 7 / z), step = w * 1.15;
+      g.moveTo(p.x1, p.y1).lineTo(p.x2, p.y2).stroke({ width: w * 2, color: s.colorOf(p.owner), alpha: 0.6 * alpha, cap: 'round' }).stroke({ width: w * 2 + 3 / z, color: INK, alpha: 0.35 * alpha, cap: 'round' });
+      for (let k = 0; k <= len; k += step) {
+        if (works && Math.floor(k / step) % 2) continue;
+        const x = p.x1 + ux * k, y = p.y1 + uy * k, h = w * 1.6;
+        g.poly([x - ux * w * 0.35 - nx * h * 0.5, y - uy * w * 0.35 - ny * h * 0.5, x + ux * w * 0.35 - nx * h * 0.5, y + uy * w * 0.35 - ny * h * 0.5, x + nx * h * 0.6, y + ny * h * 0.6], true)
+          .fill({ color: PALISADE_WOOD, alpha }).stroke({ width: Math.max(1.2, 1.4 / z), color: INK, alpha: 0.9 * alpha });
+      }
+    }
+  }
+
   private drawPreview(s: Scene, ui: UiState) {
     const g = this.previewG;
     const z = this.cam.zoom;
     g.clear();
-    if (ui.tool.type === 'none' || ui.tool.type === 'ban' || !s.previewPos) return;
+    if (s.palPreview) {
+      const p = s.palPreview;
+      g.moveTo(p.x1, p.y1).lineTo(p.x2, p.y2).stroke({ width: Math.max(6, 5 / z), color: p.ok ? 0x5bd17a : 0xff4d4d, alpha: 0.8, cap: 'round' });
+      g.circle(p.x1, p.y1, Math.max(5, 4 / z)).fill({ color: 0xfff1c8 }).stroke({ width: 1.5 / z, color: INK });
+      return;
+    }
+    if (ui.tool.type !== 'build' || !s.previewPos) return;
     // ancien outil de construction (débranché)
     const kind = ui.tool.kind;
     const ok = s.previewError === null;

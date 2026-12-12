@@ -5,7 +5,7 @@
 import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 
 /** Réglages d'une sorte de lieu (voir `lieux.kinds`). */
-/** `slots` : emplacements d'aménagement (remparts, caserne, tour de guet). */
+/** `slots` : emplacements d'aménagement (remparts, caserne). */
 export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
 export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number; gatherSeconds: number; grandKeep: number; grandEvery: number }
@@ -725,6 +725,18 @@ export const CONFIG = {
      *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
      *  Pas pendant la trêve. Recalculé une fois par seconde. */
     rally: { kinds: ['village'] as LieuKind[], delay: 10 },
+    /** Palissade de frontière (décision de Paul, 2026-12-12 ; remplace la tour de guet) : un lieu à soi, hors bataille,
+     *  paie `menPer100` hommes par 100 u (au moins `minMen`) pour un segment de `minLength` à `maxLength` u posé sur ses
+     *  terres (tous les points à `sample` u d'écart), à moins de `reach` u de lui ; une palissade par lieu ; `buildSeconds`
+     *  s de chantier sans effet. Une colonne ni à son maître ni alliée qui la franchit s'arrête à son pied `halt` s, puis
+     *  passe (elle repasse sans halte la dernière qu'elle a franchie). Les chemins des autres la comptent comme `halt` s
+     *  de marche (ils la contournent si c'est plus court). Elle tombe si son lieu change de maître ou si moins de
+     *  `keepShare` de ses points restent sur les terres de son maître (vérifié chaque seconde). */
+    palisade: { minLength: 80, maxLength: 300, menPer100: 10, minMen: 10, reach: 500, sample: 20, buildSeconds: 30, halt: 15, keepShare: 0.5 },
+    /** Palissades des bots : après la trêve, un ordre de travaux sur deux au plus ; une palissade pour `perLieux` lieux,
+     *  en travers du chemin entre un de leurs lieux du front et le lieu ennemi le plus proche à moins de `front` u,
+     *  posée `back` u en deçà de leur frontière, longueur `length` u. */
+    botPalisade: { perLieux: 4, front: 900, back: 40, length: 240 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
@@ -756,14 +768,12 @@ export const CONFIG = {
     /** Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de
      *  chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement
      *  remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste
-     *  plafonnée à `defenseCap`). Caserne : production × `production`. Tour de guet : vision du
-     *  lieu portée à `vision` u et alerte quand une colonne ennemie entre à `alert` u. Un lieu pris perd un niveau de
+     *  plafonnée à `defenseCap`). Caserne : production × `production` (la tour de guet a été retirée, Paul 2026-12-12). Un lieu pris perd un niveau de
      *  chaque aménagement (un chantier en cours est perdu). */
     structures: {
       buildSeconds: 20,
       remparts: { cost: [30, 60], defense: [1.3, 1.6] },
       caserne: { cost: 40, production: 1.5 },
-      tour: { cost: 15, vision: 600, alert: 600 },
     },
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de

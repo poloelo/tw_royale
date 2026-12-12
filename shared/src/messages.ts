@@ -17,6 +17,8 @@ export type Command =
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
   | { t: 'engine'; at: EntityId }
   | { t: 'raiseCastle'; at: EntityId }
+  /** Palissade de frontière (`lieux.palisade`) : le lieu `at` paie un segment de (x1, y1) à (x2, y2) sur ses terres. */
+  | { t: 'palisade'; at: EntityId; x1: number; y1: number; x2: number; y2: number }
   /** Ban (jouabilité 2b) : une colonne de `lieux.ban.men` hommes part du château `from` vers un lieu. */
   | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
@@ -106,8 +108,10 @@ export type GameEvent =
   | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Une colonne rattrape la colonne ennemie qu'elle visait. */
   | { e: 'intercept'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number }
-  /** Tour de guet (refonte, étape 3) : une colonne ennemie approche d'un de ses lieux (pour son maître seulement). */
-  | { e: 'spotted'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
+  /** Palissade de frontière : chantier commencé, achevée, ou tombée (son lieu a changé de maître, ou ses terres). */
+  | { e: 'palisade'; what: 'started' | 'built' | 'fell'; id: EntityId; owner: PlayerId; x: number; y: number; why?: 'lieu' | 'terres' }
+  /** Une colonne de `owner` s'arrête au pied d'une palissade de `by`. */
+  | { e: 'halted'; army: EntityId; owner: PlayerId; by: PlayerId; x: number; y: number }
   /** Aménagement, engin ou château achevé (refonte, étape 3). */
   | { e: 'built'; id: EntityId; kind: StructureKind | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
   /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
@@ -216,7 +220,12 @@ export interface ArmyView {
   engine?: { tx: number; ty: number };
   /** Colonne du ban : vue de tous, avec le lieu qu'elle vise et les secondes avant qu'elle se disperse. */
   ban?: { tx: number; ty: number; left: number };
+  /** Arrêtée au pied d'une palissade ennemie : secondes avant de passer. */
+  halt?: number;
 }
+
+/** Palissade de frontière, vue de tous (`build` : secondes de chantier restantes). */
+export interface PalisadeView { id: EntityId; owner: PlayerId; lieu: EntityId; x1: number; y1: number; x2: number; y2: number; build?: number }
 
 /** Charrette de grain (vue si dans la vision). */
 export interface CartView {
@@ -409,6 +418,7 @@ export interface WorldView {
   players: PlayerView[];
   buildings: BuildingView[];
   armies: ArmyView[];
+  palisades: PalisadeView[];
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];
   routes: RouteView[];

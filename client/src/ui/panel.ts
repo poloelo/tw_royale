@@ -16,15 +16,14 @@ const f1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 const f2 = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
 
 /** Nom d'un aménagement (avec son niveau pour les remparts). */
-export const STRUCTURE_NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne', tour: 'Tour de guet' };
+export const STRUCTURE_NAMES: Record<StructureKind, string> = { remparts: 'Remparts', caserne: 'Caserne' };
 export const structureName = (kind: StructureKind, level: number) => `${STRUCTURE_NAMES[kind]}${kind === 'remparts' ? (level >= 2 ? ' II' : ' I') : ''}`;
 
 /** Effet d'un aménagement, en une phrase. */
 export function structureEffect(kind: StructureKind, level: number): string {
   const S = CONFIG.lieux.structures;
   if (kind === 'remparts') return `défense ×${f2(S.remparts.defense[Math.max(0, level - 1)])} (au plus ×${f1(CONFIG.lieux.defenseCap)} en tout)`;
-  if (kind === 'caserne') return `recrues +${Math.round((S.caserne.production - 1) * 100)} %`;
-  return `vue à ${S.tour.vision} u, alerte quand une colonne ennemie approche`;
+  return `recrues +${Math.round((S.caserne.production - 1) * 100)} %`;
 }
 
 /** Ligne d'état d'un emplacement : vide, aménagement actif, chantier. */
@@ -97,7 +96,7 @@ export class SelectionPanel {
       const t = a.target;
       const target = t?.t === 'building' ? view.buildings.find((b) => b.id === t.id) : undefined;
       const prey = t?.t === 'army' ? view.armies.find((o) => o.id === t.id) : undefined;
-      const state = a.battle !== undefined ? 'en bataille' : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
+      const state = a.battle !== undefined ? 'en bataille' : a.halt !== undefined ? `arrêtée au pied d’une palissade : passe dans ${a.halt} s` : a.sieging !== null ? 'attend devant un lieu en bataille' : a.holding ? 'à l’arrêt' : 'en marche';
       const goal = target ? `${target.owner === me ? 'renfort de' : 'attaque'} ${BUILDING_DEFS[target.kind].name.toLowerCase()}${target.owner !== me && target.owner !== NEUTRAL ? ` de ${this.nameOf(target.owner)}` : target.owner === NEUTRAL ? ' neutre' : ''}`
         : prey ? `intercepte une colonne de ${this.nameOf(prey.owner)}` : '';
       const who = mine ? '<span class="who">à vous</span>' : `<span class="who link" data-lord="${a.owner}" title="Ouvrir la fiche de son royaume">${deName(this.nameOf(a.owner))} ›</span>`;
@@ -198,7 +197,7 @@ export class SelectionPanel {
     const label = `<span class="wn">${name}</span><span class="wc">${cost} hommes · ${secs} s</span>`;
     if (targets.length === 1) {
       const j = targets[0], cur = slots[j];
-      const repl = cur && !same ? ` · <span class="repl">remplacerait ${structureName(cur.kind, cur.level || cur.next).replace('Remparts', 'les remparts').replace('Caserne', 'la caserne').replace('Tour de guet', 'la tour de guet')} (emplacement ${j + 1})</span>` : '';
+      const repl = cur && !same ? ` · <span class="repl">remplacerait ${structureName(cur.kind, cur.level || cur.next).replace('Remparts', 'les remparts').replace('Caserne', 'la caserne')} (emplacement ${j + 1})</span>` : '';
       return `<div class="wrow"><button class="btn work wide" data-at="${b.id}" data-slot="${j}" data-kind="${kind}" title="${tip}" ${why ? 'disabled' : ''}>${label}</button>`
         + `<div class="${why ? 'why-under' : 'eff'}">${why ? `Grisé : ${why}.` : `${eff}${repl}`}</div></div>`;
     }
