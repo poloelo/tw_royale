@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Quentin) à 29,5 min
+Éliminations (13) : 6,3 · 6,4 · 6,5 · 6,7 · 8,0 · 9,4 · 10,2 · 10,9 · 11,8 · 13,9 · 21,2 · 25,3 · 29,5 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 29,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 214, le plus long 7,3 min, médiane 0,7 min, plus de 3 min 25
+Lieux pris 3 fois ou plus : 91 (le plus pris : 51 fois)
+Plus grand royaume à 3 min : 13,5 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 78 sur 112 au départ ; pris à un royaume 64 (82 %), ailleurs 31 sur 34 (91 %)
+Encerclements : 23 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 254
+Ban : 39 levés, 25 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Magnus)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,6 min
+Prises de lieux : 1139 (38,6/min), minutes sans prise : 0 sur 29
+  par minute : 55 41 57 117 122 82 70 49 35 41 43 37 32 27 21 26 21 27 25 27 23 18 30 14 19 21 27 12 10 10
+Assauts reçus par royaume : max 298 (Zoran), moyenne 109,4
+  cibles : leader du moment 25 %, moitié faible 42 % (1532 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 61 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 1696, taille médiane 52 hommes ; interceptions : 0
+Chantiers achevés : remparts I 99, remparts II 10, caserne 15 ; hommes payés 4810
+Murs : 52 achevés (244 cases), 7 brèches (339 hommes perdus à les ouvrir), 0 rasés par leur maître, 49 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 10,9 min
+Châteaux élevés : commencés 13, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,3 · 6,4 · 6,5 · 6,7 · 7,1 · 8,0 · 9,4 · 10,1 · 10,2 · 10,9 · 11,8 · 13,9 … min)
+Engins de siège : bâtis 8, partis 4, arrivés 4, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 16 (expirés 3), alliances 17, trahisons 8 ; tout tombe à 21,2 min
+Assauts contre un lieu à remparts : 60, dont tombés 56 ; niveaux perdus à la prise : 86
+À la fin : 37 lieux aménagés sur 126 (remparts I 30, caserne 7, remparts II 3)
+Lieux neutres restants : 3 min 3, 6 min 0, 10 min 0
+Calcul : 1,11 ms par tick

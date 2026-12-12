@@ -749,7 +749,7 @@ export const CONFIG = {
      *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
      *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu
      *  tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
-    botWall: { threat: 0.8, attackedSeconds: 90, maxCells: 12, perLieu: 1, keep: 2 },
+    botWall: { threat: 1.2, attackedSeconds: 90, maxCells: 12, perLieu: 1, keep: 2 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
