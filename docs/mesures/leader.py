@@ -5,6 +5,7 @@
 # - levées (sans les neutres) contre le plus fort, dont contre ses châteaux, grandes levées, réactions à une menace
 #   (raison « menace ») et levées de coalition (raison « coalition ») ;
 # - prises sur le plus fort (hors villages qui suivent leur seigneur), châteaux perdus par lui ;
+# - lieux des royaumes tombés : à qui prend le dernier château, aux autres, redevenus neutres ;
 # - victoires et durée.
 import collections, glob, json, os, re, statistics, sys
 
@@ -64,6 +65,10 @@ def analyse(base):
         elif t == 'prise' and e['ancien_maitre'] not in ('neutre', None) and e.get('par') != 'ralliement':
             S['prises_sur_royaumes'] += 1
             if e['ancien_maitre'] == strongest(e['minute']): S['prises_sur_plus_fort'] += 1
+        elif t == 'elimination':
+            S['lieux_des_tombes'] += e.get('lieux_passes', 0)
+            S['tombes_au_vainqueur'] += e.get('au_vainqueur', e.get('lieux_passes', 0))
+            S['tombes_neutres'] += e.get('neutres', 0)
         elif t == 'chateau_perdu' and e['ancien_maitre'] == strongest(e['minute']):
             S['chateaux_perdus_par_plus_fort'] += 1
     return S
@@ -86,6 +91,7 @@ def main():
         print(f"leader désigné par les bots : {pct(T['leader_designe'], T['decisions'])} des décisions ; c'est le plus fort en hommes {pct(T['leader_plus_fort_hommes'], T['leader_designe'])}, celui qui a le plus de lieux {pct(T['leader_plus_de_lieux'], T['leader_designe'])}")
         print(f"levées contre un royaume (après 2,5 min) par partie {T['levees_contre_un_royaume'] / n:.0f} ; contre le plus fort {T['levees_contre_plus_fort'] / n:.1f} ({pct(T['levees_contre_plus_fort'], T['levees_contre_un_royaume'])}), {T['hommes_contre_plus_fort'] / n:.0f} hommes ; contre ses châteaux {T['levees_contre_chateaux_plus_fort'] / n:.1f} ; grandes levées {T['grandes_levees_contre_plus_fort'] / n:.1f}")
         print(f"prises sur un royaume par partie {T['prises_sur_royaumes'] / n:.0f} ; sur le plus fort {T['prises_sur_plus_fort'] / n:.1f} ({pct(T['prises_sur_plus_fort'], T['prises_sur_royaumes'])}) ; châteaux perdus par le plus fort {T['chateaux_perdus_par_plus_fort'] / n:.1f}")
+        print(f"lieux des royaumes tombés par partie {T['lieux_des_tombes'] / n:.0f} : à qui prend le dernier château {T['tombes_au_vainqueur'] / n:.0f}, aux autres {(T['lieux_des_tombes'] - T['tombes_au_vainqueur'] - T['tombes_neutres']) / n:.0f}, neutres {T['tombes_neutres'] / n:.0f}")
         print(f"réactions à une menace par partie {T['reactions_menace'] / n:.1f} ({T['hommes_menace'] / n:.0f} hommes) ; levées de coalition {T['levees_coalition'] / n:.1f}, dont à la suite d'une colonne d'un tiers {T['coalition_suivie'] / n:.1f}")
         print()
 

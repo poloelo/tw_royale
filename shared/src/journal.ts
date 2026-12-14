@@ -296,7 +296,7 @@ export class Journal {
           const fell = w.events.find((o) => o.e === 'kingdomFell' && o.player === e.player);
           this.push('elimination', {
             royaume: this.name(e.player), par: this.name(e.by), cause: e.cause,
-            lieux: before?.lieux ?? 0, hommes: before?.men ?? 0, ...(fell && fell.e === 'kingdomFell' ? { lieux_passes: fell.lieux } : {}),
+            lieux: before?.lieux ?? 0, hommes: before?.men ?? 0, ...(fell && fell.e === 'kingdomFell' ? { lieux_passes: fell.lieux, ...(fell.shares ? { au_vainqueur: fell.toBy ?? 0, neutres: fell.neutral ?? 0, partage: Object.fromEntries(Object.entries(fell.shares).map(([p, k]) => [this.name(p) ?? p, k])) } : {}) } : {}),
           });
           break;
         }

@@ -25,13 +25,20 @@ export const rallyMessage = 'Ce village suit le seigneur le plus influent autour
 /** Influence sur chaque village d'un royaume : pour chaque royaume, la plus forte de ses lieux qui ne suivent pas
  *  l'influence, et le lieu qui la donne. */
 export function villageInfluence(world: World): Map<EntityId, Map<PlayerId, { v: number; src: EntityId }>> {
+  return influenceOn(world, (b) => followsInfluence(b), (s) => !followsInfluence(s));
+}
+
+/** Influence sur les lieux `target` : pour chaque royaume en vie, la plus forte de ses lieux `source` (calcul du
+ *  territoire, qui suit le terrain), et le lieu qui la donne. Sert aux villages qui suivent leur seigneur et au partage
+ *  d'un royaume tombé (`fallKingdom`). */
+export function influenceOn(world: World, target: (b: Building) => boolean, source: (b: Building) => boolean): Map<EntityId, Map<PlayerId, { v: number; src: EntityId }>> {
   const costs = territoryCosts(world.terrain), { n, cell } = costs;
   const at = new Map<number, Building[]>(), out = new Map<EntityId, Map<PlayerId, { v: number; src: EntityId }>>();
   const lieux = new Map<PlayerId, number>();
   for (const b of world.buildings.values()) {
     if (!(LIEU_KINDS as readonly string[]).includes(b.kind) || b.owner === NEUTRAL) continue;
     lieux.set(b.owner, (lieux.get(b.owner) ?? 0) + 1);
-    if (!followsInfluence(b)) continue;
+    if (!target(b)) continue;
     const i = Math.floor(b.x / cell), j = Math.floor(b.y / cell);
     if (i < 0 || j < 0 || i >= n || j >= n) continue;
     const c = j * n + i;
@@ -40,7 +47,7 @@ export function villageInfluence(world: World): Map<EntityId, Map<PlayerId, { v:
   }
   if (!at.size) return out;
   for (const s of world.buildings.values()) {
-    if (!isLieu(s) || s.owner === NEUTRAL || followsInfluence(s) || !world.players.get(s.owner)?.alive) continue;
+    if (!isLieu(s) || s.owner === NEUTRAL || !source(s) || !world.players.get(s.owner)?.alive) continue;
     const reach = s.kind === 'castle' ? castleReach(lieux.get(s.owner) ?? 0) : undefined;
     const r = territoryRadius({ kind: s.kind, level: s.level, buildLeft: s.buildLeft, reach });
     if (r <= 0) continue;

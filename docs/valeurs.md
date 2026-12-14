@@ -5,7 +5,7 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (330 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Modèle** (331 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
 - **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (330 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
@@ -408,6 +408,14 @@ Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu
 | `buildSeconds` | 45 |  |
 | `slow` | 0.6 |  |
 | `kill` | 0.3 |  |
+
+### `lieux.fall`
+
+Un royaume tombé (dernier château pris) se partage (proposition 1 de Paul, 2026-12-14, qui remplace « celui qui prend le dernier château reçoit tous ses lieux ») : `split`, chaque ville ou château du perdant va au royaume dont une ville ou un château a l'influence la plus forte sur lui, puis chaque village à qui le tient ; sans influence, il redevient neutre (garnison d'un neutre de sa sorte). Sans `split` : tout à celui qui l'a pris.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `split` | true |  |
 
 ### `lieux.kinds`
 

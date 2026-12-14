@@ -13,6 +13,7 @@ import { type Army, type Battle, type Building, type World } from './state';
 import { columnPath } from './wall';
 import { caserneMult, loseLevels, rempartsMult, slotsFor } from './structures';
 import { markTerritoryDirty } from './territory';
+import { followsInfluence, influenceOn } from './rally';
 
 export const isLieuKind = (k: string): k is LieuKind => (LIEU_KINDS as readonly string[]).includes(k);
 export const isLieu = (b: { kind: string }): boolean => isLieuKind(b.kind);
@@ -156,21 +157,54 @@ export function hasCastle(world: World, pid: PlayerId): boolean {
  */
 export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x: number; y: number }) {
   const winner = world.players.get(by);
-  let n = 0;
-  for (const o of world.buildings.values()) {
-    if (o.owner !== from || !isLieu(o)) continue;
-    o.owner = by;
+  const shares = new Map<PlayerId, number>();
+  let n = 0, neutral = 0;
+  const give = (o: Building, to: PlayerId) => {
+    o.owner = to;
     o.encircled = null;
     o.rally = null;
     n++;
-    if (o.kind === 'castle' && winner && winner.castleId === null) winner.castleId = o.id;
+    if (to === NEUTRAL) {
+      // redevenu neutre : la garnison d'un neutre de sa sorte, le reste se disperse
+      o.garrison = lieuStats(o.kind as LieuKind).neutral;
+      neutral++;
+      return;
+    }
+    shares.set(to, (shares.get(to) ?? 0) + 1);
+    const p = world.players.get(to);
+    if (o.kind === 'castle' && p && p.castleId === null) p.castleId = o.id;
+  };
+  const lieux = [...world.buildings.values()].filter((o) => o.owner === from && isLieu(o));
+  if (!CONFIG.lieux.fall.split) for (const o of lieux) give(o, by);
+  else {
+    // partage (proposition 1 de Paul, 2026-12-14) : chaque ville ou château va au royaume dont une ville ou un château
+    // a l'influence la plus forte sur lui, sans le royaume tombé ; puis les villages, à qui les tient (villes comprises
+    // celles qui viennent d'être partagées) ; sans influence, le lieu redevient neutre. Il garde sa garnison.
+    const pick = (m: Map<PlayerId, { v: number }> | undefined): PlayerId => {
+      let to: PlayerId = NEUTRAL, tv = 0;
+      for (const [p, { v }] of m ?? []) if (p !== from && (v > tv || (v === tv && to !== NEUTRAL && p < to))) { tv = v; to = p; }
+      return to;
+    };
+    const towns = lieux.filter((o) => !followsInfluence(o));
+    const villages = lieux.filter((o) => followsInfluence(o));
+    const src = (s: Building) => s.owner !== from && !followsInfluence(s);
+    const inf1 = influenceOn(world, (b) => b.owner === from && !followsInfluence(b), src);
+    const to1 = towns.map((o) => pick(inf1.get(o.id)));
+    towns.forEach((o, k) => give(o, to1[k]));
+    const inf2 = influenceOn(world, (b) => b.owner === from, src);
+    const to2 = villages.map((o) => pick(inf2.get(o.id)));
+    villages.forEach((o, k) => give(o, to2[k]));
   }
   for (const a of world.armies.values()) if (a.owner === from && !a.dead) a.dead = true;
   markTerritoryDirty(world);
   world.stats.kingdomFalls = (world.stats.kingdomFalls ?? 0) + 1;
-  world.events.push({ e: 'kingdomFell', player: from, by, lieux: n, x: Math.round(at.x), y: Math.round(at.y) });
+  const toBy = shares.get(by) ?? 0;
+  world.events.push({ e: 'kingdomFell', player: from, by, lieux: n, toBy, neutral, shares: Object.fromEntries(shares), x: Math.round(at.x), y: Math.round(at.y) });
   const name = winner?.name ?? by;
-  eliminatePlayer(world, from, n ? `Dernier château pris par ${name} : ses ${n} lieux passent à lui` : `Dernier château pris par ${name}`);
+  const others = [...shares].filter(([p]) => p !== by).map(([p, k]) => `${world.players.get(p)?.name ?? p} ${k}`);
+  eliminatePlayer(world, from, !n ? `Dernier château pris par ${name}`
+    : !CONFIG.lieux.fall.split ? `Dernier château pris par ${name} : ses ${n} lieux passent à lui`
+    : `Dernier château pris par ${name} : ses lieux se partagent (${[...(toBy ? [`${name} ${toBy}`] : []), ...others, ...(neutral ? [`${neutral} neutres`] : [])].join(', ')})`);
 }
 
 /**

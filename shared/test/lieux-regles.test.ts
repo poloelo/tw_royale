@@ -1,6 +1,6 @@
 // Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : règles de base, sur des petites situations
 // construites à la main (terrain plat, pas de lieux neutres tirés au hasard).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, addLieu, applyCommand, takeLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
@@ -15,6 +15,8 @@ function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {
   m.world.castleTruceEnds = 0;
   return m;
 }
+// le partage d'un royaume tombé (`lieux.fall.split`) : rétabli après un test qui le coupe
+afterEach(() => { CONFIG.lieux.fall.split = true; });
 const castleOf = (m: Match, pid: PlayerId) => m.world.buildings.get(m.world.players.get(pid)!.castleId!)!;
 const levy = (m: Match, pid: PlayerId, from: Building[], pct: number, target: TargetRef) =>
   m.queueCommand(pid, { t: 'levy', from: from.map((b) => b.id), pct, target });
@@ -124,7 +126,8 @@ describe('lieux : prise', () => {
     expect(columns(m, 'p0')).toHaveLength(0);
   });
 
-  it('prendre le dernier château d’un royaume l’élimine : ses lieux passent au preneur, ses colonnes se dispersent', () => {
+  it('prendre le dernier château d’un royaume l’élimine : ses lieux passent au preneur (sans partage), ses colonnes se dispersent', () => {
+    CONFIG.lieux.fall.split = false;
     const m = lieuxMatch([[600, 600], [1100, 600], [3000, 600]]);
     const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
     const v = addLieu(m.world, 'p1', 'village', 3000, 3000);
@@ -143,6 +146,31 @@ describe('lieux : prise', () => {
     expect(v.garrison).toBeGreaterThanOrEqual(40); // garnison gardée (elle a produit en attendant)
     expect(columns(m, 'p1').length).toBe(0);
     expect(m.world.events.some((e) => e.e === 'kingdomFell') || m.world.players.get('p1')!.cause?.startsWith('Dernier château')).toBe(true);
+  });
+
+  it('un royaume tombé se partage : chacun prend ce qu’il tient sous son influence, le reste redevient neutre (proposition 1)', () => {
+    const m = lieuxMatch([[600, 600], [1100, 600], [3000, 600]]);
+    const a = castleOf(m, 'p0'), b = castleOf(m, 'p1');
+    const nearP2 = addLieu(m.world, 'p1', 'ville', 2700, 600);
+    nearP2.garrison = 90;
+    const nearB = addLieu(m.world, 'p1', 'village', 1200, 800);
+    nearB.garrison = 30;
+    const far = addLieu(m.world, 'p1', 'village', 3000, 3000);
+    far.garrison = 45;
+    a.garrison = 200;
+    b.garrison = 30;
+    levy(m, 'p0', [a], 50, at(b));
+    run(m, 30);
+    expect(b.owner).toBe('p0'); // le château pris va à son preneur
+    expect(m.world.players.get('p1')!.alive).toBe(false);
+    expect(nearP2.owner).toBe('p2'); // sous l'influence du château de p2
+    expect(nearP2.garrison).toBeGreaterThanOrEqual(90); // garnison gardée
+    expect(nearB.owner).toBe('p0'); // tenu par le château pris, devenu une ville de p0
+    expect(far.owner).toBe(NEUTRAL); // personne : neutre, garnison d'un village neutre
+    expect(far.garrison).toBe(CONFIG.lieux.kinds.village.neutral);
+    const fell = m.world.events.find((e) => e.e === 'kingdomFell');
+    if (fell?.e === 'kingdomFell') expect(fell.shares).toEqual({ p0: 1, p2: 1 });
+    expect(m.world.players.get('p1')!.cause).toMatch(/se partagent/);
   });
 
   it('un royaume qui garde un autre château survit à la prise du premier, qui devient une ville', () => {

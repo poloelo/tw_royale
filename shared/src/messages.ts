@@ -121,7 +121,10 @@ export type GameEvent =
   /** Aménagement, engin ou château achevé (refonte, étape 3). */
   | { e: 'built'; id: EntityId; kind: StructureKind | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
   /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
-  | { e: 'kingdomFell'; player: PlayerId; by: PlayerId; lieux: number; x: number; y: number }
+  | { e: 'kingdomFell'; player: PlayerId; by: PlayerId; lieux: number; x: number; y: number;
+    /** Partage (`lieux.fall.split`) : lieux reçus par celui qui a pris le dernier château, redevenus neutres, et par
+     *  royaume. */
+    toBy?: number; neutral?: number; shares?: Record<PlayerId, number> }
   /** Encerclement (jouabilité 2a) : commence, cesse, ou le lieu vidé passe à celui qui l'encercle. */
   | { e: 'encircled'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId }
   | { e: 'encircleEnd'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId }

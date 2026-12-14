@@ -821,6 +821,11 @@ export const CONFIG = {
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },
+    /** Un royaume tombé (dernier château pris) se partage (proposition 1 de Paul, 2026-12-14, qui remplace « celui qui
+     *  prend le dernier château reçoit tous ses lieux ») : `split`, chaque ville ou château du perdant va au royaume
+     *  dont une ville ou un château a l'influence la plus forte sur lui, puis chaque village à qui le tient ; sans
+     *  influence, il redevient neutre (garnison d'un neutre de sa sorte). Sans `split` : tout à celui qui l'a pris. */
+    fall: { split: true },
     /** Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque
      *  seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas). */
     desertion: { enabled: true, perSecond: 0.01 },

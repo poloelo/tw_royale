@@ -422,9 +422,13 @@ export class GameClient {
           if (ev.owner === this.me) fx.text(ev.x, ev.y, `Fusion : ${ev.count}`, 0xfff2c8, 14, 1500);
           break;
         case 'kingdomFell':
-          // dernier château pris : le royaume tombe, ses lieux passent au vainqueur
+          // dernier château pris : le royaume tombe ; ses lieux se partagent entre ses voisins (`lieux.fall.split`), ou
+          // passent tous au vainqueur
           fx.ring(ev.x, ev.y, 20, 220, this.colorOf(ev.by), 1600);
-          if (ev.by === this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses ${ev.lieux} lieux sont à vous`, 'big', 4000, () => this.goTo(ev.x, ev.y));
+          if (ev.shares) {
+            const mine = ev.shares[this.me] ?? 0, n = (k: number) => `${k} lieu${k > 1 ? 'x' : ''}`;
+            if (ev.player !== this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses lieux se partagent entre ses voisins${mine ? `, ${n(mine)} pour vous` : ''}${ev.neutral ? ` ; ${n(ev.neutral)} sans voisin redevien${ev.neutral > 1 ? 'nent' : 't'} neutre${ev.neutral > 1 ? 's' : ''}` : ''}`, ev.by === this.me || mine ? 'big' : '', 4000, () => this.goTo(ev.x, ev.y));
+          } else if (ev.by === this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses ${ev.lieux} lieux sont à vous`, 'big', 4000, () => this.goTo(ev.x, ev.y));
           else if (ev.player !== this.me) this.toasts.show(`Le royaume de ${this.nameOf(ev.player)} tombe : ses ${ev.lieux} lieux passent à ${this.nameOf(ev.by)}`, '', 3500, () => this.goTo(ev.x, ev.y));
           break;
         case 'eliminated':

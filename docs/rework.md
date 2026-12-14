@@ -1159,3 +1159,23 @@ Le leader est bien plus visé à ses châteaux, sans les perdre beaucoup plus so
 qu'elle ne l'abat. La coordination sur la marche d'un tiers reste rare (3 à 5 par partie) : il faut la voir, et que
 des lieux arrivent au même moment. Deux parties de l'archipel n'ont pas de vainqueur à 45 min (blocage à deux : le
 dernier château du petit, renforcé contre la menace, tient ; c'est la question « blocages à 2 » de `vision.md`).
+
+## 36. Proposition 1 : un royaume tombé se partage (règle, accord de Paul, 2026-12-14)
+
+Remplace « celui qui prend le dernier château reçoit tous ses lieux » (CLAUDE.md, « Fin », et l'exception à « jamais en
+réduisant la récompense d'une conquête »). Phrase pour le joueur : « Un royaume tombé se partage entre ses voisins,
+chacun prend ce qu'il tient déjà sous son influence. »
+
+- Le château pris va à son preneur, comme avant (il devient une ville, `castleTaken`).
+- Les autres lieux du perdant (`fallKingdom`, `lieux.fall.split`) : chaque ville ou château va au royaume dont une
+  ville ou un château a l'influence la plus forte sur lui (le calcul des villages qui suivent leur seigneur,
+  `influenceOn`, sans le royaume tombé ; le château qui vient d'être pris compte pour son preneur) ; puis chaque
+  village, à qui le tient (villes partagées comprises). Sans influence, le lieu redevient neutre.
+- Un lieu qui passe à un royaume garde sa garnison et ses aménagements ; un lieu redevenu neutre prend la garnison d'un
+  neutre de sa sorte (village 10, ville 40), le reste se disperse. Les colonnes du perdant se dispersent, comme avant.
+- Événement `kingdomFell` : `toBy`, `neutral`, `shares` (lieux par royaume) ; cause d'élimination « Dernier château
+  pris par X : ses lieux se partagent (X 3, Y 1, 2 neutres) » ; annonce dans le jeu (« …, N lieux pour vous ») ;
+  journal : `au_vainqueur`, `neutres`, `partage` dans l'élimination. Partie personnalisée : « Royaume tombé partagé »
+  (décoché : l'ancienne règle).
+- Tests : `lieux-regles.test.ts` (ancienne règle quand `split` est coupé ; partage : ville sous l'influence d'un
+  tiers, village tenu par le château pris, village loin de tout redevenu neutre avec 10 hommes).

@@ -86,7 +86,9 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 | Suppression du bourg : village, ville, château | fait (2026-12-14), mesuré (`docs/mesures/sim/2026-12-14-d8c4912`) |
 | Sélection par sorte et curseur d'envoi de 1 à 100 % | fait (2026-12-12) |
 | Partie personnalisée pour tester | fait (2026-12-12) |
-| Journal des parties jouées, téléchargeable en fin de partie et en pause | **à faire, prioritaire après la doc** |
+| Journal des parties jouées, téléchargeable en fin de partie et en pause | fait (2026-12-14) : bouton sur l'écran de fin et 📜 dans la barre du haut |
+| Leader des bots mesuré en hommes, réaction à un rassemblement, coalition qui agit | fait (2026-12-14, propositions 2 et 3, `rework.md` sections 34 et 35) |
+| Royaume tombé partagé entre ses voisins par influence | fait (2026-12-14, proposition 1, `rework.md` section 36) |
 | Performances : les images par seconde chutent après 10 min | mesuré (`?perf=1`) ; lieux et frontières retracés seulement quand ils changent (2026-12-14) |
 | Armées en nuée de chevaliers (gélules debout ; remplace l'amas de gélules couchées) | fait (2026-12-14) |
 | Sélection de zone avec filtre par sorte, part par sorte, envoi vers 2 ou 3 cibles | fait (2026-12-14) |
@@ -106,7 +108,7 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 
 ## Les questions ouvertes
 
-- **Le dernier château fait tomber un géant d'un coup** : qui le prend reçoit tous les lieux du perdant.
+- **Le dernier château fait tomber un géant d'un coup** : réglé le 2026-12-14, le royaume tombé se partage entre ses voisins par influence (à suivre en partie).
 - **Le ping-pong sur les lieux du front** : seules 13 % des prises comptent (dernière série).
 - **L'éclatement des royaumes** : un royaume finit en plusieurs morceaux de territoire.
 - **Les blocages à 2 contre 2** en fin de partie.

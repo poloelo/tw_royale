@@ -276,6 +276,7 @@ export const CUSTOM_OPTIONS: CustomOption[] = [
     n('lieux.castleInfluence.base', 'Influence de base', 'Rayon d’influence d’un château, avant le bonus par lieu.', 0, 1200, 10, 'u'),
     n('lieux.castleInfluence.perLieu', 'Influence par lieu', 'Chaque lieu du royaume ajoute N unités à l’influence de ses châteaux, jusqu’à l’influence maximale.', 0, 200, 5, 'u'),
     { key: 'lieux.castleTaken.becomes', label: 'Château pris devient', tip: 'Sorte d’un château pris : tenir plusieurs châteaux suppose d’en élever.', kind: 'choice', choices: KIND_CHOICES },
+    yes('lieux.fall.split', 'Royaume tombé partagé', 'Coché : un royaume tombé se partage entre ses voisins, chacun prend ce qu’il tient déjà sous son influence. Décoché : celui qui prend son dernier château reçoit tous ses lieux.'),
   ]),
 
   // 3. Départ et trêve (placement imposé : option de partie, `CustomSettings.placement`)
