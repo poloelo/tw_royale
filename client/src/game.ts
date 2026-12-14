@@ -2,6 +2,8 @@
 // Refonte « Lieux, colonnes et châteaux » (étape 2) : on choisit un ou plusieurs de ses lieux (clic, Maj + clic, cadre),
 // une part (25 à 100 %), puis clic droit sur une cible : un lieu (attaque, ou renfort si c'est le sien) ou une colonne
 // ennemie (interception). Chaque lieu envoie sa colonne. Ses colonnes se choisissent de même : clic droit, nouvel ordre.
+// Point 3 : une part par sorte de lieu et jusqu'à 3 cibles notées (Maj + clic droit), partagées par le plan d'envoi
+// (ui/sendPlan.ts) en plusieurs levées ; panneau « Envoi » (ui/sendPanel.ts).
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
@@ -43,6 +45,8 @@ import { Headings, threatLine, threatsOn, type Threat } from './ui/threats';
 import { Relations } from './ui/relations';
 import { bindTips } from './ui/tips';
 import { createUiState, type Box } from './ui/state';
+import { SendPanel, type SendInfo } from './ui/sendPanel';
+import { equalShares, groupOf, kindPctOf, normalize, outOf, planSend, setShare, targetIndex, type PlanTarget, type SendPlan } from './ui/sendPlan';
 import { Toasts } from './ui/toasts';
 import { Alerts } from './ui/alerts';
 import { Tooltip } from './ui/tooltip';
@@ -72,6 +76,11 @@ export class GameClient {
   private fiche!: KingdomCard;
   private links!: LinksBlock;
   private reservoirs!: ReservoirsBlock;
+  private sendPanel!: SendPanel;
+  private lastSendPanel = 0;
+  /** Trajets prévus, avec l'index de leur cible dans le dernier plan montré. */
+  private legPaths: { to: number; path: Vec[] }[] = [];
+  private pathTargets: TargetRef[] = [];
   private relations: Relations;
   /** Cap des colonnes vues et menaces sur mes lieux (affichage seulement). */
   private headings = new Headings();
@@ -164,12 +173,21 @@ export class GameClient {
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.reservoirs = new ReservoirsBlock(this.ui, (id, add) => this.pickReservoir(id, add));
+    this.sendPanel = new SendPanel({
+      setKindPct: (name, p) => { this.ui.kindPct = { ...this.ui.kindPct, [name]: Math.max(1, Math.min(100, Math.round(p))) }; this.refreshSend(); },
+      toggleKind: (name, solo) => this.toggleKind(name, solo),
+      setShare: (j, v) => { this.ui.shares = setShare(this.ui.shares, j, v); this.refreshSend(); },
+      setSplit: (m) => { this.ui.split = m; this.refreshSend(); },
+      removeTarget: (j) => this.removeTarget(j),
+      send: () => this.sendToTargets(),
+      clearTargets: () => { this.ui.targets = []; this.ui.shares = []; this.refreshSend(); },
+    });
     this.links = new LinksBlock((cmd) => host.send(cmd), this.relations, (p) => this.fiche.open(p));
     this.guide = new Guide(this.ui, opts.guide ?? true);
     this.placement = new PlacementUi((p) => this.nameOf(p), (p) => this.blasonOf(p, 14));
     this.panKeys = bindInput(app.canvas, this.cam, {
       onLeftClick: (w, shift) => this.leftClick(w, shift),
-      onRightClick: (w) => this.rightClick(w),
+      onRightClick: (w, shift) => this.rightClick(w, shift),
       onBox: (a, b, shift) => this.boxSelect(a, b, shift),
       onBoxDrag: (b) => this.showBox(b),
       onHover: (w, s) => { this.ui.hover = w; this.ui.hoverScreen = s; },
@@ -214,6 +232,7 @@ export class GameClient {
     if (!b || this.spectate) return;
     if (add) { this.ui.picked = toggle(this.ui.picked, id); return; }
     this.ui.picked = [id];
+    this.ui.kindOff = [];
     this.ui.columns = [];
     this.ui.selected = { t: 'building', id };
     this.cam.centerOn(b.x, b.y, Math.max(this.cam.zoom, 0.35));
@@ -672,7 +691,11 @@ export class GameClient {
   private paintDown: Vec | null = null;
 
   private setPercent(p: number) {
-    if (Number.isFinite(p)) this.ui.sendPercent = Math.max(1, Math.min(100, Math.round(p)));
+    if (!Number.isFinite(p)) return;
+    // le curseur général, les touches 1–4 et Maj + molette règlent toutes les sortes à la fois
+    this.ui.sendPercent = Math.max(1, Math.min(100, Math.round(p)));
+    this.ui.kindPct = {};
+    this.refreshSend();
   }
 
   /** Maj + molette : ± `lieux.send.wheelStep` points, calé sur ses multiples (37 → 40 ou 35), de 1 à 100 %. */
@@ -687,6 +710,8 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view || this.spectate) return;
     const ids = view.buildings.filter((b) => b.owner === this.me && kinds.includes(b.kind)).map((b) => b.id);
+    const name = groupOf(kinds[0] ?? '');
+    this.ui.kindOff = add ? this.ui.kindOff.filter((g) => g !== name) : [];
     if (!add) this.ui.picked = ids;
     else if (ids.length && ids.every((id) => this.ui.picked.includes(id))) this.ui.picked = this.ui.picked.filter((id) => !ids.includes(id));
     else this.ui.picked = [...new Set([...this.ui.picked, ...ids])];
@@ -711,6 +736,7 @@ export class GameClient {
       timed('image : brouillard', () => this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.territory, this.isFriend));
     }
     timed('image : chemins prévus', () => this.updatePlannedPaths(view, now));
+    timed('image : envoi', () => this.updateSendUi(view, now));
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
@@ -728,12 +754,6 @@ export class GameClient {
     if (ficheShown !== this.ficheShown) { this.ficheShown = ficheShown; sfx.play(ficheShown ? 'ui_panel_open' : 'ui_panel_close'); }
     timed('image : minicarte', () => this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive));
     timed('image : infobulle', () => this.updateTooltip(view, armies));
-  }
-
-  /** Mes lieux choisis qui peuvent lever (pas en bataille, au moins un homme à la part choisie). */
-  private sources(view: WorldView, exclude?: EntityId): BuildingView[] {
-    const pct = this.ui.sendPercent;
-    return view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && b.id !== exclude && b.battle === undefined && Math.floor((b.garrison * pct) / 100) >= 1);
   }
 
   /** Mes colonnes choisies qui peuvent recevoir un nouvel ordre (pas en bataille). */
@@ -764,22 +784,25 @@ export class GameClient {
       this.ui.plannedPaths = bt && c ? [this.nav.path(c, bt)].filter((p): p is Vec[] => !!p) : [];
       return;
     }
-    const t = h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null;
-    if (!t) { this.ui.plannedPaths = []; this.pathKey = ''; return; }
-    const dest = t.t === 'army' ? t.a : t.b;
-    const all: { id: EntityId; x: number; y: number }[] = [
-      ...this.sources(view, t.t === 'building' ? t.b.id : undefined),
-      ...this.colSources(view).filter((a) => !(t.t === 'army' && a.id === t.a.id)).map((a) => ({ id: -a.id - 1, x: a.x, y: a.y })),
-    ];
-    const src = all.sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y)).slice(0, MAX_PLANNED);
+    const hov = h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null;
+    const extra: TargetRef | null = hov ? (hov.t === 'army' ? { t: 'army', id: hov.a.id } : { t: 'building', id: hov.b.id }) : null;
+    if ((!extra && !this.ui.targets.length) || (!this.ui.picked.length && !this.ui.columns.length) || this.spectate) {
+      this.ui.plannedPaths = []; this.legPaths = []; this.pathTargets = []; this.pathKey = ''; return;
+    }
+    const { plan, targets } = this.planFor(view, extra);
+    // par cible, les trajets des sources les plus proches
+    const legs = targets.flatMap((t, j) => plan.legs.filter((l) => l.to === j)
+      .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)).slice(0, MAX_PLANNED).map((l) => ({ l, t, j })));
     // une colonne bouge : son trajet est recalculé au plus toutes les 300 ms
-    const moving = src.some((o) => o.id < 0);
-    const key = `${t.t}${t.t === 'army' ? t.a.id : t.b.id}|${src.map((b) => b.id).join()}`;
-    if (key === this.pathKey && ((t.t !== 'army' && !moving) || now - this.lastPathCalc < 300)) return;
+    const moving = legs.some((o) => o.l.id < 0 || o.t.ref.t === 'army');
+    const key = legs.map((o) => `${o.l.id}>${o.t.ref.t}${(o.t.ref as { id: EntityId }).id}`).join();
+    if (key === this.pathKey && (!moving || now - this.lastPathCalc < 300)) return;
     if (now - this.lastPathCalc < 120) return;
     this.lastPathCalc = now;
     this.pathKey = key;
-    this.ui.plannedPaths = src.map((b) => this.nav.path(b, dest)).filter((p): p is Vec[] => !!p);
+    this.pathTargets = targets.map((t) => t.ref);
+    this.legPaths = legs.map((o) => ({ to: o.j, path: this.nav.path(o.l, o.t) })).filter((p): p is { to: number; path: Vec[] } => !!p.path);
+    this.ui.plannedPaths = this.legPaths.map((p) => p.path);
   }
 
   private updateTooltip(view: WorldView, armies: ArmyView[]) {
@@ -803,8 +826,9 @@ export class GameClient {
       const a = pick.a;
       let html = this.tooltip.column(a, this.me) + this.battleLine(view, a);
       if (!this.isFriend(a.owner) && !this.spectate) {
-        const src = this.sources(view), cols = this.colSources(view);
-        if (src.length + cols.length) html += this.tooltip.interceptLine(a, this.sentBy(src) + this.colMen(cols), src.length + cols.length);
+        const ref: TargetRef = { t: 'army', id: a.id }, p = this.planFor(view, ref);
+        if (p.index < 0) html += `<hr><span class="warn">Déjà ${CONFIG.lieux.send.maxTargets} cibles notées : Entrée pour envoyer, Échap pour les effacer.</span>`;
+        else if (p.plan.sourcesPerTarget[p.index]) html += this.tooltip.interceptLine(a, p.plan.perTarget[p.index], p.plan.sourcesPerTarget[p.index]) + this.shareLine(p.targets.length, p.index);
       }
       return this.tooltip.show(s.x, s.y, html);
     }
@@ -815,16 +839,18 @@ export class GameClient {
       if (b.owner === this.me && !this.spectate) html += `<br>${threatLine(this.threats.get(b.id))}`;
       html += this.rallyLine(view, b);
       if (!this.spectate && (this.ui.picked.length || this.ui.columns.length)) {
-        const src = this.sources(view, b.id), cols = this.colSources(view);
-        const sent = this.sentBy(src) + this.colMen(cols);
-        if (b.owner !== this.me && b.owner !== NEUTRAL && this.isFriend(b.owner)) html += '<hr><span class="muted">Lieu allié : on ne l’attaque pas.</span>';
+        const ref: TargetRef = { t: 'building', id: b.id }, p = this.planFor(view, ref);
+        const sent = p.index >= 0 ? p.plan.perTarget[p.index] : 0, n = p.index >= 0 ? p.plan.sourcesPerTarget[p.index] : 0;
+        const legs = p.plan.legs.filter((l) => l.to === p.index);
+        if (p.index < 0) html += `<hr><span class="warn">Déjà ${CONFIG.lieux.send.maxTargets} cibles notées : Entrée pour envoyer, Échap pour les effacer.</span>`;
+        else if (b.owner !== this.me && b.owner !== NEUTRAL && this.isFriend(b.owner)) html += '<hr><span class="muted">Lieu allié : on ne l’attaque pas.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && view.truce > 0) html += `<hr><span class="warn">🕊 Trêve : lieu inattaquable encore ${view.truce} s</span>`;
         else if (b.owner !== this.me && followsInfluence(b)) html += '<hr><span class="warn">⚑ Un village d’un royaume ne se prend pas en bataille : prenez le lieu qui le tient (entouré en or), il suivra.</span>';
         else if (b.owner !== this.me && b.owner !== NEUTRAL && b.kind === 'castle' && (view.castleTruce ?? 0) > 0) html += `<hr><span class="warn">🏰 Trêve des châteaux : inattaquable encore ${view.castleTruce} s</span>`;
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
-          const engine = this.ui.withEngine && src.some((o) => o.kind === 'castle' && o.engine === 0);
-          html += this.tooltip.levyLine(b, this.me, sent, src.length + cols.length, this.travelTime() / (engine ? CONFIG.lieux.engine.slow : 1), g, this.meetMods([...src, ...cols], b, sent), engine);
+          const engine = p.plan.commands.some((c) => c.t === 'levy' && !!c.engine && c.target.t === 'building' && c.target.id === b.id);
+          html += this.tooltip.levyLine(b, this.me, sent, n, this.travelTime(ref) / (engine ? CONFIG.lieux.engine.slow : 1), g, this.meetMods(legs, b, sent, ref), engine) + this.shareLine(p.targets.length, p.index);
         }
       }
       return this.tooltip.show(s.x, s.y, html);
@@ -845,19 +871,18 @@ export class GameClient {
     return n ? `<br><span class="muted">⚑ Tient ${n} village${n > 1 ? 's' : ''} (entourés en or) : pris, ils peuvent passer à son vainqueur.</span>` : '';
   }
 
-  private sentBy(src: BuildingView[]) {
-    return src.reduce((n, b) => n + Math.floor((b.garrison * this.ui.sendPercent) / 100), 0);
-  }
-
-  /** Hommes de mes colonnes choisies (un nouvel ordre les envoie toutes entières). */
-  private colMen(cols: ArmyView[]) {
-    return cols.reduce((n, a) => n + a.count, 0);
+  /** Envoi partagé : rappel du numéro de la cible et des touches. */
+  private shareLine(k: number, j: number): string {
+    if (k < 2) return '';
+    const noted = j < this.ui.targets.length;
+    return `<br><span class="muted">Cible ${j + 1} sur ${k} (${this.ui.split === 'shares' ? 'répartition' : 'au plus proche'})${noted ? ' · Entrée : envoyer' : ' · clic droit : l’ajouter et envoyer'}</span>`;
   }
 
   /** Marche la plus longue parmi les trajets prévus (vitesse de base ; les routes accélèrent, la taille ralentit). */
-  private travelTime(): number {
+  private travelTime(to?: TargetRef): number {
     let d = 0;
-    for (const p of this.ui.plannedPaths) {
+    const j = to ? targetIndex(this.pathTargets, to) : -1;
+    for (const p of j >= 0 ? this.legPaths.filter((o) => o.to === j).map((o) => o.path) : this.ui.plannedPaths) {
       let L = 0;
       for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
       d = Math.max(d, L);
@@ -866,8 +891,9 @@ export class GameClient {
   }
 
   /** Effets de position (montagne, gué) de la première colonne là où elle touchera la cible, sur son trajet prévu. */
-  private meetMods(src: { x: number; y: number }[], target: { x: number; y: number; r: number }, force: number): PositionMod[] {
-    const path = this.ui.plannedPaths[0];
+  private meetMods(src: { x: number; y: number }[], target: { x: number; y: number; r: number }, force: number, to?: TargetRef): PositionMod[] {
+    const j = to ? targetIndex(this.pathTargets, to) : -1;
+    const path = j >= 0 ? this.legPaths.find((o) => o.to === j)?.path : this.ui.plannedPaths[0];
     if (!path || !src.length) return [];
     const pts = [...path, { x: target.x, y: target.y }];
     let left = armyRadius(force) + target.r;
@@ -944,7 +970,7 @@ export class GameClient {
     if (p?.t === 'building' && p.b.owner === this.me && isLieuView(p.b) && !this.spectate) {
       const id = p.b.id;
       if (shift) this.ui.picked = toggle(this.ui.picked, id);
-      else { this.ui.picked = [id]; this.ui.columns = []; }
+      else { this.ui.picked = [id]; this.ui.columns = []; this.ui.kindOff = []; }
       this.ui.selected = { t: 'building', id };
       sfx.play('ui_select_unit');
       return;
@@ -966,6 +992,7 @@ export class GameClient {
     const inside = view.buildings.filter((o) => o.owner === this.me && isLieuView(o) && In(o)).map((o) => o.id);
     const cols = this.displayed.filter((a) => a.owner === this.me && In(a)).map((a) => a.id);
     this.ui.picked = shift ? [...new Set([...this.ui.picked, ...inside])] : inside;
+    if (!shift) this.ui.kindOff = [];
     this.ui.columns = shift ? [...new Set([...this.ui.columns, ...cols])] : cols;
     if (inside.length || cols.length) sfx.play('ui_select_unit');
     this.ui.selected = this.ui.picked.length === 1 && !this.ui.columns.length ? { t: 'building', id: this.ui.picked[0] }
@@ -980,34 +1007,166 @@ export class GameClient {
     Object.assign(this.boxEl.style, { left: `${r.left + b.x0}px`, top: `${r.top + b.y0}px`, width: `${b.x1 - b.x0}px`, height: `${b.y1 - b.y0}px` });
   }
 
-  private rightClick(w: Vec) {
+  private rightClick(w: Vec, shift = false) {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
     if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
-    if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     if (!t) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
-    const target: TargetRef = t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
-    const from = this.ui.picked.filter((id) => !(t.t === 'building' && id === t.b.id));
-    const armies = this.ui.columns.filter((id) => !(t.t === 'army' && id === t.a.id));
-    if (!from.length && !armies.length) { sfx.play('ui_error'); this.toasts.show('Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer', 'quiet', 2500); return; }
-    // l'engin de siège part avec la levée si on l'a demandé (touche E), vers un lieu, depuis un château qui en a un de prêt
-    const engine = this.ui.withEngine && target.t === 'building' && view.buildings.some((b) => from.includes(b.id) && b.kind === 'castle' && b.engine === 0);
-    if (from.length) this.host.send(engine ? { t: 'levy', from, pct: this.ui.sendPercent, target, engine } : { t: 'levy', from, pct: this.ui.sendPercent, target });
-    if (engine) this.ui.withEngine = false;
-    // mes colonnes choisies : nouvel ordre, elles partent de là où elles sont
-    if (armies.length) this.host.send({ t: 'redirect', armies, target });
-    if (!from.length) sfx.play('ui_confirm'); // une levée s'entend à son départ (troops_send)
+    const ref: TargetRef = t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
     const dest = t.t === 'army' ? t.a : t.b;
-    this.renderer.effects.ring(dest.x, dest.y, 6, 40, 0xfff1c8, 500);
+    // Maj + clic droit : noter la cible (ou la retirer), sans rien envoyer
+    if (shift) {
+      const i = targetIndex(this.ui.targets, ref);
+      if (i >= 0) { this.removeTarget(i); sfx.play('ui_cancel'); return; }
+      if (this.ui.targets.length >= CONFIG.lieux.send.maxTargets) { sfx.play('ui_error'); this.toasts.show(`${CONFIG.lieux.send.maxTargets} cibles au plus : Entrée pour envoyer, Échap pour les effacer`, 'quiet', 2500); return; }
+      this.ui.targets = [...this.ui.targets, ref];
+      this.ui.shares = equalShares(this.ui.targets.length);
+      sfx.play('ui_select_unit');
+      this.renderer.effects.ring(dest.x, dest.y, 6, 40, 0xfff1c8, 500);
+      this.refreshSend();
+      return;
+    }
+    if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
+    // clic droit : vers les cibles notées et celle-ci
+    if (targetIndex(this.ui.targets, ref) < 0 && this.ui.targets.length >= CONFIG.lieux.send.maxTargets) {
+      sfx.play('ui_error'); this.toasts.show(`Déjà ${CONFIG.lieux.send.maxTargets} cibles notées : Entrée pour envoyer vers elles, Échap pour les effacer`, 'quiet', 2500); return;
+    }
+    this.sendToTargets(ref);
+  }
+
+  /** Part d'un lieu selon sa sorte (panneau « Envoi ») ; 0 : sorte écartée. */
+  private pctOf(kind: string): number { return kindPctOf(this.ui, kind); }
+
+  /** Filtre par sorte : garder seulement celle-ci (encore un clic : toutes), ou la garder / l'écarter. */
+  private toggleKind(name: string, solo: boolean) {
+    const view = this.buffer.latest;
+    if (!view) return;
+    const present = [...new Set(view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me).map((b) => groupOf(b.kind)))];
+    const on = present.filter((g) => !this.ui.kindOff.includes(g));
+    if (solo) this.ui.kindOff = on.length === 1 && on[0] === name ? [] : present.filter((g) => g !== name);
+    else this.ui.kindOff = this.ui.kindOff.includes(name) ? this.ui.kindOff.filter((g) => g !== name) : [...this.ui.kindOff, name];
+    sfx.play('ui_select_unit');
+    this.refreshSend();
+  }
+
+  private removeTarget(j: number) {
+    this.ui.targets = this.ui.targets.filter((_, i) => i !== j);
+    this.ui.shares = equalShares(this.ui.targets.length);
+    this.refreshSend();
+  }
+
+  /** Position d'une cible (lieu vu ou de mémoire, colonne affichée), ou null si elle a disparu. */
+  private resolveTarget(view: WorldView, t: TargetRef): (PlanTarget & { r: number; label: string }) | null {
+    if (t.t === 'army') {
+      const a = this.displayed.find((o) => o.id === t.id) ?? view.armies.find((o) => o.id === t.id);
+      return a ? { ref: t, x: a.x, y: a.y, r: a.r, label: `Colonne de ${this.nameOf(a.owner)} (${a.count})` } : null;
+    }
+    if (t.t !== 'building') return null;
+    const b = view.buildings.find((o) => o.id === t.id) ?? this.memory.ghosts(view).find((o) => o.id === t.id);
+    if (!b) return null;
+    const who = b.owner === this.me ? 'renfort' : b.owner === NEUTRAL ? 'neutre' : this.nameOf(b.owner);
+    return { ref: t, x: b.x, y: b.y, r: b.r, label: `${this.lieuName(b.kind)} (${who})` };
+  }
+
+  /** Plan de l'envoi vers les cibles notées, plus `extra` (survolée ou cliquée) si elle n'y est pas encore. */
+  private planFor(view: WorldView, extra?: TargetRef | null): { plan: SendPlan; targets: (PlanTarget & { r: number; label: string })[]; shares: number[]; index: number } {
+    let refs = this.ui.targets, shares = this.ui.shares;
+    let index = extra ? targetIndex(refs, extra) : -1;
+    if (extra && index < 0 && refs.length < CONFIG.lieux.send.maxTargets) {
+      refs = [...refs, extra];
+      shares = equalShares(refs.length);
+      index = refs.length - 1;
+    }
+    const targets = refs.map((r) => this.resolveTarget(view, r));
+    // une cible disparue (colonne morte) : ignorée, les parts des autres renormalisées
+    const keep = targets.map((t) => t !== null);
+    const live = targets.filter((t): t is NonNullable<typeof t> => t !== null);
+    const sh = normalize(shares.filter((_, i) => keep[i])).map((x) => x * 100);
+    if (index >= 0) index = keep[index] ? keep.slice(0, index).filter(Boolean).length : -1;
+    const lieux = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && isLieuView(b) && b.battle === undefined);
+    const cols = this.colSources(view);
+    const engine = this.ui.withEngine && view.buildings.some((b) => this.ui.picked.includes(b.id) && b.kind === 'castle' && b.engine === 0);
+    const plan = planSend(lieux, cols, (k) => this.pctOf(k), live, sh, this.ui.split, engine);
+    return { plan, targets: live, shares: sh, index };
+  }
+
+  /** Envoyer vers les cibles notées (et `extra`). */
+  private sendToTargets(extra?: TargetRef) {
+    const view = this.buffer.latest;
+    if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
+    if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord un ou plusieurs de vos lieux ou de vos colonnes (clic, Maj + clic ou cadre)', 'quiet', 2500); return; }
+    const { plan, targets } = this.planFor(view, extra);
+    if (!targets.length) { sfx.play('ui_error'); this.toasts.show('Les cibles notées ont disparu', 'quiet', 2500); this.ui.targets = []; this.ui.shares = []; return; }
+    if (!plan.commands.length) {
+      sfx.play('ui_error');
+      const only = targets.length === 1 && targets[0].ref.t === 'building' && this.ui.picked.length === 1 && this.ui.picked[0] === targets[0].ref.id && !this.ui.columns.length;
+      this.toasts.show(only ? 'Ce lieu est le seul choisi : choisissez d’autres lieux pour le renforcer' : 'Personne ne part : sortes écartées, parts trop faibles ou lieux en bataille', 'quiet', 2500);
+      return;
+    }
+    for (const c of plan.commands) this.host.send(c);
+    if (plan.commands.some((c) => c.t === 'levy' && c.engine)) this.ui.withEngine = false;
+    if (!plan.commands.some((c) => c.t === 'levy')) sfx.play('ui_confirm'); // une levée s'entend à son départ (troops_send)
+    for (const t of targets) this.renderer.effects.ring(t.x, t.y, 6, 40, 0xfff1c8, 500);
+    this.ui.targets = [];
+    this.ui.shares = [];
+    this.refreshSend();
+  }
+
+  /** Panneau « Envoi » : ce qui partirait, par sorte et par cible notée. */
+  private sendInfo(view: WorldView): SendInfo | null {
+    if (this.spectate || !view.me.alive || view.phase !== 'play') return null;
+    const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && isLieuView(b));
+    const cols = this.colSources(view);
+    if (!picked.length && !this.ui.columns.length && !this.ui.targets.length) return null;
+    const kinds = CONFIG.lieux.send.groups.map((g) => {
+      const mine = picked.filter((b) => groupOf(b.kind) === g.name), free = mine.filter((b) => b.battle === undefined);
+      const pct = this.ui.kindPct[g.name] ?? this.ui.sendPercent, off = this.ui.kindOff.includes(g.name);
+      return { name: g.name, lieux: mine.length, men: mine.reduce((n, b) => n + Math.max(0, b.garrison), 0), out: off ? 0 : free.reduce((n, b) => n + outOf(b.garrison, pct), 0), pct, off, fighting: mine.length - free.length };
+    });
+    const colMen = cols.reduce((n, a) => n + a.count, 0);
+    const base = { kinds, columns: { n: cols.length, men: colMen }, split: this.ui.split, engine: false };
+    if (!this.ui.targets.length) {
+      const total = kinds.reduce((n, k) => n + k.out, 0) + colMen;
+      const engine = this.ui.withEngine && picked.some((b) => b.kind === 'castle' && b.engine === 0 && !this.ui.kindOff.includes(groupOf('castle')));
+      return { ...base, total, targets: [], engine };
+    }
+    const { plan, targets, shares } = this.planFor(view);
+    return {
+      ...base, total: plan.total, engine: plan.commands.some((c) => c.t === 'levy' && !!c.engine),
+      targets: targets.map((t, j) => ({ label: t.label, share: shares[j], men: plan.perTarget[j], sources: plan.sourcesPerTarget[j] })),
+    };
+  }
+
+  /** Marques des cibles notées (chaque image : une colonne bouge) et panneau « Envoi » (toutes les 100 ms). */
+  private updateSendUi(view: WorldView, now: number) {
+    const k = this.ui.targets.length;
+    if (k) {
+      const sh = normalize(this.ui.shares);
+      const marks: typeof this.ui.targetMarks = [];
+      this.ui.targets.forEach((t, j) => {
+        const r = this.resolveTarget(view, t);
+        if (r) marks.push({ x: r.x, y: r.y, r: r.r, label: k > 1 && this.ui.split === 'shares' ? `${j + 1} · ${Math.round(sh[j] * 100)} %` : String(j + 1) });
+      });
+      this.ui.targetMarks = marks;
+    } else if (this.ui.targetMarks.length) this.ui.targetMarks = [];
+    if (now - this.lastSendPanel < 100) return;
+    this.lastSendPanel = now;
+    this.sendPanel.update(this.sendInfo(view));
+  }
+
+  /** Remet à jour tout de suite le panneau « Envoi » et les marques des cibles (après un clic de l'interface). */
+  private refreshSend() {
+    this.lastSendPanel = 0;
+    this.pathKey = '';
   }
 
   private key(code: string, e: KeyboardEvent) {
     const view = this.buffer.latest;
     if (code.startsWith('Digit')) {
       const P = CONFIG.lieux.sendPercents, d = Number(code.slice(5));
-      if (d >= 1 && d <= P.length) this.ui.sendPercent = P[d - 1];
+      if (d >= 1 && d <= P.length) this.setPercent(P[d - 1]);
     } else if (code === 'KeyE' && !this.spectate) {
       this.toggleEngine();
     } else if (code === 'KeyP' && !this.spectate) {
@@ -1018,17 +1177,24 @@ export class GameClient {
       if (this.ui.tool.type !== 'none') { this.setTool({ type: 'none' }); return; }
       if (this.fiche.lord) { this.fiche.close(); return; }
       if (this.ui.selected || this.ui.picked.length || this.ui.columns.length) sfx.play('ui_cancel');
+      // d'abord les cibles notées, puis le choix
+      if (this.ui.targets.length) { this.ui.targets = []; this.ui.shares = []; sfx.play('ui_cancel'); this.refreshSend(); return; }
       this.ui.selected = null;
       this.ui.picked = [];
       this.ui.columns = [];
+      this.ui.kindOff = [];
+    } else if ((code === 'Enter' || code === 'NumpadEnter') && !this.spectate && this.ui.targets.length) {
+      e.preventDefault();
+      this.sendToTargets();
     } else if (code === 'Space') {
       e.preventDefault();
       const c = view?.buildings.find((b) => b.id === view.me.castleId) ?? view?.buildings.find((b) => b.owner === this.me && isLieuView(b));
-      if (c) { this.cam.centerOn(c.x, c.y); this.ui.picked = [c.id]; this.ui.columns = []; this.ui.selected = { t: 'building', id: c.id }; }
+      if (c) { this.cam.centerOn(c.x, c.y); this.ui.picked = [c.id]; this.ui.columns = []; this.ui.kindOff = []; this.ui.selected = { t: 'building', id: c.id }; }
     } else if (code === 'KeyA' && (e.ctrlKey || e.metaKey) && view) {
       e.preventDefault();
       this.ui.picked = view.buildings.filter((b) => b.owner === this.me && isLieuView(b)).map((b) => b.id);
       this.ui.columns = [];
+      this.ui.kindOff = [];
       this.ui.selected = null;
     } else if (code === 'Tab') {
       e.preventDefault();

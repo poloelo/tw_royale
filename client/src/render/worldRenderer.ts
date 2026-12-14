@@ -93,6 +93,9 @@ export class WorldRenderer {
   private lieuSprites = new LieuSprites();
   private lastFrame = 0;
   private pathsG = new Graphics();
+  /** Cibles notées pour un envoi partagé (point 3) : anneau et numéro. */
+  private targetsC = new Container();
+  private targetTexts: Text[] = [];
   private fxG = new Graphics();
   private previewG = new Graphics();
   /** Placement : emplacements de départ (écus vides ou pris). */
@@ -151,7 +154,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.bordersC.addChild(this.subBordersG, this.relC, this.colC, this.inkC, this.filC);
     this.labels.root.addChild(this.fxTexts);
@@ -892,6 +895,27 @@ export class WorldRenderer {
     }
     if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
     for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
+    // cibles notées (Maj + clic droit) : double anneau vermillon et numéro (avec la part en répartition)
+    const marks = ui.targetMarks;
+    for (const m of marks) {
+      const R = m.r + 10 / z;
+      g.circle(m.x, m.y, R).stroke({ width: 3 / z, color: 0x8a2b1a, alpha: 0.95 });
+      g.circle(m.x, m.y, R + 5 / z).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.9 });
+    }
+    marks.forEach((m, i) => {
+      let t = this.targetTexts[i];
+      if (!t) {
+        t = new Text({ text: '', style: { fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 'bold', fontSize: 15, fill: 0xfff1c8, stroke: { color: 0x8a2b1a, width: 4 } } });
+        t.anchor.set(0.5, 1);
+        this.targetsC.addChild(t);
+        this.targetTexts.push(t);
+      }
+      if (t.text !== m.label) t.text = m.label;
+      t.visible = true;
+      t.scale.set(1 / z);
+      t.position.set(m.x, m.y - m.r - 16 / z);
+    });
+    for (let i = marks.length; i < this.targetTexts.length; i++) this.targetTexts[i].visible = false;
   }
 
   /** Murs de frontière : une muraille à l'encre sur la frontière tracée de leur royaume (render/walls.ts). */

@@ -258,7 +258,7 @@ body.spectate #players { max-height: calc(100vh - 340px); }
 #buildbar.sendbar .sel-info { min-width: 220px; font-weight: 700; color: #fff1c8; font-size: 13px; }
 #buildbar.sendbar .help { font-size: 12px; }
 #buildbar.sendbar .help b { color: var(--text); }
-.guide { position: fixed; bottom: calc(var(--bar-h) + 12px); left: 50%; transform: translateX(-50%); background: rgba(34,26,18,0.92); border: 1px solid #c9a25a; border-radius: 8px; padding: 8px 16px; font-size: 15px; z-index: 3; pointer-events: none; text-align: center; }
+.guide { position: fixed; bottom: calc(var(--bar-h) + 12px + var(--send-h, 0px)); left: 50%; transform: translateX(-50%); background: rgba(34,26,18,0.92); border: 1px solid #c9a25a; border-radius: 8px; padding: 8px 16px; font-size: 15px; z-index: 3; pointer-events: none; text-align: center; }
 .guide .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .select-box { position: fixed; border: 1.5px solid #fff1c8; background: rgba(255,241,200,0.12); pointer-events: none; z-index: 4; }
 
@@ -571,3 +571,32 @@ body.spectate #liens { display: none; }
 .obs-panel input { accent-color: #c9a25a; }
 .obs-panel .small { font-size: 11px; margin-top: 4px; }
 .obs-head { font-size: 13px; }
+
+/* Panneau « Envoi » (point 3) : parts par sorte, cibles notées et leur partage */
+.send-panel { position: fixed; bottom: calc(var(--bar-h) + 8px); left: 50%; transform: translateX(-50%); width: 470px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px 6px; z-index: 3; font-size: 13px; }
+.send-panel.hidden, .send-panel .hidden { display: none !important; }
+.send-panel .sp-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+.send-panel .sp-title, .send-panel .sp-sub { font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #f6e7c4; font-size: 12px; }
+.send-panel .total { color: #fff1c8; font-size: 15px; }
+.send-panel .total.none { color: var(--muted); font-weight: 400; font-size: 13px; }
+.send-panel .sp-row { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+.send-panel .sp-row.off .sp-info, .send-panel .sp-row.off .sp-out { opacity: .55; }
+.send-panel .sp-row.cols { color: var(--muted); font-size: 12px; }
+.send-panel button { background: #4a3b28; border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 2px 7px; cursor: pointer; font: inherit; font-size: 12px; }
+.send-panel button:disabled { cursor: default; }
+.send-panel .sp-chip { width: 82px; text-align: left; opacity: .6; text-decoration: line-through; }
+.send-panel .sp-chip.on { opacity: 1; text-decoration: none; background: #7a5c30; border-color: #c9a25a; }
+.send-panel .sp-info { width: 130px; font-size: 12px; }
+.send-panel .sp-slider { flex: 1; min-width: 60px; accent-color: #c9a25a; }
+.send-panel .sp-pct { width: 40px; text-align: right; font-weight: 700; }
+.send-panel .sp-out { width: 64px; text-align: right; color: #fff1c8; font-weight: 700; }
+.send-panel .sp-targets { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.send-panel .sp-thead { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.send-panel .sp-thead .sp-sub { flex: 1; }
+.send-panel .sp-mode.on { background: #7a5c30; border-color: #c9a25a; }
+.send-panel .sp-tlabel { flex: 0 0 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.send-panel .target .sp-out { flex: 1; text-align: right; }
+.send-panel .sp-x { padding: 0 5px; }
+.send-panel .sp-actions { display: flex; gap: 6px; margin-top: 4px; }
+.send-panel .sp-go { flex: 1; background: #7a3a22; border-color: #c9744a; font-weight: 700; }
+.send-panel .sp-hint { margin-top: 3px; font-size: 11px; }

@@ -8,7 +8,7 @@ import type { Box } from './state';
 
 export interface InputHandlers {
   onLeftClick(world: Vec, shift: boolean): void;
-  onRightClick(world: Vec): void;
+  onRightClick(world: Vec, shift: boolean): void;
   /** Cadre tracé au clic gauche (coordonnées monde), lâché. */
   onBox(a: Vec, b: Vec, shift: boolean): void;
   /** Cadre en cours (écran), null quand il disparaît. */
@@ -76,7 +76,7 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
       const w = cam.toWorld(p.x, p.y);
       // hors-carte : un clic ne construit rien et n'envoie aucune armée
       if (cam.onMap(w) && down.button === 0) h.onLeftClick(w, e.shiftKey);
-      else if (cam.onMap(w) && down.button === 2) h.onRightClick(w);
+      else if (cam.onMap(w) && down.button === 2) h.onRightClick(w, e.shiftKey);
     } else if (down.button === 0) {
       const b = box(p);
       h.onBoxDrag(null);

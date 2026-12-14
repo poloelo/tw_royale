@@ -873,9 +873,13 @@ export const CONFIG = {
      *  aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). */
     sendPercents: [25, 50, 75, 100],
     /** Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous ses lieux d'une ou plusieurs sortes
-     *  (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà). */
+     *  (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà). Point 3 : une part par
+     *  sorte dans le panneau « Envoi » ; jusqu'à `maxTargets` cibles (Maj + clic droit), réparties selon `split` par
+     *  défaut (`shares` : parts réglables, égales au départ ; `nearest` : chaque source à la cible la plus proche). */
     send: {
       wheelStep: 5,
+      maxTargets: 3,
+      split: 'shares' as 'shares' | 'nearest',
       groups: [
         { name: 'Villages', key: 'KeyX', kinds: ['village'] },
         { name: 'Villes', key: 'KeyC', kinds: ['bourg', 'ville'] },

@@ -1,4 +1,5 @@
-import type { BuildableKind, EntityId, PlayerId, Vec } from '@tdr/shared';
+import { CONFIG, type BuildableKind, type EntityId, type PlayerId, type TargetRef, type Vec } from '@tdr/shared';
+import type { SplitMode } from './sendPlan';
 
 /** Outil en cours : aucun, ban (touche V), mur (touche P : on glisse sur sa frontière), ou ancien outil de construction (débranché). */
 export type Tool = { type: 'none' } | { type: 'ban' } | { type: 'wall'; stroke: number[] | null } | { type: 'build'; kind: 'castle' | BuildableKind };
@@ -23,6 +24,16 @@ export interface UiState {
   box: Box | null;
   /** Part des hommes de chaque lieu choisi envoyée par une levée (`lieux.sendPercents`). */
   sendPercent: number;
+  /** Part de chaque groupe de sortes (`lieux.send.groups`, par nom) ; le curseur général les remet toutes à sa valeur. */
+  kindPct: Record<string, number>;
+  /** Groupes de sortes écartés de l'envoi (filtre du panneau « Envoi ») : leurs lieux restent choisis mais ne lèvent pas. */
+  kindOff: string[];
+  /** Cibles notées (Maj + clic droit, `lieux.send.maxTargets` au plus), parts de chacune (en %) et mode de partage. */
+  targets: TargetRef[];
+  shares: number[];
+  split: SplitMode;
+  /** Cibles notées à marquer sur la carte (position, rayon, numéro, part). */
+  targetMarks: { x: number; y: number; r: number; label: string }[];
   /** Trajets prévus depuis chaque lieu choisi vers la cible survolée. */
   plannedPaths: Vec[][];
   /** Ancien trajet prévu (une seule source) : plus utilisé, gardé pour le rendu. */
@@ -43,5 +54,6 @@ export interface UiState {
 
 export const createUiState = (): UiState => ({
   tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
+  kindPct: {}, kindOff: [], targets: [], shares: [], split: CONFIG.lieux.send.split, targetMarks: [],
   plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false, spotHover: -1, showFull: true,
 });

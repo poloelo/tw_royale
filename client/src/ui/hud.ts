@@ -7,6 +7,7 @@ import { blasonSvg } from '../render/blason';
 import { el, formatTime, setText } from './dom';
 import { mmss } from './relations';
 import type { UiState } from './state';
+import { kindPctOf, mixedPct, outOf } from './sendPlan';
 
 export interface HudCallbacks {
   send(cmd: Command): void;
@@ -209,7 +210,8 @@ export class Hud {
     // lieux choisis : combien partiraient
     const picked = view.buildings.filter((b) => ui.picked.includes(b.id) && b.owner === me.id);
     const free = picked.filter((b) => b.battle === undefined);
-    const n = free.reduce((s, b) => s + Math.floor((b.garrison * ui.sendPercent) / 100), 0);
+    const n = free.reduce((s, b) => s + outOf(b.garrison, kindPctOf(ui, b.kind)), 0);
+    const pctText = mixedPct(ui) ? 'parts par sorte' : `à ${ui.sendPercent} %`;
     // sortes dont tous mes lieux sont choisis : bouton allumé
     for (const g of this.groups) {
       const all = view.buildings.filter((b) => b.owner === me.id && g.kinds.includes(b.kind));
@@ -218,7 +220,7 @@ export class Hud {
     const cols = view.armies.filter((a) => ui.columns.includes(a.id) && a.owner === me.id);
     const cn = cols.filter((a) => a.battle === undefined).reduce((s, a) => s + a.count, 0);
     const parts = [
-      picked.length ? `<b class="total">${n}</b> homme${n > 1 ? 's' : ''} partiront <span class="muted">· ${picked.length} lieu${picked.length > 1 ? 'x' : ''} à ${ui.sendPercent} %</span>${free.length < picked.length ? ` <span class="err">${picked.length - free.length} en bataille, ne lève pas</span>` : ''}` : '',
+      picked.length ? `<b class="total">${n}</b> homme${n > 1 ? 's' : ''} partiront <span class="muted">· ${picked.length} lieu${picked.length > 1 ? 'x' : ''} ${pctText}</span>${free.length < picked.length ? ` <span class="err">${picked.length - free.length} en bataille, ne lève pas</span>` : ''}` : '',
       cols.length ? `${cols.length} colonne${cols.length > 1 ? 's' : ''} (<b>${cn}</b> homme${cn > 1 ? 's' : ''})` : '',
     ].filter(Boolean);
     const eng = engineState(view, ui);

@@ -852,3 +852,31 @@ Les calques lisent la partie locale elle-même et l'état des bots par un access
 - Captures : `docs/captures/perso-1-ecran.jpg` (onglet « Combat et territoire », deux options changées),
   `perso-2-stats.jpg` (panneau Stats à 9 min, archipel 1), `perso-3-calques.jpg` (cibles, rassemblement, villages qui
   passent, étiquettes des bots, panneau Observation).
+
+## 27. Sélection et envoi (point 3, client seulement ; aucune règle ne change, 2026-12-14)
+
+Ce qui existait déjà : cadre de sélection, choix de toutes ses villages / villes / châteaux (X, C, B), curseur de 1 à
+100 % avec les raccourcis 1–4 et Maj + molette, nouvel ordre des colonnes. Le moteur n'est pas touché : il ne connaît
+toujours que la levée (une part pour tous ses lieux, une cible) et le nouvel ordre d'une colonne. Le client traduit un
+envoi plus riche en plusieurs ordres (`client/src/ui/sendPlan.ts`).
+
+- **Panneau « Envoi »** au-dessus de la barre du bas dès qu'on a choisi des lieux ou des colonnes
+  (`client/src/ui/sendPanel.ts`) : une ligne par sorte présente dans le choix (villages, villes, châteaux), avec ses
+  lieux, ses hommes et ce qui partira, et le total en gros.
+- **Filtre par sorte en un clic** : clic sur une sorte = n'envoyer que depuis elle (encore un clic : toutes) ;
+  Maj + clic = la garder ou l'écarter. Les lieux écartés restent choisis. Un nouveau choix remet toutes les sortes.
+- **Une part par sorte** : chaque ligne a son curseur (1 à 100 %). Le curseur général, 1–4 et Maj + molette règlent
+  toutes les sortes à la fois. Deux parts différentes = deux levées.
+- **2 ou 3 cibles** : Maj + clic droit note une cible (ou la retire), `lieux.send.maxTargets` au plus ; anneau vermillon
+  et numéro sur la carte. Entrée envoie vers les cibles notées ; un clic droit sur une autre cible l'ajoute et envoie ;
+  Échap les oublie. Deux partages :
+  - **Répartition** (par défaut, `lieux.send.split`) : parts égales au départ, un curseur par cible (les autres
+    complètent à 100 %). Chaque lieu se partage entre les cibles (plusieurs levées de suite depuis lui, la part de
+    chacune calculée sur ce qui lui reste) ; une colonne ne se coupe pas : elle va à la cible à qui il manque le plus,
+    et les lieux complètent. Un lieu qui est lui-même une cible envoie aux autres.
+  - **Au plus proche** : chaque lieu, chaque colonne va entier à la cible la plus proche.
+- Les infobulles, les trajets prévus et l'estimation de chaque cible suivent le plan (hommes vers cette cible, sources,
+  marche). L'engin de siège part une fois, avec la première levée de son château vers un lieu.
+
+Test : `ui-envoi` (les ordres produits, joués comme la levée du moteur, donnent les hommes annoncés). Captures :
+`docs/captures/envoi-*.jpg`.

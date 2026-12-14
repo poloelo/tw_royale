@@ -6,8 +6,12 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (295 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (297 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (320 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+
+**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
+
+`lieux.send.maxTargets`, `lieux.send.split`
 
 ## Modèle
 
@@ -892,11 +896,13 @@ Dessin des routes (client) : axe des bandes de route simplifié (écart toléré
 
 ### `lieux.send`
 
-Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous ses lieux d'une ou plusieurs sortes (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà).
+Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous ses lieux d'une ou plusieurs sortes (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà). Point 3 : une part par sorte dans le panneau « Envoi » ; jusqu'à `maxTargets` cibles (Maj + clic droit), réparties selon `split` par défaut (`shares` : parts réglables, égales au départ ; `nearest` : chaque source à la cible la plus proche).
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `wheelStep` | 5 |  |
+| `maxTargets` | 3 |  |
+| `split` | 'shares' |  |
 | `groups[].name` | 'Châteaux' |  |
 | `groups[].key` | 'KeyB' |  |
 | `groups[].kinds` | ['castle'] |  |

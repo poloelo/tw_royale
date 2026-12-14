@@ -6,6 +6,7 @@
 // plafond, production, défense, aménagements) ou une colonne (maître, effectif, cible).
 import { BUILDING_DEFS, CONFIG, NEUTRAL, STRUCTURE_KINDS, castleReach, caserneMult, followsInfluence, engineError, engineWaitView, maxLevel, rempartsMult, structureCost, type BuildingView, type Command, type PlayerId, type StructureKind, type WorldView } from '@tdr/shared';
 import type { UiState } from './state';
+import { kindPctOf, mixedPct, outOf } from './sendPlan';
 import { deName, mmss } from './relations';
 
 /** Ancien calcul (réserve) : gardé pour les fichiers débranchés. */
@@ -77,15 +78,16 @@ export class SelectionPanel {
       const free = picked.filter((b) => b.battle === undefined);
       const men = picked.reduce((s, b) => s + b.garrison, 0);
       const cap = picked.reduce((s, b) => s + (b.cap ?? 0), 0);
-      const out = free.reduce((s, b) => s + Math.floor((b.garrison * pct) / 100), 0);
+      const out = free.reduce((s, b) => s + outOf(b.garrison, kindPctOf(this.ui, b.kind)), 0);
+      const mixed = mixedPct(this.ui);
       const prod = free.filter((b) => b.garrison < (b.cap ?? Infinity)).reduce((s, b) => s + (b.production ?? 0), 0);
       const one = picked.length === 1 ? picked[0] : null;
       const title = one ? `${BUILDING_DEFS[one.kind].name}<span class="who">à vous</span>` : `${picked.length} lieux choisis`;
       let body = one ? this.lieuRows(one, view.me.lieux) + this.works(one, true) : `${bar('Hommes', men, cap, 'Garnisons des lieux choisis, face à la somme de leurs plafonds.')}<div class="row" title="Recrues par seconde des lieux choisis (un lieu plein ou en bataille ne recrute pas)."><span>Recrues</span><b>+${f1(prod)}/s</b></div>`;
-      body += `<div class="send"><div class="row big" title="Hommes qui partiront à la prochaine levée (clic droit sur une cible)."><span>Levée ${pct} % de chacun</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
+      body += `<div class="send"><div class="row big" title="Hommes qui partiront à la prochaine levée (clic droit sur une cible)."><span>${mixed ? 'Levée (parts par sorte)' : `Levée ${pct} % de chacun`}</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
       body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Part : <span class="kc">1</span>–<span class="kc">4</span>, le curseur ou Maj + molette (1 à 100 %).</div></div>`;
-      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}:${b.encircled?.left}`).join()}|${pct}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
+      return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}:${b.encircled?.left}`).join()}|${pct}|${out}|${mixed}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
     }
     const sel = this.ui.selected;
     if (!sel) return this.hide();
