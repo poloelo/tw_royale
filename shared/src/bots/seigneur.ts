@@ -187,6 +187,8 @@ export class SeigneurBot implements Bot {
     // une colonne restée sans ordre (tous nos lieux encerclés : elle ne peut rentrer nulle part)
     const idle = this.idleColumns(view);
     if (idle.length) return idle;
+    const walled = this.walledColumns(view, mine);
+    if (walled.length) return walled;
     let free = mine.filter((b) => b.battle === undefined && b.garrison >= 1);
     // hommes déjà en route vers chaque cible
     const inbound = new Map<EntityId, number>();
@@ -232,6 +234,20 @@ export class SeigneurBot implements Bot {
     this.log(`colonne sans ordre : sa colonne ${a.id} part vers ${best.b.kind} ${best.b.id}`);
     return [{ t: 'redirect', armies: [a.id], target: { t: 'building', id: best.b.id } }];
   }
+
+  /** Une colonne arrêtée au pied d'un mur trop solide pour elle (P1) rentre au plus proche de ses lieux (une fois par
+   *  colonne : si elle ne peut pas, elle attend). */
+  private walledColumns(view: WorldView, mine: Lieu[]): Command[] {
+    const a = view.armies.find((o) => o.owner === this.id && o.wallStop !== undefined && o.battle === undefined && !this.wallRecalled.has(o.id));
+    if (!a) return [];
+    this.wallRecalled.add(a.id);
+    const home = mine.filter((b) => !b.encircled).sort((p, q) => dist(p, a) - dist(q, a))[0];
+    if (!home) return [];
+    this.note('colonne arrêtée par un mur');
+    this.log(`colonne arrêtée par un mur : sa colonne ${a.id} (${a.count} h., brèche de ${a.wallStop}) rentre à ${home.kind} ${home.id}`);
+    return [{ t: 'redirect', armies: [a.id], target: { t: 'building', id: home.id } }];
+  }
+  private wallRecalled = new Set<EntityId>();
 
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
   private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu,

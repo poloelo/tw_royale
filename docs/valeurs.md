@@ -6,8 +6,12 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (305 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+
+**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
+
+`lieux.wall.smallAvoid`, `lieux.wall.stopRepath`
 
 ## Modèle
 
@@ -482,7 +486,7 @@ Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs
 
 ### `lieux.wall`
 
-Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u).
+Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). `smallAvoid` (P1, décision de Paul du 2026-12-14) : une colonne trop petite pour percer le mur là où elle le toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
@@ -971,11 +975,13 @@ Interface seulement (passage UI, aucune règle) : un royaume est marqué « En g
 
 ### `lieux.wall`
 
-Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u).
+Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). `smallAvoid` (P1, décision de Paul du 2026-12-14) : une colonne trop petite pour percer le mur là où elle le toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `brush` | 70 |  |
+| `smallAvoid` | true |  |
+| `stopRepath` | 5 |  |
 
 ### `mapSize`
 

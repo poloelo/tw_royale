@@ -359,6 +359,8 @@ export const CUSTOM_OPTIONS: CustomOption[] = [
     n('lieux.wall.breachRadius', 'Largeur de la brèche', 'Cases voisines entamées avec la case touchée.', 0, 3, 1),
     n('lieux.wall.enemyPathSeconds', 'Détour des autres', 'Les chemins des autres royaumes comptent le mur comme N s de marche.', 0, 600, 5, 's'),
     n('lieux.wall.navPad', 'Épaisseur du blocage', 'Les cellules de marche à moins de N unités d’une case murée sont bloquées.', 0, 40, 1, 'u'),
+    on('lieux.wall.smallAvoid', 'Les petites colonnes contournent', 'Une colonne trop petite pour percer le mur le contourne, ou s’arrête à son pied. Décoché : elle s’y jette et meurt.'),
+    n('lieux.wall.stopRepath', 'Colonne arrêtée au mur', 'Une colonne arrêtée au pied d’un mur cherche un chemin toutes les N s.', 1, 60, 1, 's'),
     n('lieux.wall.brush', 'Pinceau', 'Rayon du pinceau qui peint le mur (interface).', 20, 200, 5, 'u'),
   ]),
   ...block('amenagements', 'Ban', [

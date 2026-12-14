@@ -178,6 +178,9 @@ export interface Army {
   breach?: EntityId | null;
   breachCells?: number[];
   breachAcc?: number;
+  /** Colonne arrêtée au pied d'un mur ennemi trop solide pour elle (P1) : le mur, où elle allait, les points de la
+   *  brèche, le tick où elle cherche de nouveau un chemin. */
+  wallStop?: { wall: EntityId; to: Vec; need: number; at: number } | null;
 }
 
 /** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa

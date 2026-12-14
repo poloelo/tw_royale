@@ -18,7 +18,7 @@ import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
 import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
-import { breaching, columnPath, hitWall, wallAhead } from './wall';
+import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall';
 import { noteMove } from './roads';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
@@ -79,7 +79,7 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     if (lieuBattle(world, b.id)) { err ??= 'Lieu en bataille : ses hommes se battent'; continue; }
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
-    const path = columnPath(world, pid, b, dest);
+    const path = columnPath(world, pid, b, dest, n);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     b.garrison -= n;
     const a = spawnArmy(world, pid, n, b.x, b.y);
@@ -111,10 +111,11 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     if (target.t === 'army' && target.id === a.id) continue;
     if (a.ban && (target.t !== 'building' || world.buildings.get(target.id)?.owner === pid)) { err ??= 'Le ban ne vise qu’un lieu neutre ou ennemi'; continue; }
     if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
-    const path = columnPath(world, pid, a, dest);
+    const path = columnPath(world, pid, a, dest, a.count);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     a.sieging = null;
     a.breach = null;
+    a.wallStop = null;
     a.path = path.slice(1);
     a.target = { ...dest.to };
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
@@ -151,13 +152,14 @@ export function moveColumns(world: World, dt: number) {
       const o = world.armies.get(t.id);
       if (!o || o.dead) homeward(world, a, true);
       else if (world.tick >= a.repathAt) {
-        const p = columnPath(world, a.owner, a, interceptPoint(world, a, o));
+        const p = columnPath(world, a.owner, a, interceptPoint(world, a, o), a.count);
         if (p) a.path = p.slice(1);
         a.repathAt = world.tick + every;
       }
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
     // colonne qui ronge un mur ennemi (`lieux.wall`)
     if (breaching(world, a, dt)) continue;
+    stoppedAtWall(world, a);
     if (a.dead) continue;
     let budget = columnSpeed(world, a) * dt;
     while (budget > 0 && a.path.length > 0) {

@@ -3,15 +3,16 @@
 // franchit pas ; l'ennemi y ouvre une brèche, un homme perdu par point de solidité ; son maître le rase quand il veut ;
 // une case qui n'est plus à lui s'écroule.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, Match, T, addLieu, buildView, frontierCell, markTerritoryDirty, terrainBlocked, territory, wallCellHp, wallCost, type PlayerId } from '../src';
+import { CONFIG, Match, T, addLieu, breachAt, buildView, columnPath, frontierCell, markTerritoryDirty, terrainBlocked, territory, wallCellHp, wallCost, type PlayerId } from '../src';
 import { flatTerrain, run } from './helpers';
 
 /** Un lac de x = 700 à 900, coupé par un passage de y = 2300 à 2500 ; p0 à l'ouest, p1 à l'est, tout près. */
-function match() {
+function match(second = false) {
   const c = 20;
   const terrain = flatTerrain((i, j) => {
     const x = (i + 0.5) * c, y = (j + 0.5) * c;
-    return x > 700 && x < 900 && (y < 2300 || y > 2500) ? T.lake : undefined;
+    // `second` : un autre passage, loin au nord (y = 1000 à 1200)
+    return x > 700 && x < 900 && (y < 2300 || y > 2500) && !(second && y > 1000 && y < 1200) ? T.lake : undefined;
   });
   const castles: [number, number][] = [[550, 2400], [1150, 2400], [2400, 600]];
   const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), terrain, {
@@ -36,8 +37,8 @@ function facing(m: Match): number[] {
   return out;
 }
 /** Le mur qui ferme le passage, peint par p0 et achevé. */
-function closed() {
-  const m = match();
+function closed(second = false) {
+  const m = match(second);
   const c = castleOf(m, 'p0');
   c.garrison = 200;
   run(m, 1);
@@ -140,5 +141,81 @@ describe('mur de frontière', () => {
     run(m, 1);
     expect(m.world.walls.size).toBe(0);
     expect(m.world.stats.walls?.lost).toBe(1);
+  });
+
+  // P1 (Paul, 2026-12-14) : une colonne trop petite pour percer le mur ne s'y jette pas
+  it('une colonne trop petite pour la brèche s’arrête à son pied, sans perte, et repart quand le mur tombe', () => {
+    const { m, c, w } = closed();
+    const e = castleOf(m, 'p1');
+    const need = breachAt(territory(m.world), w, 800, 2400).need;
+    expect(need).toBeGreaterThan(wallCellHp());
+    e.garrison = need - 5;
+    c.garrison = 5;
+    m.queueCommand('p1', { t: 'levy', from: [e.id], pct: 100, target: { t: 'building', id: c.id } });
+    m.step();
+    expect(errors(m, 'p1')).toEqual([]);
+    const a = [...m.world.armies.values()].find((o) => !o.dead && o.owner === 'p1')!;
+    const sent = a.count;
+    run(m, 40);
+    expect(a.dead).toBe(false);
+    expect(a.count).toBe(sent);
+    expect(a.breach ?? null).toBeNull();
+    expect(a.wallStop?.need).toBeGreaterThanOrEqual(sent);
+    expect(a.path.length).toBe(0);
+    expect(buildView(m.world, 'p1').armies.find((o) => o.id === a.id)?.wallStop).toBe(a.wallStop!.need);
+    // le mur rasé, elle reprend sa route et prend le château
+    const x0 = a.x;
+    m.queueCommand('p0', { t: 'razeWall', id: w.id });
+    run(m, 20);
+    expect(a.wallStop ?? null).toBeNull();
+    expect(a.battle !== null || a.dead || a.x < x0 - 150).toBe(true);
+    expect(m.world.battles.size + (a.dead ? 1 : 0)).toBeGreaterThan(0);
+  });
+
+  it('une colonne trop petite prend un autre passage ; une grosse passe par le mur', () => {
+    const { m, c, w } = closed(true);
+    const e = castleOf(m, 'p1');
+    // le trajet passe-t-il par le passage du sud (celui du mur) ?
+    const crosses = (p: { x: number; y: number }[] | null) => {
+      if (!p) return false;
+      for (let k = 1; k < p.length; k++) for (let s = 0; s <= 20; s++) {
+        const x = p[k - 1].x + ((p[k].x - p[k - 1].x) * s) / 20, y = p[k - 1].y + ((p[k].y - p[k - 1].y) * s) / 20;
+        if (x > 700 && x < 900 && y > 2200) return true;
+      }
+      return false;
+    };
+    const need = breachAt(territory(m.world), w, 800, 2400).need;
+    expect(crosses(columnPath(m.world, 'p1', e, c, need - 1))).toBe(false);
+    // un détour plus court que `enemyPathSeconds` de marche : la grosse colonne aussi le prendrait ; sans détour, elle perce
+    const save = P().enemyPathSeconds;
+    (CONFIG.lieux.wall as { enemyPathSeconds: number }).enemyPathSeconds = 1;
+    try { expect(crosses(columnPath(m.world, 'p1', e, c, 1000))).toBe(true); } finally { (CONFIG.lieux.wall as { enemyPathSeconds: number }).enemyPathSeconds = save; }
+    // en jeu : la petite colonne contourne, sans perte
+    e.garrison = need - 5;
+    m.queueCommand('p1', { t: 'levy', from: [e.id], pct: 100, target: { t: 'building', id: c.id } });
+    m.step();
+    const a = [...m.world.armies.values()].find((o) => !o.dead && o.owner === 'p1')!;
+    let hit = false;
+    for (let k = 0; k < 30 * CONFIG.tickRate; k++) { m.step(); if (a.breach || a.wallStop) hit = true; }
+    expect(hit).toBe(false);
+    expect(crosses([a, ...a.path])).toBe(false);
+  });
+
+  it('réglage décoché : la petite colonne se jette sur le mur', () => {
+    const save = P().smallAvoid;
+    (CONFIG.lieux.wall as { smallAvoid: boolean }).smallAvoid = false;
+    try {
+      const { m, c } = closed();
+      const e = castleOf(m, 'p1');
+      e.garrison = 30;
+      c.garrison = 5;
+      m.queueCommand('p1', { t: 'levy', from: [e.id], pct: 100, target: { t: 'building', id: c.id } });
+      m.step();
+      const a = [...m.world.armies.values()].find((o) => !o.dead && o.owner === 'p1')!;
+      run(m, 40);
+      expect(a.dead).toBe(true);
+    } finally {
+      (CONFIG.lieux.wall as { smallAvoid: boolean }).smallAvoid = save;
+    }
   });
 });

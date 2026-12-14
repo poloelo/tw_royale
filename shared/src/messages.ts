@@ -116,6 +116,8 @@ export type GameEvent =
   | { e: 'wall'; what: 'started' | 'built' | 'opened' | 'fell'; id: EntityId; owner: PlayerId; x: number; y: number; why?: 'terres' | 'breche' | 'rase'; by?: PlayerId }
   /** Une colonne de `owner` commence une brèche dans un mur de `by`. */
   | { e: 'breach'; army: EntityId; owner: PlayerId; by: PlayerId; x: number; y: number }
+  /** Colonne trop petite pour percer un mur, arrêtée à son pied (P1) : `need`, les points de la brèche. */
+  | { e: 'wallStop'; army: EntityId; owner: PlayerId; by: PlayerId; count: number; need: number; x: number; y: number }
   /** Aménagement, engin ou château achevé (refonte, étape 3). */
   | { e: 'built'; id: EntityId; kind: StructureKind | 'engine' | 'castle'; level: number; x: number; y: number; owner: PlayerId }
   /** Un royaume perd son dernier château : il est éliminé, ses `lieux` lieux passent à `by` (Paul, 2026-12-11). */
@@ -226,6 +228,8 @@ export interface ArmyView {
   ban?: { tx: number; ty: number; left: number };
   /** Ronge un mur ennemi. */
   breach?: boolean;
+  /** Arrêtée au pied d'un mur ennemi trop solide pour elle : les hommes qu'il faudrait pour la brèche. */
+  wallStop?: number;
 }
 
 /** Mur de frontière, vu de tous : ses cases du territoire et leur solidité (`build` : secondes de chantier restantes). */

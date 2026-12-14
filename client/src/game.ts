@@ -7,7 +7,7 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, terrainBlocked, frontierCell, payError, wallCellHp, wallCost, wallPayers, wallShapeError, positionMods, type ArmyView,
+  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, terrainBlocked, breachAt, canBreach, frontierCell, payError, wallCellHp, wallCost, wallPayers, wallShapeError, positionMods, type ArmyView,
   type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
@@ -467,6 +467,9 @@ export class GameClient {
           if (ev.by === this.me) this.toasts.show(`Une colonne de ${this.nameOf(ev.owner)} attaque votre mur`, 'error', 3000, () => this.goTo(ev.x, ev.y));
           else if (ev.owner === this.me) this.toasts.show(`Votre colonne ouvre une brèche dans le mur de ${this.nameOf(ev.by)} : ${wallCellHp()} hommes perdus par tranche`, 'quiet', 3000, () => this.goTo(ev.x, ev.y));
           break;
+        case 'wallStop':
+          if (ev.owner === this.me) this.toasts.show(`Votre colonne (${ev.count} hommes) s’arrête au pied du mur de ${this.nameOf(ev.by)} : la brèche coûte ${ev.need} hommes, trop pour elle. Renforcez-la ou envoyez-la ailleurs.`, 'error', 4000, () => this.goTo(ev.x, ev.y));
+          break;
         case 'engineOut': {
           // annoncé à tous : un engin de siège part
           const mine = ev.owner === this.me;
@@ -631,6 +634,54 @@ export class GameClient {
     if (tool.type !== 'wall') return null;
     const cells = tool.stroke ?? [];
     return { cells, ok: cells.length > 0 && this.wallCheck(view, cells).err === null, front: this.wallFront(view) };
+  }
+
+  /** Premier mur achevé d'un autre royaume sur un trajet prévu (P1) : son maître et les points de la brèche là où la
+   *  colonne le toucherait. Le trajet prévu ne voit pas les murs : la colonne, elle, le contourne si c'est plus court. */
+  private wallOnPath(view: WorldView, path: Vec[]): { owner: PlayerId; need: number } | null {
+    const t = view.territory;
+    if (!t || !view.walls.length || path.length < 2) return null;
+    const at = new Map<number, (typeof view.walls)[number]>();
+    for (const w of view.walls) if (w.owner !== this.me && !(w.build && w.build > 0)) for (const c of w.cells) at.set(c, w);
+    if (!at.size) return null;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (t.cell / 3)));
+      for (let s = 0; s <= n; s++) {
+        const x = a.x + ((b.x - a.x) * s) / n, y = a.y + ((b.y - a.y) * s) / n;
+        const i0 = Math.floor(x / t.cell), j0 = Math.floor(y / t.cell);
+        if (i0 < 0 || j0 < 0 || i0 >= t.n || j0 >= t.n) continue;
+        const w = at.get(j0 * t.n + i0);
+        if (w) return { owner: w.owner, need: breachAt(t, w, x, y).need };
+      }
+    }
+    return null;
+  }
+
+  /** Ligne de l'estimation d'attaque : un mur ennemi sur la route (P1). */
+  private wallLine(view: WorldView, to: TargetRef, sent: number, sources: number): string {
+    const j = targetIndex(this.pathTargets, to);
+    const paths = j >= 0 ? this.legPaths.filter((o) => o.to === j).map((o) => o.path) : this.ui.plannedPaths;
+    for (const p of paths) {
+      const m = this.wallOnPath(view, p);
+      if (!m) continue;
+      if (this.isFriend(m.owner) || !this.isFoe(m.owner)) return `<br><span class="warn">🧱 Mur de ${this.nameOf(m.owner)} sur la route : en paix avec lui, vos colonnes le contournent.</span>`;
+      const each = sources > 0 ? sent / sources : sent;
+      const small = canBreach(Math.floor(each), m.need) ? '' : ` Vos colonnes (≈ ${Math.round(each)} hommes chacune) n’y suffisent pas : elles le contournent, ou s’arrêtent à son pied.`;
+      return `<br><span class="warn">🧱 Mur de ${this.nameOf(m.owner)} : brèche de ${m.need} hommes</span><span class="muted">${small || ' Ouvrir la brèche coûte ces hommes ; un détour plus court est préféré.'}</span>`;
+    }
+    return '';
+  }
+
+  /** Infobulle d'un mur achevé sous le pointeur (P1) : la brèche à cet endroit. */
+  private wallHoverTip(view: WorldView, w: Vec): string | null {
+    const t = view.territory;
+    if (!t) return null;
+    const m = view.walls.find((o) => o.cells.some((c) => Math.hypot(((c % t.n) + 0.5) * t.cell - w.x, (Math.floor(c / t.n) + 0.5) * t.cell - w.y) < t.cell * 0.6));
+    if (!m) return null;
+    const own = m.owner === this.me, who = own ? 'Votre mur' : `Mur de ${this.nameOf(m.owner)}`;
+    if (m.build && m.build > 0) return `<b>${who}</b> en chantier : ${m.build} s`;
+    const need = breachAt(t, m, w.x, w.y).need;
+    return `<b>${who}</b> : brèche de <b>${need}</b> hommes ici<br><span class="muted">Personne ne le franchit. ${own ? 'Une colonne ennemie y laisse ces hommes pour passer' : 'Une colonne y laisse ces hommes pour passer'} ; une colonne trop petite pour le percer le contourne, ou s’arrête à son pied.${own ? ' P puis clic : le raser.' : ''}</span>`;
   }
 
   /** Un de mes murs sous le pointeur (une de ses cases à moins de 0,8 case). */
@@ -850,12 +901,13 @@ export class GameClient {
         else {
           const g = b.garrison >= 0 ? b.garrison : last !== null && last >= 0 ? last : null;
           const engine = p.plan.commands.some((c) => c.t === 'levy' && !!c.engine && c.target.t === 'building' && c.target.id === b.id);
-          html += this.tooltip.levyLine(b, this.me, sent, n, this.travelTime(ref) / (engine ? CONFIG.lieux.engine.slow : 1), g, this.meetMods(legs, b, sent, ref), engine) + this.shareLine(p.targets.length, p.index);
+          html += this.tooltip.levyLine(b, this.me, sent, n, this.travelTime(ref) / (engine ? CONFIG.lieux.engine.slow : 1), g, this.meetMods(legs, b, sent, ref), engine) + (sent >= 1 ? this.wallLine(view, ref, sent, n) : '') + this.shareLine(p.targets.length, p.index);
         }
       }
       return this.tooltip.show(s.x, s.y, html);
     }
-    this.tooltip.show(s.x, s.y, this.tooltip.terrainAt(w.x, w.y, this.ui.showFertility));
+    const wt = this.wallHoverTip(view, w);
+    this.tooltip.show(s.x, s.y, wt ?? this.tooltip.terrainAt(w.x, w.y, this.ui.showFertility));
   }
 
   /** Villages qui suivent leur seigneur (`lieux.rally`) : d'où vient le village, ou combien de villages tient ce lieu. */

@@ -967,3 +967,32 @@ Ligne de `vision.md` : « Bâtiment de stockage sans désertion, au plafond fini
   rassemblement) ; bâtir un cantonnement sur la ville de rassemblement qui a servi deux fois.
 - **À mesurer** après le code : désertion par partie, durée des parties, taille des grandes levées, garnison la plus
   forte (la tortue).
+
+## 29. P1 : une colonne trop petite pour percer un mur le contourne (règle, décision de Paul, 2026-12-14)
+
+Une phrase pour le joueur : « Une colonne trop petite pour percer un mur le contourne. »
+
+- **Points de la brèche** : là où la colonne toucherait le mur, la case touchée et ses voisines murées
+  (`breachRadius`), chacune avec sa solidité restante (20 points par case neuve, donc 40 à 60 en général). Il faut à la
+  colonne plus d'hommes que ces points (au moins un survivant). Même fonction pour la simulation et le client
+  (`breachAt`, `canBreach` dans `sim/wall.ts`).
+- **Chemin** : pour une colonne de N hommes, une cellule d'un mur ennemi dont la brèche coûte N points ou plus est
+  infranchissable ; les autres comptent toujours `enemyPathSeconds` (60 s) de marche. S'il n'y a pas d'autre chemin,
+  la colonne part quand même vers le mur.
+- **Au mur** : trop petite pour la brèche à cet endroit, elle cherche un chemin qui évite ce mur ; sinon elle
+  **s'arrête à son pied**, sans perte. Toutes les `stopRepath` (5) s, elle cherche de nouveau : elle repart si le mur
+  tombe ou si un chemin s'ouvre ; grossie par un renfort, elle reprend sa route et ouvre la brèche. Un nouvel ordre
+  la fait repartir.
+- **Interface** : estimation d'attaque, « 🧱 Mur de X : brèche de 60 hommes », avec une ligne si vos colonnes n'y
+  suffisent pas (le trajet tracé ne voit pas encore les murs) ; infobulle d'un mur achevé, « brèche de N hommes
+  ici » ; infobulle d'une colonne arrêtée ; annonce « Votre colonne s'arrête au pied du mur de X ». Bouton du mur :
+  la phrase du joueur.
+- **Bots** : une de leurs colonnes arrêtée au pied d'un mur rentre au plus proche de leurs lieux (une fois par
+  colonne).
+- **Réglages** : `lieux.wall.smallAvoid` (décoché en partie personnalisée : l'ancien comportement),
+  `lieux.wall.stopRepath`. Journal : événement `mur_arret` (colonne, royaume, mur de, hommes, brèche).
+- **Tests** (`mur.test.ts`) : la petite colonne s'arrête sans perte, puis repart quand le mur est rasé ; avec un
+  autre passage, elle le prend, alors qu'une grosse colonne passe par le mur si le détour est plus long ; réglage
+  décoché, elle meurt contre le mur.
+- **Partie de contrôle** (archipel 1) : 2 colonnes arrêtées par un mur, 0 morte devant un mur (17 avant, même
+  graine) ; survivant unique à 27,0 min ; 0,77 ms par tick.

@@ -272,6 +272,9 @@ export class Journal {
           if (a && a.breach != null) this.breaches.set(e.army, { tick: w.tick, men: a.count, wall: a.breach, wallOwner: e.by, owner: a.owner });
           break;
         }
+        case 'wallStop':
+          this.push('mur_arret', { colonne: e.army, royaume: this.name(e.owner), mur_de: this.name(e.by), hommes: e.count, breche: e.need });
+          break;
         case 'banOut':
           this.bans.set(e.army, { min: this.min(), owner: e.owner, target: e.target, kind: e.kind, targetOwner: this.name(e.targetOwner) ?? '-' });
           break;

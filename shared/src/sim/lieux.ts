@@ -194,7 +194,8 @@ export function homeward(world: World, a: Army, nearest = false) {
       if (d < bd) { bd = d; dest = b; }
     }
   }
-  const path = dest ? columnPath(world, a.owner, a, dest) : null;
+  a.wallStop = null;
+  const path = dest ? columnPath(world, a.owner, a, dest, a.count) : null;
   if (!dest || !path) { a.path = []; a.target = null; return; }
   a.path = path.slice(1);
   a.target = { t: 'building', id: dest.id };

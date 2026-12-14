@@ -762,8 +762,11 @@ export const CONFIG = {
      *  prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme
      *  `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut,
      *  gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui
-     *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). */
-    wall: { enabled: true, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70 },
+     *  touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u).
+     *  `smallAvoid` (P1, décision de Paul du 2026-12-14) : une colonne trop petite pour percer le mur là où elle le
+     *  toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le
+     *  contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s. */
+    wall: { enabled: true, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70, smallAvoid: true, stopRepath: 5 },
     /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un
      *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
      *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu

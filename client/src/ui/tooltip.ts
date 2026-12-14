@@ -189,7 +189,7 @@ export class Tooltip {
   /** Colonne (refonte) : maître, effectif, état. */
   column(a: ArmyView, me: string): string {
     if (a.approx) return `<b>Colonne</b> de ${this.nameOf(a.owner)} : <b>~${a.count}</b> hommes${APPROX_LEGEND}${this.engineNote(a)}${this.banNote(a)}`;
-    const state = a.battle !== undefined ? ' — en bataille' : a.sieging !== null ? ' — attend devant un lieu en bataille' : '';
+    const state = a.battle !== undefined ? ' — en bataille' : a.sieging !== null ? ' — attend devant un lieu en bataille' : a.breach ? ' — ouvre une brèche dans un mur' : a.wallStop !== undefined ? ` — arrêtée au pied d’un mur : brèche de ${a.wallStop} hommes, trop pour elle` : '';
     return `<b>Colonne</b> ${a.owner === me ? 'à vous' : `de ${this.nameOf(a.owner)}`} : <b>${a.count}</b> hommes${state}${this.engineNote(a)}${this.banNote(a)}`;
   }
 

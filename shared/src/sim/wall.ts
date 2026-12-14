@@ -224,29 +224,73 @@ export function stepWalls(world: World, dt: number) {
  *  paix) peuvent y ouvrir une brèche. */
 export const mayBreach = (world: World, w: { owner: PlayerId }, owner: PlayerId) => !allied(world, w.owner, owner) && !atPeace(world, w.owner, owner);
 
+/** Case du mur la plus proche de (x, y). */
+function nearestCell(t: { n: number; cell: number }, cells: number[], x: number, y: number): number {
+  let hit = -1, bd = Infinity;
+  for (const c of cells) {
+    const p = cellCenter(t, c), d = Math.hypot(p.x - x, p.y - y);
+    if (d < bd) { bd = d; hit = c; }
+  }
+  return hit;
+}
+
+/** Brèche ouverte depuis la case `hit` d'un mur : la case et ses voisines murées à moins de `breachRadius` cases, et ses
+ *  points (les hommes qu'elle coûte). La même fonction pour la simulation et le client. */
+export function breachSpan(n: number, w: { cells: number[]; hp: number[] }, hit: number): { cells: number[]; need: number } {
+  const r = P().breachRadius, hi = hit % n, hj = Math.floor(hit / n), cells: number[] = [];
+  let need = 0;
+  w.cells.forEach((c, k) => {
+    if (Math.max(Math.abs((c % n) - hi), Math.abs(Math.floor(c / n) - hj)) > r) return;
+    cells.push(c); need += w.hp[k];
+  });
+  return { cells, need: Math.ceil(need - 1e-6) };
+}
+
+/** Points de la brèche qu'ouvrirait une colonne arrivée en (x, y) sur ce mur. */
+export function breachAt(t: { n: number; cell: number }, w: { cells: number[]; hp: number[] }, x: number, y: number): { hit: number; cells: number[]; need: number } {
+  const hit = nearestCell(t, w.cells, x, y);
+  return hit < 0 ? { hit, cells: [], need: 0 } : { hit, ...breachSpan(t.n, w, hit) };
+}
+
+/** Une colonne de `men` hommes peut-elle ouvrir une brèche de `need` points ? Il lui faut au moins un survivant
+ *  (`wall.smallAvoid` : décoché, elle se jette sur tout mur ennemi). */
+export const canBreach = (men: number, need: number) => !P().smallAvoid || men > need;
+
 /** Coût ajouté au chemin d'une colonne de `owner` (en cellules de plaine) : infranchissable pour un mur qu'elle ne
- *  peut pas percer ; `enemyPathSeconds` s de marche pour un mur ennemi, réparti sur l'épaisseur du mur (environ trois
- *  cellules). Rien s'il n'y a pas de mur. */
-export function wallExtra(world: World, owner: PlayerId): ExtraCost | undefined {
+ *  peut pas percer (pas le droit, ou trop peu d'hommes, `men`, pour la brèche à cet endroit, ou le mur `avoid`) ;
+ *  `enemyPathSeconds` s de marche pour un mur ennemi, réparti sur l'épaisseur du mur (environ trois cellules). Rien
+ *  s'il n'y a pas de mur. */
+export function wallExtra(world: World, owner: PlayerId, men = Infinity, avoid?: EntityId): ExtraCost | undefined {
   if (!world.wallCells.size) return undefined;
   const per = (P().enemyPathSeconds * CONFIG.speed.base) / world.terrain.cell / 3;
+  const nt = world.terrain, cache = new Map<number, number>();
   return (idx) => {
     const ids = world.wallCells.get(idx);
     if (!ids) return 0;
+    const known = cache.get(idx);
+    if (known !== undefined) return known;
     let c = 0;
     for (const id of ids) {
       const w = world.walls.get(id);
       if (!w) continue;
-      if (!mayBreach(world, w, owner)) return Infinity;
+      if (id === avoid || !mayBreach(world, w, owner)) { c = Infinity; break; }
+      if (Number.isFinite(men)) {
+        const x = ((idx % nt.w) + 0.5) * nt.cell, y = (Math.floor(idx / nt.w) + 0.5) * nt.cell;
+        if (!canBreach(men, breachAt(territory(world), w, x, y).need)) { c = Infinity; break; }
+      }
       c = per;
     }
+    cache.set(idx, c);
     return c;
   };
 }
 
-/** Chemin d'une colonne de `owner` qui tient compte des murs. */
-export function columnPath(world: World, owner: PlayerId, from: Vec, to: Vec): Vec[] | null {
-  return world.nav.findPath(from, to, wallExtra(world, owner));
+/** Chemin d'une colonne de `owner` de `men` hommes qui tient compte des murs (`avoid` : un mur qu'elle ne franchira
+ *  pas). */
+export function columnPath(world: World, owner: PlayerId, from: Vec, to: Vec, men = Infinity, avoid?: EntityId): Vec[] | null {
+  const p = world.nav.findPath(from, to, wallExtra(world, owner, men, avoid));
+  // pas d'autre chemin que par un mur trop solide pour elle : elle part quand même, et s'arrêtera à son pied
+  return p || !Number.isFinite(men) || !world.wallCells.size ? p : world.nav.findPath(from, to, wallExtra(world, owner, Infinity, avoid));
 }
 
 /** Mur achevé qui bloque la cellule de navigation de (x, y), sauf s'il bloque aussi celle d'où l'on part (une colonne
@@ -275,27 +319,47 @@ function pathCrosses(world: World, from: Vec, path: Vec[], w: Wall): boolean {
 
 /** Une colonne bute sur un mur achevé en (x, y). Un autre chemin qui l'évite : elle le prend. Sinon, un mur qu'elle ne
  *  peut pas percer : elle rentre au plus proche des siens (ou attend sur place) ; un mur ennemi : elle s'arrête et
- *  ouvre une brèche. */
+ *  ouvre une brèche, si ses hommes y suffisent (P1, décision de Paul du 2026-12-14) ; sinon elle le contourne, ou
+ *  s'arrête à son pied (`wallStop`) et repart dès qu'un chemin s'ouvre (renfort, mur tombé). */
 export function hitWall(world: World, a: Army, w: Wall, x: number, y: number) {
-  const dest = a.path[a.path.length - 1];
-  const path = dest ? columnPath(world, a.owner, a, dest) : null;
-  if (path && !pathCrosses(world, a, path.slice(1), w)) { a.path = path.slice(1); return; }
+  const dest = a.path[a.path.length - 1] ?? a.wallStop?.to;
+  const path = dest ? columnPath(world, a.owner, a, dest, a.count) : null;
+  if (path && !pathCrosses(world, a, path.slice(1), w)) { a.path = path.slice(1); a.wallStop = null; return; }
   if (!mayBreach(world, w, a.owner)) {
     homeward(world, a, true);
     if (a.path.length && pathCrosses(world, a, a.path, w)) a.path = [];
     return;
   }
   const t = territory(world);
-  let hit = -1, bd = Infinity;
-  for (const c of w.cells) {
-    const p = cellCenter(t, c), d = Math.hypot(p.x - x, p.y - y);
-    if (d < bd) { bd = d; hit = c; }
+  const span = breachAt(t, w, x, y);
+  if (!canBreach(a.count, span.need)) {
+    const around = dest ? columnPath(world, a.owner, a, dest, a.count, w.id) : null;
+    if (around && !pathCrosses(world, a, around.slice(1), w)) { a.path = around.slice(1); a.wallStop = null; return; }
+    if (!a.wallStop) world.events.push({ e: 'wallStop', army: a.id, owner: a.owner, by: w.owner, count: a.count, need: span.need, x: Math.round(a.x), y: Math.round(a.y) });
+    a.wallStop = { wall: w.id, to: dest ?? { x: a.x, y: a.y }, need: span.need, at: world.tick + Math.round(P().stopRepath * CONFIG.tickRate) };
+    a.path = [];
+    return;
   }
-  const r = P().breachRadius, hi = hit % t.n, hj = Math.floor(hit / t.n);
+  a.wallStop = null;
   a.breach = w.id;
-  a.breachCells = w.cells.filter((c) => Math.max(Math.abs((c % t.n) - hi), Math.abs(Math.floor(c / t.n) - hj)) <= r);
+  a.breachCells = span.cells;
   a.breachAcc = 0;
   world.events.push({ e: 'breach', army: a.id, owner: a.owner, by: w.owner, x: Math.round(a.x), y: Math.round(a.y) });
+}
+
+/** Colonne arrêtée au pied d'un mur trop solide pour elle : toutes les `stopRepath` s, elle cherche à repartir (un
+ *  renfort l'a grossie, le mur est tombé ou entamé). */
+export function stoppedAtWall(world: World, a: Army) {
+  const st = a.wallStop;
+  if (!st || a.path.length || a.battle !== null || world.tick < st.at) return;
+  st.at = world.tick + Math.round(P().stopRepath * CONFIG.tickRate);
+  const w = world.walls.get(st.wall);
+  const open = !w || canBreach(a.count, (st.need = breachAt(territory(world), w, a.x, a.y).need));
+  const p = columnPath(world, a.owner, a, st.to, a.count);
+  // le mur tient toujours et elle n'y suffit pas : seul un chemin qui l'évite la fait repartir
+  if (!p || (!open && pathCrosses(world, a, p.slice(1), w!))) return;
+  a.path = p.slice(1);
+  a.wallStop = null;
 }
 
 /** Une colonne qui ouvre une brèche : true si elle reste sur place ce tick. Un homme par point de solidité ; quand ses
@@ -309,7 +373,7 @@ export function breaching(world: World, a: Army, dt: number): boolean {
     // une autre colonne a déjà ouvert la brèche
     a.breach = null;
     const dest = a.path[a.path.length - 1];
-    const path = dest ? columnPath(world, a.owner, a, dest) : null;
+    const path = dest ? columnPath(world, a.owner, a, dest, a.count) : null;
     if (path) a.path = path.slice(1);
     return false;
   }
@@ -332,7 +396,7 @@ export function breaching(world: World, a: Army, dt: number): boolean {
     world.events.push({ e: 'wall', what: 'opened', id: w.id, owner: w.owner, x: Math.round(a.x), y: Math.round(a.y), by: a.owner });
     dropCells(world, w, new Set(idx.map((k) => w.cells[k])), 'breche', a.owner);
     const dest = a.path[a.path.length - 1];
-    const path = dest ? columnPath(world, a.owner, a, dest) : null;
+    const path = dest ? columnPath(world, a.owner, a, dest, a.count) : null;
     if (path) a.path = path.slice(1);
     return false;
   }

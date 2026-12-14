@@ -79,6 +79,7 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
   if (a.breach) v.breach = true;
+  if (a.wallStop && !a.path.length) v.wallStop = a.wallStop.need;
   return v;
 }
 
@@ -128,6 +129,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'intercept': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'wall': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'breach': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'wallStop': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'built': return e.kind === 'castle' || e.owner === pid || !vision || vision.sees(e.x, e.y);
     // l'engin de siège est annoncé à tous : son départ, sa frappe, sa perte
     case 'engineOut': case 'engineStrike': case 'engineLost': return true;
