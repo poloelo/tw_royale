@@ -1,4 +1,5 @@
 // Rendu de la carte : terrain, bâtiments, armées, trajets, brouillard, aperçu de construction.
+import { lapper } from '../perf';
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type EntityId, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
@@ -226,6 +227,7 @@ export class WorldRenderer {
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
+    const lap = lapper();
     this.terrain.update(now / 1000);
     if (z !== this.frameZoom) this.drawFrame(z);
     this.fog.sprite.visible = view.phase !== 'placement' && view.me.alive && !this.revealAll;
@@ -235,6 +237,7 @@ export class WorldRenderer {
     this.ink.update(z < zf.fromZoom ? 1 : Math.max(zf.min, 1 - (z - zf.fromZoom) * zf.perZoom));
     this.drawBorders(view.phase !== 'placement', view.me.id, s.relationOf, s.colorOf(s.me));
     this.drawTakeaway(s, ui);
+    lap('rendu : carte (terrain, encre, frontières)');
 
     this.ghostsG.clear();
     for (const b of s.ghosts) drawBuilding(this.ghostsG, b, darken(s.colorOf(b.owner), 0.8), 0.5);
@@ -356,15 +359,19 @@ export class WorldRenderer {
         g.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
       }
     }
+    lap('rendu : lieux');
     this.drawRoutes(s, now, ui);
     this.drawResources(s, ui);
+    lap('rendu : routes');
 
     this.drawWalls(s);
     const ag = this.armiesG;
     ag.clear();
     // armées en nuée : une foule de soldats minuscules par colonne ; la bannière du royaume à côté
+    lap('rendu : murs');
     this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
     this.lastFrame = now;
+    lap('rendu : foule (soldats)');
     for (const a of s.armies) {
       drawBlason(ag, a.x - a.r - 5, a.y - a.r * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
       if (ui.columns.includes(a.id)) {
@@ -407,15 +414,19 @@ export class WorldRenderer {
         drawEngine(ag, a.x - hx * (a.r + 16), a.y - hy * (a.r + 16) + 6, Math.max(1, 0.9 / Math.max(z, 0.3)), a.approx ? 0.7 : 1);
       }
     }
+    lap('rendu : colonnes (blasons, flèches)');
     this.drawBattles(s, now);
+    lap('rendu : batailles');
 
     this.drawPaths(s, ui);
     this.drawOver(s);
     this.effects.draw(now);
     this.drawPreview(s, ui);
     this.drawSpots(s, ui);
+    lap('rendu : chemins, effets, aperçus');
     this.drawLabels(s, ui);
     this.drawNames(s);
+    lap('rendu : étiquettes et noms');
   }
 
   /** Placement : un écu par emplacement de départ. Libre : écu vide (parchemin, trait d'encre) ; pris : blason de qui

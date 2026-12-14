@@ -1,0 +1,63 @@
+Performances, 2026-12-14 (point 1). Archipel, graine 1, 14 seigneurs + 1 (joué par un bot).
+
+1. Simulation seule (Node, `npm run perf`)
+
+archipel graine 1, 14 bots + 1, 10 ticks/s ; fenêtre ±30 s ; calcul 13 s
+temps moyen par tick (ms) ; un tick doit tenir bien sous 100 ms (10 ticks/s) pour laisser la place au rendu
+minute                     5        10        15        20
+step                    0.41      0.35      0.14      0.14
+colonnes                0.13      0.19      0.04      0.03
+batailles               0.03      0.02      0.01      0.01
+lieux                   0.04      0.02      0.01      0.02
+encerclement            0.02      0.01      0.01      0.01
+ralliement              0.05      0.03      0.03      0.03
+ban                     0.00      0.00      0.00      0.00
+chantiers               0.01      0.00      0.00      0.00
+murs                    0.07      0.03      0.01      0.01
+engins                  0.00      0.00      0.00      0.00
+traités                 0.00      0.00      0.00      0.00
+routes                  0.02      0.02      0.02      0.02
+fin                     0.03      0.02      0.01      0.01
+accéléré                0.00      0.00      0.00      0.00
+dont territoire         0.07      0.04      0.01      0.01
+recalculs/s              1.4       0.9       0.5       0.3
+bots                    0.89      0.46      0.24      0.24
+vue                     0.31      0.12      0.08      0.10
+total                   1.61      0.93      0.46      0.48
+colonnes                  63        61        40        31
+dont <50 h.               59        44        27        21
+hommes en marche        1131      3129      2751      1914
+soldats dessinés         307       806       702       490
+
+La simulation coûte 0,5 à 1,3 ms par tick (10 ticks/s), dont les bots pour moitié : moins de 1,5 % du temps.
+
+2. Navigateur (`?perf=1`, `window.__perf.report()`), Chromium sans carte graphique (SwiftShader : le dessin
+sur la carte graphique est fortement surestimé, le JavaScript ne l'est pas). Temps par image (ms).
+
+                                    min 5 près   min 5 carte   min 12 près   min 12 carte
+images/s                                 1,7          2,4           3,0           2,9
+carte politique (par image)             65,8         32,2           4,3          18,5
+  dont un recalcul                       190          223           144           150
+  recalculs par seconde                  0,6          0,3           0,1           0,3
+rendu Pixi (carte graphique)            42-49 à toutes les minutes
+lieux (dessins redessinés)               9-11 à toutes les minutes
+brouillard                              2,5-3
+simulation (bots + tick + vue)          ~4 par image à ×1
+
+Dans un recalcul de la carte politique (version du territoire qui change) : presque tout le temps est
+« envoi des textures » (140-220 ms), c'est-à-dire le dessin différé du canevas 720 × 720 de l'aquarelle
+(flou de bavure, 7 passes de bande et le motif par royaume, grain) que Chrome ne trace qu'au moment où Pixi
+le lit ; le reste (cases, contours, sous-frontières, image d'avant, front de l'encre) fait 10 à 15 ms.
+
+3. Partie d'affilée à ×4 (un relevé toutes les 2 min de partie)
+
+minute   tas (Mo)  carte politique   rendu Pixi   images/s   colonnes   en vie
+  2        330         121              65          1,6         57        15
+  4        691         230             138          1,1         42        15
+  6        741         193             130          1,2         46        15
+  8        696         125             111          1,3         28        11
+ 10        734          75              85          1,6         30        10
+ 12        752          65              79          1,7         23         8
+
+Le coût baisse avec le nombre de royaumes ; le tas monte jusqu'à 4 min puis reste vers 700-750 Mo (pas de fuite
+continue vue, mais il est gros).

@@ -2,6 +2,7 @@ import {
   BotRunner, CONFIG, Match, createGame, type CustomChange, type CustomSettings, type Difficulty, type MapType, type Personality, type Command,
   type PlayerId, type SeigneurBot, type Terrain, type ViewObserve, type WorldView,
 } from '@tdr/shared';
+import { timed } from '../perf';
 import type { GameHost, HostInfo } from './host';
 
 const ME = 'me';
@@ -75,8 +76,8 @@ export class LocalHost implements GameHost {
       while (this.acc >= tickMs && steps < 40) {
         this.acc -= tickMs;
         steps++;
-        this.runner.tick();
-        this.match.step();
+        timed('simulation : bots', () => this.runner.tick());
+        timed('simulation : tick', () => this.match.step());
         for (const e of this.match.world.events) {
           events.push(e);
           if (e.e === 'lieuTaken') {
@@ -89,10 +90,18 @@ export class LocalHost implements GameHost {
       if (steps >= 40) this.acc = 0;
       if (steps > 0 || this.dirty) {
         this.dirty = false;
-        const view = this.match.viewFor(this.me, events, this.observe);
+        const view = timed('simulation : vue', () => this.match.viewFor(this.me, events, this.observe));
         this.onSnapshot(view);
       }
     }, tickMs / 2);
+  }
+
+  /** Mesure des performances (`?perf=1`) : avance la partie de `seconds` s d'un coup, sans image, comme si elle
+   *  avait tourné ; la vue suivante repart de là. */
+  skip(seconds: number) {
+    const n = Math.round(seconds * CONFIG.tickRate);
+    for (let i = 0; i < n && this.match.world.phase !== 'over'; i++) { this.runner.tick(); this.match.step(); }
+    this.dirty = true;
   }
 
   stop() {

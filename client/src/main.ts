@@ -5,6 +5,7 @@ import { LocalHost } from './net/localHost';
 import { gameOf, loadSettings, queueReplay, saveLastGame, settingsFromUrl, takeReplay, type GameSettings } from './settings';
 import { showMenu } from './ui/menu';
 import { bindUiSounds } from './ui/soundControl';
+import { perfOn, perfReport, perfReset } from './perf';
 
 /** Lance une partie avec ces réglages (menu, options d'URL ou « Rejouer »). */
 async function startGame(s: GameSettings) {
@@ -31,6 +32,13 @@ async function startGame(s: GameSettings) {
   });
   if (import.meta.env.DEV) (window as unknown as { __game: GameClient }).__game = game; // captures d'écran
   if (s.fps) showFps(app);
+  if (perfOn) {
+    // mesure des performances : bilan, remise à zéro, saut dans le temps, vitesse (scripts de mesure du rendu)
+    (window as unknown as { __perf: unknown }).__perf = {
+      reset: perfReset, report: () => perfReport({ minute: +(host.world.tick / CONFIG.tickRate / 60).toFixed(2) }),
+      skip: (sec: number) => host.skip(sec), speed: (v: number) => (host.speed = v), host, game,
+    };
+  }
 }
 
 /** Images par seconde et pire intervalle entre deux images, sur la dernière seconde. */

@@ -5,6 +5,7 @@
 import { BufferImageSource, Texture } from 'pixi.js';
 import { fillHoles } from './holes';
 import { CONFIG, NEUTRAL, makeNoise2D, territoryCell, zoneCastleOfCell, type BuildingView, type EntityId, type PlayerId, type PlayerView, type TerritoryGrid } from '@tdr/shared';
+import { lapper } from '../perf';
 
 /** Points de contrôle (en largeur, en hauteur) de la boîte d'un nom de royaume, pour savoir s'il tient dans sa zone. */
 const NAME_SAMPLES = [9, 3] as const;
@@ -362,14 +363,18 @@ export class PoliticalMap {
     const P = CONFIG.politics, n = this.n, cell = CONFIG.territory.cell;
     if ((t?.version ?? -1) === this.drawn) return;
     this.drawn = t?.version ?? -1;
+    const lap = lapper();
     // encre qui coule : on garde l'image d'avant et on note d'où part l'encre
     const now = performance.now() / 1000;
     this.snapshotPrev(now);
+    lap('carte politique : image d’avant');
     // trous enclavés (pics, lacs, rivières) montrés comme au royaume qui les entoure
     const own = t ? fillHoles(t.owner, n, P.holeMaxCells) : null;
     const newLord: (PlayerId | null)[] = new Array(n * n).fill(null);
     if (t && own) for (let c = 0; c < n * n; c++) if (own[c] >= 0) newLord[c] = t.ids[own[c]];
+    lap('carte politique : trous enclavés');
     this.computeDelays(newLord, buildings, now);
+    lap('carte politique : front de l’encre');
     this.changedAt = now;
     const byId = new Map(players.map((p) => [p.id, p]));
     this.kingdom.fill(-1);
@@ -407,6 +412,7 @@ export class PoliticalMap {
       }
     }
     this.ctx.putImageData(this.img, 0, 0);
+    lap('carte politique : cases et couleurs');
     // frontières : un contour par royaume
     const before = new Map(this.borders.map((b) => [b.id, b]));
     this.borders = this.lords.map((lord, k) => ({ id: lord, color: lordCol[k], loops: wobble(contours(n, cell, (c) => this.kingdom[c] === k)) }));
@@ -416,7 +422,9 @@ export class PoliticalMap {
       if (end <= now) continue;
       this.fades.set(id, { old: old?.loops ?? [], color: old?.color ?? 0, start: now, end });
     }
+    lap('carte politique : contours et tremblé');
     this.subBorders = this.computeSubBorders();
+    lap('carte politique : sous-frontières');
     this.version++;
     // remplissage léger peint le long des mêmes contours (règle pair-impair : les enclaves restent vides)
     const B = this.bctx, size = this.big.width, sc = size / (n * cell);
@@ -475,8 +483,10 @@ export class PoliticalMap {
       B.fillRect(0, 0, size, size);
       B.restore();
     }
+    lap('carte politique : aquarelle (canvas 2D)');
     this.texture.source.update();
     this.flatTexture.source.update();
+    lap('carte politique : envoi des textures');
     this.areas = this.lords.map((lord, k) => ({ lord, x: sums[k].x / (sums[k].cells || 1), y: sums[k].y / (sums[k].cells || 1), cells: sums[k].cells }));
   }
 

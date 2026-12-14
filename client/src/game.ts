@@ -26,6 +26,7 @@ import { ObservePanel, StatsPanel } from './ui/observe';
 import { ObserveLayer } from './render/observeLayer';
 import { showReplay } from './ui/replay';
 import { MatchJournal } from './ui/journal';
+import { frameDone, perfOn, timed } from './perf';
 import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
@@ -177,12 +178,18 @@ export class GameClient {
       blocked: (x, y) => this.minimap.contains(x, y),
       onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
     });
-    host.onSnapshot = (v) => this.onSnapshot(v);
+    host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; });
     window.addEventListener('blur', () => (this.renderer.labels.showAll = false));
     app.renderer.on('resize', () => this.layout());
     this.layout();
-    app.ticker.add((t) => this.frame(t.deltaMS));
+    app.ticker.add((t) => { frameDone(t.deltaMS); timed('image : total (JS)', () => this.frame(t.deltaMS)); });
+    if (perfOn) {
+      // rendu Pixi (tessellation des tracés, envoi au GPU) : mesuré autour de l'appel du moteur
+      const r = app.renderer as unknown as { render: (...a: unknown[]) => unknown };
+      const orig = r.render.bind(r);
+      r.render = (...a: unknown[]) => timed('pixi : rendu', () => orig(...a));
+    }
     host.start();
   }
 
@@ -321,6 +328,7 @@ export class GameClient {
       const [kind, from] = k.slice(6).split('|');
       if (!view.me.offers.some((o) => o.kind === kind && o.from === from)) { this.toasts.drop(k); this.offerToasts.delete(k); }
     }
+    timed('interface : panneaux', () => {
     this.hud.update(view, this.ui);
     this.panel.update(view);
     this.reservoirs.update(view);
@@ -329,7 +337,8 @@ export class GameClient {
     this.guide.update(view);
     this.placement.update(view, this.me);
     this.players.update(view);
-    this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p), view.buildings);
+    });
+    timed('interface : carte politique', () => this.renderer.politics.update(view.territory, view.players, (p) => this.colorOf(p), view.buildings));
     if ((!this.overShown && !view.me.alive && !view.spectator) || (!this.endShown && view.phase === 'over')) {
       this.overShown = true;
       if (view.phase === 'over') this.endShown = true;
@@ -689,13 +698,13 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view) return;
     const now = performance.now();
-    const armies = this.animator.update(this.buffer.armies(now), dtMs);
+    const armies = timed('image : colonnes animées', () => this.animator.update(this.buffer.armies(now), dtMs));
     this.displayed = armies;
     if (now - this.lastFog > 120) {
       this.lastFog = now;
-      this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.territory, this.isFriend);
+      timed('image : brouillard', () => this.renderer.fog.update(visionCircles(view.buildings, armies, this.isFriend), view.territory, this.isFriend));
     }
-    this.updatePlannedPaths(view, now);
+    timed('image : chemins prévus', () => this.updatePlannedPaths(view, now));
     const scene: Scene = {
       view, armies, ghosts: this.memory.ghosts(view), me: this.me, debugLabels: this.debugLabels,
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
@@ -708,11 +717,11 @@ export class GameClient {
       obs.layer.draw(src, (k) => obs.on[k], this.cam, { colorOf: (p) => this.colorOf(p), nameOf: (p) => this.nameOf(p) }, this.fiche.lord, now);
       obs.stats.update(src, now, (p) => this.colorOf(p), (p) => this.patternOf(p));
     }
-    this.sound.frame(view, armies);
+    timed('image : sons', () => this.sound.frame(view, armies));
     const ficheShown = this.fiche.lord !== null;
     if (ficheShown !== this.ficheShown) { this.ficheShown = ficheShown; sfx.play(ficheShown ? 'ui_panel_open' : 'ui_panel_close'); }
-    this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive);
-    this.updateTooltip(view, armies);
+    timed('image : minicarte', () => this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive));
+    timed('image : infobulle', () => this.updateTooltip(view, armies));
   }
 
   /** Mes lieux choisis qui peuvent lever (pas en bataille, au moins un homme à la part choisie). */

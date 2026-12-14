@@ -2,6 +2,7 @@
 // Refonte « Lieux, colonnes et châteaux » (docs/rework.md) : une seule ressource, les hommes. Les anciens systèmes
 // (or, réserve, charrettes, commerce, sièges à durée, tir des châteaux, tours, croissance des villes libres, intrusion,
 // domination, score) sont débranchés : leurs fichiers restent, `step` ne les appelle plus.
+import { clockMs } from './clock';
 import { CONFIG } from '../config';
 import { PLAYER_COLORS } from '../defs';
 import type { Command, GameEvent, WorldView } from '../messages';
@@ -106,23 +107,33 @@ export class Match {
     }
     this.pending = [];
     const dt = 1 / CONFIG.tickRate;
-    moveColumns(w, dt);
-    resolveColumns(w);
-    stepBattles(w, dt);
-    stepLieux(w, dt);
-    stepEncirclement(w, dt);
-    stepRally(w);
-    stepBans(w);
-    stepWorks(w, dt);
-    stepWalls(w, dt);
-    stepEngines(w, dt);
-    stepTreaties(w);
-    stepRoads(w);
+    const t = this.timed;
+    t('colonnes', () => { moveColumns(w, dt); resolveColumns(w); });
+    t('batailles', () => stepBattles(w, dt));
+    t('lieux', () => stepLieux(w, dt));
+    t('encerclement', () => stepEncirclement(w, dt));
+    t('ralliement', () => stepRally(w));
+    t('ban', () => stepBans(w));
+    t('chantiers', () => stepWorks(w, dt));
+    t('murs', () => stepWalls(w, dt));
+    t('engins', () => stepEngines(w, dt));
+    t('traités', () => stepTreaties(w));
+    t('routes', () => stepRoads(w));
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
-    checkEliminations(w);
-    checkLastStanding(w);
-    this.replay.record(w);
+    t('fin', () => { checkEliminations(w); checkLastStanding(w); });
+    t('accéléré', () => this.replay.record(w));
   }
+
+  /** Mesure des performances (`npm run perf`, client `?perf=1`) : temps cumulé (ms) de chaque phase du tick, si
+   *  `profile` est posé ; sinon la phase tourne sans mesure. Ne change rien à la partie. */
+  profile: Map<string, number> | null = null;
+  private timed = (name: string, f: () => void) => {
+    const p = this.profile;
+    if (!p) { f(); return; }
+    const t0 = clockMs();
+    f();
+    p.set(name, (p.get(name) ?? 0) + clockMs() - t0);
+  };
 
   /** `observe` (partie personnalisée, observation) : tout voir, ou les garnisons exactes de tous les lieux. */
   viewFor(pid: PlayerId, events?: GameEvent[], observe?: ViewObserve): WorldView {

@@ -7,6 +7,7 @@
 // ou par un bâtiment qui lui est rattaché. Un champ ou un marché dépend du château de la sous-zone de sa case ; posé sur
 // une case qui n'est pas à son maître (orphelin), du château le plus influent, comme un village. Ce qui dépend d'un
 // château part avec lui, et les bâtiments posés sur les cases gagnées par un village partent avec le village (siege.ts).
+import { clockMs } from './clock';
 import { CONFIG } from '../config';
 import { LIEU_KINDS, NEUTRAL, type BuildingKind, type EntityId, type PlayerId, type TownKind } from '../types';
 import { fieldOf, propagate, seedsOf, spreadOf, territoryCosts, type Spread, type TerritoryCosts } from './passages';
@@ -221,6 +222,9 @@ export function markTerritoryDirty(world: World) {
   if (c) c.dirty = true;
 }
 
+/** Mesure des performances : recalculs du territoire et leur temps cumulé (ms), toutes parties du processus. */
+export const territoryStats = { ms: 0, count: 0 };
+
 /** Territoire courant : recalculé seulement après un changement (construction, destruction, prise, niveau de
  *  château, chantier achevé, élimination : chacun appelle `markTerritoryDirty`). */
 export function territory(world: World): TerritoryGrid {
@@ -232,7 +236,10 @@ export function territory(world: World): TerritoryGrid {
   const lieux = new Map<PlayerId, number>();
   for (const b of world.buildings.values()) if ((LIEU_KINDS as readonly string[]).includes(b.kind) && b.owner !== NEUTRAL) lieux.set(b.owner, (lieux.get(b.owner) ?? 0) + 1);
   const shapes = [...world.buildings.values()].map((b): TerritoryShape => (b.kind === 'castle' && b.owner !== NEUTRAL ? { id: b.id, owner: b.owner, kind: b.kind, x: b.x, y: b.y, level: b.level, buildLeft: b.buildLeft, reach: castleReach(lieux.get(b.owner) ?? 0) } : b));
+  const t0 = clockMs();
   const grid = computeTerritory(shapes, (p) => !!world.players.get(p)?.alive, costs, (c?.grid.version ?? 0) + 1, costs.cache, false, wallBlocks(world, costs.n));
+  territoryStats.ms += clockMs() - t0;
+  territoryStats.count++;
   cache.set(world, { grid, dirty: false });
   return grid;
 }
