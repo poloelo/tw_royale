@@ -5,13 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (305 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Modèle** (312 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
-
-**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
-
-`lieux.wall.smallAvoid`, `lieux.wall.stopRepath`
 
 ## Modèle
 
@@ -501,6 +497,8 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | `breachRadius` | 1 |  |
 | `enemyPathSeconds` | 60 |  |
 | `navPad` | 10 |  |
+| `smallAvoid` | true |  |
+| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
@@ -980,8 +978,6 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `brush` | 70 |  |
-| `smallAvoid` | true |  |
-| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
