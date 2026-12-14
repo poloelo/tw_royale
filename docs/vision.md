@@ -82,8 +82,8 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 
 | Direction | État |
 |---|---|
-| Villages-réservoirs : plus d'aménagement sur un village | fait (2026-12-12), mesure en cours |
-| Suppression du bourg : village, ville, château | fait (2026-12-14), mesure en cours |
+| Villages-réservoirs : plus d'aménagement sur un village | fait (2026-12-12), mesuré avec le point suivant |
+| Suppression du bourg : village, ville, château | fait (2026-12-14), mesuré (`docs/mesures/sim/2026-12-14-d8c4912`) |
 | Trêve courte avec château protégé | **à préciser** : il existe déjà une trêve de 150 s, puis une trêve des châteaux jusqu'à 6 min ; s'agit-il de raccourcir la première ? |
 | Sélection par sorte et curseur d'envoi précis | fait (2026-12-12) |
 | Partie personnalisée pour tester | fait (2026-12-12) |
