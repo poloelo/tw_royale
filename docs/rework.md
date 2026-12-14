@@ -1179,3 +1179,22 @@ chacun prend ce qu'il tient déjà sous son influence. »
   (décoché : l'ancienne règle).
 - Tests : `lieux-regles.test.ts` (ancienne règle quand `split` est coupé ; partage : ville sous l'influence d'un
   tiers, village tenu par le château pris, village loin de tout redevenu neutre avec 10 hommes).
+
+Mesures (archipel et fleuve 1-16, `docs/mesures/sim/2026-12-14-aff1f2e`, contre `a0aa517`, proposition 3) :
+
+| | archipel avant | archipel après | fleuve avant | fleuve après |
+|---|---|---|---|---|
+| victoires | 14 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| dans 25-35 min | 7 | 10 | 10 | 7 |
+| durée médiane (min) | 31,4 | 27,7 | 29,9 | 27,7 |
+| durée la plus longue (min) | 45 (2 parties) | 45,0 (fin à 45 min) | 37,8 | 39,5 |
+| lieux des royaumes tombés : au preneur | 171 | 42 | 163 | 46 |
+| aux autres royaumes | 0 | 26 | 0 | 26 |
+| redevenus neutres | 0 | 115 | 0 | 102 |
+| leader des bots juste (cas nets) | 71 % | 62 % | 84 % | 77 % |
+
+En tout : 17 parties sur 32 dans 25-35 min (17), 32 victoires (30), plus aucune partie à la limite des 45 min ; plus
+long combat sur un même lieu 6,8 min en médiane (7,2). Les deux blocages à deux royaumes de l'archipel disparaissent.
+À noter : six lieux sur dix d'un royaume tombé redeviennent neutres (ses villages loin de toute ville ou château
+voisin) ; le preneur n'en reçoit plus qu'un quart. Le leader désigné par les bots est un peu moins souvent le plus fort
+en hommes : les écarts entre royaumes se creusent moins vite, les cas nets sont plus serrés.
