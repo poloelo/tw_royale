@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 13, 14 joueurs, normal)
+Fin : un seul survivant (Osric) à 33,0 min
+Éliminations (13) : 6,6 · 6,7 · 6,8 · 7,1 · 7,1 · 7,1 · 7,3 · 7,9 · 8,0 · 10,4 · 11,5 · 18,7 · 33,0 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 33,0 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 187, le plus long 10,4 min, médiane 1,1 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 91 (le plus pris : 40 fois)
+Plus grand royaume à 3 min : 13,9 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 29 sur 105 au départ ; pris à un royaume 26 (90 %), ailleurs 63 sur 76 (83 %)
+Encerclements : 111 commencés, 17 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 377
+Ban : 40 levés, 29 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,6 min (Tancrède)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,6 min
+Prises de lieux : 1153 (34,9/min), minutes sans prise : 0 sur 33
+  par minute : 57 31 62 133 107 83 51 41 31 40 39 32 24 26 32 26 23 24 23 27 20 25 15 16 13 16 16 20 13 15 22 17 31 2
+Assauts reçus par royaume : max 381 (Osric), moyenne 98,1
+  cibles : leader du moment 33 %, moitié faible 40 % (1374 assauts sur des royaumes)
+  le plus attaqué (Osric) : 119 lieux au plus, 1e sur 14 — le leader
+Batailles : 1516, taille médiane 65 hommes ; interceptions : 0
+Chantiers achevés : remparts I 96, remparts II 8, caserne 11 ; hommes payés 5000
+Murs : 21 achevés (107 cases), 3 brèches (140 hommes perdus à les ouvrir), 0 rasés par leur maître, 21 écroulés (terres perdues)
+  premier achevé à 2,9 min, médiane 12,8 min
+Châteaux élevés : commencés 16, achevés 10 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,6 · 6,7 · 6,8 · 7,1 · 7,1 · 7,1 · 7,3 · 7,9 · 8,0 · 9,2 · 10,4 · 11,5 … min)
+Engins de siège : bâtis 15, partis 12, arrivés 10, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 13 (expirés 1), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 65, dont tombés 57 ; niveaux perdus à la prise : 73
+À la fin : 43 lieux aménagés sur 119 (caserne 6, remparts I 37)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,90 ms par tick
