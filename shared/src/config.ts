@@ -923,8 +923,10 @@ export const CONFIG = {
      *  plafond), avec son engin si c'est un château qui en a un de prêt. On ne rassemble et ne lance que le besoin ×
      *  `surplus` (les sources les plus proches d'abord) : le reste déserterait dans le lieu pris. Abandon si tout n'est
      *  pas arrivé `wait` s après l'arrivée prévue de la dernière vague, ou s'il manque plus que (1 − `launch`) du
-     *  besoin (qui compte déjà la marge `margin`). */
-    botGather: { step: 10, wait: 30, surplus: 1.25, launch: 0.85 },
+     *  besoin (qui compte déjà la marge `margin`). Lieu de rassemblement (2026-12-14, demande de Paul) : la ville ou le
+     *  château le plus proche du château visé, s'il en est à `cityExtra` u au plus de plus que notre lieu le plus proche
+     *  (un village déserte au-delà de 60 hommes, une ville de 160, un château de 250) ; sinon ce lieu. */
+    botGather: { step: 10, wait: 30, surplus: 1.25, launch: 0.85, cityExtra: 600 },
     /** Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`).
      *  - Une levée part des `sources` lieux libres les plus proches de la cible au plus.
      *  - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur

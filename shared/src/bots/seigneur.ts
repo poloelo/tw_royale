@@ -531,8 +531,9 @@ export class SeigneurBot implements Bot {
   }
 
   /**
-   * Rassemblement possible contre un château : le lieu de rassemblement (notre lieu libre le plus proche du château,
-   * à portée), les sources (nos lieux libres à moins de `gatherSeconds` de marche de lui, part gardée `grandKeep`) et
+   * Rassemblement possible contre un château : le lieu de rassemblement (notre ville ou château libre le plus proche
+   * du château, s'il n'est pas à plus de `botGather.cityExtra` u de plus que notre lieu libre le plus proche ; sinon ce
+   * lieu ; à portée), les sources (nos lieux libres à moins de `gatherSeconds` de marche de lui, part gardée `grandKeep`) et
    * les hommes qu'il pourrait lancer : les siens au-delà de sa garde, plus ceux des sources. Avec `want`, seulement les
    * sources les plus proches de lui qui suffisent à l'atteindre.
    */
@@ -540,7 +541,10 @@ export class SeigneurBot implements Bot {
     const L = this.limits;
     const spots = free.filter((b) => b.id !== c.id && !b.encircled && dist(b, c) <= (this.castleReach || L.reach));
     if (!spots.length) return null;
-    const rally = spots.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y));
+    // une ville ou un château plutôt qu'un village, s'il n'est pas beaucoup plus loin (moins de désertion pendant l'attente)
+    const nearest = spots.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y));
+    const big = spots.filter((b) => b.kind !== 'village' && dist(b, c) <= dist(nearest, c) + CONFIG.lieux.botGather.cityExtra);
+    const rally = big.length ? big.reduce((x, y) => (dist(x, c) < dist(y, c) ? x : y)) : nearest;
     const sources: { b: Lieu; pct: number; s: number }[] = [];
     let total = Math.floor(rally.garrison * this.rallyPct(rally) / 100);
     const near = free.filter((b) => b.id !== rally.id && b.id !== c.id && !b.encircled)

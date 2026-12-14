@@ -1012,3 +1012,16 @@ Une phrase pour le joueur : « Une colonne trop petite pour percer un mur le con
 - **Partie de contrôle** (archipel 1, avec P1) : 34 chantiers au lieu de 77, 76 % achevés au lieu de 58 %, vie
   médiane d'un mur achevé 101 s ; 94 % des royaumes qui murent sont éliminés ensuite (la frontière d'un royaume qui
   perd ses terres emporte toujours ses murs). Survivant unique à 25,1 min.
+
+## 31. Rassemblement des bots dans une ville ou un château (bots seulement, demande de Paul, 2026-12-14)
+
+- **Avant** : la grande levée rassemblait sur le lieu libre du bot le plus proche du château visé, souvent un village
+  (plafond 60) ; 84 % de la désertion venait de ces lieux de rassemblement (section 28).
+- **Maintenant** : la ville ou le château libre le plus proche du château visé, s'il est au plus
+  `botGather.cityExtra` (600) u plus loin que le lieu le plus proche ; sinon ce lieu (`gatherPlan`). Un château de
+  rassemblement emmène son engin s'il en a un de prêt.
+- **Test** : `lieux-bot.test.ts` (le rassemblement va à la ville, pas au village un peu plus proche).
+- **Partie de contrôle** (archipel 1, avec P1 et P2) : rassemblements vers une ville 89, un château 24, un village 13 ;
+  désertion 5 380 hommes (4 079 sans ce changement), dont villes 3 047, villages 1 424, châteaux 909. Sur cette
+  graine, la désertion se déplace vers les villes sans baisser : le bot rassemble le besoin × 1,25, souvent au-delà de
+  160. À confirmer sur la série.

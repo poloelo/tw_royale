@@ -406,6 +406,7 @@ export const CUSTOM_OPTIONS: CustomOption[] = [
     n('lieux.botGather.wait', 'Attente', 'Abandon si tout n’est pas arrivé N s après l’arrivée prévue.', 0, 300, 5, 's'),
     n('lieux.botGather.surplus', 'Surplus', 'On rassemble et lance le besoin × N.', 1, 3, 0.05, '×'),
     n('lieux.botGather.launch', 'Lancement', 'Lancé seulement si N du besoin est arrivé.', 0.3, 1, 0.05),
+    n('lieux.botGather.cityExtra', 'Rassembler dans une ville', 'Une ville ou un château plutôt qu’un village, s’il est au plus N unités plus loin du château visé.', 0, 2000, 50, 'u'),
   ]),
   ...block('bots', 'Cibles et diplomatie des bots', [
     n('lieux.botDiplo.focusBias', 'Royaume cible', 'Score des lieux du royaume cible × N (plus petit = plus visé).', 0.1, 1.5, 0.05, '×'),

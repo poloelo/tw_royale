@@ -5,7 +5,7 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (312 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Modèle** (313 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
 - **Interface** (304 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
@@ -221,7 +221,7 @@ Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` roy
 
 ### `lieux.botGather`
 
-Grande levée des bots contre un château ennemi (par difficulté dans `bots`) : au plus une toutes les `grandEvery` s, essayée avant les chantiers et l'attaque ordinaire, qui ne choisit presque jamais un château plein. Changement A (Paul, 2026-12-11) : rassemblement d'abord. Tous les lieux libres à moins de `gatherSeconds` s de marche (ligne droite à `speed.base`) du lieu de rassemblement (notre lieu le plus proche du château, à `reach`) y envoient leurs hommes (part gardée `grandKeep`, `castleKeep` aux châteaux), en vagues toutes les `step` s, les plus loin d'abord, pour arriver ensemble ; puis le lieu de rassemblement lance tout (il garde `keep` × son plafond), avec son engin si c'est un château qui en a un de prêt. On ne rassemble et ne lance que le besoin × `surplus` (les sources les plus proches d'abord) : le reste déserterait dans le lieu pris. Abandon si tout n'est pas arrivé `wait` s après l'arrivée prévue de la dernière vague, ou s'il manque plus que (1 − `launch`) du besoin (qui compte déjà la marge `margin`).
+Grande levée des bots contre un château ennemi (par difficulté dans `bots`) : au plus une toutes les `grandEvery` s, essayée avant les chantiers et l'attaque ordinaire, qui ne choisit presque jamais un château plein. Changement A (Paul, 2026-12-11) : rassemblement d'abord. Tous les lieux libres à moins de `gatherSeconds` s de marche (ligne droite à `speed.base`) du lieu de rassemblement (notre lieu le plus proche du château, à `reach`) y envoient leurs hommes (part gardée `grandKeep`, `castleKeep` aux châteaux), en vagues toutes les `step` s, les plus loin d'abord, pour arriver ensemble ; puis le lieu de rassemblement lance tout (il garde `keep` × son plafond), avec son engin si c'est un château qui en a un de prêt. On ne rassemble et ne lance que le besoin × `surplus` (les sources les plus proches d'abord) : le reste déserterait dans le lieu pris. Abandon si tout n'est pas arrivé `wait` s après l'arrivée prévue de la dernière vague, ou s'il manque plus que (1 − `launch`) du besoin (qui compte déjà la marge `margin`). Lieu de rassemblement (2026-12-14, demande de Paul) : la ville ou le château le plus proche du château visé, s'il en est à `cityExtra` u au plus de plus que notre lieu le plus proche (un village déserte au-delà de 60 hommes, une ville de 160, un château de 250) ; sinon ce lieu.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
@@ -229,6 +229,7 @@ Grande levée des bots contre un château ennemi (par difficulté dans `bots`) :
 | `wait` | 30 |  |
 | `surplus` | 1.25 |  |
 | `launch` | 0.85 |  |
+| `cityExtra` | 600 |  |
 
 ### `lieux.botOverflow`
 

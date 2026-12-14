@@ -84,6 +84,33 @@ describe('bot minimal', () => {
     expect(col[0].count).toBeGreaterThan(300);
   });
 
+  it('rassemble dans une ville plutôt que dans un village un peu plus proche du château visé (2026-12-14)', () => {
+    const { m, r, cmds, bot } = botMatch();
+    const w = m.world;
+    w.truceEnds = 0;
+    w.castleTruceEnds = 0;
+    const castle = w.buildings.get(w.players.get('b')!.castleId!)!;
+    castle.garrison = 60;
+    const target = addLieu(w, 'e', 'castle', 2600, 700);
+    const village = addLieu(w, 'b', 'village', 1700, 700);
+    const ville = addLieu(w, 'b', 'ville', 1550, 700);
+    village.garrison = 30;
+    ville.garrison = 60;
+    expect(Math.hypot(ville.x - target.x, ville.y - target.y) - Math.hypot(village.x - target.x, village.y - target.y)).toBeLessThanOrEqual(CONFIG.lieux.botGather.cityExtra);
+    const villages = Array.from({ length: 10 }, (_, k) => addLieu(w, 'b', 'village', 500 + 110 * (k % 5), 800 + 120 * Math.floor(k / 5)));
+    for (const v of villages) v.garrison = CONFIG.lieux.kinds.village.cap;
+    for (let i = 0; i < 60 * CONFIG.tickRate; i++) {
+      if (target.owner === 'e') target.garrison = 150;
+      r.tick(); m.step();
+    }
+    const to = (id: number) => cmds.filter((c) => c.t === 'levy' && c.target.t === 'building' && c.target.id === id).length;
+    expect(to(ville.id)).toBeGreaterThan(0);
+    // le rassemblement va à la ville (le village peut recevoir un regroupement ordinaire)
+    const notes = (bot as unknown as { journal: { text: string }[] }).journal.map((j) => j.text).filter((t) => t.startsWith('rassemblement'));
+    expect(notes.length).toBeGreaterThan(0);
+    for (const t of notes) expect(t).toContain(`vers ville ${ville.id}`);
+  });
+
   it('après la trêve, met des remparts au lieu du front (étape 3)', () => {
     const { m, r, cmds } = botMatch();
     const w = m.world;
