@@ -1025,3 +1025,38 @@ Une phrase pour le joueur : « Une colonne trop petite pour percer un mur le con
   désertion 5 380 hommes (4 079 sans ce changement), dont villes 3 047, villages 1 424, châteaux 909. Sur cette
   graine, la désertion se déplace vers les villes sans baisser : le bot rassemble le besoin × 1,25, souvent au-delà de
   160. À confirmer sur la série.
+
+## 32. P1, P2 et rassemblement dans une ville : la série (2026-12-14)
+
+Archipel et fleuve, graines 1 à 8, 14 bots, Normal (`docs/mesures/sim/2026-12-14-60c84a5`), contre la référence
+`86891a4` ; murs et désertion par `docs/mesures/murs.py`.
+
+| | avant (86891a4) | après (60c84a5) |
+|---|---|---|
+| victoires | 15 / 16 | 16 / 16 |
+| dans 25-35 min | 6 | 7 |
+| durée médiane, archipel / fleuve | 35,2 / 25,3 min (une partie à 45) | 24,5 / 25,1 min |
+| plus courte, plus longue | 15,4 / 45 min | 19,3 / 34,5 min |
+| combats de plus de 5 min sur un même lieu | 15 parties sur 16 | 15 sur 16 |
+| chantiers de murs par partie (archipel / fleuve) | 77 / 60 | 26 / 23 |
+| hommes payés pour les murs | 2 175 / 1 820 | 690 / 643 |
+| murs achevés | 58 % / 58 % | 76 % / 80 % |
+| vie médiane d'un mur achevé | 129 / 127 s | 201 / 216 s |
+| colonnes mortes devant un mur | 12,4 / 12,9 | 0,5 / 0,2 |
+| hommes perdus devant les murs | 448 / 298 | 132 / 87 |
+| colonnes arrêtées au pied d'un mur (en tout) | — | 9 |
+| royaume qui mure éliminé ensuite | 90 % / 88 % | 97 % / 90 % |
+| désertion par partie | 6 131 / 3 953 | 4 081 / 3 369 |
+| dont villages / villes / châteaux (archipel) | 3 933 / 1 886 / 312 | 1 125 / 2 630 / 326 |
+
+- **P1** fait ce qu'on attendait : presque plus de petites colonnes mortes contre un mur ; les brèches ouvertes le
+  sont par des colonnes de 100 hommes en médiane (28 et 15 avant).
+- **P2** : trois fois moins de murs, plus souvent achevés, qui vivent plus longtemps, pour un tiers des hommes. Mais
+  le royaume qui mure tombe quand même (90 à 97 %) : le mur suit la frontière, et ses cases s'écroulent dès que ses
+  terres changent de main, même sans brèche (98 à 99 % des chutes de murs). Le mur ne sauve pas un royaume que l'on
+  prend par ailleurs.
+- **Rassemblement dans une ville** : la désertion baisse d'un tiers sur l'archipel (6 131 → 4 081) et de 15 % sur le
+  fleuve ; elle passe des villages aux villes (le bot rassemble le besoin × 1,25, souvent plus que le plafond d'une
+  ville, 160).
+- **Durée** : plus de partie au-delà de 35 min ni avant 19 min ; la médiane de l'archipel passe de 35 à 24,5 min,
+  sous la cible (25-35). L'effet combiné ne se sépare pas sans trois séries de plus.
