@@ -61,3 +61,17 @@ minute   tas (Mo)  carte politique   rendu Pixi   images/s   colonnes   en vie
 
 Le coût baisse avec le nombre de royaumes ; le tas monte jusqu'à 4 min puis reste vers 700-750 Mo (pas de fuite
 continue vue, mais il est gros).
+
+4. Correction 2 : un dessin par lieu, refait seulement quand ce qu'il montre change (même partie, même fenêtre
+de 12 s, ms par image, serveur sans carte graphique)
+
+                        avant → après
+min 5 près   lieux       13,9 → 2,1    rendu Pixi 67,8 → 37,8   JS 33,0 → 18,3
+min 5 carte  lieux        6,8 → 1,3    rendu Pixi 54,2 → 34,6   JS 24,5 → 19,0
+min 12 près  lieux        8,6 → 1,7    rendu Pixi 36,5 → 14,0   JS 14,7 →  6,8
+min 12 carte lieux        7,6 → 1,9    rendu Pixi 38,8 → 17,5   JS 13,5 →  8,1
+
+Image inchangée : 6 captures figées des calques des lieux (minutes 1,5, 5 et 7 ; zooms proche à carte entière ;
+lieux choisis, survolés, sélectionnés) identiques pixel pour pixel avant et après ; et en pleine partie (graine 2,
+×4, 40 images sur 8 min, zoom et survol qui changent), image avec les dessins gardés = image entièrement
+redessinée, 40 fois sur 40.

@@ -79,6 +79,10 @@ export class WorldRenderer {
   private routesG = new Graphics();
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
+  /** Un dessin par lieu, gardé tant que sa clé ne change pas ; les sièges de l'ancien jeu par-dessus. */
+  private lieuxC = new Container();
+  private lieuCache = new Map<EntityId, { g: Graphics; key: string }>();
+  private siegesG = new Graphics();
   private armiesG = new Graphics();
   private wallsG = new Graphics();
   private wallGeo = new Map<number, { key: string; lines: WallLine[] }>();
@@ -135,7 +139,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
@@ -261,7 +265,20 @@ export class WorldRenderer {
       const c = s.colorOf(b.owner);
       g.circle(b.x, b.y, R).fill({ color: c, alpha: RV.markAlpha }).stroke({ width: 1.5 / Math.max(z, 0.3), color: darken(c, 0.7), alpha: 0.6 });
     }
-    for (const b of view.buildings) {
+    // un dessin par lieu, refait seulement quand ce qu'il montre change (`lieuKey`) : reconstruire tous les lieux à
+    // chaque image coûtait 7 à 14 ms (mesure du 2026-12-14) ; l'ordre et le tracé restent ceux d'avant
+    const seen = new Set<EntityId>();
+    const kids = this.lieuxC.children;
+    view.buildings.forEach((b, idx) => {
+      seen.add(b.id);
+      let e = this.lieuCache.get(b.id);
+      if (!e) { e = { g: new Graphics(), key: '' }; this.lieuCache.set(b.id, e); }
+      if (kids[idx] !== e.g) this.lieuxC.addChildAt(e.g, idx);
+      const key = this.lieuKey(b, s, ui, now, z, holder, pics);
+      if (key === e.key) return;
+      e.key = key;
+      const g = e.g;
+      g.clear();
       const pic = pics ? this.lieuSprites.pick(b) : undefined;
       if (pic) {
         // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
@@ -335,28 +352,31 @@ export class WorldRenderer {
         g.circle(b.x, b.y, CONFIG.buildings.tower.vision).fill({ color: 0xfff1c8, alpha: 0.05 }).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.75 });
         g.circle(b.x, b.y, CONFIG.tower.slowRange).fill({ color: 0x6a8cff, alpha: 0.08 }).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.8 });
       }
-    }
+        });
+    for (const [id, e] of this.lieuCache) if (!seen.has(id)) { e.g.destroy(); this.lieuCache.delete(id); }
+    const sg = this.siegesG;
+    sg.clear();
     // sièges (barre circulaire), pillage, portée de tir des châteaux
     for (const b of view.buildings) {
       const R = b.r + 16 / Math.max(z, 0.4), top = { x: b.x, y: b.y - R };
       if (b.siege) {
         // moveTo au départ de l'arc : sinon Pixi le relie au dernier point
-        g.circle(b.x, b.y, R).stroke({ width: 6 / z, color: INK, alpha: 0.45 });
-        g.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, b.siege.p) * Math.PI * 2)
+        sg.circle(b.x, b.y, R).stroke({ width: 6 / z, color: INK, alpha: 0.45 });
+        sg.moveTo(top.x, top.y).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, b.siege.p) * Math.PI * 2)
           .stroke({ width: 5 / z, color: b.owner === s.me ? 0xff4a2a : 0xf0a020, alpha: 0.95, cap: 'round' });
         if (b.blocked) {
           // château bloqué (aucune armée ne sort) : quatre verrous d'encre barrent l'anneau de siège
           const w = 8 / z;
           for (let k = 0; k < 4; k++) {
             const ang = Math.PI / 4 + (k * Math.PI) / 2, c = Math.cos(ang), sn = Math.sin(ang);
-            g.moveTo(b.x + c * (R - w), b.y + sn * (R - w)).lineTo(b.x + c * (R + w), b.y + sn * (R + w));
+            sg.moveTo(b.x + c * (R - w), b.y + sn * (R - w)).lineTo(b.x + c * (R + w), b.y + sn * (R + w));
           }
-          g.stroke({ width: 4 / z, color: INK, alpha: 0.95, cap: 'round' });
+          sg.stroke({ width: 4 / z, color: INK, alpha: 0.95, cap: 'round' });
         }
       }
       if (b.raided) {
         const k = b.r * 0.7;
-        g.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
+        sg.moveTo(b.x - k, b.y - k).lineTo(b.x + k, b.y + k).moveTo(b.x + k, b.y - k).lineTo(b.x - k, b.y + k).stroke({ width: 4 / z, color: 0xd9302a, alpha: 0.6 + 0.3 * Math.sin(now / 150) });
       }
     }
     lap('rendu : lieux');
@@ -705,6 +725,25 @@ export class WorldRenderer {
       const doomed = o.kind === 'castle';
       g.circle(o.x, o.y, o.r + 7).stroke({ width: 3 / z, color: doomed ? 0xff6050 : 0xfff6dc, alpha: P.takeawayLine });
     }
+  }
+
+  /** Tout ce que montre le dessin d'un lieu (voir la boucle des lieux dans `render`) : s'il ne change pas, le dessin
+   *  de l'image d'avant est gardé. Le zoom en fait partie (épaisseurs, détail fin) ; l'heure seulement pour les
+   *  anneaux qui battent (menace, guide). */
+  private lieuKey(b: BuildingView, s: Scene, ui: UiState, now: number, z: number, holder: EntityId | undefined, pics: boolean): string {
+    const mine = b.owner === s.me, sel = ui.selected;
+    const threat = mine ? s.threats?.get(b.id) : undefined;
+    const guide = ui.guide.includes(b.id), picked = ui.picked.includes(b.id);
+    const selected = sel?.t === 'building' && sel.id === b.id && !picked;
+    const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}` : '';
+    const held = holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined));
+    const tower = b.kind === 'tower' && (selected || this.hovered(ui, b));
+    const st = b.structures?.map((x) => (x ? `${x.kind}${x.level}.${x.next}.${x.left}` : '-')).join(',') ?? '';
+    return [
+      z, threat || guide ? now : 0, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner),
+      b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
+      b.rally ? `${b.rally.to}:${b.rally.left}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0, tower ? 1 : 0,
+    ].join('|');
   }
 
   private hovered(ui: UiState, b: BuildingView) {
