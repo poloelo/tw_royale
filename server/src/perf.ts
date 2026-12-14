@@ -45,14 +45,14 @@ while (match.world.phase !== 'over' && match.world.tick < end * rate) {
     acc.armies++;
     acc.men += a.count;
     if (a.count < 50) acc.small++;
-    acc.soldiers += Math.min(C.maxSoldiers, Math.ceil(a.count / C.menPerSoldier));
+    acc.soldiers += Math.min(C.maxPills, Math.ceil(a.count / C.menPerPill));
   }
 }
 
 console.log(`${opts.map} graine ${opts.seed}, ${opts.bots} bots + 1, ${rate} ticks/s ; fenêtre ±${windowSec} s ; calcul ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 console.log('temps moyen par tick (ms) ; un tick doit tenir bien sous 100 ms (10 ticks/s) pour laisser la place au rendu');
 const names = [...new Set([...results.values()].flatMap((a) => [...a.phases.keys()]))];
-const rows: string[][] = [['minute', 'step', ...names, 'dont territoire', 'recalculs/s', 'bots', 'vue', 'total', 'colonnes', 'dont <50 h.', 'hommes en marche', 'soldats dessinés']];
+const rows: string[][] = [['minute', 'step', ...names, 'dont territoire', 'recalculs/s', 'bots', 'vue', 'total', 'colonnes', 'dont <50 h.', 'hommes en marche', 'gélules dessinées']];
 for (const m of at) {
   const a = results.get(m);
   if (!a) { rows.push([String(m), 'partie finie']); continue; }

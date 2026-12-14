@@ -442,11 +442,11 @@ export class WorldRenderer {
     this.drawWalls(s);
     const ag = this.armiesG;
     ag.clear();
-    // armées en nuée : une foule de soldats minuscules par colonne ; la bannière du royaume à côté
+    // armées en amas de gélules (`render/crowd.ts`) ; la bannière du royaume à côté
     lap('rendu : murs');
     this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
     this.lastFrame = now;
-    lap('rendu : foule (soldats)');
+    lap('rendu : armées (gélules)');
     for (const a of s.armies) {
       drawBlason(ag, a.x - a.r - 5, a.y - a.r * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
       if (ui.columns.includes(a.id)) {
@@ -1054,9 +1054,11 @@ export class WorldRenderer {
       if (!inView(a.x, a.y)) continue;
       const focus = sel?.t === 'army' && sel.id === a.id;
       const mine = a.owner === s.me;
-      if (far && !focus && a.count < (mine ? 30 : 100)) continue;
+      // très dézoomé, chaque colonne est un disque (`crowd.diskZoom`) : il porte toujours son nombre
+      const disk = z < CONFIG.crowd.diskZoom;
+      if (far && !focus && !disk && a.count < (mine ? 30 : 100)) continue;
       // de loin, seules les grosses troupes estimées gardent leur chiffre (le macro visible, le micro caché)
-      if (a.approx && !focus && ((far && a.count < 100) || (mid && a.count < 50))) continue;
+      if (a.approx && !focus && !disk && ((far && a.count < 100) || (mid && a.count < 50))) continue;
       const p = cam.toScreen(a.x, a.y);
       const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
       // armée = bannière à la couleur de son camp (une garnison = une pastille)

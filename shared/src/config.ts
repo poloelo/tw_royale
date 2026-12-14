@@ -615,24 +615,27 @@ export const CONFIG = {
     nameFit: [1, 0.85, 0.7],
   },
 
-  /** Caméra (affichage seulement). */
-  /** Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné pour `menPerSoldier` hommes, au plus
-   *  `maxSoldiers` par colonne (au-delà, un soldat pour plus d'hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en
-   *  dessous de `minZoom`) : taille d'un pixel de soldat (plus grande de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur
-   *  de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par
-   *  seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la
-   *  position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. */
   /** Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width` u (au moins `minPx` px à
    *  l'écran), pierre `stone`, un créneau toutes les `merlonEvery` épaisseurs, une tour tous les `towerEvery` u et aux
    *  bouts (rayon `towerR` épaisseurs). */
   wallLook: { width: 20, minPx: 9, stone: 0xd4c4a0, merlonEvery: 1.1, towerEvery: 170, towerR: 0.9 },
+  /** Armées en amas de gélules (rendu, `client/src/render/crowd.ts`). Une gélule pour `menPerPill` hommes, au plus
+   *  `maxPills` par colonne ; au-delà, chaque gélule grossit (le rayon de l'amas reste ∝ √hommes). Tailles en « pixels
+   *  de gélule » : `pixel` (`pixelNear` à partir du zoom `bigZoom`) pixels à l'écran, sans rapetisser sous le zoom
+   *  `minZoom`. Gélule de `pillLenPx` × `pillWidPx`, écart `spacingPx` × √rang dans la spirale ; angle propre à chaque
+   *  gélule ± `turnJitter` rad (× `fightTurn` en bataille). Grouillement (px) et fréquence (Hz) à l'arrêt et en
+   *  bataille ; `ease` : vitesse des changements de forme. Sous le zoom `diskZoom`, un disque plein de
+   *  `diskPxPer100` × √(hommes / 100) pixels de rayon à l'écran, au moins `diskMinPx`. Traits d'encre des morts : `fallSeconds` s. */
   crowd: {
-    menPerSoldier: 4, maxSoldiers: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12, rowPx: 3.2, filePx: 3, aspect: 1.8, spearShare: 0.7,
-    wobblePx: 0.8, stragglePx: 1.8, walkHz: 1.5, blobPx: 2.5, idleJitterPx: 0.5, fightJitterPx: 1.6, ease: 8, trailStepU: 3,
-    trailPoints: 600, fallSeconds: 6,
-    /** En marche : amas arrondi (`blob`, sinon files étirées) ; écart entre soldats (px par √rang), allongement le long
-     *  du chemin, grouillement (px). */
-    march: { blob: true, blobPx: 2.6, stretch: 1.25, boilPx: 0.9 },
+    menPerPill: 4, maxPills: 150, pixel: 2, pixelNear: 3, bigZoom: 0.8, minZoom: 0.12,
+    pillLenPx: 3.4, pillWidPx: 1.9, spacingPx: 1.2, turnJitter: 0.35, fightTurn: 2.2,
+    idleJitterPx: 0.15, fightJitterPx: 0.6, idleHz: 1.2, fightHz: 6, ease: 6,
+    diskZoom: 0.16, diskPxPer100: 4, diskMinPx: 2.5, fallSeconds: 6,
+    /** En marche : amas allongé de `stretch` le long de la marche, centre reculé de `backPart` × son rayon. */
+    march: { stretch: 1.3, backPart: 0.35 },
+    /** Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`,
+     *  épaisseur en pixels de texture), gris du bas de la gélule (0-255, ombre), opacité du reflet. */
+    look: { shades: 8, tintJitter: 0.07, outline: '#3b3530', outlinePx: 1.6, shade: 190, highlight: 0.55 },
   },
 
   camera: {

@@ -97,8 +97,8 @@ non lues : conquest.lootMult, conquest.consolidation.seconds, conquest.consolida
 ## convoys : 0 lues, 1 non lues
 non lues : convoys.lootRadius
 
-## crowd : 0 lues, 24 non lues
-non lues : crowd.menPerSoldier, crowd.maxSoldiers, crowd.pixel, crowd.pixelNear, crowd.bigZoom, crowd.minZoom, crowd.rowPx, crowd.filePx, crowd.aspect, crowd.spearShare, crowd.wobblePx, crowd.stragglePx, crowd.walkHz, crowd.blobPx, crowd.idleJitterPx, crowd.fightJitterPx, crowd.ease, crowd.trailStepU, crowd.trailPoints, crowd.fallSeconds, crowd.march.blob, crowd.march.blobPx, crowd.march.stretch, crowd.march.boilPx
+## crowd : 0 lues, 28 non lues
+non lues : crowd.menPerPill, crowd.maxPills, crowd.pixel, crowd.pixelNear, crowd.bigZoom, crowd.minZoom, crowd.pillLenPx, crowd.pillWidPx, crowd.spacingPx, crowd.turnJitter, crowd.fightTurn, crowd.idleJitterPx, crowd.fightJitterPx, crowd.idleHz, crowd.fightHz, crowd.ease, crowd.diskZoom, crowd.diskPxPer100, crowd.diskMinPx, crowd.fallSeconds, crowd.march.stretch, crowd.march.backPart, crowd.look.shades, crowd.look.tintJitter, crowd.look.outline, crowd.look.outlinePx, crowd.look.shade, crowd.look.highlight
 
 ## diplomacy : 0 lues, 2 non lues
 non lues : diplomacy.offerSeconds, diplomacy.trespassEvery

@@ -122,3 +122,11 @@ masquent un calque pour mesurer son coût.
 Ici (GPU logiciel) : événements de souris 0,3-0,4 ms par image, minuteries ~0 ; non attribué 290-410 ms par image,
 dont l'attente du GPU 280-400 ms : le reste est le dessin par la carte graphique. Calques masqués un à un
 (attente du GPU, ms par image) : tout 389, sans le terrain 230, sans l'encre 310, sans le brouillard 391.
+
+9. Armées en gélules (point 2), à la place de la foule de soldats
+Partie de référence (ms par image) : armées 0,18-0,41 → 0,11-0,18 (JavaScript) ; le reste dans le bruit.
+Essai de charge (40 colonnes de 600 hommes, 30 en marche et 10 en bataille, armées seules à l'écran) :
+mise à jour 3,4 → 0,8-1,0 ms par image ; rendu et GPU logiciel 32 → 25 ms (zooms 0,6 et 0,3).
+Captures : docs/captures/gelules-*.jpg (scène construite de 20, 600 et 1 500 hommes, une bataille 300 contre 400 et
+120 hommes à l'arrêt, avant et après, de près, à mi-distance et de très loin ; puis en partie : une bataille, une
+colonne de 556 hommes, la carte entière).
