@@ -767,11 +767,12 @@ export const CONFIG = {
      *  toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le
      *  contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s. */
     wall: { enabled: true, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70, smallAvoid: true, stopRepath: 5 },
-    /** Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un
-     *  lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui
-     *  lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu
-     *  tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
-    botWall: { threat: 1.2, attackedSeconds: 90, maxCells: 12, perLieu: 1, keep: 2 },
+    /** Murs des bots, après la trêve (P2, décision de Paul du 2026-12-14 : murer avant de tomber, pas pendant) : quand
+     *  ils n'ont perdu aucun lieu depuis `calmSeconds` s, face à un voisin qui a au moins `threat` fois leurs lieux et
+     *  dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux. Ils
+     *  murent ce tronçon seulement, `maxCells` cases au plus, `perLieu` cases murées par lieu tenu en tout, et seulement
+     *  s'ils ont `keep` fois le prix en hommes dans les lieux qui paient. */
+    botWall: { threat: 1.2, calmSeconds: 60, guard: 400, maxCells: 12, perLieu: 1, keep: 2 },
     /** Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses

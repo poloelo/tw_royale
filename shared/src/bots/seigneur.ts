@@ -91,7 +91,8 @@ export class SeigneurBot implements Bot {
   /** Dernière vue perçue (pour `explain`) et pourquoi le royaume cible a été choisi. */
   private lastView: WorldView | null = null;
   /** Dernière prise d'un de nos lieux par chaque royaume (s de partie) : murs quand on se sent menacé. */
-  private hitBy = new Map<PlayerId, number>();
+  /** Dernière perte d'un de leurs lieux (s). */
+  private lostAt = -Infinity;
   private focusWhy = '';
 
   private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
@@ -106,7 +107,7 @@ export class SeigneurBot implements Bot {
     if (!raw.me.alive || raw.phase !== 'play') return [];
     if (!this.started) { this.human.learn(raw); this.started = true; }
     for (const b of raw.buildings) if (b.owner !== this.id && b.owner !== NEUTRAL && b.garrison >= 0) this.seen.set(b.id, { g: b.garrison, t: this.now });
-    for (const e of raw.events) if ((e.e === 'captured' || e.e === 'rallied') && e.from === this.id) this.hitBy.set(e.by, this.now);
+    for (const e of raw.events) if ((e.e === 'captured' || e.e === 'rallied') && e.from === this.id) this.lostAt = this.now;
     const view = this.human.perceive(raw);
     this.lastView = view;
     if (!this.human.busy) {
@@ -826,70 +827,77 @@ export class SeigneurBot implements Bot {
     return { t: 'structure', at: best.b.id, slot: best.slot, kind: best.kind };
   }
 
-  /** Mur de frontière (`lieux.botWall`) quand ils se sentent menacés : un voisin pas plus petit qu'eux qui vient de leur
-   *  prendre un lieu. Ils murent leur frontière face à lui, à partir de la case la plus proche de
-   *  son lieu le plus proche, de proche en proche le long de la frontière. */
+  /** Mur de frontière (`lieux.botWall`, P2, décision de Paul du 2026-12-14) : murer avant de tomber, pas pendant.
+   *  Quand ils n'ont perdu aucun lieu depuis `calmSeconds` s, face à un voisin qui a au moins `threat` fois leurs lieux
+   *  et dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux :
+   *  ils murent ce tronçon seulement, à partir de la case la plus proche du lieu, de proche en proche le long de la
+   *  frontière. Le lieu le plus exposé d'abord (château, puis le plus proche de l'ennemi). */
   private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
     const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
     const t = view.territory;
-    if (!P.enabled || !t || view.truce > 0 || !mine.length) return null;
+    if (!P.enabled || !t || view.truce > 0 || !mine.length || this.now - this.lostAt < B.calmSeconds) return null;
     const walled = new Set<number>();
     let have = 0;
     for (const w of view.walls) for (const c of w.cells) { walled.add(c); if (w.owner === this.id) have++; }
     const room = Math.min(B.maxCells, mine.length * B.perLieu - have);
     if (room < P.minCells) return null;
     const blocked = terrainBlocked(this.terrain);
-    // voisins menaçants, le plus récent agresseur d'abord, puis le plus gros
-    const foes = view.players
-      .filter((p) => p.alive && p.id !== this.id && !this.peace.has(p.id))
-      .map((p) => ({ p, hit: this.hitBy.get(p.id) ?? -Infinity }))
-      .filter(({ p, hit }) => this.now - hit <= B.attackedSeconds && p.lieux >= mine.length * B.threat)
-      .sort((a, b) => b.hit - a.hit || b.p.lieux - a.p.lieux);
-    if (!foes.length) return null;
     const n = t.n, me = t.ids.indexOf(this.id);
     if (me < 0) return null;
-    const front: number[] = [];
-    for (let c = 0; c < n * n; c++) if (t.owner[c] === me && !walled.has(c) && frontierCell(t, blocked, this.id, c)) front.push(c);
-    if (!front.length) return null;
-    const frontSet = new Set(front);
-    for (const { p } of foes) {
-      const fo = t.ids.indexOf(p.id);
-      if (fo < 0) continue;
-      const faces = front.filter((c) => {
-        const i = c % n, j = Math.floor(c / n);
-        return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => i + di >= 0 && i + di < n && j + dj >= 0 && j + dj < n && t.owner[(j + dj) * n + i + di] === fo);
-      });
-      if (!faces.length) continue;
-      const theirs = view.buildings.filter((b) => isLieu(b) && b.owner === p.id);
-      let seed = -1, sd = Infinity;
-      for (const c of faces) {
-        const q = cellCenter(t, c);
-        for (const b of theirs) { const d = dist(q, b); if (d < sd) { sd = d; seed = c; } }
+    // voisins plus gros, par terres
+    const big = new Map<number, PlayerId>();
+    for (const p of view.players) {
+      if (!p.alive || p.id === this.id || this.peace.has(p.id) || p.lieux < mine.length * B.threat) continue;
+      const k = t.ids.indexOf(p.id);
+      if (k >= 0) big.set(k, p.id);
+    }
+    if (!big.size) return null;
+    // cases de ma frontière (pas murées) qui touchent les terres d'un voisin plus gros
+    const faces = new Map<number, number>();
+    for (let c = 0; c < n * n; c++) {
+      if (t.owner[c] !== me || walled.has(c) || !frontierCell(t, blocked, this.id, c)) continue;
+      const i = c % n, j = Math.floor(c / n);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (i + di < 0 || i + di >= n || j + dj < 0 || j + dj >= n) continue;
+        const o = t.owner[(j + dj) * n + i + di];
+        if (big.has(o)) { faces.set(c, o); break; }
       }
-      if (seed < 0) continue;
-      // de proche en proche le long de la frontière, au plus près de la première case
-      const s0 = cellCenter(t, seed), cells = [seed], got = new Set(cells);
+    }
+    if (!faces.size) return null;
+    // les villes et châteaux que ces terres bordent, le plus exposé d'abord
+    const guarded = mine.filter((b) => b.kind === 'ville' || b.kind === 'castle').map((b) => {
+      const near = [...faces.keys()].filter((c) => dist(cellCenter(t, c), b) <= B.guard);
+      const d = near.reduce((m, c) => Math.min(m, dist(cellCenter(t, c), b)), Infinity);
+      return { b, near, d };
+    }).filter((o) => o.near.length >= P.minCells).sort((p, q) => (p.b.kind === 'castle' ? 0 : 1) - (q.b.kind === 'castle' ? 0 : 1) || p.d - q.d);
+    for (const { b, near } of guarded) {
+      const stretch = new Set(near);
+      let seed = -1, sd = Infinity;
+      for (const c of near) { const d = dist(cellCenter(t, c), b); if (d < sd) { sd = d; seed = c; } }
+      // de proche en proche le long de la frontière, devant ce lieu seulement
+      const cells = [seed], got = new Set(cells);
       while (cells.length < room) {
         let next = -1, nd = Infinity;
         for (const c of cells) {
           const i = c % n, j = Math.floor(c / n);
           for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
             const q = (j + dj) * n + i + di;
-            if (i + di < 0 || i + di >= n || !frontSet.has(q) || got.has(q)) continue;
-            const d = dist(cellCenter(t, q), s0);
+            if (i + di < 0 || i + di >= n || !stretch.has(q) || got.has(q)) continue;
+            const d = dist(cellCenter(t, q), b);
             if (d < nd) { nd = d; next = q; }
           }
         }
         if (next < 0) break;
         cells.push(next); got.add(next);
       }
-      const pay = wallPayers(t, mine, this.id, cells, (b) => b.battle !== undefined);
+      const pay = wallPayers(t, mine, this.id, cells, (o) => o.battle !== undefined);
       const afford = Math.floor(pay.have / B.keep / P.menPerCell);
       if (afford < cells.length) cells.length = Math.max(0, afford);
       if (cells.length < P.minCells) continue;
       if (wallShapeError(t, blocked, this.id, cells, (c) => walled.has(c))) continue;
+      const foe = big.get(faces.get(seed)!)!;
       this.note('mur');
-      this.log(`mur face à ${p.id} (${cells.length} cases)`);
+      this.log(`mur devant ${b.kind} ${b.id} face à ${foe} (${cells.length} cases)`);
       return { t: 'wall', cells };
     }
     return null;

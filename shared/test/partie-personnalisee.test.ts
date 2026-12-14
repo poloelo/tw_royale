@@ -219,7 +219,8 @@ describe('montage de la partie', () => {
     expect(g.changes).toEqual([]);
     expect(play(g, true)).toBe(normal);
     // observation : hors de vue, la garnison d'un lieu d'un royaume est inconnue, sauf avec « garnisons exactes »
-    const id = g.bots[0].id;
+    // un bot encore en vie (un royaume éliminé voit toute la carte)
+    const id = g.bots.find((b) => g.match.world.players.get(b.id)?.alive)!.id;
     expect(g.match.viewFor(id).buildings.some((b) => b.stale)).toBe(true);
     expect(g.match.viewFor(id, [], { exact: true }).buildings.some((b) => b.stale)).toBe(false);
   }, 120_000);

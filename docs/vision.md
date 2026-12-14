@@ -92,7 +92,7 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 | Sélection de zone avec filtre par sorte, part par sorte, envoi vers 2 ou 3 cibles | fait (2026-12-14) |
 | Retrait de la tour de guet | fait (règles 2026-12-12, restes du code 2026-12-14) ; le bâtiment « tour » de l'ancien jeu reste dans le code débranché |
 | Bâtiment de stockage sans désertion, au plafond fini et cher | proposé (cantonnement, `rework.md` section 28), en attente de Paul |
-| Murs de frontière à rendre utiles (aujourd’hui ils freinent peu) | mesuré (`rework.md` section 28) ; P1, une colonne trop petite pour percer le contourne : fait (2026-12-14) |
+| Murs de frontière à rendre utiles (aujourd’hui ils freinent peu) | mesuré (`rework.md` section 28) ; P1, une colonne trop petite pour percer le contourne, et P2, les bots murent avant de tomber : faits (2026-12-14) |
 | Trêve courte avec château protégé | variante à tester, la règle par défaut ne change pas (voir ci-dessous) |
 
 **Trêve courte, la variante à tester.**

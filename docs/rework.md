@@ -996,3 +996,19 @@ Une phrase pour le joueur : « Une colonne trop petite pour percer un mur le con
   décoché, elle meurt contre le mur.
 - **Partie de contrôle** (archipel 1) : 2 colonnes arrêtées par un mur, 0 morte devant un mur (17 avant, même
   graine) ; survivant unique à 27,0 min ; 0,77 ms par tick.
+
+## 30. P2 : les bots murent avant de tomber, pas pendant (bots seulement, décision de Paul, 2026-12-14)
+
+- **Avant** : un bot murait la frontière face à un voisin d'au moins 1,2 fois ses lieux qui venait de lui prendre un
+  lieu (90 s), au plus près du lieu de ce voisin : des murs de panique, posés pendant la chute, perdus avec leurs
+  terres (section 28).
+- **Maintenant** (`lieux.botWall`) : quand il n'a perdu aucun lieu depuis `calmSeconds` (60) s, face à un voisin qui a
+  au moins `threat` (1,2) fois ses lieux et dont les terres touchent sa frontière à moins de `guard` (400) u d'une de
+  ses villes ou d'un de ses châteaux. Il mure ce tronçon seulement, à partir de la case la plus proche du lieu ; le
+  château d'abord, puis le lieu le plus proche de l'ennemi. Longueur, cases par lieu tenu et réserve inchangées
+  (`maxCells` 12, `perLieu` 1, `keep` 2). `attackedSeconds` est retiré.
+- **Test** : `bot-mur.test.ts` (tronçon devant le château, du côté du voisin ; rien juste après une perte ; rien face
+  à un voisin qui n'est pas plus gros).
+- **Partie de contrôle** (archipel 1, avec P1) : 34 chantiers au lieu de 77, 76 % achevés au lieu de 58 %, vie
+  médiane d'un mur achevé 101 s ; 94 % des royaumes qui murent sont éliminés ensuite (la frontière d'un royaume qui
+  perd ses terres emporte toujours ses murs). Survivant unique à 25,1 min.

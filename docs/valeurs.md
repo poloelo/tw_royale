@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (312 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (304 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -251,12 +251,13 @@ Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils
 
 ### `lieux.botWall`
 
-Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient.
+Murs des bots, après la trêve (P2, décision de Paul du 2026-12-14 : murer avant de tomber, pas pendant) : quand ils n'ont perdu aucun lieu depuis `calmSeconds` s, face à un voisin qui a au moins `threat` fois leurs lieux et dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux. Ils murent ce tronçon seulement, `maxCells` cases au plus, `perLieu` cases murées par lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `threat` | 1.2 |  |
-| `attackedSeconds` | 90 |  |
+| `calmSeconds` | 60 |  |
+| `guard` | 400 |  |
 | `maxCells` | 12 |  |
 | `perLieu` | 1 |  |
 | `keep` | 2 |  |
@@ -498,7 +499,6 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | `enemyPathSeconds` | 60 |  |
 | `navPad` | 10 |  |
 | `smallAvoid` | true |  |
-| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
@@ -978,6 +978,7 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `brush` | 70 |  |
+| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
