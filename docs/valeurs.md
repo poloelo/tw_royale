@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (313 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (304 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Modèle** (322 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (330 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -155,7 +155,6 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 | `truce` | 150 | Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. |
 | `castleTruce` | 360 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. |
 | `sendPercents` | [25, 50, 75, 100] | Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). |
-| `leaderAbove` | 1.5 |  |
 | `regroupAt` | 0.9 | Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le lieu des siens le plus proche de l'ennemi. |
 | `regroupPct` | 50 |  |
 
@@ -249,6 +248,22 @@ Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils
 |---|---|---|
 | `minLieux` | 8 |  |
 | `perLieux` | 10 |  |
+
+### `lieux.botThreat`
+
+Menace mesurée en hommes (proposition 2 de Paul, 2026-12-14 ; bots seulement). `byMen` : le leader des bots est le royaume qui a le plus d'hommes estimés (garnisons vues, ou dernière vue plus la production, ou ce qu'un lieu jamais vu a pu recruter depuis le début, au plus son plafond ; colonnes vues depuis moins de `columnMemory` s), s'il en a `leaderAbove` × la moyenne des royaumes en vie (les hommes sont moins inégaux que les lieux ; sans `byMen` : le plus de lieux, au moins `lieux.leaderAbove` × la moyenne, comme avant). Un château non protégé par la trêve est menacé quand les hommes vus d'un royaume ni allié ni en paix à moins de `radius` u (colonnes et garnisons) sont au moins `minMen` et dépassent `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche la paix ailleurs.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `byMen` | true |  |
+| `leaderAbove` | 1.3 |  |
+| `columnMemory` | 60 |  |
+| `radius` | 700 |  |
+| `minMen` | 200 |  |
+| `ratio` | 1.5 |  |
+| `every` | 30 |  |
+| `mark` | 150 |  |
 
 ### `lieux.botWall`
 
@@ -500,6 +515,7 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | `enemyPathSeconds` | 60 |  |
 | `navPad` | 10 |  |
 | `smallAvoid` | true |  |
+| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
@@ -979,7 +995,6 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `brush` | 70 |  |
-| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
@@ -1294,7 +1309,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `convoys` : `lootRadius`
 - `diplomacy` : `offerSeconds`, `trespassEvery`
 - `economy` : `startGold`, `castleIncome`, `fieldCost`, `fieldCostGrowth`, `fieldIncome`, `fieldGrowTime`, `demolishRefund`, `recruitCost`, `upkeep`, `armyUpkeepMult`, `desertPerSecond`, `treasuryPerCastle`
-- `lieux` : `interceptStep`, `safetyMinutes`
+- `lieux` : `interceptStep`, `safetyMinutes`, `leaderAbove`
 - `lieux.mix` : `ville`
 - `loot` : `share.village`, `share.other`, `perKill`
 - `pacts` : `traitorSeconds`

@@ -1076,3 +1076,27 @@ Le journal complet des parties de mesure (`npm run sim`, champs dans `docs/mesur
   (l'accéléré, cases en tableaux).
 - Test : `journal-telechargeable.test.ts` (ordre du joueur noté « joueur » avec ses hommes, levées des bots avec leur
   raison, fichier lisible). Vérifié dans le navigateur : le bouton télécharge le fichier, aucune erreur.
+
+## 34. Proposition 2 : la menace se mesure aux hommes (bots seulement, accord de Paul, 2026-12-14)
+
+Constat (parties de Paul, série `bdc279a`) : le leader des bots était le royaume qui tient le plus de lieux ; dans les
+cas nets (le plus fort a 1,3 fois les hommes du deuxième), il n'était le plus fort en hommes que 55 % du temps.
+
+- **Leader en hommes** (`lieux.botThreat.byMen`) : chaque bot estime les hommes de chaque royaume d'après ce qu'il
+  voit, sans rien de caché : garnisons vues ; sinon la dernière vue plus la production (une garnison vue au-dessus du
+  plafond, un rassemblement, le reste) ; un lieu jamais vu, ce qu'il a pu recruter depuis le début, au plus son
+  plafond ; et les colonnes vues depuis moins de `columnMemory` (60) s, oubliées tout de suite si elles disparaissent
+  sous ses yeux (entrées dans un lieu ou mortes : sinon elles comptaient deux fois). Leader : le plus d'hommes estimés,
+  au moins `botThreat.leaderAbove` (1,3) × la moyenne des royaumes en vie (les hommes sont moins inégaux que les lieux ;
+  `lieux.leaderAbove`, 1,5, reste pour les lieux quand `byMen` est coupé).
+- **Réaction à un rassemblement** : un château (hors trêve des châteaux) est menacé quand les hommes vus d'un royaume ni
+  allié ni en paix à moins de `radius` (700) u, colonnes et garnisons, sont au moins `minMen` (200) et dépassent
+  `ratio` (1,5) × sa garnison × sa défense. Au plus une fois toutes les `every` (30) s par château : renforts depuis
+  ses lieux libres jusqu'à égaler ces hommes (raison « menace : … » dans le journal), ce royaume marqué comme menace
+  `mark` (150) s (ses lieux visés comme ceux du leader : `leaderBias`), et la paix cherchée avec un autre voisin (comme
+  quand le bot a une cible).
+- Journal des bots : `menace` (royaume, quoi, secondes restantes) dans les décisions.
+- Tests : `bot-menace.test.ts` (leader en hommes plutôt qu'en lieux ; renfort d'un château devant 600 hommes massés ;
+  rien devant un petit groupe). Mesures : `docs/mesures/leader.py`.
+- Premier essai sans `minMen` : 180 réactions par partie, dès qu'un château presque vide voyait une ville voisine ;
+  partie de contrôle bloquée (45 min). Avec `minMen` 200 : environ 60 réactions par partie.

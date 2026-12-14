@@ -967,6 +967,16 @@ export const CONFIG = {
      *  ce surplus (qui déserterait) vers leur rassemblement en cours, sinon vers leur lieu le plus proche d'un rival s'il
      *  en est plus près d'au moins `frontGain` u. */
     botOverflow: { enabled: true, minExcess: 30, frontGain: 100 },
+    /** Menace mesurée en hommes (proposition 2 de Paul, 2026-12-14 ; bots seulement). `byMen` : le leader des bots est
+     *  le royaume qui a le plus d'hommes estimés (garnisons vues, ou dernière vue plus la production, ou ce qu'un
+     *  lieu jamais vu a pu recruter depuis le début, au plus son plafond ; colonnes vues depuis moins de `columnMemory` s), s'il en a `leaderAbove` × la moyenne
+     *  des royaumes en vie (les hommes sont moins inégaux que les lieux ; sans `byMen` : le plus de lieux, au moins
+     *  `lieux.leaderAbove` × la moyenne, comme avant). Un château non protégé par la trêve est menacé quand les hommes vus d'un
+     *  royaume ni allié ni en paix à moins de `radius` u (colonnes et garnisons) sont au moins `minMen` et dépassent
+     *  `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler
+     *  ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche
+     *  la paix ailleurs. */
+    botThreat: { enabled: true, byMen: true, leaderAbove: 1.3, columnMemory: 60, radius: 700, minMen: 200, ratio: 1.5, every: 30, mark: 150 },
   },
 
   bots: {
