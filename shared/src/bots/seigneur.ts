@@ -64,12 +64,14 @@ export class SeigneurBot implements Bot {
   private castleReach = 0;
   /** Rassemblement en cours contre un château : lieu de rassemblement, vagues à faire partir (s, lieux, part), début et
    *  heure limite (s). Ses lieux ne servent à rien d'autre en attendant. */
-  private gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[] } | null = null;
+  private gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[]; coalition?: boolean } | null = null;
   /** Royaumes en paix avec nous (alliés ou pacte de non-agression), et le leader, recalculés à chaque décision. */
   private peace = new Set<PlayerId>();
   private leader: PlayerId | null = null;
   /** Colonnes des autres royaumes vues récemment (dernier effectif, quand) : hommes estimés de chacun (`botThreat`). */
-  private cols = new Map<EntityId, { owner: PlayerId; count: number; x: number; y: number; t: number }>();
+  private cols = new Map<EntityId, { owner: PlayerId; count: number; x: number; y: number; t: number; px: number; py: number; pt: number }>();
+  /** Coalition (proposition 3) : dernière levée lancée avec chaque château du leader (s). */
+  private joinedAt = new Map<EntityId, number>();
   /** Royaume qui masse des hommes près d'un de nos châteaux, et jusqu'à quand (s) ; dernière réaction par château. */
   private threat: { pid: PlayerId; until: number; why: string } | null = null;
   private threatAt = new Map<EntityId, number>();
@@ -214,6 +216,8 @@ export class SeigneurBot implements Bot {
     if (this.gather) free = free.filter((b) => !this.reserved(b.id));
     const ban = this.ban(view, mine, inbound);
     if (ban) return [ban];
+    const join = this.joinAttack(view, mine, free, inbound);
+    if (join) return [join];
     const grand = this.grand(view, mine, free, inbound);
     if (grand) return [grand];
     const overflow = this.overflow(view, mine, free);
@@ -440,7 +444,14 @@ export class SeigneurBot implements Bot {
    *  `botThreat.columnMemory` s. */
   private rememberColumns(raw: WorldView) {
     const here = new Set<EntityId>();
-    for (const a of raw.armies) if (a.owner !== this.id) { here.add(a.id); this.cols.set(a.id, { owner: a.owner, count: a.count, x: a.x, y: a.y, t: this.now }); }
+    for (const a of raw.armies) {
+      if (a.owner === this.id) continue;
+      here.add(a.id);
+      const o = this.cols.get(a.id);
+      // position précédente, pour son cap (coalition) : renouvelée toutes les 2 s environ
+      const prev = o && this.now - o.pt >= 2 ? { px: o.x, py: o.y, pt: o.t } : o ? { px: o.px, py: o.py, pt: o.pt } : { px: a.x, py: a.y, pt: this.now };
+      this.cols.set(a.id, { owner: a.owner, count: a.count, x: a.x, y: a.y, t: this.now, ...prev });
+    }
     const sees = (p: { x: number; y: number }) => raw.buildings.some((b) => b.owner === this.id && isLieu(b) && dist(b, p) < visionOf(b) * 0.9)
       || raw.armies.some((a) => a.owner === this.id && dist(a, p) < CONFIG.army.vision * 0.9);
     for (const [id, c] of this.cols) if (this.now - c.t > CONFIG.lieux.botThreat.columnMemory || (!here.has(id) && sees(c))) this.cols.delete(id);
@@ -533,6 +544,43 @@ export class SeigneurBot implements Bot {
     return null;
   }
 
+  /** Coalition (proposition 3), d'après ce que l'on voit seulement : la colonne d'un tiers (au moins
+   *  `botCoalition.minColumn` hommes) dont le cap mène droit sur un château du leader, qu'elle atteint en moins de
+   *  `horizon` s : nous y envoyons aussi des hommes, depuis tous nos lieux qui arrivent à `window` s près en même temps
+   *  qu'elle (part gardée `grandKeep`), assez pour prendre le château après elle (au moins `minShare` du besoin). Une fois par château toutes les
+   *  `every` s. */
+  private joinAttack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+    const C = CONFIG.lieux.botCoalition;
+    const leader = this.leader !== this.id ? this.leader : null;
+    if (!C.enabled || !leader || this.peace.has(leader) || view.truce > 0 || (view.castleTruce ?? 0) > 0) return null;
+    const castles = view.buildings.filter((b): b is Lieu => b.kind === 'castle' && isLieu(b) && b.owner === leader
+      && this.now - (this.joinedAt.get(b.id) ?? -1e9) >= C.every && mine.some((m) => dist(m, b) <= this.castleReach));
+    if (!castles.length) return null;
+    for (const [, c] of this.cols) {
+      if (c.owner === leader || c.owner === NEUTRAL || c.count < C.minColumn || this.now - c.t > 2 || c.t - c.pt < 0.5) continue;
+      const vx = (c.x - c.px) / (c.t - c.pt), vy = (c.y - c.py) / (c.t - c.pt), v = Math.hypot(vx, vy);
+      if (v < CONFIG.speed.base * 0.2) continue;
+      for (const L of castles) {
+        const dx = L.x - c.x, dy = L.y - c.y, d = Math.hypot(dx, dy);
+        if (d < 1 || (vx * dx + vy * dy) / (v * d) < C.heading) continue;
+        const eta = d / v;
+        if (eta > C.horizon) continue;
+        const src = free.filter((b) => !this.reserved(b.id) && Math.abs(dist(b, L) / CONFIG.speed.base - eta) <= C.window);
+        const full = this.need(L, Math.min(...src.map((b) => dist(b, L)), Infinity)) - (inbound.get(L.id) ?? 0);
+        const need = Math.max(Math.ceil(full - c.count), Math.ceil(full * C.minShare));
+        if (need <= 0) continue;
+        // tous nos lieux qui arrivent au bon moment, part gardée comme pour une grande levée
+        const p = this.plan(L, need, src, undefined, src.length, this.limits.grandKeep);
+        if (!p) continue;
+        this.joinedAt.set(L.id, this.now);
+        this.note('coalition');
+        this.log(`coalition : la colonne de ${c.owner} (${c.count} h.) marche sur le château ${L.id} du leader ${leader}, nous aussi (${need} hommes)`);
+        return this.levy(p.from, p.pct, L.id);
+      }
+    }
+    return null;
+  }
+
   /** Le lieu le plus prenable : besoin × distance, les lieux du leader devant. */
   private attack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const D = CONFIG.lieux.botDiplo;
@@ -549,7 +597,10 @@ export class SeigneurBot implements Bot {
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
     for (const p of view.players) this.peak.set(p.id, Math.max(this.peak.get(p.id) ?? 0, p.lieux));
     const engines = this.useEngines ? free.filter((b) => b.kind === 'castle' && b.engine === 0 && this.maxPct(b) > 0) : [];
-    let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean } | null = null;
+    let best: { b: Lieu; score: number; plan: { from: EntityId[]; pct: number }; engine: boolean; need: number } | null = null;
+    // coalition (proposition 3) : tant que nous ciblons le leader, son lieu le moins cher (hommes à envoyer)
+    const C = CONFIG.lieux.botCoalition, onLeader = C.enabled && !!leader && this.focusOn?.pid === leader;
+    let bestL: { b: Lieu; plan: { from: EntityId[]; pct: number }; need: number } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if ((b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
@@ -587,9 +638,19 @@ export class SeigneurBot implements Bot {
           }
         }
       }
+      if (onLeader && b.owner === leader && (!bestL || need < bestL.need)) {
+        const pL = this.plan(b, need, free);
+        if (pL) bestL = { b, plan: pL, need };
+      }
       if (best && score >= best.score) continue;
       plan ??= this.plan(b, need, free);
-      if (plan) best = { b, score, plan, engine };
+      if (plan) best = { b, score, plan, engine, need };
+    }
+    let coalition = false;
+    if (bestL && best && best.b.owner !== leader && bestL.need <= C.costMult * best.need) {
+      best = { b: bestL.b, score: 0, plan: bestL.plan, engine: false, need: bestL.need };
+      this.note('coalition');
+      coalition = true;
     }
     if (!best) return null;
     const t = best.b;
@@ -602,7 +663,7 @@ export class SeigneurBot implements Bot {
     }
     const tr = this.tries.get(t.id);
     this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
-    this.log(`attaque ${t.kind} ${t.id} (${t.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}`);
+    this.log(`attaque ${t.kind} ${t.id} (${t.owner}) avec ${best.plan.pct} % de ${best.plan.from.length} lieu(x)${best.engine ? ' et un engin' : ''}${coalition ? ', coalition : le leader d’abord' : ''}`);
     return this.levy(best.plan.from, best.plan.pct, t.id, best.engine);
   }
 
@@ -666,7 +727,11 @@ export class SeigneurBot implements Bot {
     const leader = this.leader !== this.id ? this.leader : null;
     const castlesOf = new Map<PlayerId, number>();
     for (const b of view.buildings) if (b.kind === 'castle') castlesOf.set(b.owner, (castlesOf.get(b.owner) ?? 0) + 1);
-    let best: { b: Lieu; score: number; plan: NonNullable<ReturnType<SeigneurBot['gatherPlan']>>; need: number } | null = null;
+    type Grand = { b: Lieu; score: number; plan: NonNullable<ReturnType<SeigneurBot['gatherPlan']>>; need: number };
+    let best: Grand | null = null;
+    // coalition (proposition 3) : tant que nous ciblons le leader, ses châteaux à portée passent avant tous les autres
+    const C = CONFIG.lieux.botCoalition, onLeader = C.enabled && !!leader && this.focusOn?.pid === leader;
+    let bestL: Grand | null = null;
     for (const b of view.buildings) {
       if (b.kind !== 'castle' || !isLieu(b) || b.owner === this.id || b.owner === NEUTRAL || this.peace.has(b.owner)) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
@@ -687,7 +752,9 @@ export class SeigneurBot implements Bot {
       if ((castlesOf.get(b.owner) ?? 0) <= 1) bias *= D.lastCastleBias;
       const score = need * (1 + d / 800) * bias;
       if (!best || score < best.score) best = { b, score, plan, need };
+      if (onLeader && b.owner === leader && (!bestL || score < bestL.score)) bestL = { b, score, plan, need };
     }
+    if (bestL && best !== bestL) { best = bestL; this.note('coalition'); }
     if (!best) return null;
     const t = best.b, { rally, sources } = best.plan;
     this.lastGrand = this.now;
@@ -703,11 +770,11 @@ export class SeigneurBot implements Bot {
       waves.get(k)!.from.push(x.b.id);
     }
     this.gather = {
-      target: t.id, rally: rally.id, start: this.now, until: this.now + far + G.wait,
+      target: t.id, rally: rally.id, start: this.now, until: this.now + far + G.wait, coalition: onLeader && t.owner === leader,
       waves: [...waves.values()].sort((a, b) => a.at - b.at || b.pct - a.pct),
     };
     this.note('rassemblement');
-    this.log(`rassemblement contre le château ${t.id} (${t.owner}) : ${sources.length} lieu(x) vers ${rally.kind} ${rally.id}, ${best.plan.total} hommes pour ${best.need}`);
+    this.log(`rassemblement contre le château ${t.id} (${t.owner}${onLeader && t.owner === leader ? ', coalition contre le leader' : ''}) : ${sources.length} lieu(x) vers ${rally.kind} ${rally.id}, ${best.plan.total} hommes pour ${best.need}`);
     return this.gathering(view, free, inbound);
   }
 
@@ -732,7 +799,7 @@ export class SeigneurBot implements Bot {
       g.waves.shift();
       const from = wave.from.filter((id) => free.some((b) => b.id === id));
       if (!from.length) return this.gathering(view, free, inbound);
-      this.log(`rassemblement : ${wave.pct} % de ${from.length} lieu(x) vers ${r.kind} ${r.id} (château ${t.id} ensuite)`);
+      this.log(`rassemblement : ${wave.pct} % de ${from.length} lieu(x) vers ${r.kind} ${r.id} (château ${t.id} ensuite${g.coalition ? ', coalition contre le leader' : ''})`);
       return { t: 'levy', from, pct: wave.pct, target: { t: 'building', id: r.id } };
     }
     if (wave) return null;
@@ -753,7 +820,7 @@ export class SeigneurBot implements Bot {
     this.tries.set(t.id, { n: (tr?.n ?? 0) + 1, t: tr?.t ?? this.now });
     this.note('grande levée');
     if (engine) this.note('engin');
-    this.log(`grande levée contre le château ${t.id} (${t.owner}) : ${pct} % de ${r.kind} ${r.id}, ${n} hommes pour ${need}${engine ? ' et un engin' : ''} (rassemblés en ${Math.round(this.now - g.start)} s)`);
+    this.log(`grande levée contre le château ${t.id} (${t.owner}) : ${pct} % de ${r.kind} ${r.id}, ${n} hommes pour ${need}${engine ? ' et un engin' : ''} (rassemblés en ${Math.round(this.now - g.start)} s)${g.coalition ? ', coalition contre le leader' : ''}`);
     return this.levy([r.id], pct, t.id, engine);
   }
 

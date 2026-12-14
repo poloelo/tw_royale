@@ -976,6 +976,14 @@ export const CONFIG = {
      *  `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler
      *  ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche
      *  la paix ailleurs. */
+    /** Coalition qui agit (proposition 3 de Paul, 2026-12-14 ; bots seulement). Tant qu'un bot cible le leader : ses
+     *  grandes levées vont d'abord contre les châteaux du leader à portée ; une attaque ordinaire prend le lieu du leader
+     *  le moins cher tant qu'il coûte au plus `costMult` × les hommes de la meilleure autre cible. Coordination, d'après
+     *  ce que l'on voit seulement : la colonne d'un tiers d'au moins `minColumn` hommes dont le cap (à `heading` près,
+     *  cosinus) mène sur un château du leader, qu'elle atteint en moins de `horizon` s, entraîne une levée depuis tous nos
+     *  lieux (part gardée `grandKeep`) qui arrivent à `window` s près en même temps qu'elle, assez pour prendre le château après elle (au moins
+     *  `minShare` du besoin), une fois par château toutes les `every` s. */
+    botCoalition: { enabled: true, costMult: 2, minColumn: 100, heading: 0.95, horizon: 180, window: 60, minShare: 0.3, every: 60 },
     botThreat: { enabled: true, byMen: true, leaderAbove: 1.3, columnMemory: 60, radius: 700, minMen: 200, ratio: 1.5, every: 30, mark: 150 },
   },
 

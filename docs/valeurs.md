@@ -5,7 +5,7 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (322 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Modèle** (330 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
 - **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (330 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
@@ -188,6 +188,21 @@ Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre
 |---|---|---|
 | `triedBias` | 0.5 |  |
 
+### `lieux.botCoalition`
+
+Menace mesurée en hommes (proposition 2 de Paul, 2026-12-14 ; bots seulement). `byMen` : le leader des bots est le royaume qui a le plus d'hommes estimés (garnisons vues, ou dernière vue plus la production, ou ce qu'un lieu jamais vu a pu recruter depuis le début, au plus son plafond ; colonnes vues depuis moins de `columnMemory` s), s'il en a `leaderAbove` × la moyenne des royaumes en vie (les hommes sont moins inégaux que les lieux ; sans `byMen` : le plus de lieux, au moins `lieux.leaderAbove` × la moyenne, comme avant). Un château non protégé par la trêve est menacé quand les hommes vus d'un royaume ni allié ni en paix à moins de `radius` u (colonnes et garnisons) sont au moins `minMen` et dépassent `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche la paix ailleurs. Coalition qui agit (proposition 3 de Paul, 2026-12-14 ; bots seulement). Tant qu'un bot cible le leader : ses grandes levées vont d'abord contre les châteaux du leader à portée ; une attaque ordinaire prend le lieu du leader le moins cher tant qu'il coûte au plus `costMult` × les hommes de la meilleure autre cible. Coordination, d'après ce que l'on voit seulement : la colonne d'un tiers d'au moins `minColumn` hommes dont le cap (à `heading` près, cosinus) mène sur un château du leader, qu'elle atteint en moins de `horizon` s, entraîne une levée depuis tous nos lieux (part gardée `grandKeep`) qui arrivent à `window` s près en même temps qu'elle, assez pour prendre le château après elle (au moins `minShare` du besoin), une fois par château toutes les `every` s.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `costMult` | 2 |  |
+| `minColumn` | 100 |  |
+| `heading` | 0.95 |  |
+| `horizon` | 180 |  |
+| `window` | 60 |  |
+| `minShare` | 0.3 |  |
+| `every` | 60 |  |
+
 ### `lieux.botDiplo`
 
 Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`). - Une levée part des `sources` lieux libres les plus proches de la cible au plus. - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double : ses lieux × `finishBias` (on achève). - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner au moins `engineGain` × les hommes nécessaires. - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou plus, est trahi avec la probabilité `betray` à chaque décision.
@@ -250,8 +265,6 @@ Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils
 | `perLieux` | 10 |  |
 
 ### `lieux.botThreat`
-
-Menace mesurée en hommes (proposition 2 de Paul, 2026-12-14 ; bots seulement). `byMen` : le leader des bots est le royaume qui a le plus d'hommes estimés (garnisons vues, ou dernière vue plus la production, ou ce qu'un lieu jamais vu a pu recruter depuis le début, au plus son plafond ; colonnes vues depuis moins de `columnMemory` s), s'il en a `leaderAbove` × la moyenne des royaumes en vie (les hommes sont moins inégaux que les lieux ; sans `byMen` : le plus de lieux, au moins `lieux.leaderAbove` × la moyenne, comme avant). Un château non protégé par la trêve est menacé quand les hommes vus d'un royaume ni allié ni en paix à moins de `radius` u (colonnes et garnisons) sont au moins `minMen` et dépassent `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche la paix ailleurs.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|

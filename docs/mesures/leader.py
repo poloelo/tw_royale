@@ -52,6 +52,7 @@ def analyse(base):
             why = e.get('raison', '')
             if why.startswith('menace'): S['reactions_menace'] += 1; S['hommes_menace'] += e['hommes']
             if 'coalition' in why: S['levees_coalition'] += 1
+            if why.startswith('coalition : la colonne'): S['coalition_suivie'] += 1
             c = e.get('cible') or {}
             if c.get('maitre') in (None, 'neutre') or e['minute'] < 2.5: continue
             S['levees_contre_un_royaume'] += 1
@@ -85,7 +86,7 @@ def main():
         print(f"leader désigné par les bots : {pct(T['leader_designe'], T['decisions'])} des décisions ; c'est le plus fort en hommes {pct(T['leader_plus_fort_hommes'], T['leader_designe'])}, celui qui a le plus de lieux {pct(T['leader_plus_de_lieux'], T['leader_designe'])}")
         print(f"levées contre un royaume (après 2,5 min) par partie {T['levees_contre_un_royaume'] / n:.0f} ; contre le plus fort {T['levees_contre_plus_fort'] / n:.1f} ({pct(T['levees_contre_plus_fort'], T['levees_contre_un_royaume'])}), {T['hommes_contre_plus_fort'] / n:.0f} hommes ; contre ses châteaux {T['levees_contre_chateaux_plus_fort'] / n:.1f} ; grandes levées {T['grandes_levees_contre_plus_fort'] / n:.1f}")
         print(f"prises sur un royaume par partie {T['prises_sur_royaumes'] / n:.0f} ; sur le plus fort {T['prises_sur_plus_fort'] / n:.1f} ({pct(T['prises_sur_plus_fort'], T['prises_sur_royaumes'])}) ; châteaux perdus par le plus fort {T['chateaux_perdus_par_plus_fort'] / n:.1f}")
-        print(f"réactions à une menace par partie {T['reactions_menace'] / n:.1f} ({T['hommes_menace'] / n:.0f} hommes) ; levées de coalition {T['levees_coalition'] / n:.1f}")
+        print(f"réactions à une menace par partie {T['reactions_menace'] / n:.1f} ({T['hommes_menace'] / n:.0f} hommes) ; levées de coalition {T['levees_coalition'] / n:.1f}, dont à la suite d'une colonne d'un tiers {T['coalition_suivie'] / n:.1f}")
         print()
 
 main()

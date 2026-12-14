@@ -1117,3 +1117,25 @@ Série archipel et fleuve 1-16 (`docs/mesures/sim/2026-12-14-7ba5c91`, contre `2
 
 Le leader est mieux désigné et plus attaqué ; les parties s'allongent (le petit se défend mieux), trois sur
 l'archipel n'ont plus de vainqueur à 45 min.
+
+## 35. Proposition 3 : une coalition qui agit (bots seulement, accord de Paul, 2026-12-14)
+
+Constat (parties de Paul) : les bots prenaient le joueur en tête pour cible (94 fois dans la partie facile) mais ne
+l'attaquaient presque jamais à ses châteaux (1 attaque sur 22, 2 grandes levées). Tant qu'un bot cible le leader
+(`focusOn`, leader en hommes depuis la section 34), `lieux.botCoalition` :
+
+- **grandes levées** : les châteaux du leader à portée passent avant tous les autres (raison « … coalition contre le
+  leader » dans le journal) ;
+- **attaques ordinaires** : le lieu du leader le moins cher (hommes à envoyer) est pris tant qu'il coûte au plus
+  `costMult` (2) × la meilleure autre cible (raison « …, coalition : le leader d'abord ») ;
+- **coordination, d'après ce que l'on voit seulement** : le bot garde la position précédente des colonnes vues (leur
+  cap) ; la colonne d'un tiers d'au moins `minColumn` (100) hommes dont le cap mène sur un château du leader (cosinus
+  ≥ `heading`, 0,95), qu'elle atteint en moins de `horizon` (180) s, entraîne une levée depuis tous ses lieux qui
+  arrivent à `window` (60) s près en même temps qu'elle (part gardée `grandKeep`), assez pour prendre le château après
+  elle (au moins `minShare`, 0,3, du besoin seul) ; une fois par château toutes les `every` (60) s (raison
+  « coalition : la colonne de … »).
+- Premier essai de la coordination avec les sources et la part gardée d'une attaque ordinaire (5 lieux, 30 %
+  gardés) : jamais assez d'hommes (146 cas sur 151 dans la partie de contrôle) ; d'où tous les lieux au bon moment
+  et la part gardée d'une grande levée.
+- Tests : `bot-coalition.test.ts` (le lieu du leader plutôt qu'un neutre moins cher, à coût au plus double ; levée qui
+  suit la marche d'un tiers sur un château du leader ; les deux échouent sans la coalition).
