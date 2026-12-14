@@ -8,7 +8,8 @@
     "sim": "tsx src/sim.ts",
     "diag": "tsx src/diag.ts",
     "diag:report": "tsx src/diagReport.ts",
-    "config-usage": "tsx src/configUsage.ts"
+    "config-usage": "tsx src/configUsage.ts",
+    "doc": "tsx src/doc.ts"
   },
   "dependencies": {
     "@tdr/shared": "*",

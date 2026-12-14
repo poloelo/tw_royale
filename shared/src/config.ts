@@ -792,7 +792,7 @@ export const CONFIG = {
       remparts: { enabled: true, cost: [30, 60], defense: [1.3, 1.6] },
       caserne: { enabled: true, cost: 40, production: 1.5 },
     },
-    /** Nouveau château (Paul, 2026-12-11) : après la trêve, un bourg ou une ville (`kinds`) devient un château.
+    /** Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une ville depuis le 2026-12-14) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
      *  chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de
      *  château est éliminé : protéger ses arrières a un prix.

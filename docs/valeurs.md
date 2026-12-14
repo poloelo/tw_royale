@@ -1,0 +1,1280 @@
+<!-- Fichier généré par `npm run doc` (server/src/doc.ts) : ne pas modifier. -->
+# Valeurs de `CONFIG`
+
+> **Fichier généré, ne pas modifier.** Relancer `npm run doc` après avoir changé une valeur de `shared/src/config.ts` ; le test `valeurs-doc` échoue si ce fichier n'est plus à jour.
+
+Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
+
+- **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (291 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (320 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+
+## Modèle
+
+### `army`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `radiusBase` | 9 |  |
+| `radiusPerSqrt` | 2 |  |
+| `speedBySize[]` | [400, 0.45] |  |
+| `vision` | 220 |  |
+| `forestRevealRange` | 110 |  |
+| `visibilityPerSoldier` | 0.8 | Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. |
+| `visibilityMax` | 160 |  |
+| `chaseRepath` | 1 |  |
+
+### `battle`
+
+Batailles : les armées au contact s'accrochent et perdent des soldats en continu ; deux armées égales se battent ~N s. Le résultat reste celui de la soustraction (la plus faible disparaît, la plus forte perd autant).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 5 |  |
+| `minRate` | 2 | Perte minimale de force effective par seconde (les petits accrochages se règlent vite ; une garnison qui se reconstitue soldat par soldat ne tient pas indéfiniment). |
+| `fordMult` | 0.75 | Une armée qui entre en bataille sur un gué s'y bat mal : sa force effective × fordMult (≈ ×1,33 pour celui qui tient la rive). Se combine avec la montagne (`defense`), sous le même plafond. |
+
+### `bots`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `perceiveInterval` | 1 | Fréquence de la perception (s) : le bot regarde son écran ; il décide au plus toutes les `thinkInterval` s, ou dès qu'un événement perçu appelle une réaction. |
+| `maxCount` | 49 |  |
+
+### `bots.human`
+
+Limites humaines, par difficulté (le bot ne voit et n'agit que comme un joueur derrière son écran) : - reaction : délai (s, tiré entre min et max) entre la perception d'un événement et la réaction ; - focusZones / focusRadius : zones surveillées activement à la fois (la « caméra »), et leur rayon ; - glance : durée (s) avant de déplacer son attention ailleurs ; - discovery : hors de ces zones, délai (s) avant de remarquer un événement (mini-carte, coup d'œil) ; une alerte qui le concerne (siège, pillage…) est remarquée plus vite (× alertNotice) ; - actionGap : au plus un ordre toutes les N s ; outbox : ordres prévus au plus (le reste est redécidé) ; - commit : un plan (armée en marche) est tenu N s avant d'être remis en cause, sauf menace grave ; - strengthError : erreur relative typique sur les forces adverses estimées ; - timingError : erreur relative sur le bon moment (début des attaques, attente au ralliement).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `easy.reaction` | [6, 12] |  |
+| `easy.focusZones` | 1 |  |
+| `easy.focusRadius` | 600 |  |
+| `easy.glance` | [10, 18] |  |
+| `easy.discovery` | [15, 40] |  |
+| `easy.alertNotice` | 0.4 |  |
+| `easy.actionGap` | 5 |  |
+| `easy.outbox` | 3 |  |
+| `easy.commit` | 60 |  |
+| `normal.reaction` | [3, 8] |  |
+| `normal.focusZones` | 2 |  |
+| `normal.focusRadius` | 650 |  |
+| `normal.glance` | [7, 14] |  |
+| `normal.discovery` | [8, 25] |  |
+| `normal.alertNotice` | 0.3 |  |
+| `normal.actionGap` | 3 |  |
+| `normal.outbox` | 4 |  |
+| `normal.commit` | 40 |  |
+| `hard.reaction` | [1.5, 4] |  |
+| `hard.focusZones` | 2 |  |
+| `hard.focusRadius` | 750 |  |
+| `hard.glance` | [5, 10] |  |
+| `hard.discovery` | [4, 12] |  |
+| `hard.alertNotice` | 0.25 |  |
+| `hard.actionGap` | 2 |  |
+| `hard.outbox` | 5 |  |
+| `hard.commit` | 25 |  |
+
+### `buildings`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `castle.radius` | 44 |  |
+| `village.radius` | 28 |  |
+| `village.vision` | 320 |  |
+| `ville.radius` | 36 |  |
+| `ville.vision` | 380 |  |
+
+### `castle`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `vision` | [460, 540, 620] |  |
+
+### `colors`
+
+Couleurs des joueurs : attribution selon le voisinage (fin du placement).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `neighborRadius` | 1700 | Deux châteaux plus proches que ce rayon comptent comme voisins. |
+| `contrast` | 0.12 | Échelle d'écart perceptif (OKLab) : en dessous, deux couleurs se confondent. |
+| `reusePenalty` | 0.02 | Pénalité de réutilisation d'une couleur (répartit la palette sur toute la carte). |
+| `patternBelow` | 0.2 | Motif de zone si un voisin a une couleur plus proche que cet écart, ou si la couleur est déjà portée par un autre royaume, où qu'il soit (sinon zone unie). |
+
+### `defense`
+
+Bonus défensifs (multiplicateurs de force, combinés puis plafonnés).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `mountain` | 1.3 |  |
+| `cap` | 1.6 |  |
+
+### `fertility`
+
+Fertilité du sol : riche le long des rivières et dans certaines plaines, pauvre ailleurs. Multiplie le grain des champs.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `cell` | 40 |  |
+| `min` | 0.3 |  |
+| `max` | 2 |  |
+| `waterRange` | 220 | Bonus de l'eau (rivière, lac) jusqu'à N unités. |
+| `noiseScale` | 700 | Échelle du bruit des plaines riches et seuils (bruit 0..1) : au-dessus de `richFrom`, la plaine devient riche. |
+| `richFrom` | 0.48 |  |
+| `richFull` | 0.7 |  |
+| `forest` | 0.7 | Multiplicateurs par terrain. |
+| `mountain` | 0.45 |  |
+| `curve` | 1.1 | Courbe : fertilité = min + (max − min) × valeur^N. |
+| `base` | 0.18 | Valeur plancher (0..1) avant la courbe : un sol ordinaire. |
+
+### `fog`
+
+Lisibilité : le macro visible, le micro caché.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `farExtra` | 650 | Au-delà de la vision, dans ce rayon supplémentaire, une armée est vue avec un effectif arrondi (hors forêt). |
+| `buckets` | [20, 50, 100, 200, 500, 1000, 2000] | Tranches d'effectif affichées de loin (~20, ~50…). |
+
+### `lieux`
+
+Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource : les hommes. Chaque lieu garde ses hommes, en produit tout seul jusqu'à son plafond et les envoie en colonnes ; une colonne ne se bat qu'à l'arrivée, ou contre une colonne ennemie qu'elle vise. Valeurs de départ, à régler. Le rayon (dessin, contact) et la vision de chaque sorte sont dans `buildings`.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `startGarrison` | 30 | Hommes du château de départ. |
+| `fertilityFactor` | [0.8, 1.25] | Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. |
+| `defenseCap` | 2 | Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`, `battle.fordMult`), la garnison non. |
+| `perPlayer` | 9 | Lieux neutres : N par joueur, à `spacing` u au moins les uns des autres et des châteaux, à `edge` u du bord, sur la terre reliée aux départs ; répartition des tailles. `start.villages` villages près de chaque départ (entre `start.distance` u, plus près de lui que de tout autre départ de `start.margin` u) : le début est le même pour tous. Les villes vont de préférence entre deux royaumes et près des passages (gués, cols), à `passageReach` u au plus. |
+| `spacing` | 250 |  |
+| `edge` | 150 |  |
+| `passageReach` | 220 |  |
+| `candidates` | 60 | Candidats tirés pour chaque lieu posé (le mieux placé l'emporte). |
+| `truce` | 150 | Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. |
+| `castleTruce` | 360 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. |
+| `sendPercents` | [25, 50, 75, 100] | Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). |
+| `leaderAbove` | 1.5 |  |
+| `regroupAt` | 0.9 | Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le lieu des siens le plus proche de l'ennemi. |
+| `regroupPct` | 50 |  |
+
+### `lieux.ban`
+
+Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses survivants y restent en garnison. Vue de tous et annoncée.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `every` | 240 |  |
+| `men` | 100 |  |
+| `afterArrival` | 90 |  |
+| `lifeMax` | 150 |  |
+
+### `lieux.betrayal`
+
+Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa garnison. Visible de tous (garnisons grisées, marque sur le blason).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 240 |  |
+| `recruitMult` | 0.5 |  |
+| `loss` | 0 |  |
+
+### `lieux.botBan`
+
+Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus prenable à leur portée que le ban suffit à prendre (estimation comme une attaque, colonnes en route déduites) ; un lieu déjà attaqué sans succès compte × `triedBias`.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `triedBias` | 0.5 |  |
+
+### `lieux.botDiplo`
+
+Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`). - Une levée part des `sources` lieux libres les plus proches de la cible au plus. - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double : ses lieux × `finishBias` (on achève). - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner au moins `engineGain` × les hommes nécessaires. - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou plus, est trahi avec la probabilité `betray` à chaque décision.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `focusBias` | 0.6 |  |
+| `castleBias` | 0.5 |  |
+| `lastCastleBias` | 0.4 |  |
+| `finishAt` | 3 |  |
+| `finishBias` | 0.5 |  |
+| `betrayAbove` | 1.5 |  |
+| `tries` | 3 |  |
+| `triesReset` | 180 |  |
+| `engineDefense` | 1.25 |  |
+| `engineGain` | 0.25 |  |
+| `trust` | 2 |  |
+| `napReach` | 1000 |  |
+| `maxNaps` | 1 |  |
+| `napAlive` | 6 |  |
+
+### `lieux.botFinish`
+
+Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` royaumes ou moins, leur portée contre un château (grande levée et rassemblement) vaut `reachMult` × `bots.<difficulté>.reach` : ils vont chercher le dernier château d'un rival même loin (sur une autre île), au lieu d'y renoncer.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `alive` | 3 |  |
+| `reachMult` | 3 |  |
+
+### `lieux.botGather`
+
+Grande levée des bots contre un château ennemi (par difficulté dans `bots`) : au plus une toutes les `grandEvery` s, essayée avant les chantiers et l'attaque ordinaire, qui ne choisit presque jamais un château plein. Changement A (Paul, 2026-12-11) : rassemblement d'abord. Tous les lieux libres à moins de `gatherSeconds` s de marche (ligne droite à `speed.base`) du lieu de rassemblement (notre lieu le plus proche du château, à `reach`) y envoient leurs hommes (part gardée `grandKeep`, `castleKeep` aux châteaux), en vagues toutes les `step` s, les plus loin d'abord, pour arriver ensemble ; puis le lieu de rassemblement lance tout (il garde `keep` × son plafond), avec son engin si c'est un château qui en a un de prêt. On ne rassemble et ne lance que le besoin × `surplus` (les sources les plus proches d'abord) : le reste déserterait dans le lieu pris. Abandon si tout n'est pas arrivé `wait` s après l'arrivée prévue de la dernière vague, ou s'il manque plus que (1 − `launch`) du besoin (qui compte déjà la marge `margin`).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `step` | 10 |  |
+| `wait` | 30 |  |
+| `surplus` | 1.25 |  |
+| `launch` | 0.85 |  |
+
+### `lieux.botOverflow`
+
+Débordement des bots (audit du 2026-12-12) : un lieu au-dessus de son plafond d'au moins `minExcess` hommes envoie ce surplus (qui déserterait) vers leur rassemblement en cours, sinon vers leur lieu le plus proche d'un rival s'il en est plus près d'au moins `frontGain` u.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `minExcess` | 30 |  |
+| `frontGain` | 100 |  |
+
+### `lieux.botRaise`
+
+Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils veulent un second château, puis un de plus tous les `perLieux` lieux ; ils élèvent le bourg ou la ville la plus loin du front qui a les hommes (ordre de chantier, même rythme que les autres). Le dernier château d'un rival compte × `botDiplo.lastCastleBias` dans le choix de leurs cibles (il vaut tout son royaume).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `minLieux` | 8 |  |
+| `perLieux` | 10 |  |
+
+### `lieux.botWall`
+
+Murs des bots, quand ils se sentent menacés, après la trêve : un voisin (terres qui se touchent) qui leur a pris un lieu depuis moins de `attackedSeconds` s et qui a au moins `threat` fois leurs lieux. Ils murent la frontière qui lui fait face, au plus près de son lieu le plus proche, `maxCells` cases au plus, `perLieu` cases murées par lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `threat` | 1.2 |  |
+| `attackedSeconds` | 90 |  |
+| `maxCells` | 12 |  |
+| `perLieu` | 1 |  |
+| `keep` | 2 |  |
+
+### `lieux.botWorks`
+
+Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `front` | 700 |  |
+| `fordNear` | 180 |  |
+| `back` | 1000 |  |
+| `spare` | 0.3 |  |
+
+### `lieux.bots`
+
+Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × défense estimée), part des hommes gardée dans chaque lieu (`castleKeep` au château), portée d'une attaque depuis le lieu source (u), lieux du leader préférés (score × `leaderBias`, plus petit = plus prioritaire) quand il tient `leaderAbove` × la moyenne des lieux ou plus. Rythme, attention et délais de réaction : `bots.human`.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `easy.margin` | 1.6 |  |
+| `easy.keep` | 0.4 |  |
+| `easy.castleKeep` | 0.5 |  |
+| `easy.reach` | 900 |  |
+| `easy.leaderBias` | 0.85 |  |
+| `easy.worksEvery` | 60 |  |
+| `easy.sources` | 3 |  |
+| `easy.focus` | 60 |  |
+| `easy.engines` | false |  |
+| `easy.diploEvery` | 60 |  |
+| `easy.betray` | 0 |  |
+| `easy.gatherSeconds` | 40 |  |
+| `easy.grandKeep` | 0.4 |  |
+| `easy.grandEvery` | 180 |  |
+| `normal.margin` | 1.3 |  |
+| `normal.keep` | 0.3 |  |
+| `normal.castleKeep` | 0.4 |  |
+| `normal.reach` | 1100 |  |
+| `normal.leaderBias` | 0.7 |  |
+| `normal.worksEvery` | 30 |  |
+| `normal.sources` | 5 |  |
+| `normal.focus` | 150 |  |
+| `normal.engines` | true |  |
+| `normal.diploEvery` | 30 |  |
+| `normal.betray` | 0.15 |  |
+| `normal.gatherSeconds` | 60 |  |
+| `normal.grandKeep` | 0.25 |  |
+| `normal.grandEvery` | 90 |  |
+| `hard.margin` | 1.15 |  |
+| `hard.keep` | 0.25 |  |
+| `hard.castleKeep` | 0.35 |  |
+| `hard.reach` | 1300 |  |
+| `hard.leaderBias` | 0.6 |  |
+| `hard.worksEvery` | 20 |  |
+| `hard.sources` | 6 |  |
+| `hard.focus` | 240 |  |
+| `hard.engines` | true |  |
+| `hard.diploEvery` | 20 |  |
+| `hard.betray` | 0.3 |  |
+| `hard.gatherSeconds` | 75 |  |
+| `hard.grandKeep` | 0.2 |  |
+| `hard.grandEvery` | 60 |  |
+
+### `lieux.castleInfluence`
+
+Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `base` | 300 |  |
+| `perLieu` | 20 |  |
+
+### `lieux.castleTaken`
+
+Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `becomes` | 'ville' |  |
+
+### `lieux.desertion`
+
+Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `perSecond` | 0.01 |  |
+
+### `lieux.diplomacy`
+
+Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions valables `offerSeconds` s. Les alliances sont supprimées (Paul, 2026-12-12) : seul le pacte reste.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `napSeconds` | 300 |  |
+| `offerSeconds` | 60 |  |
+
+### `lieux.encircle`
+
+Interrupteurs `enabled` (rallye des villages, encerclement, désertion, remparts, caserne, mur, ban, engin, diplomatie) : toujours vrais dans la partie normale ; une partie personnalisée peut couper un système. Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `lossEvery` | 3 |  |
+
+### `lieux.engine`
+
+Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison, `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande, et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `from` | 600 |  |
+| `cost` | 80 |  |
+| `buildSeconds` | 45 |  |
+| `slow` | 0.6 |  |
+| `kill` | 0.3 |  |
+
+### `lieux.kinds`
+
+Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produit pas), plafond (la production s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base de la garnison, rayon d'influence (territoire).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `village.production` | 0.5 |  |
+| `village.cap` | 60 |  |
+| `village.neutral` | 10 |  |
+| `village.defense` | 1 |  |
+| `village.influence` | 250 |  |
+| `village.slots` | 0 |  |
+| `ville.production` | 1.2 |  |
+| `ville.cap` | 160 |  |
+| `ville.neutral` | 40 |  |
+| `ville.defense` | 1.25 |  |
+| `ville.influence` | 400 |  |
+| `ville.slots` | 1 |  |
+| `castle.production` | 1.5 |  |
+| `castle.cap` | 250 |  |
+| `castle.defense` | 1.5 |  |
+| `castle.influence` | 520 |  |
+| `castle.slots` | 2 |  |
+
+### `lieux.mix`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `village` | 0.6 |  |
+| `bourg` | 0 |  |
+
+### `lieux.placement`
+
+Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit un emplacement parmi ceux de N + `extraSpots` joueurs (chacun avec ses villages de départ ; sans eux, écarté s'il en reste au moins N) ; on peut changer d'avis. À la fin, qui n'a pas choisi reçoit le meilleur emplacement restant : score = fertilité + `waterBonus` si l'eau est à moins de `waterReach` u + `lieuBonus` par lieu neutre à moins de `near` u. Les bots choisissent un à un, à un moment tiré dans `botDelay` s, le meilleur restant selon le même score plus un goût personnel (au plus `botTaste`). Infos au survol : lieux à moins de `near` u, distance à l'eau et au gué (jusqu'à `infoReach` u).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 20 |  |
+| `extraSpots` | 4 |  |
+| `near` | 650 |  |
+| `waterReach` | 400 |  |
+| `waterBonus` | 0.25 |  |
+| `lieuBonus` | 0.03 |  |
+| `botDelay` | [3, 15] |  |
+| `botTaste` | 0.15 |  |
+| `infoReach` | 1500 |  |
+
+### `lieux.raise`
+
+Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une ville depuis le 2026-12-14) devient un château. Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de château est éliminé : protéger ses arrières a un prix. D2 (Paul, 2026-12-11 ; adouci à 20 et 90 s le même jour) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château pendant `lostWait` s après en avoir perdu un.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `cost` | 120 |  |
+| `perCastle` | 80 |  |
+| `perLost` | 20 |  |
+| `lostWait` | 90 |  |
+| `buildSeconds` | 60 |  |
+| `kinds` | ['ville'] |  |
+
+### `lieux.rally`
+
+Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille. Pas pendant la trêve. Recalculé une fois par seconde.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `kinds` | ['village'] |  |
+| `delay` | 10 |  |
+
+### `lieux.replay`
+
+L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire avec une case sur `stride`), rejouées en `seconds` s environ.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `every` | 5 |  |
+| `stride` | 2 |  |
+
+### `lieux.start`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `villages` | 3 |  |
+| `distance` | [300, 480] |  |
+| `margin` | 120 |  |
+
+### `lieux.structures`
+
+Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste plafonnée à `defenseCap`). Caserne : production × `production` (la tour de guet a été retirée, Paul 2026-12-12). Un lieu pris perd un niveau de chaque aménagement (un chantier en cours est perdu).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `buildSeconds` | 20 |  |
+| `remparts.enabled` | true |  |
+| `remparts.cost` | [30, 60] |  |
+| `remparts.defense` | [1.3, 1.6] |  |
+| `caserne.enabled` | true |  |
+| `caserne.cost` | 40 |  |
+| `caserne.production` | 1.5 |  |
+
+### `lieux.wall`
+
+Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `menPerCell` | 5 |  |
+| `minCells` | 2 |  |
+| `maxCells` | 24 |  |
+| `payReach` | 900 |  |
+| `buildSeconds` | 30 |  |
+| `solidity` | 4 |  |
+| `breachRate` | 3 |  |
+| `breachRadius` | 1 |  |
+| `enemyPathSeconds` | 60 |  |
+| `navPad` | 10 |  |
+
+### `mapSize`
+
+Carte pour 20 joueurs : même densité de royaumes qu'avant à 49 (distance moyenne entre voisins ≈ taille / √joueurs : 3000 / √20 ≈ 671 contre 4800 / √49 ≈ 686). Neutres et ressources réduits en proportion. Taille de la carte (menu) : de `min` à `max` u. Équilibrée : 2 × marge + √joueurs × `balancedSpacing` ; au plus serré, `minSpacing` (sous lui, les châteaux ne tiennent plus). Densité affichée d'après la distance moyenne de chaque château à son plus proche voisin : « Serré » sous `tight`, « Espacé » au-delà de `loose`. Cartes agrandies pour laisser la place aux villes libres entre les royaumes (espacement 900 contre 581 avant : 3800 u à 14 joueurs sur un continent, contre 2600).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `min` | 1200 |  |
+| `max` | 8000 |  |
+| `margin` | 200 |  |
+| `balancedSpacing` | 900 |  |
+| `minSpacing` | 600 |  |
+| `spotCandidates` | 80 | Emplacements de départ : candidats tirés pour chaque château (le plus éloigné des autres l'emporte). |
+
+### `maps.archipel`
+
+archipel : carte agrandie (worldScale) pour garder la même surface de terre par joueur malgré la mer.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `worldScale` | 1.2 |  |
+| `terrain.lakeShare` | 0.4 |  |
+| `terrain.mountainShare` | 0.07 |  |
+| `terrain.peakShare` | 0.02 |  |
+| `terrain.elevationScale` | 800 |  |
+| `terrain.rivers` | 1 |  |
+| `water.minRegion` | 40 |  |
+
+### `maps.fleuve`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `terrain.lakeShare` | 0.07 |  |
+| `terrain.mountainShare` | 0.1 |  |
+| `terrain.peakShare` | 0.03 |  |
+| `terrain.rivers` | 2 |  |
+| `fertility.waterRange` | 480 |  |
+| `fertility.max` | 2.3 |  |
+| `river.halfWidth` | 75 | (river) Le grand fleuve : demi-largeur (u), amplitude des méandres (part de la carte), un gué pour `fordEvery` u de fleuve. |
+| `river.meander` | 0.12 | (river) Le grand fleuve : demi-largeur (u), amplitude des méandres (part de la carte), un gué pour `fordEvery` u de fleuve. |
+| `river.fordEvery` | 1000 | (river) Le grand fleuve : demi-largeur (u), amplitude des méandres (part de la carte), un gué pour `fordEvery` u de fleuve. |
+
+### `maps.montagnes`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `terrain.lakeShare` | 0.06 |  |
+| `terrain.mountainShare` | 0.3 |  |
+| `terrain.peakShare` | 0.14 |  |
+| `terrain.elevationScale` | 750 |  |
+| `terrain.rivers` | 4 |  |
+
+### `maps.plaines`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `terrain.lakeShare` | 0.03 |  |
+| `terrain.mountainShare` | 0.03 |  |
+| `terrain.peakShare` | 0.006 |  |
+| `terrain.forestMoisture` | 0.68 |  |
+| `terrain.rivers` | 2 |  |
+
+### `placement`
+
+Placement : les villes libres sont visibles ; chacun peut déplacer son château à moins de `moveRadius` de son emplacement de départ (celui de l'aperçu du menu) pour se rapprocher des villes qu'il vise.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `minCastleDistance` | 450 |  |
+
+### `roads`
+
+Routes émergentes : chaque passage (armée, convoi, caravane) laisse une trace sur la case de navigation traversée. Au-dessus de `on`, la case devient une route (visible de tous, tout le monde y va `speed` fois plus vite) ; la trace s'efface de moitié en `halfLife` s, et la route disparaît sous `off`. Personne ne les construit.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `on` | 6 |  |
+| `off` | 2.5 |  |
+| `halfLife` | 300 |  |
+| `speed` | 1.4 |  |
+| `refresh` | 1 | Mise à jour des routes toutes les N s. |
+| `smoothSlack` | 1.02 | Lissage des trajets : une ligne droite remplace un bout de trajet si elle ne coûte pas plus de ce facteur × son coût (temps de marche). Une route n'est donc coupée que si c'est plus court en temps. |
+
+### `siege`
+
+Siège : détruire ou capturer un bâtiment prend du temps, l'armée doit rester sur place (barre de progression visible de tous). Tant qu'une armée ennemie est sur le bâtiment (même engagée dans une bataille), la progression ne fait que monter. Sans aucun assiégeant pendant `decayGrace` s, elle redescend de `decayPerSecond` (part de la durée totale) par seconde ; elle reprend où elle en est si une armée revient. Champs : pas de siège, ils sont pillés. Vitesse proportionnelle à l'effectif n des assiégeants : vitesse = min(1, n / fullArmy)^sizeExponent. Durée = seconds / vitesse. Avec fullArmy 100 et l'exposant 0,78 : village 20 s à 100 hommes ou plus, ~2 min à 10 hommes (10^0,78 ≈ 6). Château : 40 s à 80 hommes ou plus.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `blocksSending` | true | Château assiégé (au moins une armée ennemie en siège dessus) : aucune armée n'en sort (renforts compris), et une de nos armées qui y rentre doit d'abord battre l'assiégeant. La réserve se remplit et le château tire. |
+
+### `speed`
+
+Multiplicateurs de vitesse par terrain (0 = infranchissable).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `base` | 58 |  |
+| `plain` | 1 |  |
+| `forest` | 0.6 |  |
+| `mountain` | 0.4 |  |
+| `ford` | 0.55 |  |
+
+### `terrain`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `lakeShare` | 0.11 |  |
+| `mountainShare` | 0.12 |  |
+| `peakShare` | 0.04 |  |
+| `forestMoisture` | 0.57 |  |
+| `elevationScale` | 1100 |  |
+| `moistureScale` | 650 |  |
+| `rivers` | 6 |  |
+| `riverWidth` | 34 |  |
+| `minRiverLength` | 900 |  |
+| `fordEvery` | 420 |  |
+| `fordRadius` | 30 |  |
+
+### `territory`
+
+Territoire : chaque case appartient au bâtiment le plus influent (1 − distance / rayon). Sa propre zone : on y construit et on y voit tout.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `cell` | 50 | Taille des cases (unités). Recalcul seulement quand le territoire change (construction, destruction, prise, niveau de château, chantier achevé, élimination). |
+| `spreadCache` | 4000 | Propagations gardées en mémoire (une par bâtiment, position et rayon) avant de tout vider. |
+
+### `territory.terrainCost`
+
+L'influence suit le terrain : elle se propage de case en case, un pas coûtant sa longueur × le coût du terrain traversé ; influence = 1 − coût / rayon. Infinity : bloquant (lacs et mer ne se franchissent qu'aux gués). Les rivières ne bloquent plus l'influence (Paul, 2026-12-12) : elles se traversent comme la plaine ; les colonnes, elles, ne les passent toujours qu'aux gués.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `plain` | 1 |  |
+| `forest` | 1 |  |
+| `mountain` | 1.5 |  |
+| `peak` | Infinity |  |
+| `river` | 1 |  |
+| `ford` | 1 |  |
+| `lake` | Infinity |  |
+
+### `tickRate`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `tickRate` | 10 |  |
+
+### `water`
+
+Eau : infranchissable sauf aux gués. La génération relie par un gué chaque rive ou île d'au moins `minRegion` cases au reste de la carte, au passage le plus étroit ; les terres plus petites ne sont pas constructibles.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `minRegion` | 60 |  |
+| `fordHalfWidth` | 1 | Demi-largeur d'un gué ajouté (en cases). |
+
+### `world`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `size` | 3000 |  |
+| `navCell` | 20 | Taille des cellules de la grille interne invisible (terrain, pathfinding). |
+
+## Interface
+
+### `battle`
+
+Batailles : les armées au contact s'accrochent et perdent des soldats en continu ; deux armées égales se battent ~N s. Le résultat reste celui de la soustraction (la plus faible disparaît, la plus forte perd autant).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `summarySeconds` | 4 | Bilan affiché au-dessus du lieu (s) ; caché quand la carte est vue de plus loin que ce zoom. |
+| `summaryMinZoom` | 0.45 |  |
+
+### `bots`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `defaultCount` | 13 | Nombre de bots par défaut en partie locale (?bots=N dans l’URL) : 14 joueurs avec vous. |
+| `debugLabels` | false | Affiche la personnalité au-dessus des châteaux des bots (?debug=0 pour masquer). |
+
+### `buildings`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `field.radius` | 30 |  |
+| `market.radius` | 26 |  |
+| `tower.radius` | 17 |  |
+| `tower.vision` | 560 |  |
+| `town.radius` | 30 |  |
+| `bourg.radius` | 31 |  |
+
+### `camera`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `minFit` | 0.6 | Dézoom maximal : la carte entière occupe cette part du plus petit côté de l'écran (le reste : hors-carte). |
+| `maxZoom` | 2.2 |  |
+| `edgePadPx` | 160 | Le centre de la vue peut sortir de la carte de cette marge (pixels à l'écran), pour centrer un château du bord même quand un panneau le cache. |
+| `outside` | 2761240 | Hors-carte : fond (table sous le parchemin), ombre portée de la carte (pixels à l'écran, opacité) et filet d'encre sur le bord de la carte (pixels à l'écran, opacité). |
+| `shadowPx` | 18 |  |
+| `shadowAlpha` | 0.35 |  |
+| `framePx` | 1.5 |  |
+| `frameColor` | 3878176 |  |
+| `frameAlpha` | 0.9 |  |
+
+### `carts`
+
+Charrettes : chaque champ stocke son grain ; une charrette l'apporte au château ou village le plus proche, qui le paie en or.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `capacity` | 20 | Charge d'une charrette (or) ; elle part dès que le champ en a stocké autant. |
+
+### `castleDefense`
+
+Chaque château tire sur l'armée ennemie la plus proche à portée : dégâts fixes et faibles (N soldats par seconde, quel que soit son niveau). Pendant un siège complet il en tue au plus perSecond × siege.seconds.castle (60) : une armée nettement plus grosse l'emporte.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `range` | 230 |  |
+| `perSecond` | 1.5 |  |
+
+### `castles`
+
+Châteaux supplémentaires (dans sa zone) : prix du 2e château, multiplié par `growth` à chaque château de plus.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `buildSeconds` | 60 | Un château acheté est d'abord un chantier (visible, attaquable, ne produit rien) pendant N s. Un chantier assiégé tombe comme un bâtiment ordinaire (durée de siège `siege.seconds.other`) et il est détruit. |
+| `rebuildBan.radius` | 800 | (rebuildBan) Après la perte d'un château : pas de nouveau château à moins de `radius` de lui pendant `seconds` s. |
+
+### `crowd`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `menPerSoldier` | 4 |  |
+| `maxSoldiers` | 150 |  |
+| `pixel` | 2 |  |
+| `pixelNear` | 3 |  |
+| `bigZoom` | 0.8 |  |
+| `minZoom` | 0.12 |  |
+| `rowPx` | 3.2 |  |
+| `filePx` | 3 |  |
+| `aspect` | 1.8 |  |
+| `spearShare` | 0.7 |  |
+| `wobblePx` | 0.8 |  |
+| `stragglePx` | 1.8 |  |
+| `walkHz` | 1.5 |  |
+| `blobPx` | 2.5 |  |
+| `idleJitterPx` | 0.5 |  |
+| `fightJitterPx` | 1.6 |  |
+| `ease` | 8 |  |
+| `trailStepU` | 3 |  |
+| `trailPoints` | 600 |  |
+| `fallSeconds` | 6 |  |
+
+### `crowd.march`
+
+En marche : amas arrondi (`blob`, sinon files étirées) ; écart entre soldats (px par √rang), allongement le long du chemin, grouillement (px).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `blob` | true |  |
+| `blobPx` | 2.6 |  |
+| `stretch` | 1.25 |  |
+| `boilPx` | 0.9 |  |
+
+### `domination`
+
+Victoire par domination : à partir de `powerFrom` min de jeu, un camp (joueur seul ou alliance de pacte) qui pèse au moins `powerShare` de la puissance de tous les royaumes en vie l'emporte.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `powerShare` | 0.5 |  |
+| `powerFrom` | 12 |  |
+
+### `fog`
+
+Lisibilité : le macro visible, le micro caché.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `shade` | 0.24 | Opacité du voile hors vision (le terrain reste lisible). |
+| `washRgb` | [226, 214, 188] | Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte) et variation de cette couleur par taches (0 à 255). |
+| `washVary` | 18 |  |
+
+### `lieux.guide`
+
+Guide du début (client) : les `count` neutres les plus faciles à moins de `reach` u du château sont mis en évidence avec la consigne, jusqu'à `count` lieux pris ou `seconds` s de jeu.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `count` | 3 |  |
+| `reach` | 700 |  |
+| `seconds` | 240 |  |
+
+### `lieux.ink`
+
+Lieux dessinés (images de `client/public/lieux/`, affichage seulement) : plus grande dimension de l'image en rayons du lieu, par sorte, et point d'ancrage vertical (0 en haut, 1 en bas) posé sur le centre du lieu ; halo d'encre dessous (taille, décalage vers le bas en part de l'image, opacité) pour détacher le lieu du terrain. Lieux dessinés à l'encre (client, `render/lieuInk.ts`) : épaisseurs du trait (unités), trait fin du détail (au moins 0,6 px d'écran) et son opacité, zoom à partir duquel le détail fin est tracé.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `line` | 2.4 |  |
+| `thin` | 1.4 |  |
+| `hair` | 0.8 |  |
+| `hairAlpha` | 0.55 |  |
+| `fineZoom` | 0.35 |  |
+
+### `lieux.kinds`
+
+Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produit pas), plafond (la production s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base de la garnison, rayon d'influence (territoire).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `bourg.production` | 0.8 |  |
+| `bourg.cap` | 100 |  |
+| `bourg.neutral` | 25 |  |
+| `bourg.defense` | 1.1 |  |
+| `bourg.influence` | 320 |  |
+| `bourg.slots` | 1 |  |
+| `castle.neutral` | 0 |  |
+
+### `lieux.observe`
+
+Observation d'une partie personnalisée (client seulement, sans effet sur la partie) : vitesses proposées (0 : pause) ; panneau Stats rafraîchi toutes les `statsEvery` ms, recrues par minute mesurées sur les `rateWindow` dernières s de partie ; calques : trait de `linePx` px d'écran, cercles d'influence à `influenceAlpha`, lavis de la portée des bots à `reachAlpha`.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `speeds` | [0, 1, 2, 4, 8, 16] |  |
+| `statsEvery` | 500 |  |
+| `rateWindow` | 60 |  |
+| `linePx` | 2 |  |
+| `influenceAlpha` | 0.55 |  |
+| `reachAlpha` | 0.12 |  |
+
+### `lieux.pick`
+
+Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ; et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `minRadius` | 14 |  |
+| `tolerance` | 8 |  |
+| `labelHalfWidth` | 24 |  |
+| `labelBelow` | 32 |  |
+
+### `lieux.replay`
+
+L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de jeu (maître de chaque lieu, territoire avec une case sur `stride`), rejouées en `seconds` s environ.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 20 |  |
+
+### `lieux.reservoir`
+
+Réservoirs (affichage seulement) : repérer d'un coup d'œil ses lieux les plus pleins. Sous chacun de ses lieux qui a au moins `markFrom` hommes, une tache de sa couleur qui dépasse le lieu de `markPer` u par racine d'homme (au plus `markMax` u, opacité `markAlpha`) ; chiffre de garnison agrandi d'un point par `labelStep` hommes (au plus `labelMax` points de plus) ; liste « Mes réservoirs » (touche R) de `listMax` lieux au plus.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `markFrom` | 20 |  |
+| `markPer` | 1.6 |  |
+| `markMax` | 44 |  |
+| `markAlpha` | 0.3 |  |
+| `labelStep` | 100 |  |
+| `labelMax` | 6 |  |
+| `listMax` | 40 |  |
+
+### `lieux.roadDraw`
+
+Dessin des routes (client) : axe des bandes de route simplifié (écart toléré `simplify` cellule) puis lissé `smooth` fois (Chaikin) ; bouts de moins de `minCells` cellules non dessinés.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `smooth` | 3 |  |
+| `minCells` | 3 |  |
+| `simplify` | 0.9 |  |
+
+### `lieux.send`
+
+Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous ses lieux d'une ou plusieurs sortes (bouton ou touche ; Maj ajoute la sorte au choix, ou l'en retire si tous y sont déjà).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `wheelStep` | 5 |  |
+| `groups[].name` | 'Châteaux' |  |
+| `groups[].key` | 'KeyB' |  |
+| `groups[].kinds` | ['castle'] |  |
+
+### `lieux.sprites`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | false |  |
+| `castle` | 3.2 |  |
+| `village` | 2.6 |  |
+| `bourg` | 2.8 |  |
+| `ville` | 3.2 |  |
+| `anchorY` | 0.6 |  |
+| `haloScale` | 1.1 |  |
+| `haloDrop` | 0.02 |  |
+| `haloAlpha` | 0.55 |  |
+
+### `lieux.threat`
+
+Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur, tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. Menaces sur mes lieux (client, affichage seulement : rien que ce qu'on voit). Une colonne ennemie vue menace un de mes lieux si elle l'attaque, ou si elle marche vers lui (cap mesuré sur `headingSeconds` s, à `coneDeg` degrés près ou en le frôlant) et l'atteint en `seconds` s au plus à son allure, ou si, arrêtée, elle est à moins de `near` u. Allure en dessous de `minSpeed` u/s : arrêtée.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 60 |  |
+| `coneDeg` | 20 |  |
+| `near` | 220 |  |
+| `headingSeconds` | 2 |  |
+| `minSpeed` | 4 |  |
+
+### `lieux.ui`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `warSeconds` | 180 |  |
+| `relationPx` | 4 |  |
+| `relationDash` | 10 |  |
+| `relationGap` | 7 |  |
+| `warTickLen` | 11 |  |
+| `warTickGap` | 9 |  |
+| `warTickPx` | 2.2 |  |
+| `offerToastSeconds` | 20 |  |
+
+### `lieux.wall`
+
+Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `brush` | 70 |  |
+
+### `mapSize`
+
+Carte pour 20 joueurs : même densité de royaumes qu'avant à 49 (distance moyenne entre voisins ≈ taille / √joueurs : 3000 / √20 ≈ 671 contre 4800 / √49 ≈ 686). Neutres et ressources réduits en proportion. Taille de la carte (menu) : de `min` à `max` u. Équilibrée : 2 × marge + √joueurs × `balancedSpacing` ; au plus serré, `minSpacing` (sous lui, les châteaux ne tiennent plus). Densité affichée d'après la distance moyenne de chaque château à son plus proche voisin : « Serré » sous `tight`, « Espacé » au-delà de `loose`. Cartes agrandies pour laisser la place aux villes libres entre les royaumes (espacement 900 contre 581 avant : 3800 u à 14 joueurs sur un continent, contre 2600).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `density.tight` | 740 |  |
+| `density.loose` | 1000 |  |
+
+### `pacts`
+
+Pactes entre royaumes : pas d'attaque entre alliés, vision partagée.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `maxMembers` | 3 | Seigneurs au plus dans une même alliance. |
+| `offerSeconds` | 60 | Durée de validité d'une proposition (s). |
+
+### `placement`
+
+Placement : les villes libres sont visibles ; chacun peut déplacer son château à moins de `moveRadius` de son emplacement de départ (celui de l'aperçu du menu) pour se rapprocher des villes qu'il vise.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `neutralClearance` | 260 | Distance minimale entre un château et une ville libre. |
+| `moveRadius` | 400 |  |
+
+### `politics`
+
+Carte politique : affichage du territoire (calculé par la simulation, voir `territory`).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `alpha` | 0.2 | Tache d'encre de chaque royaume. Opacité du lavis au cœur de la zone (et de la bordure sur la minimap). |
+| `bleedU` | 22 | Encre qui bave au-delà du trait : largeur (u), flou (pixels de texture), opacité. |
+| `bleedBlur` | 3 |  |
+| `bleedAlpha` | 0.3 |  |
+| `bandU` | 90 | Aquarelle le long de la frontière, à l'intérieur : largeur (unités du monde), opacité cumulée au bord en `bandSteps` passes de plus en plus étroites (la couleur s'estompe vers l'intérieur) ; filet de pigment plus soutenu au bord (opacité, part de la largeur) ; motif héraldique peint sur cette part de la largeur. |
+| `bandAlpha` | 0.4 |  |
+| `bandSteps` | 7 |  |
+| `edgeAlpha` | 0.45 |  |
+| `edgePart` | 0.12 |  |
+| `patternPart` | 0.45 |  |
+| `grainTile` | 128 | Grain du papier qui retire du pigment (tuile en pixels de texture, opacité retirée au plus). |
+| `grainAlpha` | 0.35 |  |
+| `holeMaxCells` | 80 | Encre qui coule : à chaque changement du territoire, l'encre part des lieux qui ont changé de main et recouvre les cases gagnées (ou se retire des cases perdues). Vitesse du front (u/s), retard au plus (s), bord du front bruité (échelle et amplitude du bruit, u), état des cases lu à travers une déformation (échelle, amplitude, u) pour que rien ne suive la grille. Derrière le front, sur les cases gagnées, l'encre est humide : teinte du royaume assombrie (× wetDark, opacité wetAlpha), puis elle sèche en `drySeconds` (plus ou moins vite par flaques de `poolU` u) jusqu'à la tache d'encre. Filet foncé du front (largeur u, assombrissement) et trait d'encre sur le front (demi-largeur u). Opacité de la carte politique selon le zoom : pleine jusqu'à `fromZoom`, puis − `perZoom` par unité de zoom, jamais sous `min` (les taches d'encre restent lisibles de près). Trous enclavés montrés comme au royaume qui les entoure (affichage seulement) : au plus ce nombre de cases. |
+| `wobbleU` | 7 | Tremblé de la plume sur les frontières : amplitude (u), échelle du bruit (u), graine. |
+| `wobbleScale` | 90 |  |
+| `wobbleSeed` | 1789 |  |
+| `border` | 0.75 |  |
+| `minimapAlpha` | 0.3 |  |
+| `borderPx` | 2 | Frontières (pixels à l'écran) : liseré du royaume, trait d'encre de la frontière exacte (épaisseur, opacité). |
+| `inkPx` | 1.6 |  |
+| `inkAlpha` | 0.85 |  |
+| `subBorderPx` | 1 | Sous-frontières entre les sous-zones de deux châteaux d'un même royaume : pointillé d'encre fin (pixels à l'écran : épaisseur, tiret, vide ; opacité), masqué sous ce zoom (vue très lointaine). |
+| `subBorderDash` | 5 |  |
+| `subBorderGap` | 5 |  |
+| `subBorderAlpha` | 0.45 |  |
+| `subBorderMinZoom` | 0.2 |  |
+| `takeawayFill` | 0.16 | Survol d'un château ou d'un village : ce qui partirait avec lui (remplissage, contour, anneau des bâtiments). |
+| `takeawayLine` | 0.85 |  |
+| `previewEvery` | 0.05 | Aperçu de construction : cases gagnées recalculées au plus toutes les N s quand la souris bouge. |
+| `nameMinPx` | 12 | Nom du royaume au centre de sa zone (pixels à l'écran), selon sa puissance relative au plus fort. |
+| `nameMaxPx` | 34 |  |
+| `nameHideZoom` | 0.6 | Au-delà de ce zoom (vue rapprochée), les noms de royaume s'effacent. |
+| `nameFit` | [1, 0.85, 0.7] | Tailles essayées (part de la taille selon la puissance) pour qu'un nom tienne entièrement dans sa zone ; s'il ne tient à aucune, la taille où il en couvre le plus. |
+
+### `politics.filigree`
+
+Mon royaume : filigrane de copiste à l'intérieur de ma frontière (pixels à l'écran : retrait, épaisseur, tiret, vide ; couleurs vermillon et bleu).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `red` | 11022364 |  |
+| `redInsetPx` | 4 |  |
+| `redPx` | 1.6 |  |
+| `redDashPx` | 7 |  |
+| `redGapPx` | 4 |  |
+| `blue` | 2964078 |  |
+| `blueInsetPx` | 8.5 |  |
+| `bluePx` | 2.6 |  |
+| `blueGapPx` | 7 |  |
+
+### `politics.flow`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `speedU` | 420 |  |
+| `maxDelay` | 4 |  |
+| `noiseU` | 140 |  |
+| `noiseAmpU` | 160 |  |
+| `warpU` | 150 |  |
+| `warpAmpU` | 70 |  |
+| `drySeconds` | 6 |  |
+| `wetDark` | 0.55 |  |
+| `wetAlpha` | 0.78 |  |
+| `poolU` | 80 |  |
+| `rimU` | 30 |  |
+| `rimDark` | 0.35 |  |
+| `lineU` | 6 |  |
+
+### `politics.zoomFade`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `fromZoom` | 0.3 |  |
+| `perZoom` | 1.6 |  |
+| `min` | 0.65 |  |
+
+### `resources`
+
+Ressources spéciales : points uniques, visibles dès le départ, exploités en y posant un champ dans sa zone.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `perPlayers` | 3 | Une ressource pour N joueurs (au moins `min`), espacées d'au moins `spacing`. |
+| `min` | 3 |  |
+| `spacing` | 600 |  |
+| `snap` | 40 | Un champ posé à moins de N du point l'exploite. |
+| `gold.yield` | 3.5 | (gold) Filon d'or (près des montagnes) : grain fixe (or/s), indépendant de la fertilité, charrettes de N × la charge. |
+| `gold.cartLoad` | 3 | (gold) Filon d'or (près des montagnes) : grain fixe (or/s), indépendant de la fertilité, charrettes de N × la charge. |
+| `fish.income` | 2 | (fish) Pêcherie (rive d'un lac) : revenu continu, sans charrette, ne brûle pas. |
+
+### `siege`
+
+Siège : détruire ou capturer un bâtiment prend du temps, l'armée doit rester sur place (barre de progression visible de tous). Tant qu'une armée ennemie est sur le bâtiment (même engagée dans une bataille), la progression ne fait que monter. Sans aucun assiégeant pendant `decayGrace` s, elle redescend de `decayPerSecond` (part de la durée totale) par seconde ; elle reprend où elle en est si une armée revient. Champs : pas de siège, ils sont pillés. Vitesse proportionnelle à l'effectif n des assiégeants : vitesse = min(1, n / fullArmy)^sizeExponent. Durée = seconds / vitesse. Avec fullArmy 100 et l'exposant 0,78 : village 20 s à 100 hommes ou plus, ~2 min à 10 hommes (10^0,78 ≈ 6). Château : 40 s à 80 hommes ou plus.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds.castle` | 40 |  |
+| `seconds.village` | 20 |  |
+| `fullArmy.village` | 100 |  |
+| `smallAlert` | 15 | Siège mené par moins de N soldats : alerte discrète (petit message gris, sans son ni gros bandeau). |
+| `alertGroupSeconds` | 8 | Les alertes de même nature arrivées à moins de N s d'intervalle sont regroupées (« 3 villages assiégés »). |
+
+### `sound`
+
+Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. Effets sonores (client, fichiers dans client/public/sfx). Volume et coupure : barre du haut (touche M), mémorisés.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `defaultVolume` | 0.6 | Volume général au premier lancement (0 à 1). |
+| `maxVoices` | 6 | Sons ponctuels joués en même temps, au plus (boucles de bataille et de marche à part). Au-delà, un son plus important coupe le moins important en cours ; sinon le nouveau n'est pas joué. |
+| `maxSame` | 2 | Un même son : au plus `maxSame` exemplaires à la fois, et pas deux départs à moins de `sameGapMs` ms. |
+| `sameGapMs` | 160 |  |
+| `pitchJitter` | 0.07 | Vitesse de lecture tirée dans 1 ± `pitchJitter` (évite la répétition à l'identique). |
+| `alarmGapSeconds` | 25 | Cloche d'alarme : au plus une fois toutes les `alarmGapSeconds` s pour un même lieu. |
+| `hoverGapMs` | 120 | Survol d'un bouton : au plus un son toutes les `hoverGapMs` ms. |
+
+### `sound.battleLoop`
+
+Boucle de mêlée : jouée tant qu'une bataille est à portée d'oreille (mêmes règles), volume `gain` × proximité ; fondu de `fadeMs` ms. Chocs d'armes au hasard pendant ce temps, un toutes les `clashEvery` s (intervalle), dont une part `arrowShare` de flèches quand une garnison se défend.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `gain` | 0.32 |  |
+| `fadeMs` | 500 |  |
+| `clashEvery` | [0.8, 2.2] |  |
+| `clashGain` | 0.55 |  |
+| `arrowShare` | 0.35 |  |
+
+### `sound.marchLoop`
+
+Boucle de marche : tant qu'une de mes colonnes marche dans l'écran.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `gain` | 0.12 |  |
+| `fadeMs` | 600 |  |
+
+### `sound.nearby`
+
+Ce qui arrive aux autres royaumes ne s'entend que dans l'écran (plus `marginPx` pixels autour) et si le zoom est d'au moins `minZoom` ; volume ×`othersGain`, de 1 au centre de l'écran à `edgeGain` au bord, réduit en dessous du zoom `fullZoom`. Ce qui me touche (mes lieux, mes colonnes, ma diplomatie) s'entend partout.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `marginPx` | 120 |  |
+| `minZoom` | 0.22 |  |
+| `fullZoom` | 0.6 |  |
+| `edgeGain` | 0.35 |  |
+| `othersGain` | 0.7 |  |
+
+### `sound.sounds`
+
+Volume de base (0 à 1) et importance (0 à 3, pour la limite de sons simultanés) de chaque son.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `ui_click` | [0.45, 0] |  |
+| `ui_hover` | [0.15, 0] |  |
+| `ui_confirm` | [0.5, 1] |  |
+| `ui_cancel` | [0.45, 1] |  |
+| `ui_error` | [0.5, 1] |  |
+| `ui_panel_open` | [0.4, 0] |  |
+| `ui_panel_close` | [0.4, 0] |  |
+| `ui_select_unit` | [0.45, 1] |  |
+| `ui_notification` | [0.5, 1] |  |
+| `ui_scroll_open` | [0.6, 2] |  |
+| `ui_coins` | [0.5, 1] |  |
+| `castle_placed` | [0.7, 2] |  |
+| `castle_captured` | [0.85, 3] |  |
+| `village_captured` | [0.6, 2] |  |
+| `bell_alarm` | [0.75, 3] |  |
+| `horn_war` | [0.75, 3] |  |
+| `troops_send` | [0.55, 1] |  |
+| `troops_arrive` | [0.5, 1] |  |
+| `troops_recruited` | [0.5, 1] |  |
+| `sword_clash_1` | [0.5, 1] |  |
+| `sword_clash_2` | [0.5, 1] |  |
+| `sword_clash_3` | [0.5, 1] |  |
+| `arrow` | [0.45, 1] |  |
+| `arrow_volley` | [0.55, 1] |  |
+| `build_hammer` | [0.55, 1] |  |
+| `building_destroyed` | [0.7, 2] |  |
+| `alliance_formed` | [0.7, 2] |  |
+| `alliance_broken` | [0.75, 3] |  |
+| `fanfare_victory` | [0.9, 3] |  |
+| `fanfare_defeat` | [0.9, 3] |  |
+| `battle_loop` | [1, 0] |  |
+| `troops_march_loop` | [1, 0] |  |
+
+### `terrainLook`
+
+Rendu du terrain (affichage seulement). Montagnes : roche assombrie (× rockDark), ombrage par la pente (intensité, bornes), courbes de niveau et liseré à l'encre (opacités) ; relief des autres terres (intensité, bornes : faible, pour ne pas salir les plaines) ; part de la teinte du papier mêlée à tout le terrain.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `rockDark` | 0.74 |  |
+| `rockShade` | 85 |  |
+| `shadeMin` | 0.42 |  |
+| `shadeMax` | 1.45 |  |
+| `hillShade` | 14 |  |
+| `hillMin` | 0.93 |  |
+| `hillMax` | 1.07 |  |
+| `contourAlpha` | 0.45 |  |
+| `mountainEdgeAlpha` | 0.55 |  |
+| `paperMix` | 0.05 |  |
+
+### `tower`
+
+Tours de guet : étendent la zone (`territory.radius.tower`, on peut bâtir au-delà) et voient loin (`buildings.tower.vision`) ; alerte quand une troupe ennemie passe, et ralentit les armées ennemies dans `slowRange` (une seule fois, même sous plusieurs tours). Dégâts presque nuls : jamais en dessous de `spare` soldats.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `slowRange` | 220 | Rayon de ralentissement et multiplicateur de vitesse des ennemis dedans (−30 %). |
+| `slow` | 0.7 |  |
+| `shotEvery` | 6 | Un tir toutes les N s, qui tue `damage` soldat, seulement sur les armées de plus de `spare` soldats (et jamais en dessous) : une tour seule n'élimine jamais une armée. |
+| `damage` | 1 |  |
+| `spare` | 15 |  |
+| `minTarget` | 15 | Les groupes de moins de N soldats ne sont pas signalés. |
+| `alertSeconds` | 30 | Alerte « troupe ennemie en vue » au propriétaire, au plus une fois toutes les N s par tour. |
+| `minSpacing` | 225 | Distance minimale entre deux tours d'un même joueur. |
+
+### `towns`
+
+Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un village du joueur avec sa zone (une ville riche devient un château) et rapporte `income` or/s en plus de ce que rapporte un village ; petit butin (`loot`) seulement. Garnison tirée dans `garrison`, bonus défensif `defense`. - bourg : faible, petit revenu ; `start.perPlayer` bourgs autour de chaque emplacement de départ ; - fertile : posée sur les meilleures terres à portée (fertilité ≥ `minFertility` alentour), bon revenu en grain ; - passage : tient un gué ou un col (à moins de `reach` de lui), zone plus large (`zone`) qui couvre le passage ; - riche : beaucoup d'or, forte défense, rare. Les villes « entre » sont placées entre les royaumes (deux châteaux de départ presque à égale distance, rapport des distances ≥ `betweenRatio`, le second à moins de `betweenMax`), `perPlayer` par joueur au total, réparties selon `mix` : de vrais choix d'expansion, et des villes disputées avec ses voisins. Une ville non prise voit sa garnison grossir de `growth.perMinute` × la garnison de départ par minute, jusqu'à `growth.max` × celle-ci (l'expansion précoce paie) ; prise, elle n'a plus de garnison.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `kinds.bourg.garrison` | [18, 38] |  |
+| `kinds.bourg.defense` | 1.1 |  |
+| `kinds.bourg.income` | 0.4 |  |
+| `kinds.bourg.loot` | 15 |  |
+| `kinds.fertile.garrison` | [55, 100] |  |
+| `kinds.fertile.defense` | 1.2 |  |
+| `kinds.fertile.income` | 1.5 |  |
+| `kinds.fertile.loot` | 25 |  |
+| `kinds.passage.garrison` | [70, 130] |  |
+| `kinds.passage.defense` | 1.35 |  |
+| `kinds.passage.income` | 1 |  |
+| `kinds.passage.loot` | 25 |  |
+| `kinds.riche.garrison` | [170, 250] |  |
+| `kinds.riche.defense` | 1.4 |  |
+| `kinds.riche.income` | 3 |  |
+| `kinds.riche.loot` | 60 |  |
+| `passage.zone` | 400 |  |
+| `growth.perMinute` | 0.04 |  |
+| `growth.max` | 1.6 |  |
+
+### `trade`
+
+Commerce choisi : chaque marché commerce avec ses `partners` marchés les plus proches à moins de `maxDistance`, les siens ou ceux d'un royaume avec qui le commerce est ouvert des deux côtés (fermé par défaut). Des caravanes font l'aller-retour et rapportent de l'or aux deux bouts.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `maxDistance` | 1600 |  |
+| `maxMult` | 3 | Maturité : le lien rapporte ×1 à sa création, puis jusqu'à ×maxMult après `matureSeconds` sans interruption. Remise à zéro si une caravane est pillée, si un pacte entre les deux est rompu ou s'ils se font la guerre (siège ou bataille entre eux). |
+| `matureSeconds` | 480 |  |
+
+### `villages`
+
+Villages : chacun augmente la production et le plafond de la réserve, avec des rendements décroissants : le k-ième village (k = 0, 1, 2…) apporte production × decay^k et cap × decay^k. Pas de garnison propre.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `production` | 0.4 |  |
+| `perCastle` | 5 | Villages au plus par château achevé (villes libres prises comprises ; une ville riche prise est un château) : au-delà, il faut un château de plus pour bâtir un village ou prendre une ville libre. Les villages pris à un autre joueur ne sont pas limités. |
+
+### `wallLook`
+
+Caméra (affichage seulement). Armées en nuée (affichage seulement, `render/crowd.ts`) : un soldat dessiné pour `menPerSoldier` hommes, au plus `maxSoldiers` par colonne (au-delà, un soldat pour plus d'hommes). Tailles en pixels d'écran, quel que soit le zoom (pas en dessous de `minZoom`) : taille d'un pixel de soldat (plus grande de près, dès `bigZoom`), écart entre rangs et entre files, rapport longueur / largeur de la colonne, part des soldats avec une lance, flottement latéral et traînards (px), cadence de marche (pas par seconde), foule serrée à l'arrêt (px par √rang), grouillement à l'arrêt et en bataille (px), rattrapage de la position (par seconde), chemin gardé (pas en unités, nombre de points), durée des traits laissés par les morts. Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width` u (au moins `minPx` px à l'écran), pierre `stone`, un créneau toutes les `merlonEvery` épaisseurs, une tour tous les `towerEvery` u et aux bouts (rayon `towerR` épaisseurs).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `width` | 20 |  |
+| `minPx` | 9 |  |
+| `stone` | 13943968 |  |
+| `merlonEvery` | 1.1 |  |
+| `towerEvery` | 170 |  |
+| `towerR` | 0.9 |  |
+
+## Non lues
+
+- `army` : `perCastle`, `maxCampaign`, `mergeDistance`, `marchAnnounce`, `marchAnnounceEvery`
+- `battle` : `retreatGrace`, `retreatLoss`
+- `bots` : `thinkInterval`, `quality`, `graveCount`, `graveRange`, `graveAlert`, `attackRange`, `attackRangePerMinute`, `minContingent`, `gatherDistance`, `gatherRadius`, `gatherWait`, `gatherAbort`, `pactRange`, `offerRetry`, `tradeEvery`, `caravanHuntRange`, `placeTownWeight`, `placeMoveGain`, `placeThink`, `resourceRange`, `villageMinValue`, `siegeMinShare`, `castleMargin`, `expandRange`, `expandDistCost`, `richCastleValue`, `passageValue`, `townYield`, `townCampaign`, `expandGrace`, `retryWindow`, `retryMax`, `retryNeedStep`, `neighborMin`, `neighborFactor`, `targetDistCost`, `neighborBonus`, `crossCost`, `crossNeed`, `crossWidth`, `farWeakShare`, `farWeakMin`, `exposedShare`
+- `bots.difficulty` : `easy.quality`, `easy.attackRatio`, `easy.attackDelay`, `normal.quality`, `normal.attackRatio`, `normal.attackDelay`, `hard.quality`, `hard.attackRatio`, `hard.attackDelay`
+- `bots.diplo` : `firstAt`, `firstSpread`, `cooldown`, `minInterest`, `tooStrong`
+- `bots.human` : `easy.strengthError`, `easy.timingError`, `normal.strengthError`, `normal.timingError`, `hard.strengthError`, `hard.timingError`
+- `bots.profiles` : `seigneur.fieldsEarly`, `seigneur.fieldsLate`, `seigneur.villages`, `seigneur.towers`, `seigneur.upgradeFrom`, `seigneur.attackFrom`, `seigneur.attackRatio`, `seigneur.neutralsFrom`, `seigneur.raidSize`, `seigneur.wantsCenter`, `seigneur.opportunist`, `seigneur.risk`, `seigneur.reserveBase`, `seigneur.reservePerMin`, `seigneur.reserveMax`, `seigneur.routes`, `seigneur.farTrade`, `seigneur.caravanHunter`, `seigneur.pacts`, `tortue.fieldsEarly`, `tortue.fieldsLate`, `tortue.villages`, `tortue.towers`, `tortue.upgradeFrom`, `tortue.attackFrom`, `tortue.attackRatio`, `tortue.neutralsFrom`, `tortue.raidSize`, `tortue.wantsCenter`, `tortue.opportunist`, `tortue.risk`, `tortue.reserveBase`, `tortue.reservePerMin`, `tortue.reserveMax`, `tortue.routes`, `tortue.farTrade`, `tortue.caravanHunter`, `tortue.pacts`, `pillard.fieldsEarly`, `pillard.fieldsLate`, `pillard.villages`, `pillard.towers`, `pillard.upgradeFrom`, `pillard.attackFrom`, `pillard.attackRatio`, `pillard.neutralsFrom`, `pillard.raidSize`, `pillard.wantsCenter`, `pillard.opportunist`, `pillard.risk`, `pillard.reserveBase`, `pillard.reservePerMin`, `pillard.reserveMax`, `pillard.routes`, `pillard.farTrade`, `pillard.caravanHunter`, `pillard.pacts`, `rusher.fieldsEarly`, `rusher.fieldsLate`, `rusher.villages`, `rusher.towers`, `rusher.upgradeFrom`, `rusher.attackFrom`, `rusher.attackRatio`, `rusher.neutralsFrom`, `rusher.raidSize`, `rusher.wantsCenter`, `rusher.opportunist`, `rusher.risk`, `rusher.reserveBase`, `rusher.reservePerMin`, `rusher.reserveMax`, `rusher.routes`, `rusher.farTrade`, `rusher.caravanHunter`, `rusher.pacts`, `avide.fieldsEarly`, `avide.fieldsLate`, `avide.villages`, `avide.towers`, `avide.upgradeFrom`, `avide.attackFrom`, `avide.attackRatio`, `avide.neutralsFrom`, `avide.raidSize`, `avide.wantsCenter`, `avide.opportunist`, `avide.risk`, `avide.reserveBase`, `avide.reservePerMin`, `avide.reserveMax`, `avide.routes`, `avide.farTrade`, `avide.caravanHunter`, `avide.pacts`, `opportuniste.fieldsEarly`, `opportuniste.fieldsLate`, `opportuniste.villages`, `opportuniste.towers`, `opportuniste.upgradeFrom`, `opportuniste.attackFrom`, `opportuniste.attackRatio`, `opportuniste.neutralsFrom`, `opportuniste.raidSize`, `opportuniste.wantsCenter`, `opportuniste.opportunist`, `opportuniste.risk`, `opportuniste.reserveBase`, `opportuniste.reservePerMin`, `opportuniste.reserveMax`, `opportuniste.routes`, `opportuniste.farTrade`, `opportuniste.caravanHunter`, `opportuniste.pacts`, `diplomate.fieldsEarly`, `diplomate.fieldsLate`, `diplomate.villages`, `diplomate.towers`, `diplomate.upgradeFrom`, `diplomate.attackFrom`, `diplomate.attackRatio`, `diplomate.neutralsFrom`, `diplomate.raidSize`, `diplomate.wantsCenter`, `diplomate.opportunist`, `diplomate.risk`, `diplomate.reserveBase`, `diplomate.reservePerMin`, `diplomate.reserveMax`, `diplomate.routes`, `diplomate.farTrade`, `diplomate.caravanHunter`, `diplomate.pacts`, `marchand.fieldsEarly`, `marchand.fieldsLate`, `marchand.villages`, `marchand.towers`, `marchand.upgradeFrom`, `marchand.attackFrom`, `marchand.attackRatio`, `marchand.neutralsFrom`, `marchand.raidSize`, `marchand.wantsCenter`, `marchand.opportunist`, `marchand.risk`, `marchand.reserveBase`, `marchand.reservePerMin`, `marchand.reserveMax`, `marchand.routes`, `marchand.farTrade`, `marchand.caravanHunter`, `marchand.pacts`
+- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`
+- `carts` : `storage`, `speed`, `respawn`, `repath`
+- `castle` : `upgradeCost`
+- `castles` : `extraCost`, `growth`, `minDistance`, `rebuildBan.seconds`
+- `conquest` : `lootMult`, `consolidation.seconds`, `consolidation.share`
+- `convoys` : `lootRadius`
+- `diplomacy` : `offerSeconds`, `trespassEvery`
+- `economy` : `startGold`, `castleIncome`, `fieldCost`, `fieldCostGrowth`, `fieldIncome`, `fieldGrowTime`, `demolishRefund`, `recruitCost`, `upkeep`, `armyUpkeepMult`, `desertPerSecond`, `treasuryPerCastle`
+- `lieux` : `interceptStep`, `safetyMinutes`
+- `lieux.mix` : `ville`
+- `loot` : `share.village`, `share.other`, `perKill`
+- `pacts` : `traitorSeconds`
+- `placement` : `duration`
+- `power` : `perSoldier`, `perIncome`, `perCastleLevel`, `digits`
+- `reserve` : `start`, `castleProduction`, `castleCap`
+- `score` : `at`, `announceFrom`
+- `siege` : `seconds.other`, `fullArmy.castle`, `fullArmy.other`, `sizeExponent`, `decayPerSecond`, `decayGrace`, `alertEvery`
+- `territory` : `castleLevelGrowth`, `fieldCache`
+- `territory.radius` : `castle`, `village`, `tower`
+- `towns` : `start.perPlayer`, `start.distance`, `perPlayer`, `mix.bourg`, `mix.fertile`, `mix.passage`, `mix.riche`, `betweenRatio`, `betweenMax`, `fromCastle`, `spacing`, `minFertility`, `passage.reach`, `richRadius`, `candidates`
+- `trade` : `goldPer1000`, `exponent`, `caravanEvery`, `partners`, `repath`, `refIncome`, `econMin`, `econMax`
+- `truce` : `seconds`
+- `villages` : `cap`, `decay`, `distance.full`, `distance.far`, `distance.min`
