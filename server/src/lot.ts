@@ -23,6 +23,8 @@ const median = (v: number[]) => {
 const TARGET_END = [25, 35];
 /** … et aucun combat de plus de tant de secondes sur le même lieu. */
 const TARGET_FIGHT = 5 * 60;
+/** Cible de `docs/vision.md` : première élimination entre ces minutes. */
+const TARGET_FIRST_OUT = [5, 12];
 
 type Game = Resume & { label: string; journal: JournalStats | null };
 
@@ -122,6 +124,9 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
   out.push(`Survivants (médiane) : ${RELEVE_MINUTES.map((m) => `${m} min ${f1(median(rs.map((r) => r.survivors[m] ?? 0)))}`).join(', ')}`);
   const steps = Math.max(0, ...rs.map((r) => r.curve.length));
   out.push(`Courbe des survivants (médiane, toutes les ${CURVE_STEP} min) : ${Array.from({ length: steps }, (_, k) => `${k * CURVE_STEP}:${f1(median(rs.map((r) => r.curve[k] ?? r.curve[r.curve.length - 1] ?? 0)))}`).join(' ')}`);
+  const firsts = rs.filter((r) => r.eliminations.length).map((r) => r.eliminations[0].min);
+  const firstOk = firsts.filter((m) => m >= TARGET_FIRST_OUT[0] && m <= TARGET_FIRST_OUT[1]).length;
+  out.push(`Première élimination : médiane ${firsts.length ? f1(median(firsts)) : '—'} min (de ${firsts.length ? f1(Math.min(...firsts)) : '—'} à ${firsts.length ? f1(Math.max(...firsts)) : '—'}) ; entre ${TARGET_FIRST_OUT[0]} et ${TARGET_FIRST_OUT[1]} min → ${firstOk} sur ${rs.length}`);
   const buckets = [[0, 10], [10, 20], [20, 30], [30, 45]];
   out.push(`Éliminations par partie : ${buckets.map(([a, b]) => `${a}-${b} min ${f1(rs.reduce((n, r) => n + r.eliminations.filter((e) => e.min >= a && e.min < b).length, 0) / Math.max(1, rs.length))}`).join(', ')}`);
   out.push(`Plus long combat sur un même lieu (médiane des parties) : ${f1(median(rs.map((r) => r.longestFight.seconds)) / 60)} min ; plus forte garnison (médiane) : ${Math.round(median(rs.map((r) => r.maxGarrison.men)))}`);
