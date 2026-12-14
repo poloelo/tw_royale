@@ -88,7 +88,7 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 | Partie personnalisée pour tester | fait (2026-12-12) |
 | Journal des parties jouées, téléchargeable en fin de partie et en pause | **à faire, prioritaire après la doc** |
 | Performances : les images par seconde chutent après 10 min | mesuré (`?perf=1`) ; lieux et frontières retracés seulement quand ils changent (2026-12-14) |
-| Armées en amas de gélules (à la place des petits soldats) | fait (2026-12-14) |
+| Armées en nuée de chevaliers (gélules debout ; remplace l'amas de gélules couchées) | fait (2026-12-14) |
 | Sélection de zone avec filtre par sorte, part par sorte, envoi vers 2 ou 3 cibles | fait (2026-12-14) |
 | Retrait de la tour de guet | fait (règles 2026-12-12, restes du code 2026-12-14) ; le bâtiment « tour » de l'ancien jeu reste dans le code débranché |
 | Bâtiment de stockage sans désertion, au plafond fini et cher | à proposer avant de coder |

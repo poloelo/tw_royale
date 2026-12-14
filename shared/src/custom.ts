@@ -441,6 +441,11 @@ export const CUSTOM_OPTIONS: CustomOption[] = [
     n('lieux.regroupPct', 'Part regroupée', 'Part des hommes envoyée au regroupement.', 5, 100, 5, '%'),
     n('bots.perceiveInterval', 'Regard sur la carte', 'Un bot regarde la carte toutes les N s.', 0.2, 10, 0.1, 's'),
   ]),
+  // 8. Observation (affichage seulement, sans effet sur la partie)
+  ...block('observation', 'Affichage des armées', [
+    { key: 'crowd.style', label: 'Style des armées', tip: 'Dessin des gélules de chaque colonne : seules, casquées, avec une lance, ou avec un fanion de temps en temps.', kind: 'choice',
+      choices: [{ value: 'gelule', label: 'Gélule' }, { value: 'chevalier', label: 'Chevalier' }, { value: 'lancier', label: 'Lancier' }, { value: 'banniere', label: 'Bannière' }] },
+  ]),
 ];
 
 const BY_KEY = new Map(CUSTOM_OPTIONS.map((o) => [o.key, o]));

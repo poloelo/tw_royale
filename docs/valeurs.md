@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (288 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -731,52 +731,80 @@ Châteaux supplémentaires (dans sa zone) : prix du 2e château, multiplié par 
 
 ### `crowd`
 
-Armées en amas de gélules (rendu, `client/src/render/crowd.ts`). Une gélule pour `menPerPill` hommes, au plus `maxPills` par colonne ; au-delà, chaque gélule grossit (le rayon de l'amas reste ∝ √hommes). Tailles en « pixels de gélule » : `pixel` (`pixelNear` à partir du zoom `bigZoom`) pixels à l'écran, sans rapetisser sous le zoom `minZoom`. Gélule de `pillLenPx` × `pillWidPx`, écart `spacingPx` × √rang dans la spirale ; angle propre à chaque gélule ± `turnJitter` rad (× `fightTurn` en bataille). Grouillement (px) et fréquence (Hz) à l'arrêt et en bataille ; `ease` : vitesse des changements de forme. Sous le zoom `diskZoom`, un disque plein de `diskPxPer100` × √(hommes / 100) pixels de rayon à l'écran, au moins `diskMinPx`. Traits d'encre des morts : `fallSeconds` s.
+Armées en « nuée de chevaliers » (rendu, `client/src/render/crowd.ts`). Une gélule debout pour `menPerPill` hommes, au plus `maxPills` par colonne ; au-delà, la nuée s'élargit (rayon ∝ √hommes). Gélule de `widthPx` × `heightPx` pixels à l'écran, × `nearScale` à partir du zoom `bigZoom`, sans rapetisser sous le zoom `minZoom`. Style (`style`) : « gelule » (la gélule seule), « chevalier » (casque et visière), « lancier » (chevalier et lance), « banniere » (chevaliers, un fanion pour `look.pennantEvery` gélules). Places sur une spirale d'angle d'or : rayon √(rang + 0,5) × `spacingPx`, aplatie en perspective (× `flatX` en largeur, × `flatY` en hauteur). Chaque gélule rejoint sa place avec un ressort de `lagMin` à `lagMax` par image à 60 images/s ; `lagFront` : part de ce facteur donnée par la place dans la nuée (l'avant part, l'arrière suit), le reste tiré au hasard. Flottement (`floatPx`, à la fréquence `floatHz`) au repos, en marche, en bataille ; en marche et en bataille, petit saut |sin(t × `bounce.speed`)| × `bounce.px` ; inclinaison `tilt` rad dans le sens de la marche ; `ease` : vitesse des changements d'allure. Ombre d'encre (`shadow`) sous chaque gélule. Le tri en profondeur est refait toutes les `sortEvery` images. Hors de vue (troupe estimée), opacité `fogAlpha`. Sous le zoom `diskZoom`, un disque plein de `diskPxPer100` × √(hommes / 100) pixels de rayon à l'écran, au moins `diskMinPx`. Traits d'encre des morts : `fallSeconds` s.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `menPerPill` | 4 |  |
 | `maxPills` | 150 |  |
-| `pixel` | 2 |  |
-| `pixelNear` | 3 |  |
+| `style` | 'chevalier' |  |
+| `widthPx` | 7 |  |
+| `heightPx` | 12 |  |
+| `nearScale` | 1.4 |  |
 | `bigZoom` | 0.8 |  |
 | `minZoom` | 0.12 |  |
-| `pillLenPx` | 3.4 |  |
-| `pillWidPx` | 1.9 |  |
-| `spacingPx` | 1.2 |  |
-| `turnJitter` | 0.35 |  |
-| `fightTurn` | 2.2 |  |
-| `idleJitterPx` | 0.15 |  |
-| `fightJitterPx` | 0.6 |  |
-| `idleHz` | 1.2 |  |
-| `fightHz` | 6 |  |
+| `spacingPx` | 4.8 |  |
+| `flatX` | 1.15 |  |
+| `flatY` | 0.62 |  |
+| `lagMin` | 0.04 |  |
+| `lagMax` | 0.1 |  |
+| `lagFront` | 0.6 |  |
+| `tilt` | 0.12 |  |
 | `ease` | 6 |  |
+| `sortEvery` | 1 |  |
+| `fogAlpha` | 0.6 |  |
 | `diskZoom` | 0.16 |  |
 | `diskPxPer100` | 4 |  |
 | `diskMinPx` | 2.5 |  |
 | `fallSeconds` | 6 |  |
 
+### `crowd.bounce`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `px` | 1.1 |  |
+| `speed` | 9 |  |
+
+### `crowd.floatHz`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `idle` | 0.6 |  |
+| `march` | 1.2 |  |
+| `fight` | 3 |  |
+
+### `crowd.floatPx`
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `idle` | 0.25 |  |
+| `march` | 0.4 |  |
+| `fight` | 1.6 |  |
+
 ### `crowd.look`
 
-Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, épaisseur en pixels de texture), gris du bas de la gélule (0-255, ombre), opacité du reflet.
+Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion (hauteur au-dessus de la gélule, pixels).
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `shades` | 8 |  |
-| `tintJitter` | 0.07 |  |
-| `outline` | '#3b3530' |  |
-| `outlinePx` | 1.6 |  |
-| `shade` | 190 |  |
-| `highlight` | 0.55 |  |
+| `tintJitter` | 0.08 |  |
+| `outline` | '#3b2d20' |  |
+| `outlinePx` | 0.75 |  |
+| `highlight` | 0.28 |  |
+| `helmet` | 0.55 |  |
+| `visor` | 0.6 |  |
+| `lancePx` | 6 |  |
+| `pennantPx` | 7 |  |
+| `pennantEvery` | 37 |  |
 
-### `crowd.march`
-
-En marche : amas allongé de `stretch` le long de la marche, centre reculé de `backPart` × son rayon.
+### `crowd.shadow`
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `stretch` | 1.3 |  |
-| `backPart` | 0.35 |  |
+| `alpha` | 0.22 |  |
+| `widthPx` | 7 |  |
+| `heightPx` | 2.6 |  |
 
 ### `domination`
 

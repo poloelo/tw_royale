@@ -918,7 +918,9 @@ export class GameClient {
     let best: Pick = null, bestD = Infinity;
     // une colonne bouge : marge un peu plus large pour la saisir au vol
     for (const a of armies) {
-      const d = Math.hypot(a.x - w.x, a.y - w.y) - a.r;
+      // la nuée dessinée (ellipse) compte comme la colonne
+      const e = this.renderer.armyShape(a), dx = (w.x - a.x) / e.rx, dy = (w.y - e.cy) / e.ry;
+      const d = (Math.hypot(dx, dy) - 1) * Math.min(e.rx, e.ry);
       if (d <= tol * 2 && d < bestD) { bestD = d; best = { t: 'army', a }; }
     }
     if (best) return best;

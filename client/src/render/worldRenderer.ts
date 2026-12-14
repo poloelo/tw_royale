@@ -280,6 +280,14 @@ export class WorldRenderer {
   /** Observation (partie personnalisée) : vision totale, pas de voile hors de vue. */
   revealAll = false;
 
+  /** Contour d'une colonne à l'écran : la nuée dessinée (`render/crowd.ts`), au moins son cercle ; centre vertical
+   *  `cy` (la nuée monte au-dessus de son centre), demi-axes `rx`, `ry` (unités du monde). */
+  armyShape(a: { id: number; x: number; y: number; r: number }): { cy: number; rx: number; ry: number } {
+    const e = this.crowds.extent(a.id);
+    if (!e) return { cy: a.y, rx: a.r, ry: a.r };
+    return { cy: a.y - (e.top - e.bottom) / 2, rx: Math.max(a.r, e.rx), ry: Math.max(a.r, (e.top + e.bottom) / 2) };
+  }
+
   render(s: Scene, ui: UiState, now: number) {
     const z = this.cam.zoom;
     const { view } = s;
@@ -440,18 +448,20 @@ export class WorldRenderer {
     this.drawWalls(s);
     const ag = this.armiesG;
     ag.clear();
-    // armées en amas de gélules (`render/crowd.ts`) ; la bannière du royaume à côté
+    // armées en nuée de chevaliers (`render/crowd.ts`) ; la bannière du royaume à côté
     lap('rendu : murs');
     this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
     this.lastFrame = now;
-    lap('rendu : armées (gélules)');
+    lap('rendu : armées (nuée)');
     for (const a of s.armies) {
-      drawBlason(ag, a.x - a.r - 5, a.y - a.r * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
+      // anneaux autour de la nuée dessinée (ellipse), au moins autour du cercle de la colonne
+      const e = this.armyShape(a), ring = (d: number) => ag.ellipse(a.x, e.cy, e.rx + d, e.ry + d);
+      drawBlason(ag, a.x - e.rx - 5, e.cy - e.ry * 0.35 - 10 / z, Math.max(9, 14 / z), s.colorOf(a.owner), s.patternOf(a.owner), a.approx ? 0.55 : 1);
       if (ui.columns.includes(a.id)) {
         // colonne choisie pour un nouvel ordre : double anneau clair, comme un lieu choisi
-        ag.circle(a.x, a.y, a.r + 9).stroke({ width: 3.5 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
-      } else if (sel?.t === 'army' && sel.id === a.id) ag.circle(a.x, a.y, a.r + 7).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(a.x, a.y, a.r + 7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
-      if (a.sieging !== null) ag.circle(a.x, a.y, a.r + 4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
+        ring(9).stroke({ width: 3.5 / z, color: 0xfff6d8 }); ring(9 + 3 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.7 });
+      } else if (sel?.t === 'army' && sel.id === a.id) { ring(7).stroke({ width: 3 / z, color: 0xfff6d8 }); ring(7 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 }); }
+      if (a.sieging !== null) ring(4 + 3 * Math.sin(now / 90)).stroke({ width: 3 / z, color: 0xd9302a, alpha: 0.9 });
       if (a.breach) {
         // ronge un mur : éclats de pierre qui battent autour de la colonne
         const R = a.r + 6 + 2 * Math.sin(now / 120);
@@ -1070,7 +1080,8 @@ export class WorldRenderer {
       const p = cam.toScreen(a.x, a.y);
       const prio = focus ? 110 : (mine ? 90 : 80) + Math.min(9, a.count / 50);
       // armée = bannière à la couleur de son camp (une garnison = une pastille)
-      L.add(a.approx ? `~${a.count}` : String(a.count), p.x + 4, p.y - a.r * z - 14, 0xffffff, a.count >= 100 ? 15 : 13, a.approx ? prio - 10 : prio, darken(s.colorOf(a.owner), a.approx ? 0.55 : 0.78), 'banner');
+      const top = Math.max(a.r, this.crowds.extent(a.id)?.top ?? 0);
+      L.add(a.approx ? `~${a.count}` : String(a.count), p.x + 4, p.y - top * z - 14, 0xffffff, a.count >= 100 ? 15 : 13, a.approx ? prio - 10 : prio, darken(s.colorOf(a.owner), a.approx ? 0.55 : 0.78), 'banner');
     }
     // batailles : compteurs en direct au-dessus de la barre d'équilibre
     for (const b of s.view.battles) {

@@ -97,8 +97,8 @@ non lues : conquest.lootMult, conquest.consolidation.seconds, conquest.consolida
 ## convoys : 0 lues, 1 non lues
 non lues : convoys.lootRadius
 
-## crowd : 0 lues, 28 non lues
-non lues : crowd.menPerPill, crowd.maxPills, crowd.pixel, crowd.pixelNear, crowd.bigZoom, crowd.minZoom, crowd.pillLenPx, crowd.pillWidPx, crowd.spacingPx, crowd.turnJitter, crowd.fightTurn, crowd.idleJitterPx, crowd.fightJitterPx, crowd.idleHz, crowd.fightHz, crowd.ease, crowd.diskZoom, crowd.diskPxPer100, crowd.diskMinPx, crowd.fallSeconds, crowd.march.stretch, crowd.march.backPart, crowd.look.shades, crowd.look.tintJitter, crowd.look.outline, crowd.look.outlinePx, crowd.look.shade, crowd.look.highlight
+## crowd : 0 lues, 43 non lues
+non lues : crowd.menPerPill, crowd.maxPills, crowd.style, crowd.widthPx, crowd.heightPx, crowd.nearScale, crowd.bigZoom, crowd.minZoom, crowd.spacingPx, crowd.flatX, crowd.flatY, crowd.lagMin, crowd.lagMax, crowd.lagFront, crowd.floatPx.idle, crowd.floatPx.march, crowd.floatPx.fight, crowd.floatHz.idle, crowd.floatHz.march, crowd.floatHz.fight, crowd.bounce.px, crowd.bounce.speed, crowd.tilt, crowd.ease, crowd.shadow.alpha, crowd.shadow.widthPx, crowd.shadow.heightPx, crowd.sortEvery, crowd.fogAlpha, crowd.diskZoom, crowd.diskPxPer100, crowd.diskMinPx, crowd.fallSeconds, crowd.look.shades, crowd.look.tintJitter, crowd.look.outline, crowd.look.outlinePx, crowd.look.highlight, crowd.look.helmet, crowd.look.visor, crowd.look.lancePx, crowd.look.pennantPx, crowd.look.pennantEvery
 
 ## diplomacy : 0 lues, 2 non lues
 non lues : diplomacy.offerSeconds, diplomacy.trespassEvery
