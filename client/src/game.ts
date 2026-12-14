@@ -26,7 +26,7 @@ import { ObservePanel, StatsPanel } from './ui/observe';
 import { ObserveLayer } from './render/observeLayer';
 import { showReplay } from './ui/replay';
 import { MatchJournal } from './ui/journal';
-import { frameDone, perfOn, timed } from './perf';
+import { frameDone, labelLayers, perfOn, pixiCounters, timed } from './perf';
 import { displayColors } from './ui/colors';
 import { el } from './ui/dom';
 import { Guide } from './ui/guide';
@@ -189,6 +189,9 @@ export class GameClient {
       const r = app.renderer as unknown as { render: (...a: unknown[]) => unknown };
       const orig = r.render.bind(r);
       r.render = (...a: unknown[]) => timed('pixi : rendu', () => orig(...a));
+      // compteurs (objets, Graphics retracés, textes changés, filtres, appels WebGL) : hors du temps « pixi : rendu »
+      labelLayers(this.renderer); labelLayers(this, 'interface.');
+      pixiCounters(app.renderer as unknown as Parameters<typeof pixiCounters>[0], app.stage as unknown as Parameters<typeof pixiCounters>[1]);
     }
     host.start();
   }

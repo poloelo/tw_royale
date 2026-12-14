@@ -75,3 +75,18 @@ Image inchangée : 6 captures figées des calques des lieux (minutes 1,5, 5 et 7
 lieux choisis, survolés, sélectionnés) identiques pixel pour pixel avant et après ; et en pleine partie (graine 2,
 ×4, 40 images sur 8 min, zoom et survol qui changent), image avec les dessins gardés = image entièrement
 redessinée, 40 fois sur 40.
+
+5. Compteurs du rendu Pixi (`?perf=1`, `compteurs` et `temps` dans `__perf.report()`), minute 5, après la
+correction 2, serveur sans carte graphique (le JavaScript de Pixi est mesuré tel quel)
+
+« pixi : rendu » ≈ 37 ms, dont :
+  - préparation 28-31 ms, presque entièrement la triangulation des Graphics retracés (23-30 ms) :
+    1 850 à 2 650 instructions retracées par image, dont les lieux 1 000-1 700 (environ 5 lieux par image dont la
+    garnison a changé, chaque lieu redessiné en entier), le mur 380-570 (redessiné à chaque image), la minicarte 165,
+    les étiquettes 80-120 ;
+  - regroupement en lots 1-2 ms, envoi des sommets ~0 ;
+  - exécution des ~157 appels de dessin : le reste.
+Aucun filtre ; résolution 1 ; 14 à 17 textes changés par image (garnisons), environ 0,7 envoi du brouillard
+(720 × 720) par image.
+Essai sans suite : un groupe de rendu par calque fait tomber le regroupement de 27 à 6 ms, mais le temps passe dans
+la triangulation, qui reste : aucun gain.
