@@ -1100,3 +1100,20 @@ cas nets (le plus fort a 1,3 fois les hommes du deuxième), il n'était le plus 
   rien devant un petit groupe). Mesures : `docs/mesures/leader.py`.
 - Premier essai sans `minMen` : 180 réactions par partie, dès qu'un château presque vide voyait une ville voisine ;
   partie de contrôle bloquée (45 min). Avec `minMen` 200 : environ 60 réactions par partie.
+
+Série archipel et fleuve 1-16 (`docs/mesures/sim/2026-12-14-7ba5c91`, contre `2026-12-14-bdc279a` ; `leader.py`) :
+
+| | avant (bdc279a) | après (7ba5c91) |
+|---|---|---|
+| victoires, archipel / fleuve | 16 / 16 | 13 / 16 (3 parties à 45 min) |
+| dans 25-35 min (sur 32) | 12 | 13 |
+| durée médiane, archipel / fleuve | 24,3 / 23,1 min | 26,6 / 29,9 min |
+| leader désigné juste, cas nets (le plus fort a 1,3 × les hommes du deuxième) | 66 % / 54 % | 75 % / 84 % |
+| levées contre le plus fort, par partie | 155 / 145 | 210 / 194 |
+| prises sur le plus fort, par partie | 113 / 107 | 153 / 140 |
+| châteaux perdus par le plus fort, par partie | 3,8 / 3,2 | 3,3 / 4,2 |
+| réactions à une menace, par partie | — | 64 / 57 (5 500 hommes) |
+| attaques de châteaux après 15 min, par partie | 8,7 | 14,3 |
+
+Le leader est mieux désigné et plus attaqué ; les parties s'allongent (le petit se défend mieux), trois sur
+l'archipel n'ont plus de vainqueur à 45 min.
