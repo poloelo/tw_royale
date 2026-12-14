@@ -1,0 +1,32 @@
+Tableau de jouabilité (archipel, graine 1, 14 joueurs, normal)
+Partie personnalisée « chantier15 » : Mur de frontière · Durée du chantier 15 s (normal 30 s)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Edmond 107, Brunhild 22
+Éliminations (12) : 6,5 · 6,5 · 6,5 · 7,3 · 8,6 · 8,6 · 9,8 · 12,2 · 13,7 · 15,5 · 18,6 · 31,2 min
+Survivants : 25 min 3, 35 min 2, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 233, le plus long 9,7 min, médiane 1,1 min, plus de 3 min 31
+Lieux pris 3 fois ou plus : 88 (le plus pris : 51 fois)
+Plus grand royaume à 3 min : 11,1 % de la terre (Edmond)
+Lieux au bord de l'eau (< 150 u) : 70 sur 115 au départ ; pris à un royaume 51 (73 %), ailleurs 40 sur 45 (89 %)
+Encerclements : 37 commencés, 12 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 456
+Ban : 47 levés, 20 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,5 min (Mathilde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,9 min
+Prises de lieux : 1380 (30,7/min), minutes sans prise : 0 sur 45
+  par minute : 61 36 65 123 60 55 42 30 42 45 33 40 36 47 44 32 31 38 33 31 19 25 21 26 29 30 20 18 20 31 30 20 20 14 17 20 9 6 15 17 10 5 8 14 12
+Assauts reçus par royaume : max 442 (Brunhild), moyenne 129,5
+  cibles : leader du moment 32 %, moitié faible 44 % (1813 assauts sur des royaumes)
+  le plus attaqué (Brunhild) : 42 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 1978, taille médiane 63 hommes ; interceptions : 0
+Chantiers achevés : remparts I 119, remparts II 16, caserne 18 ; hommes payés 6850
+Murs : 81 achevés (451 cases), 13 brèches (969 hommes perdus à les ouvrir), 0 rasés par leur maître, 68 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 12,7 min
+Châteaux élevés : commencés 22, achevés 13 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 24 (6,5 · 6,5 · 6,5 · 7,2 · 7,3 · 8,6 · 8,6 · 9,8 · 10,4 · 12,2 · 13,7 · 13,7 … min)
+Engins de siège : bâtis 20, partis 15, arrivés 15, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 18 (expirés 3), alliances 0, trahisons 4
+Assauts contre un lieu à remparts : 92, dont tombés 80 ; niveaux perdus à la prise : 90
+À la fin : 56 lieux aménagés sur 129 (caserne 13, remparts I 42, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,93 ms par tick

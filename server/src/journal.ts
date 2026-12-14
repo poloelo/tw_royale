@@ -41,7 +41,7 @@ export class Journal {
   private ended = new Set<EntityId>();
   /** Murs de frontière (`lieux.wall`) : naissance de chacun, et brèches en cours (colonne → début, hommes, mur). */
   private borderWalls = new Map<EntityId, { built: number | null; cells: number; owner: PlayerId }>();
-  private breaches = new Map<EntityId, { tick: number; men: number; wall: EntityId; wallOwner: PlayerId }>();
+  private breaches = new Map<EntityId, { tick: number; men: number; wall: EntityId; wallOwner: PlayerId; owner: PlayerId }>();
   /** Lieux et hommes de chaque royaume à la dernière seconde (pour une élimination, avant la chute). */
   private last = new Map<PlayerId, { lieux: number; men: number }>();
 
@@ -269,7 +269,7 @@ export class Journal {
         }
         case 'breach': {
           const a = w.armies.get(e.army);
-          if (a && a.breach != null) this.breaches.set(e.army, { tick: w.tick, men: a.count, wall: a.breach, wallOwner: e.by });
+          if (a && a.breach != null) this.breaches.set(e.army, { tick: w.tick, men: a.count, wall: a.breach, wallOwner: e.by, owner: a.owner });
           break;
         }
         case 'banOut':
@@ -302,7 +302,7 @@ export class Journal {
       this.breaches.delete(id);
       const opened = w.events.some((e) => e.e === 'wall' && e.what === 'opened' && e.id === b.wall && e.by === a?.owner);
       this.push('breche', {
-        colonne: id, royaume: this.name(a?.owner), mur: b.wall, mur_de: this.name(b.wallOwner), duree_s: Math.round(((w.tick - b.tick) / CONFIG.tickRate) * 10) / 10,
+        colonne: id, royaume: this.name(b.owner), mur: b.wall, mur_de: this.name(b.wallOwner), duree_s: Math.round(((w.tick - b.tick) / CONFIG.tickRate) * 10) / 10,
         hommes_avant: b.men, hommes_perdus: a && !a.dead ? b.men - a.count : b.men, resultat: !a || a.dead ? 'colonne_morte' : opened ? 'ouverte' : 'interrompue',
       });
     }

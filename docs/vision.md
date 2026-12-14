@@ -91,7 +91,7 @@ Tout ce qui arrive au joueur doit être annoncé et expliqué : la trêve, les m
 | Armées en nuée de chevaliers (gélules debout ; remplace l'amas de gélules couchées) | fait (2026-12-14) |
 | Sélection de zone avec filtre par sorte, part par sorte, envoi vers 2 ou 3 cibles | fait (2026-12-14) |
 | Retrait de la tour de guet | fait (règles 2026-12-12, restes du code 2026-12-14) ; le bâtiment « tour » de l'ancien jeu reste dans le code débranché |
-| Bâtiment de stockage sans désertion, au plafond fini et cher | à proposer avant de coder |
+| Bâtiment de stockage sans désertion, au plafond fini et cher | proposé (cantonnement, `rework.md` section 28), en attente de Paul |
 | Murs de frontière à rendre utiles (aujourd'hui ils freinent peu) | à mesurer, puis 2 réglages à proposer |
 | Trêve courte avec château protégé | variante à tester, la règle par défaut ne change pas (voir ci-dessous) |
 

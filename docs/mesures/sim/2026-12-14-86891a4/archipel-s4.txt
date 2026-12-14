@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Jorund) à 22,9 min
+Éliminations (13) : 6,3 · 6,5 · 6,5 · 7,0 · 7,0 · 7,5 · 8,8 · 10,2 · 10,4 · 11,4 · 12,2 · 16,1 · 22,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 22,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 170, le plus long 7,5 min, médiane 0,6 min, plus de 3 min 14
+Lieux pris 3 fois ou plus : 86 (le plus pris : 39 fois)
+Plus grand royaume à 3 min : 13,5 % de la terre (Déodat)
+Lieux au bord de l'eau (< 150 u) : 76 sur 116 au départ ; pris à un royaume 54 (71 %), ailleurs 39 sur 40 (98 %)
+Encerclements : 53 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 239
+Ban : 32 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Sigurd)
+Agonie (moitié du max de lieux → élimination) : médiane 0,2 min, max 3,0 min
+Prises de lieux : 863 (37,7/min), minutes sans prise : 0 sur 22
+  par minute : 62 32 76 111 59 59 55 36 41 55 33 28 14 24 31 24 21 17 16 22 18 16 13
+Assauts reçus par royaume : max 235 (Jorund), moyenne 73,6
+  cibles : leader du moment 27 %, moitié faible 44 % (1031 assauts sur des royaumes)
+  le plus attaqué (Jorund) : 130 lieux au plus, 1e sur 14 — le leader
+Batailles : 1212, taille médiane 58 hommes ; interceptions : 0
+Chantiers achevés : remparts I 83, remparts II 10, caserne 9 ; hommes payés 4170
+Murs : 21 achevés (136 cases), 7 brèches (320 hommes perdus à les ouvrir), 0 rasés par leur maître, 19 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 7,8 min
+Châteaux élevés : commencés 13, achevés 11 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 24 (6,3 · 6,5 · 6,5 · 7,0 · 7,0 · 7,5 · 8,6 · 8,8 · 9,7 · 9,7 · 10,2 · 10,4 … min)
+Engins de siège : bâtis 9, partis 4, arrivés 2, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 17 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 57, dont tombés 53 ; niveaux perdus à la prise : 59
+À la fin : 42 lieux aménagés sur 130 (caserne 5, remparts I 38)
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 1,03 ms par tick

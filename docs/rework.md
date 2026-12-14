@@ -880,3 +880,90 @@ envoi plus riche en plusieurs ordres (`client/src/ui/sendPlan.ts`).
 
 Test : `ui-envoi` (les ordres produits, joués comme la levée du moteur, donnent les hommes annoncés). Captures :
 `docs/captures/envoi-*.jpg`.
+
+## 28. Points 5 et 6 : stockage (proposé, pas codé) et murs mesurés (2026-12-14 ; aucune règle ne change)
+
+Série : archipel et fleuve 1-8, 14 bots, Normal (`docs/mesures/sim/2026-12-14-86891a4`, mêmes résultats que la série
+`d8c4912` : la partie n'a pas changé depuis). Analyse : `python3 docs/mesures/murs.py <dossier> [perso=<nom>]`.
+Correction du journal : une colonne morte devant un mur était notée sans royaume (`"royaume": null`) ; le royaume est
+maintenant celui du début de la brèche.
+
+### Murs de frontière
+
+| par partie (archipel / fleuve) | valeur |
+|---|---|
+| chantiers (hommes payés) | 77 (2 175 h.) / 60 (1 820 h.) ; 5 cases par mur en médiane |
+| achevés | 58 % / 58 % ; les autres tombent en chantier (32 / 25 murs, environ 800 / 630 hommes perdus) |
+| cause de chute | ses terres changent de main : 72 / 56 ; brèche : 2,4 / 0,6 |
+| vie d'un mur achevé | 2 min 09 / 2 min 07 en médiane (quartiles 48 s - 4 min 30) |
+| brèches | 21,5 / 18,2 : ouvertes 8,5 / 4,5, colonne morte 12,4 / 12,9, interrompues 0,6 / 0,9 |
+| hommes perdus devant les murs | 448 / 298 ; une colonne qui meurt a 13 hommes en médiane (5 sur 202 avaient 60 hommes ou plus) |
+| royaume qui mure | éliminé ensuite pour 90 % / 88 % des murs, 4,3 / 3,1 min après la pose en médiane |
+
+Ce que cela dit :
+
+1. **Les murs des bots sont des murs de panique.** Ils murent quand un voisin plus gros vient de leur prendre un lieu,
+   c'est-à-dire quand ils sont déjà en train de tomber : 4 murs sur 10 s'écroulent avant d'être finis, les autres
+   tiennent 2 min, et 9 sur 10 appartiennent à un royaume éliminé ensuite. Presque aucun ne tombe par une brèche :
+   l'ennemi prend les lieux qui sont derrière par un autre côté et le mur s'écroule avec ses terres.
+2. **De petites colonnes meurent contre les murs.** Une brèche de 3 cases coûte 60 hommes ; les colonnes qui s'y
+   jettent sont surtout les petites colonnes des levées à plusieurs lieux (une par lieu), dont le chemin compte le mur
+   comme 60 s de marche. 12 à 13 par partie y laissent tous leurs hommes (plus de la moitié des hommes perdus devant
+   les murs). Un joueur peut tomber dans le même piège sans le voir.
+
+Deux réglages essayés (préréglages de partie personnalisée, même série) :
+
+| | normal | chantier 15 s (`wall.buildSeconds` 30 → 15) | réserve × 4 (`botWall.keep` 2 → 4) |
+|---|---|---|---|
+| archipel : victoires / dans 25-35 / médiane | 7 / 3 / 35,2 | 6 / 3 / 32,7 | 7 / 4 / 32,7 |
+| fleuve : victoires / dans 25-35 / médiane | 8 / 3 / 25,3 | 7 / 1 / 24,0 | 8 / 3 / 25,0 |
+| murs achevés (archipel / fleuve) | 58 % / 58 % | 74 % / 77 % | 57 % / 63 % |
+| colonnes mortes devant un mur | 12,4 / 12,9 | 18,6 / 16,5 | 12,5 / 12,0 |
+
+Ni l'un ni l'autre ne règle le problème : un chantier plus court donne plus de murs finis, donc plus de petites
+colonnes mortes et une victoire de moins par carte ; une réserve plus grande ne change presque rien (les bots qui
+murent ont les hommes). Le mur n'est pas ce qui fait la durée des parties. **Les deux changements proposés** :
+
+- **P1 (règle) : une colonne ne se jette pas dans une brèche qu'elle ne peut pas ouvrir.** Si ses hommes ne
+  suffisent pas aux points de la brèche (cases touchées × solidité × prix), son chemin compte le mur comme
+  infranchissable : elle le contourne, sinon elle s'arrête à son pied. L'estimation d'attaque et l'infobulle disent
+  « mur : brèche de 60 hommes ». Effet attendu : environ 200 hommes par partie qui ne meurent plus pour rien, et pas
+  de piège invisible pour le joueur. Une phrase pour le joueur : « Une colonne trop petite pour percer un mur le
+  contourne. »
+- **P2 (bots) : murer avant de tomber, pas pendant.** Au lieu de « un voisin plus gros vient de me prendre un lieu »,
+  un bot mure la frontière face à un voisin plus gros (× 1,2) qui borde une de ses villes ou un de ses châteaux, quand
+  il n'a perdu aucun lieu depuis 60 s, et seulement le tronçon devant ce lieu. Effet attendu : moins de murs perdus en
+  chantier (800 / 630 hommes par partie aujourd'hui), des murs là où ils protègent un lieu qui compte. À mesurer sur
+  la même série : durée des parties, murs achevés, vie des murs, part des murs dont le royaume tient encore 5 min.
+
+### Désertion (pour le point 5)
+
+5 040 hommes par partie désertent (archipel 6 130, fleuve 3 950), environ 4 % des recrues ; 64 % dans des villages,
+31 % dans des villes, 5 % dans des châteaux ; presque rien avant 5 min. **84 % au lieu de rassemblement d'un bot** :
+la grande levée rassemble sur son lieu le plus proche du château visé, souvent un village (plafond 60), et les hommes
+en trop désertent pendant l'attente (1 % par seconde de l'excès : 400 hommes en trop en perdent 4 par seconde). Les
+10 % de lieux qui désertent le plus font la moitié des pertes (un village : jusqu'à 1 000 hommes dans la partie).
+
+### Point 5 : bâtiment de stockage (proposition, pas codé)
+
+Ligne de `vision.md` : « Bâtiment de stockage sans désertion, au plafond fini et cher ».
+
+- **Cantonnement** (nom proposé ; un lieu où les troupes sont logées) : un aménagement de **ville** (il prend son seul
+  emplacement : une ville cantonnée n'a ni remparts ni caserne). Pas sur un château, pour ne pas faire une tortue
+  (château + remparts II + stock = défense × 2 sur 550 hommes) ; variante : château aussi, sur un de ses deux
+  emplacements.
+- **Prix** : 80 hommes de la garnison, 30 s de chantier (caserne 40, remparts II 60, nouveau château 120).
+- **Effet** : pas de désertion jusqu'à plafond + 300 hommes ; au-delà, la désertion habituelle sur ce qui dépasse. Le
+  lieu ne recrute toujours pas au-dessus de son plafond (le stock vient seulement des renforts).
+- **Les hommes du stock défendent** comme la garnison (une seule règle, rien de caché) ; c'est l'emplacement pris
+  (pas de remparts) qui empêche la tortue. Pris, la ville perd le cantonnement (un niveau perdu à la prise, comme
+  les autres aménagements) et les hommes au-dessus du plafond désertent de nouveau.
+- **Visible** : sur la carte, la garnison affiche « 320 / 160 + 300 » et une petite tente ; panneau et infobulle :
+  « Cantonnement : 160 hommes logés sur 300, aucun ne déserte ».
+- **Test de la vision** : un débutant peut l'ignorer (la désertion reste lente, 1 % par seconde de l'excès) ; un
+  expert s'en sert pour rassembler derrière son front avant une grande attaque ou avant la fin d'un pacte.
+- **Bots** : rassembler sur une ville ou un château plutôt que sur un village quand il y en a un à portée (changement
+  de bots seul, utile même sans cantonnement : il supprime l'essentiel des 4 250 hommes perdus par partie aux lieux de
+  rassemblement) ; bâtir un cantonnement sur la ville de rassemblement qui a servi deux fois.
+- **À mesurer** après le code : désertion par partie, durée des parties, taille des grandes levées, garnison la plus
+  forte (la tortue).
