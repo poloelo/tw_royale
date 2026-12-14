@@ -141,7 +141,7 @@ export class SelectionPanel {
     }
     if (followsInfluence(b)) {
       // villages qui suivent leur seigneur (`lieux.rally`)
-      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont un bourg, une ville ou un château a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
+      const tip = `Un village d’un royaume ne se prend pas en bataille. Il appartient au royaume dont une ville ou un château a l’influence la plus forte sur lui (par le terrain). Si un royaume qui n’est ni allié ni en paix avec son maître l’emporte pendant ${CONFIG.lieux.rally.delay} s, il passe à lui, vide, et sa garnison rentre au plus proche des lieux de son ancien maître.`;
       s += `<div class="row" title="${tip}">⚑ Suit son seigneur</div><div class="calc">ne se prend pas en bataille${b.rally ? ` · <span class="err">passe à ${this.nameOf(b.rally.to)} dans ${mmss(b.rally.left)}</span>` : ''}</div>`;
     }
     if (b.battle !== undefined) s += '<div class="row err">⚔ En bataille : ne recrute plus, ne lève pas</div>';

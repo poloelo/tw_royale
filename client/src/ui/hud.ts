@@ -200,7 +200,7 @@ export class Hud {
     this.truce.classList.toggle('hidden', !truce && !castles);
     this.truce.title = truce
       ? `Pendant les ${CONFIG.lieux.truce} premières secondes, personne ne peut attaquer un lieu ou une colonne d’un autre royaume : prenez les lieux neutres autour de vous. Les châteaux restent inattaquables jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min.`
-      : `Jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min de partie, aucun château ne peut être attaqué : les villages, bourgs et villes des autres royaumes, oui. Remplissez votre château avant la fin.`;
+      : `Jusqu’à ${Math.round(CONFIG.lieux.castleTruce / 60)} min de partie, aucun château ne peut être attaqué : les villages et villes des autres royaumes, oui. Remplissez votre château avant la fin.`;
     setText(this.time, view.phase === 'placement' ? 'placement' : formatTime(view.tick, CONFIG.tickRate));
     setText(this.alive, `${alive.length} royaume${alive.length > 1 ? 's' : ''}`);
     for (const [p, b] of this.pcts) b.classList.toggle('active', ui.sendPercent === p);

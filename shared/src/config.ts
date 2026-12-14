@@ -716,7 +716,7 @@ export const CONFIG = {
     kinds: {
       village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 0 },
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
-      ville: { production: 1.2, cap: 160, neutral: 50, defense: 1.25, influence: 400, slots: 1 },
+      ville: { production: 1.2, cap: 160, neutral: 40, defense: 1.25, influence: 400, slots: 1 },
       castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
@@ -775,7 +775,7 @@ export const CONFIG = {
     perPlayer: 9,
     spacing: 250,
     edge: 150,
-    mix: { village: 0.5, bourg: 0.35, ville: 0.15 },
+    mix: { village: 0.6, bourg: 0, ville: 0.4 },
     start: { villages: 3, distance: [300, 480] as [number, number], margin: 120 },
     passageReach: 220,
     /** Interception : pas (u) entre les points essayés le long de la route de la colonne visée. */
@@ -798,7 +798,7 @@ export const CONFIG = {
      *  château est éliminé : protéger ses arrières a un prix.
      *  D2 (Paul, 2026-12-11 ; adouci à 20 et 90 s le même jour) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château
      *  pendant `lostWait` s après en avoir perdu un. */
-    raise: { cost: 120, perCastle: 80, perLost: 20, lostWait: 90, buildSeconds: 60, kinds: ['bourg', 'ville'] as LieuKind[] },
+    raise: { cost: 120, perCastle: 80, perLost: 20, lostWait: 90, buildSeconds: 60, kinds: ['ville'] as LieuKind[] },
     /** Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur
      *  aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`). */
     castleTaken: { becomes: 'ville' as LieuKind },

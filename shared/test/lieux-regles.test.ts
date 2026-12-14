@@ -114,8 +114,8 @@ describe('lieux : prise', () => {
   it('une colonne plus faible échoue : le lieu reste au défenseur, avec ce qui reste de sa garnison', () => {
     const m = lieuxMatch();
     const c = castleOf(m, 'p0');
-    const n = addLieu(m.world, NEUTRAL, 'ville', 900, 600); // 50 hommes × 1,25
-    c.garrison = 100;
+    const n = addLieu(m.world, NEUTRAL, 'ville', 900, 600); // 40 hommes × 1,25
+    c.garrison = 70;
     levy(m, 'p0', [c], 50, at(n));
     run(m, 40);
     expect(n.owner).toBe(NEUTRAL);
@@ -166,14 +166,14 @@ describe('lieux : prise', () => {
     expect(m.world.players.get('p0')!.castleId).toBe(a.id);
   });
 
-  it('un bourg ou une ville devient un château après la trêve, contre des hommes et un chantier', () => {
+  it('une ville devient un château après la trêve, contre des hommes et un chantier', () => {
     const m = lieuxMatch([[600, 600], [1100, 600]]);
     const v = addLieu(m.world, 'p0', 'ville', 2000, 2000);
     const vil = addLieu(m.world, 'p0', 'village', 2400, 2000);
     v.garrison = 150;
     vil.garrison = 150;
     const R = CONFIG.lieux.raise;
-    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: vil.id })).toMatch(/bourg ou une ville/);
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: vil.id })).toMatch(/Seule une ville/);
     m.world.truceEnds = m.world.tick + 50;
     expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v.id })).toMatch(/trêve/);
     m.world.truceEnds = m.world.tick;
@@ -184,7 +184,8 @@ describe('lieux : prise', () => {
     expect(v.kind).toBe('castle');
     expect(v.structures.length).toBe(CONFIG.lieux.kinds.castle.slots);
     // le suivant coûte plus cher
-    const v2 = addLieu(m.world, 'p0', 'bourg', 2000, 2400);
+    expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: addLieu(m.world, 'p0', 'bourg', 2400, 2400).id })).toMatch(/Seule une ville/);
+    const v2 = addLieu(m.world, 'p0', 'ville', 2000, 2400);
     v2.garrison = R.cost;
     expect(applyCommand(m.world, 'p0', { t: 'raiseCastle', at: v2.id })).toMatch(new RegExp(String(R.cost + R.perCastle)));
   });

@@ -55,11 +55,21 @@ export function raiseWait(world: World, pid: PlayerId): number {
   return Math.max(0, Math.ceil((at + CONFIG.lieux.raise.lostWait * CONFIG.tickRate - world.tick) / CONFIG.tickRate));
 }
 
+const WITH_ARTICLE: Record<string, string> = { village: 'un village', bourg: 'un bourg', ville: 'une ville', castle: 'un château' };
+/** « Seule une ville peut devenir un château », d'après `lieux.raise.kinds`. */
+export function raiseKindsText(): string {
+  const k = CONFIG.lieux.raise.kinds;
+  const list = k.map((x) => WITH_ARTICLE[x] ?? x).join(' ou ');
+  if (k.length === 0) return 'Aucun lieu ne peut devenir un château';
+  if (k.length > 1) return `Seuls ${list} peuvent devenir un château`;
+  return `${k[0] === 'ville' ? 'Seule' : 'Seul'} ${list} peut devenir un château`;
+}
+
 /** Pourquoi ce lieu ne peut pas devenir un château (null : il peut). */
 export function raiseError(world: World, pid: PlayerId, b: Building | undefined, cost = raiseCost(world, pid)): string | null {
   const R = CONFIG.lieux.raise;
   if (!b || b.owner !== pid || !isLieu(b)) return 'Ce lieu n’est pas à vous';
-  if (!R.kinds.includes(b.kind as never)) return 'Seuls un bourg ou une ville peuvent devenir un château';
+  if (!R.kinds.includes(b.kind as never)) return raiseKindsText();
   if (truceLeft(world) > 0) return `Après la trêve (encore ${truceLeft(world)} s)`;
   if (b.raise) return 'Château déjà en chantier';
   const wait = raiseWait(world, pid);
@@ -70,7 +80,7 @@ export function raiseError(world: World, pid: PlayerId, b: Building | undefined,
   return null;
 }
 
-/** Un bourg ou une ville devient un château (`lieux.raise`) : le coût est pris dans sa garnison, l'effet vient après
+/** Un lieu de `lieux.raise.kinds` (une ville) devient un château (`lieux.raise`) : le coût est pris dans sa garnison, l'effet vient après
  *  le chantier. */
 export function raiseCastle(world: World, pid: PlayerId, at: EntityId): string | null {
   const b = world.buildings.get(at), cost = raiseCost(world, pid);
