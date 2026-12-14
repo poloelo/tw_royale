@@ -97,3 +97,18 @@ Instructions des lieux retracées par image : minute 5 1 000-1 700 → 90-190 ; 
 avec les dessins gardés = image redessinée, 40 sur 40).
 Triangulation par calque à la minute 5 (ms par image) : frontières 15-20, mur 2,6-3,7, lieux 0,5-0,7,
 étiquettes 0,6, routes 0,5, le reste moins de 0,3. Les frontières sont donc le poste suivant.
+
+7. Frontières : un dessin par royaume et par passe (relations, liserés, encre, filigrane), retracé seulement si sa
+frontière (signature du tracé), le zoom ou sa relation change ; le fondu pendant que l'encre coule passe par
+l'opacité du dessin au lieu de le retracer (avant : toute la frontière de tous les royaumes retracée à presque
+chaque image, dès qu'un royaume était en fondu)
+
+                 triangulation (ms)   rendu Pixi (ms)
+min 5 près          24,1 → 11,1        37,0 → 20,1
+min 5 carte         22,9 →  8,7        35,6 → 16,7
+min 12 près          6,1 →  4,8        11,4 →  9,8
+min 12 carte         9,5 →  5,2        16,3 → 10,2
+Frontières seules : 15-20 → 1,5-4 ms de triangulation. Image identique pixel pour pixel : frontières seules et
+image entière (6 captures chacune), et 6 captures prises en plein fondu (14 à 15 royaumes en train de s'effacer).
+Seule différence en partie : l'opacité d'un fondu suit maintenant chaque image au lieu de changer par paliers
+de 5 %.

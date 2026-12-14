@@ -108,8 +108,19 @@ export class WorldRenderer {
   readonly politics = new PoliticalMap();
   private ink: InkFlow;
   /** Frontières des royaumes (contour net de la couleur du royaume), redessinées au changement de territoire ou de zoom. */
-  private bordersG = new Graphics();
-  private bordersKey = '';
+  /** Frontières : sous-frontières, puis une passe par trait (relations, liserés, encre, filigrane), un dessin par
+   *  royaume dans chaque passe. */
+  private bordersC = new Container();
+  private subBordersG = new Graphics();
+  private subBordersKey = '';
+  private relC = new Container();
+  private colC = new Container();
+  private inkC = new Container();
+  private filC = new Container();
+  private relCache = new Map<string, { g: Graphics; key: string }>();
+  private colCache = new Map<string, { g: Graphics; key: string }>();
+  private inkCache = new Map<string, { g: Graphics; key: string }>();
+  private filCache = new Map<string, { g: Graphics; key: string }>();
   /** Survol d'un château ou d'un village : ce qui partirait avec lui (redessiné au changement de cible ou de zoom). */
   private takeawayG = new Graphics();
   private takeawayKey = '';
@@ -140,8 +151,9 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersG, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
+    this.bordersC.addChild(this.subBordersG, this.relC, this.colC, this.inkC, this.filC);
     this.labels.root.addChild(this.fxTexts);
     this.labels.root.addChildAt(this.names, 0);
   }
@@ -151,68 +163,104 @@ export class WorldRenderer {
   private drawBorders(show: boolean, myLord: string | null, rel: (p: PlayerId) => string = () => '', myColor = 0xffffff) {
     const z = this.cam.zoom, P = CONFIG.politics, U = CONFIG.lieux.ui;
     const zq = Math.round(Math.log2(z) * 6);
-    const rels = this.politics.borders.map((b) => `${b.id}${rel(b.id)}`).join();
+    this.bordersC.visible = show;
+    if (!show) return;
     // frontières qui changent : l'ancienne s'efface et la nouvelle apparaît pendant que l'encre coule
     const now = performance.now() / 1000;
-    const items: { id: PlayerId; color: number; loops: BorderLoop[]; a: number }[] = [];
-    for (const b of this.politics.borders) items.push({ ...b, a: Math.sqrt(this.politics.fadeOf(b.id, now)) });
+    const items: { id: PlayerId; key: string; color: number; loops: BorderLoop[]; a: number }[] = [];
+    for (const b of this.politics.borders) items.push({ ...b, key: `${b.id}`, a: Math.sqrt(this.politics.fadeOf(b.id, now)) });
     for (const [id, f] of this.politics.fades) {
       const t = this.politics.fadeOf(id, now);
-      if (t < 1) items.push({ id, color: f.color, loops: f.old, a: 1 - t });
+      if (t < 1) items.push({ id, key: `${id}~`, color: f.color, loops: f.old, a: 1 - t });
     }
-    const fading = items.filter((it) => it.a < 1).map((it) => `${it.id}${Math.round(it.a * 20)}`).join();
-    const key = show ? `${this.politics.version}:${zq}:${myLord}:${rels}:${fading}` : 'off';
-    if (key === this.bordersKey) return;
-    this.bordersKey = key;
-    const g = this.bordersG;
-    g.clear();
-    if (!show) return;
     const px = 1 / Math.pow(2, zq / 6); // un pixel écran, en unités du monde
+    // un dessin par royaume et par passe, retracé seulement si sa frontière, le zoom ou sa relation change ; le fondu
+    // passe par l'opacité du dessin (aucun retraçage pendant que l'encre coule). Les passes gardent l'ordre : relations,
+    // liserés, traits d'encre, filigrane, chacune royaume après royaume.
+    const pass = (c: Container, cache: Map<string, { g: Graphics; key: string }>, draw: ((g: Graphics, it: (typeof items)[number]) => void) | null, key: (it: (typeof items)[number]) => string) => {
+      const seen = new Set<string>();
+      let idx = 0;
+      for (const it of items) {
+        const k = draw ? key(it) : '';
+        if (!draw || !k) continue;
+        seen.add(it.key);
+        let e = cache.get(it.key);
+        if (!e) { e = { g: new Graphics(), key: '' }; cache.set(it.key, e); }
+        if (c.children[idx] !== e.g) c.addChildAt(e.g, idx);
+        idx++;
+        e.g.alpha = it.a;
+        if (e.key === k) continue;
+        e.key = k;
+        e.g.clear();
+        draw(e.g, it);
+      }
+      for (const [k, e] of cache) if (!seen.has(k)) { e.g.destroy(); cache.delete(k); }
+    };
+    const geo = (it: (typeof items)[number]) => `${zq}:${this.loopSig(it.loops)}`;
     // sous-frontières entre châteaux d'un même royaume : pointillé d'encre fin, sous les frontières des royaumes
-    if (z >= P.subBorderMinZoom && this.politics.subBorders.length) {
-      for (const line of this.politics.subBorders) dashedLine(g, line, P.subBorderDash * px, P.subBorderGap * px);
-      g.stroke({ width: P.subBorderPx * px, color: INK, alpha: P.subBorderAlpha });
+    const subKey = z >= P.subBorderMinZoom && this.politics.subBorders.length ? `${this.politics.version}:${zq}` : '';
+    if (subKey !== this.subBordersKey) {
+      this.subBordersKey = subKey;
+      this.subBordersG.clear();
+      if (subKey) {
+        for (const line of this.politics.subBorders) dashedLine(this.subBordersG, line, P.subBorderDash * px, P.subBorderGap * px);
+        this.subBordersG.stroke({ width: P.subBorderPx * px, color: INK, alpha: P.subBorderAlpha });
+      }
     }
     const inner = (hole: boolean) => (hole ? 0 : 1); // liseré du côté de la zone (enclave : de l'autre côté du polygone)
     // passage UI : liseré de relation, juste à l'intérieur du liseré du royaume. Allié : ma couleur, plein ; en guerre :
     // rouge, en tirets ; pacte : bleu ciel, en pointillé ; neutre : rien.
     const W = (P.borderPx + U.relationPx) * px;
-    for (const b of items) {
+    pass(this.relC, this.relCache, (g, b) => {
       const r = rel(b.id);
-      if (r !== 'ally' && r !== 'war' && r !== 'pact') continue;
       const color = r === 'ally' ? myColor : r === 'war' ? REL_WAR : REL_PACT;
       for (const l of b.loops) {
-        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' }); continue; }
+        if (r === 'ally') { g.poly(l.pts, true).stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), join: 'round' }); continue; }
         // guerre : des hachures vermillon en travers de la frontière, comme un front sur une carte de campagne
         if (r === 'war') {
           ticks(g, [...l.pts, l.pts[0], l.pts[1]], U.warTickGap * px, U.warTickLen * px);
-          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95 * b.a, cap: 'round' });
+          g.stroke({ width: U.warTickPx * px, color, alpha: 0.95, cap: 'round' });
           continue;
         }
         // pacte : des points ronds (tiret quasi nul, bouts ronds)
         dashedLine(g, [...l.pts, l.pts[0], l.pts[1]], 0.5 * px, (U.relationGap + W / px) * px);
-        g.stroke({ width: W, color, alpha: 0.95 * b.a, alignment: inner(l.hole), cap: 'round' });
+        g.stroke({ width: W, color, alpha: 0.95, alignment: inner(l.hole), cap: 'round' });
       }
-    }
-    for (const b of items) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95 * b.a, alignment: inner(l.hole), join: 'round' });
-    }
-    for (const b of items) {
-      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha * b.a, join: 'round' });
-    }
+    }, (b) => { const r = rel(b.id); return r === 'ally' || r === 'war' || r === 'pact' ? `${geo(b)}:${r}:${r === 'ally' ? myColor : ''}` : ''; });
+    pass(this.colC, this.colCache, (g, b) => {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.borderPx * px, color: b.color, alpha: 0.95, alignment: inner(l.hole), join: 'round' });
+    }, (b) => `${geo(b)}:${b.color}`);
+    pass(this.inkC, this.inkCache, (g, b) => {
+      for (const l of b.loops) g.poly(l.pts, true).stroke({ width: P.inkPx * px, color: INK, alpha: P.inkAlpha, join: 'round' });
+    }, geo);
     // mon royaume : le filigrane des copistes, juste à l'intérieur de la frontière (tirets vermillon, puis points bleus)
     const F = P.filigree;
-    for (const b of items) {
-      if (b.id !== myLord) continue;
+    pass(this.filC, this.filCache, (g, b) => {
       for (const l of b.loops) {
         const red = inset(l.pts, F.redInsetPx * px, l.hole), blue = inset(l.pts, F.blueInsetPx * px, l.hole);
         dashedLine(g, [...red, red[0], red[1]], F.redDashPx * px, F.redGapPx * px);
-        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95 * b.a, cap: 'round' });
+        g.stroke({ width: F.redPx * px, color: F.red, alpha: 0.95, cap: 'round' });
         dashedLine(g, [...blue, blue[0], blue[1]], 0.5 * px, F.blueGapPx * px);
-        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95 * b.a, cap: 'round' });
+        g.stroke({ width: F.bluePx * px, color: F.blue, alpha: 0.95, cap: 'round' });
       }
-    }
+    }, (b) => (b.id === myLord ? geo(b) : ''));
   }
+
+  /** Signature d'un tracé de frontière (même contenu → même signature), pour ne pas le retracer à chaque version du
+   *  territoire quand ce royaume n'a pas changé. */
+  private loopSig(loops: BorderLoop[]): string {
+    const known = this.sigs.get(loops);
+    if (known !== undefined) return known;
+    let n = 0, h1 = 0, h2 = 0;
+    for (const l of loops) {
+      n += l.pts.length + (l.hole ? 1e6 : 0);
+      for (let i = 0; i < l.pts.length; i++) { const v = l.pts[i]; h1 = (h1 + v * (i + 1)) % 1e12; h2 = (h2 * 31 + Math.round(v * 1000)) % 2147483647; }
+    }
+    const sig = `${loops.length}.${n}.${h1}.${h2}`;
+    this.sigs.set(loops, sig);
+    return sig;
+  }
+  private sigs = new WeakMap<BorderLoop[], string>();
 
   /** Bord de la carte : ombre douce sur le hors-carte (quelques bandes de plus en plus claires) et filet d'encre. */
   private drawFrame(z: number) {
