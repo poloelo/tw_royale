@@ -85,7 +85,9 @@ export class Match {
 
   step() {
     const w = this.world;
-    if (w.phase === 'over') return;
+    // partie finie : plus rien ne se passe, et les événements du dernier tick ne doivent pas être relus (le client
+    // continue d'appeler `step` et comptait à chaque fois la dernière prise : 984 châteaux pris sur 142 lieux)
+    if (w.phase === 'over') { w.events = []; return; }
     w.tick++;
     w.events = [];
     if (w.phase === 'placement') {
