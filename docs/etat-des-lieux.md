@@ -1,5 +1,7 @@
 # État des lieux du projet « Châteaux (.io) » — 8 décembre 2026
 
+> **Archive.** Ce document décrit l'ancien jeu (or, champs, domination, score), avant la refonte « Lieux ». Le jeu actuel est décrit dans [`vision.md`](vision.md) et [`regles.md`](regles.md).
+
 Ce document décrit le jeu tel qu'il est dans le dépôt au commit `a162349` (branche `claude/compassionate-clarke-5vug0i`).
 Il s'adresse à quelqu'un qui n'a pas accès au code. Aucune ligne de code n'a été modifiée pour l'écrire.
 
