@@ -694,6 +694,9 @@ export class GameClient {
     if (ids.length) sfx.play('ui_select_unit');
   }
 
+  /** Calques de la carte, étiquetés par `?perf=1` (mesure du coût de chacun). */
+  layers() { return [...this.renderer.world.children]; }
+
   // ---- image -------------------------------------------------------------
 
   private frame(dtMs: number) {

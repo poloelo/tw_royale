@@ -37,6 +37,10 @@ async function startGame(s: GameSettings) {
     (window as unknown as { __perf: unknown }).__perf = {
       reset: perfReset, report: () => perfReport({ minute: +(host.world.tick / CONFIG.tickRate / 60).toFixed(2) }),
       skip: (sec: number) => host.skip(sec), speed: (v: number) => (host.speed = v), host, game,
+      // calques de la carte : `layers()` les liste, `toggle('terrain')` en masque un (ou le remontre), pour mesurer
+      // son coût avec `&gpu=1`
+      layers: () => game.layers().map((c) => `${c.label}${c.visible ? '' : ' (masqué)'}`),
+      toggle: (name: string) => { const c = game.layers().find((x) => x.label === name); if (c) c.visible = !c.visible; return c ? c.visible : 'inconnu'; },
     };
   }
 }

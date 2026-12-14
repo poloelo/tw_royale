@@ -2,6 +2,8 @@
 // rendu, de la simulation (bots, tick, vue) et de l'interface, lu par `window.__perf.report()`. Sans `?perf=1`,
 // `timed` appelle seulement la fonction : rien ne change à la partie ni à l'image.
 export const perfOn = new URLSearchParams(location.search).get('perf') === '1';
+const gpuWait = perfOn && new URLSearchParams(location.search).get('gpu') === '1';
+const onePixel = new Uint8Array(4);
 
 const acc = new Map<string, { ms: number; n: number }>();
 let started = performance.now();
@@ -44,7 +46,7 @@ export function perfReport(extra: Record<string, number> = {}) {
   const parts = Object.fromEntries([...acc].sort((a, b) => b[1].ms - a[1].ms).map(([k, v]) => [k, { msParImage: +(v.ms / Math.max(1, frames)).toFixed(2), msParAppel: +(v.ms / Math.max(1, v.n)).toFixed(2), appels: v.n }]));
   // temps non attribué : intervalle moyen entre deux images moins ce que mesurent les postes de premier niveau
   // (image, rendu Pixi, vue reçue, simulation) ; le reste se passe hors de notre code (navigateur, GPU, ramasse-miettes)
-  const top = ['image : total (JS)', 'pixi : rendu', 'interface : vue reçue', 'simulation : bots', 'simulation : tick', 'simulation : vue'];
+  const top = ['image : total (JS)', 'pixi : rendu', 'interface : vue reçue', 'simulation : bots', 'simulation : tick', 'simulation : vue', 'minuteries', ...[...acc.keys()].filter((k) => k.startsWith('événement : '))];
   const interval = (secs * 1000) / Math.max(1, frames);
   const mine = top.reduce((s, k) => s + (acc.get(k)?.ms ?? 0), 0) / Math.max(1, frames);
   const temps = { 'intervalle moyen entre deux images (ms)': +interval.toFixed(2), 'mesuré par les postes de premier niveau (ms)': +mine.toFixed(2), 'non attribué (ms)': +(interval - mine).toFixed(2) };
@@ -104,13 +106,13 @@ function walk(n: Node, shown: boolean, layer = 'scène') {
 /** Étiquette chaque calque d'un objet (ses champs qui sont des objets Pixi) par le nom de son champ, pour les compteurs. */
 export function labelLayers(owner: object, prefix = '') {
   if (!perfOn) return;
+  const unnamed = (n: Node) => !n.label || n.label === n.constructor.name;
   for (const [k, v] of Object.entries(owner)) {
-    const n = v as Node | null;
-    if (n && typeof n === 'object' && Array.isArray(n.children) && (!n.label || n.label === n.constructor.name)) n.label = prefix + k;
-    else if (n && typeof n === 'object' && (n as { container?: Node }).container && !(n as { container: Node }).container.label) (n as { container: Node }).container.label = prefix + k;
-    else if (n && typeof n === 'object' && (n as { root?: Node }).root && !(n as { root: Node }).root.label) (n as { root: Node }).root.label = prefix + k;
-    else if (n && typeof n === 'object' && (n as { mesh?: Node }).mesh && !(n as { mesh: Node }).mesh.label) (n as { mesh: Node }).mesh.label = prefix + k;
-    else if (n && typeof n === 'object' && (n as { sprite?: Node }).sprite && !(n as { sprite: Node }).sprite.label) (n as { sprite: Node }).sprite.label = prefix + k;
+    if (!v || typeof v !== 'object') continue;
+    // l'objet Pixi lui-même, ou celui que porte un de nos objets (container, root, mesh, sprite)
+    const o = v as Record<string, unknown>;
+    const n = (Array.isArray(o.children) ? o : [o.container, o.root, o.mesh, o.sprite].find((x) => x && typeof x === 'object' && Array.isArray((x as Node).children))) as Node | undefined;
+    if (n && unnamed(n)) n.label = prefix + k;
   }
 }
 
@@ -194,6 +196,10 @@ export function pixiCounters(renderer: { gl?: WebGL2RenderingContext; resolution
     renders++;
     walk(stage, true);
     const r = orig(...a);
+    // `&gpu=1` : attendre que le GPU ait fini l'image (lecture d'un pixel, qui force la synchronisation ; gl.finish
+    // rend la main tout de suite dans Chrome) et chronométrer l'attente ; ralentit un peu la partie mais dit combien
+    // de temps la carte graphique met à dessiner
+    if (gpuWait && gl) { const t0 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel); bump('ms d’attente du GPU (&gpu=1)', performance.now() - t0); }
     rendererInfo = { résolution: renderer.resolution, 'taille du canevas (px réels)': `${Math.round(renderer.width * renderer.resolution)}×${Math.round(renderer.height * renderer.resolution)}` };
     return r;
   };
@@ -231,3 +237,27 @@ export function counterReport(images: number) {
 }
 
 export function countersReset() { counts.clear(); filterKinds.clear(); byLayer.clear(); texSizes.clear(); renders = 0; Object.assign(loaf, { images: 0, ms: 0, script: 0, styleLayout: 0, rendu: 0, attente: 0 }); }
+
+// ---- gestionnaires d'événements et minuteries (hors des postes de l'image et de la simulation) ----------------
+// Branché avant la création du jeu : chaque gestionnaire ajouté ensuite est chronométré par type d'événement
+// (« événement : pointermove »…), chaque minuterie (setTimeout) sous « minuteries ».
+if (perfOn) {
+  const add = EventTarget.prototype.addEventListener;
+  const wrapped = new WeakMap<object, EventListener>();
+  EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, l: EventListenerOrEventListenerObject | null, o?: boolean | AddEventListenerOptions) {
+    if (!l) return add.call(this, type, l, o);
+    let w = wrapped.get(l);
+    if (!w) {
+      const name = `événement : ${type}`;
+      w = typeof l === 'function' ? function (this: unknown, e: Event) { return timed(name, () => (l as EventListener).call(this, e)); } : (e: Event) => timed(name, () => (l as EventListenerObject).handleEvent(e));
+      wrapped.set(l, w);
+    }
+    return add.call(this, type, w, o);
+  };
+  const remove = EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, l: EventListenerOrEventListenerObject | null, o?: boolean | EventListenerOptions) {
+    return remove.call(this, type, (l && wrapped.get(l)) ?? l, o);
+  };
+  const st = window.setTimeout;
+  (window as { setTimeout: unknown }).setTimeout = (f: TimerHandler, ms?: number, ...a: unknown[]) => st(typeof f === 'function' ? (...b: unknown[]) => timed('minuteries', () => (f as (...x: unknown[]) => unknown)(...b)) : f, ms, ...a);
+}

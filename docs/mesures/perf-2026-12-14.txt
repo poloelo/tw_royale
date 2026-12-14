@@ -112,3 +112,13 @@ Frontières seules : 15-20 → 1,5-4 ms de triangulation. Image identique pixel 
 image entière (6 captures chacune), et 6 captures prises en plein fondu (14 à 15 royaumes en train de s'effacer).
 Seule différence en partie : l'opacité d'un fondu suit maintenant chaque image au lieu de changer par paliers
 de 5 %.
+
+8. Temps non attribué (point 3)
+`?perf=1` donne maintenant « temps » (intervalle entre deux images, part mesurée par les postes de premier niveau,
+reste non attribué), les gestionnaires d'événements par type et les minuteries (comptés dans la part mesurée), les
+images longues du navigateur (scripts, rendu, style et mise en page HTML) ; `&gpu=1` attend la fin du travail du
+GPU après chaque rendu (lecture d'un pixel) et chronomètre l'attente ; `__perf.layers()` et `__perf.toggle(nom)`
+masquent un calque pour mesurer son coût.
+Ici (GPU logiciel) : événements de souris 0,3-0,4 ms par image, minuteries ~0 ; non attribué 290-410 ms par image,
+dont l'attente du GPU 280-400 ms : le reste est le dessin par la carte graphique. Calques masqués un à un
+(attente du GPU, ms par image) : tout 389, sans le terrain 230, sans l'encre 310, sans le brouillard 391.
