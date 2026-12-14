@@ -104,7 +104,7 @@ function finishRaise(world: World, b: Building) {
   world.events.push({ e: 'built', id: b.id, kind: 'castle', level: 1, x: Math.round(b.x), y: Math.round(b.y), owner: b.owner });
 }
 
-/** Chantiers (aménagements, châteaux) et alertes des tours de guet. */
+/** Chantiers des aménagements et des châteaux. */
 export function stepWorks(world: World, dt: number) {
   for (const b of world.buildings.values()) {
     if (!isLieu(b)) continue;

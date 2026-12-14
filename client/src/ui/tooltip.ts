@@ -56,10 +56,6 @@ export class Tooltip {
       if (b.grain !== undefined && b.resource !== 'fish') s += `<br>Grain stocké : ${b.grain} or <span class="muted">(un convoi part à ${CONFIG.carts.capacity * (b.resource === 'gold' ? R.gold.cartLoad : 1)})</span>`;
       if (b.supplied === false) s += '<br><span class="err">Hors de votre zone : ne produit plus</span>';
     }
-    if (b.kind === 'tower') {
-      const tw = CONFIG.tower;
-      s += `<br>Tour de guet : vision ${CONFIG.buildings.tower.vision} u · alerte quand une troupe ennemie passe<br>Ralentit les ennemis à ${tw.slowRange} u (−${Math.round((1 - tw.slow) * 100)} %, non cumulable)<br><span class="muted">Presque aucune défense : ${tw.damage} soldat toutes les ${tw.shotEvery} s, jamais sous ${tw.spare} hommes</span>`;
-    }
     if (b.kind === 'market') s += '<br><span class="muted">Commerce avec les marchés voisins des royaumes où il est ouvert des deux côtés (⚖)</span>';
     if (b.kind === 'village' && b.production !== undefined) s += `<br>Production réelle : <b>+${b.production} soldat/s</b> <span class="muted">(×${b.distanceFactor ?? 1} selon la distance au château)</span>`;
     if (b.kind === 'village') s += `<br><span class="muted">+ production et plafond de la réserve · siège de ${CONFIG.siege.seconds.village} s avec ${CONFIG.siege.fullArmy.village} hommes (plus long avec moins)</span>`;

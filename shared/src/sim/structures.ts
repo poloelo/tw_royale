@@ -1,5 +1,5 @@
-// Aménagements des lieux (refonte « Lieux, colonnes et châteaux », étape 3) : remparts (niveaux 1 et 2), caserne, tour
-// de guet. Chaque lieu a ses emplacements (un, deux au château) ; un aménagement n'agit qu'une fois son chantier
+// Aménagements des lieux (refonte « Lieux, colonnes et châteaux », étape 3) : remparts (niveaux 1 et 2) et caserne (la
+// tour de guet est retirée, Paul 2026-12-12). Emplacements par sorte (`kinds.*.slots`) ; un aménagement n'agit qu'une fois son chantier
 // achevé (`level` actif). Ici, seulement leurs effets : la construction et la perte à la prise sont dans `works.ts`.
 import { CONFIG } from '../config';
 import type { LieuKind, StructureKind } from '../types';

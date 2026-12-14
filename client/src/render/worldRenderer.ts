@@ -405,11 +405,6 @@ export class WorldRenderer {
       if (selected) {
         g.circle(b.x, b.y, b.r + 8).stroke({ width: 3 / z, color: 0xfff6d8 }).circle(b.x, b.y, b.r + 8 + 2.5 / z).stroke({ width: 1.5 / z, color: INK, alpha: 0.6 });
       }
-      if (b.kind === 'tower' && (selected || this.hovered(ui, b))) {
-        // vision (grande, claire) et ralentissement des ennemis (plus petit, bleu)
-        g.circle(b.x, b.y, CONFIG.buildings.tower.vision).fill({ color: 0xfff1c8, alpha: 0.05 }).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.75 });
-        g.circle(b.x, b.y, CONFIG.tower.slowRange).fill({ color: 0x6a8cff, alpha: 0.08 }).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.8 });
-      }
         });
     for (const [id, e] of this.lieuCache) if (!seen.has(id)) { e.g.destroy(); e.o.destroy(); this.lieuCache.delete(id); }
     const sg = this.siegesG;
@@ -795,12 +790,11 @@ export class WorldRenderer {
     const selected = sel?.t === 'building' && sel.id === b.id && !picked;
     const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}/${s.colorOf(b.owner)}` : '';
     const held = holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined));
-    const tower = b.kind === 'tower' && (selected || this.hovered(ui, b));
     const st = b.structures?.map((x) => (x ? `${x.kind}${x.level}.${x.next}.${x.left}` : '-')).join(',') ?? '';
     const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st].join('|');
     const over = [
       z, threat || guide ? now : 0, b.x, b.y, b.r, b.kind, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
-      b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0, tower ? 1 : 0,
+      b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0,
     ].join('|');
     return [body, over];
   }
@@ -837,15 +831,10 @@ export class WorldRenderer {
     this.ownZone.visible = true;
   }
 
-  private drawOwnZoneTools(s: Scene, ui: UiState) {
-    const g = this.zone;
+  private drawOwnZoneTools(_s: Scene, ui: UiState) {
     if (ui.tool.type !== 'build') return;
     // sa zone constructible : son propre territoire (contour clair)
     this.ownZone.visible = true;
-    // tours : distance minimale entre deux de ses tours
-    if (ui.tool.kind === 'tower') {
-      for (const b of s.view.buildings) if (b.kind === 'tower' && b.owner === s.me) g.circle(b.x, b.y, CONFIG.tower.minSpacing).fill({ color: 0xc0392b, alpha: 0.1 }).stroke({ width: 2 / this.cam.zoom, color: 0xc0392b, alpha: 0.6 });
-    }
   }
 
   private updateOwnZone(s: Scene) {
@@ -984,11 +973,6 @@ export class WorldRenderer {
       for (const l of this.previewLoops) if (!l.hole) g.poly(l.pts, true).fill({ color: 0xffffff, alpha: 0.07 });
       for (const l of this.previewLoops) g.poly(l.pts, true);
       g.stroke({ width: 2 / z, color: 0xffffff, alpha: 0.6, join: 'round' });
-    }
-    if (kind === 'tower') {
-      g.circle(p.x, p.y, CONFIG.buildings.tower.vision).stroke({ width: 1.5 / z, color: 0xfff1c8, alpha: 0.6 });
-      g.circle(p.x, p.y, CONFIG.tower.slowRange).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.7 });
-      g.circle(p.x, p.y, CONFIG.tower.minSpacing).stroke({ width: 1.5 / z, color: 0xc0392b, alpha: 0.5 });
     }
   }
 

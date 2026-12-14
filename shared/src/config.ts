@@ -229,7 +229,7 @@ export const CONFIG = {
     perSecond: 1.5,
   },
 
-  /** Tours de guet : étendent la zone (`territory.radius.tower`, on peut bâtir au-delà) et voient loin
+  /** Ancien jeu (débranché ; la tour de guet est retirée de la refonte, Paul 2026-12-12). Tours de guet : étendent la zone (`territory.radius.tower`, on peut bâtir au-delà) et voient loin
    *  (`buildings.tower.vision`) ; alerte quand une troupe
    *  ennemie passe, et ralentit les armées ennemies dans `slowRange` (une seule fois, même sous plusieurs tours).
    *  Dégâts presque nuls : jamais en dessous de `spare` soldats. */

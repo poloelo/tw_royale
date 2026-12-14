@@ -6,12 +6,8 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (310 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (297 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (320 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
-
-**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
-
-`lieux.send.maxTargets`, `lieux.send.split`
+- **Interface** (288 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (329 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -690,7 +686,6 @@ Batailles : les armées au contact s'accrochent et perdent des soldats en contin
 | `field.radius` | 30 |  |
 | `market.radius` | 26 |  |
 | `tower.radius` | 17 |  |
-| `tower.vision` | 560 |  |
 | `town.radius` | 30 |  |
 | `bourg.radius` | 31 |  |
 
@@ -1192,21 +1187,6 @@ Rendu du terrain (affichage seulement). Montagnes : roche assombrie (× rockDark
 | `mountainEdgeAlpha` | 0.55 |  |
 | `paperMix` | 0.05 |  |
 
-### `tower`
-
-Tours de guet : étendent la zone (`territory.radius.tower`, on peut bâtir au-delà) et voient loin (`buildings.tower.vision`) ; alerte quand une troupe ennemie passe, et ralentit les armées ennemies dans `slowRange` (une seule fois, même sous plusieurs tours). Dégâts presque nuls : jamais en dessous de `spare` soldats.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `slowRange` | 220 | Rayon de ralentissement et multiplicateur de vitesse des ennemis dedans (−30 %). |
-| `slow` | 0.7 |  |
-| `shotEvery` | 6 | Un tir toutes les N s, qui tue `damage` soldat, seulement sur les armées de plus de `spare` soldats (et jamais en dessous) : une tour seule n'élimine jamais une armée. |
-| `damage` | 1 |  |
-| `spare` | 15 |  |
-| `minTarget` | 15 | Les groupes de moins de N soldats ne sont pas signalés. |
-| `alertSeconds` | 30 | Alerte « troupe ennemie en vue » au propriétaire, au plus une fois toutes les N s par tour. |
-| `minSpacing` | 225 | Distance minimale entre deux tours d'un même joueur. |
-
 ### `towns`
 
 Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un village du joueur avec sa zone (une ville riche devient un château) et rapporte `income` or/s en plus de ce que rapporte un village ; petit butin (`loot`) seulement. Garnison tirée dans `garrison`, bonus défensif `defense`. - bourg : faible, petit revenu ; `start.perPlayer` bourgs autour de chaque emplacement de départ ; - fertile : posée sur les meilleures terres à portée (fertilité ≥ `minFertility` alentour), bon revenu en grain ; - passage : tient un gué ou un col (à moins de `reach` de lui), zone plus large (`zone`) qui couvre le passage ; - riche : beaucoup d'or, forte défense, rare. Les villes « entre » sont placées entre les royaumes (deux châteaux de départ presque à égale distance, rapport des distances ≥ `betweenRatio`, le second à moins de `betweenMax`), `perPlayer` par joueur au total, réparties selon `mix` : de vrais choix d'expansion, et des villes disputées avec ses voisins. Une ville non prise voit sa garnison grossir de `growth.perMinute` × la garnison de départ par minute, jusqu'à `growth.max` × celle-ci (l'expansion précoce paie) ; prise, elle n'a plus de garnison.
@@ -1274,7 +1254,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `bots.diplo` : `firstAt`, `firstSpread`, `cooldown`, `minInterest`, `tooStrong`
 - `bots.human` : `easy.strengthError`, `easy.timingError`, `normal.strengthError`, `normal.timingError`, `hard.strengthError`, `hard.timingError`
 - `bots.profiles` : `seigneur.fieldsEarly`, `seigneur.fieldsLate`, `seigneur.villages`, `seigneur.towers`, `seigneur.upgradeFrom`, `seigneur.attackFrom`, `seigneur.attackRatio`, `seigneur.neutralsFrom`, `seigneur.raidSize`, `seigneur.wantsCenter`, `seigneur.opportunist`, `seigneur.risk`, `seigneur.reserveBase`, `seigneur.reservePerMin`, `seigneur.reserveMax`, `seigneur.routes`, `seigneur.farTrade`, `seigneur.caravanHunter`, `seigneur.pacts`, `tortue.fieldsEarly`, `tortue.fieldsLate`, `tortue.villages`, `tortue.towers`, `tortue.upgradeFrom`, `tortue.attackFrom`, `tortue.attackRatio`, `tortue.neutralsFrom`, `tortue.raidSize`, `tortue.wantsCenter`, `tortue.opportunist`, `tortue.risk`, `tortue.reserveBase`, `tortue.reservePerMin`, `tortue.reserveMax`, `tortue.routes`, `tortue.farTrade`, `tortue.caravanHunter`, `tortue.pacts`, `pillard.fieldsEarly`, `pillard.fieldsLate`, `pillard.villages`, `pillard.towers`, `pillard.upgradeFrom`, `pillard.attackFrom`, `pillard.attackRatio`, `pillard.neutralsFrom`, `pillard.raidSize`, `pillard.wantsCenter`, `pillard.opportunist`, `pillard.risk`, `pillard.reserveBase`, `pillard.reservePerMin`, `pillard.reserveMax`, `pillard.routes`, `pillard.farTrade`, `pillard.caravanHunter`, `pillard.pacts`, `rusher.fieldsEarly`, `rusher.fieldsLate`, `rusher.villages`, `rusher.towers`, `rusher.upgradeFrom`, `rusher.attackFrom`, `rusher.attackRatio`, `rusher.neutralsFrom`, `rusher.raidSize`, `rusher.wantsCenter`, `rusher.opportunist`, `rusher.risk`, `rusher.reserveBase`, `rusher.reservePerMin`, `rusher.reserveMax`, `rusher.routes`, `rusher.farTrade`, `rusher.caravanHunter`, `rusher.pacts`, `avide.fieldsEarly`, `avide.fieldsLate`, `avide.villages`, `avide.towers`, `avide.upgradeFrom`, `avide.attackFrom`, `avide.attackRatio`, `avide.neutralsFrom`, `avide.raidSize`, `avide.wantsCenter`, `avide.opportunist`, `avide.risk`, `avide.reserveBase`, `avide.reservePerMin`, `avide.reserveMax`, `avide.routes`, `avide.farTrade`, `avide.caravanHunter`, `avide.pacts`, `opportuniste.fieldsEarly`, `opportuniste.fieldsLate`, `opportuniste.villages`, `opportuniste.towers`, `opportuniste.upgradeFrom`, `opportuniste.attackFrom`, `opportuniste.attackRatio`, `opportuniste.neutralsFrom`, `opportuniste.raidSize`, `opportuniste.wantsCenter`, `opportuniste.opportunist`, `opportuniste.risk`, `opportuniste.reserveBase`, `opportuniste.reservePerMin`, `opportuniste.reserveMax`, `opportuniste.routes`, `opportuniste.farTrade`, `opportuniste.caravanHunter`, `opportuniste.pacts`, `diplomate.fieldsEarly`, `diplomate.fieldsLate`, `diplomate.villages`, `diplomate.towers`, `diplomate.upgradeFrom`, `diplomate.attackFrom`, `diplomate.attackRatio`, `diplomate.neutralsFrom`, `diplomate.raidSize`, `diplomate.wantsCenter`, `diplomate.opportunist`, `diplomate.risk`, `diplomate.reserveBase`, `diplomate.reservePerMin`, `diplomate.reserveMax`, `diplomate.routes`, `diplomate.farTrade`, `diplomate.caravanHunter`, `diplomate.pacts`, `marchand.fieldsEarly`, `marchand.fieldsLate`, `marchand.villages`, `marchand.towers`, `marchand.upgradeFrom`, `marchand.attackFrom`, `marchand.attackRatio`, `marchand.neutralsFrom`, `marchand.raidSize`, `marchand.wantsCenter`, `marchand.opportunist`, `marchand.risk`, `marchand.reserveBase`, `marchand.reservePerMin`, `marchand.reserveMax`, `marchand.routes`, `marchand.farTrade`, `marchand.caravanHunter`, `marchand.pacts`
-- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`
+- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `tower.vision`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`
 - `carts` : `storage`, `speed`, `respawn`, `repath`
 - `castle` : `upgradeCost`
 - `castles` : `extraCost`, `growth`, `minDistance`, `rebuildBan.seconds`
@@ -1293,6 +1273,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `siege` : `seconds.other`, `fullArmy.castle`, `fullArmy.other`, `sizeExponent`, `decayPerSecond`, `decayGrace`, `alertEvery`
 - `territory` : `castleLevelGrowth`, `fieldCache`
 - `territory.radius` : `castle`, `village`, `tower`
+- `tower` : `slowRange`, `slow`, `shotEvery`, `damage`, `spare`, `minTarget`, `alertSeconds`, `minSpacing`
 - `towns` : `start.perPlayer`, `start.distance`, `perPlayer`, `mix.bourg`, `mix.fertile`, `mix.passage`, `mix.riche`, `betweenRatio`, `betweenMax`, `fromCastle`, `spacing`, `minFertility`, `passage.reach`, `richRadius`, `candidates`
 - `trade` : `goldPer1000`, `exponent`, `caravanEvery`, `partners`, `repath`, `refIncome`, `econMin`, `econMax`
 - `truce` : `seconds`
