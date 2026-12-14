@@ -79,9 +79,10 @@ export class WorldRenderer {
   private routesG = new Graphics();
   private caravansG = new Graphics();
   private buildingsG = new Graphics();
-  /** Un dessin par lieu, gardé tant que sa clé ne change pas ; les sièges de l'ancien jeu par-dessus. */
+  /** Deux dessins par lieu, gardés tant que leur clé ne change pas : le corps (lieu, aménagements ; retracé
+   *  rarement) puis ses anneaux (garnison, menace, choix…), dans cet ordre ; les sièges de l'ancien jeu par-dessus. */
   private lieuxC = new Container();
-  private lieuCache = new Map<EntityId, { g: Graphics; key: string }>();
+  private lieuCache = new Map<EntityId, { g: Graphics; key: string; o: Graphics; okey: string }>();
   private siegesG = new Graphics();
   private armiesG = new Graphics();
   private wallsG = new Graphics();
@@ -272,35 +273,41 @@ export class WorldRenderer {
     view.buildings.forEach((b, idx) => {
       seen.add(b.id);
       let e = this.lieuCache.get(b.id);
-      if (!e) { e = { g: new Graphics(), key: '' }; this.lieuCache.set(b.id, e); }
-      if (kids[idx] !== e.g) this.lieuxC.addChildAt(e.g, idx);
-      const key = this.lieuKey(b, s, ui, now, z, holder, pics);
-      if (key === e.key) return;
-      e.key = key;
-      const g = e.g;
-      g.clear();
-      const pic = pics ? this.lieuSprites.pick(b) : undefined;
-      if (pic) {
-        // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
-        if (b.owner === s.me) g.circle(b.x, b.y, b.r + 4).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-        if (b.kind === 'castle' && b.owner !== NEUTRAL) drawBlason(g, b.x, b.y + b.r * 0.35, Math.max(10, b.r * 0.6), s.colorOf(b.owner), s.patternOf(b.owner), b.build ? 0.45 : 1);
-        // aménagements : celui que montre l'image n'est pas redessiné, les autres (et les chantiers) restent
-        drawStructures(g, pic.shows ? { ...b, structures: b.structures?.map((st) => (st && st.kind === pic.shows && st.next === 0 ? null : st)) } : b, z);
-      } else {
-        // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
-        if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-        drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
-        drawStructures(g, b, z);
-      }
-      if (b.build) {
-        // chantier (château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
-        const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
-        for (let k = 0; k < 12; k++) {
-          const a0 = (k / 12) * Math.PI * 2;
-          g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 12).stroke({ width: 2.5 / z, color: 0x6b4a2a, alpha: 0.9 });
+      if (!e) { e = { g: new Graphics(), key: '', o: new Graphics(), okey: '' }; this.lieuCache.set(b.id, e); }
+      if (kids[2 * idx] !== e.g) this.lieuxC.addChildAt(e.g, 2 * idx);
+      if (kids[2 * idx + 1] !== e.o) this.lieuxC.addChildAt(e.o, 2 * idx + 1);
+      const [key, okey] = this.lieuKey(b, s, ui, now, z, holder, pics);
+      if (key !== e.key) {
+        e.key = key;
+        const g = e.g;
+        g.clear();
+        const pic = pics ? this.lieuSprites.pick(b) : undefined;
+        if (pic) {
+          // les miens : un anneau blanc (le disque clair masquerait l'image) ; un château porte le blason de son maître
+          if (b.owner === s.me) g.circle(b.x, b.y, b.r + 4).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+          if (b.kind === 'castle' && b.owner !== NEUTRAL) drawBlason(g, b.x, b.y + b.r * 0.35, Math.max(10, b.r * 0.6), s.colorOf(b.owner), s.patternOf(b.owner), b.build ? 0.45 : 1);
+          // aménagements : celui que montre l'image n'est pas redessiné, les autres (et les chantiers) restent
+          drawStructures(g, pic.shows ? { ...b, structures: b.structures?.map((st) => (st && st.kind === pic.shows && st.next === 0 ? null : st)) } : b, z);
+        } else {
+          // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
+          if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
+          drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
+          drawStructures(g, b, z);
         }
-        g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
+        if (b.build) {
+          // chantier (château de l'ancien jeu) : échafaudage (anneau en pointillés) et avancement des travaux
+          const R = b.r + 6, done = 1 - b.build / CONFIG.castles.buildSeconds;
+          for (let k = 0; k < 12; k++) {
+            const a0 = (k / 12) * Math.PI * 2;
+            g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 12).stroke({ width: 2.5 / z, color: 0x6b4a2a, alpha: 0.9 });
+          }
+          g.moveTo(b.x, b.y - R - 4 / z).arc(b.x, b.y, R + 4 / z, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, done) * Math.PI * 2).stroke({ width: 3 / z, color: 0xf0c060, alpha: 0.95 });
+        }
       }
+      if (okey === e.okey) return;
+      e.okey = okey;
+      const g = e.o;
+      g.clear();
       if (b.cap && b.garrison >= 0 && b.owner !== NEUTRAL) {
         // garnison / plafond : anneau qui se remplit (couleur du maître), plein = production arrêtée
         const R = b.r + 5, f = Math.min(1, b.garrison / b.cap);
@@ -353,7 +360,7 @@ export class WorldRenderer {
         g.circle(b.x, b.y, CONFIG.tower.slowRange).fill({ color: 0x6a8cff, alpha: 0.08 }).stroke({ width: 2 / z, color: 0x7a9cff, alpha: 0.8 });
       }
         });
-    for (const [id, e] of this.lieuCache) if (!seen.has(id)) { e.g.destroy(); this.lieuCache.delete(id); }
+    for (const [id, e] of this.lieuCache) if (!seen.has(id)) { e.g.destroy(); e.o.destroy(); this.lieuCache.delete(id); }
     const sg = this.siegesG;
     sg.clear();
     // sièges (barre circulaire), pillage, portée de tir des châteaux
@@ -727,23 +734,24 @@ export class WorldRenderer {
     }
   }
 
-  /** Tout ce que montre le dessin d'un lieu (voir la boucle des lieux dans `render`) : s'il ne change pas, le dessin
-   *  de l'image d'avant est gardé. Le zoom en fait partie (épaisseurs, détail fin) ; l'heure seulement pour les
-   *  anneaux qui battent (menace, guide). */
-  private lieuKey(b: BuildingView, s: Scene, ui: UiState, now: number, z: number, holder: EntityId | undefined, pics: boolean): string {
+  /** Tout ce que montrent les deux dessins d'un lieu (voir la boucle des lieux dans `render`) : le corps, puis les
+   *  anneaux ; si une clé ne change pas, le dessin de l'image d'avant est gardé. Le zoom en fait partie (épaisseurs,
+   *  détail fin) ; l'heure seulement pour les anneaux qui battent (menace, guide). */
+  private lieuKey(b: BuildingView, s: Scene, ui: UiState, now: number, z: number, holder: EntityId | undefined, pics: boolean): [string, string] {
     const mine = b.owner === s.me, sel = ui.selected;
     const threat = mine ? s.threats?.get(b.id) : undefined;
     const guide = ui.guide.includes(b.id), picked = ui.picked.includes(b.id);
     const selected = sel?.t === 'building' && sel.id === b.id && !picked;
-    const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}` : '';
+    const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}/${s.colorOf(b.owner)}` : '';
     const held = holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined));
     const tower = b.kind === 'tower' && (selected || this.hovered(ui, b));
     const st = b.structures?.map((x) => (x ? `${x.kind}${x.level}.${x.next}.${x.left}` : '-')).join(',') ?? '';
-    return [
-      z, threat || guide ? now : 0, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner),
-      b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
-      b.rally ? `${b.rally.to}:${b.rally.left}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0, tower ? 1 : 0,
+    const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st].join('|');
+    const over = [
+      z, threat || guide ? now : 0, b.x, b.y, b.r, b.kind, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
+      b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0, tower ? 1 : 0,
     ].join('|');
+    return [body, over];
   }
 
   private hovered(ui: UiState, b: BuildingView) {

@@ -90,3 +90,10 @@ Aucun filtre ; résolution 1 ; 14 à 17 textes changés par image (garnisons), e
 (720 × 720) par image.
 Essai sans suite : un groupe de rendu par calque fait tomber le regroupement de 27 à 6 ms, mais le temps passe dans
 la triangulation, qui reste : aucun gain.
+
+6. Lieux en deux dessins (corps, puis anneaux), même méthode
+Instructions des lieux retracées par image : minute 5 1 000-1 700 → 90-190 ; minute 12 → 50-90.
+« rendu : lieux » 1,3-2,1 → 0,5-1,1 ms. Image identique (6 captures pixel pour pixel ; 40 images en pleine partie
+avec les dessins gardés = image redessinée, 40 sur 40).
+Triangulation par calque à la minute 5 (ms par image) : frontières 15-20, mur 2,6-3,7, lieux 0,5-0,7,
+étiquettes 0,6, routes 0,5, le reste moins de 0,3. Les frontières sont donc le poste suivant.

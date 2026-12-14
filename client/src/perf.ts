@@ -66,6 +66,7 @@ const filterKinds = new Map<string, number>();
 /** Graphics retracés et textes changés, par calque (étiquette Pixi du plus proche parent qui en a une). */
 const byLayer = new Map<string, number>();
 const texSizes = new Map<string, number>();
+const ctxLayer = new WeakMap<object, string>();
 const tally = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
 let renders = 0;
 let rendererInfo: Record<string, string | number> = {};
@@ -85,7 +86,7 @@ function walk(n: Node, shown: boolean, layer = 'scène') {
     if (vis) {
       bump('Graphics affichés');
       bump('instructions des Graphics affichés', n.context.instructions.length);
-      if (n.context.dirty) { bump('Graphics retracés'); bump('instructions retracées', n.context.instructions.length); tally(byLayer, `retracé : ${layer}`, n.context.instructions.length); }
+      if (n.context.dirty) { ctxLayer.set(n.context, layer); bump('Graphics retracés'); bump('instructions retracées', n.context.instructions.length); tally(byLayer, `retracé : ${layer}`, n.context.instructions.length); }
     }
   } else if (typeof n.text === 'string' && n.style !== undefined) {
     bump('textes');
@@ -182,7 +183,9 @@ export function pixiCounters(renderer: { gl?: WebGL2RenderingContext; resolution
       if (!c.dirty) return ugc(c);
       const t0 = performance.now();
       const r = ugc(c);
-      bump('ms de triangulation des Graphics retracés', performance.now() - t0);
+      const ms = performance.now() - t0;
+      bump('ms de triangulation des Graphics retracés', ms);
+      tally(byLayer, `ms de triangulation : ${ctxLayer.get(c) ?? '?'}`, ms);
       return r;
     };
   }
