@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 12, 14 joueurs, normal)
+Fin : un seul survivant (Norbert) à 15,1 min
+Éliminations (13) : 6,3 · 6,6 · 6,6 · 6,7 · 6,8 · 6,9 · 7,5 · 7,7 · 9,1 · 9,3 · 9,7 · 13,7 · 15,1 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 15,1 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 127, le plus long 7,2 min, médiane 0,6 min, plus de 3 min 10
+Lieux pris 3 fois ou plus : 89 (le plus pris : 27 fois)
+Plus grand royaume à 3 min : 10,7 % de la terre (Ygraine)
+Lieux au bord de l'eau (< 150 u) : 24 sur 105 au départ ; pris à un royaume 19 (79 %), ailleurs 69 sur 81 (85 %)
+Encerclements : 38 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 202
+Ban : 25 levés, 16 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Eudes)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 5,3 min
+Prises de lieux : 668 (44,4/min), minutes sans prise : 0 sur 15
+  par minute : 59 34 49 122 69 64 60 49 29 31 18 22 19 26 15 2
+Assauts reçus par royaume : max 129 (Ingrid), moyenne 54,4
+  cibles : leader du moment 18 %, moitié faible 43 % (762 assauts sur des royaumes)
+  le plus attaqué (Ingrid) : 25 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 903, taille médiane 58 hommes ; interceptions : 0
+Chantiers achevés : remparts I 60, remparts II 9, caserne 7 ; hommes payés 2860
+Murs : 13 achevés (64 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 13 écroulés (terres perdues)
+  premier achevé à 2,9 min, médiane 7,4 min
+Châteaux élevés : commencés 17, achevés 8 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 19 (6,3 · 6,6 · 6,6 · 6,7 · 6,8 · 6,9 · 7,0 · 7,5 · 7,7 · 7,9 · 8,4 · 9,1 … min)
+Engins de siège : bâtis 3, partis 2, arrivés 1, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 13 (expirés 1), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 41, dont tombés 36 ; niveaux perdus à la prise : 43
+À la fin : 30 lieux aménagés sur 119 (remparts I 23, remparts II 3, caserne 4)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 1,53 ms par tick

@@ -1139,3 +1139,23 @@ l'attaquaient presque jamais à ses châteaux (1 attaque sur 22, 2 grandes levé
   et la part gardée d'une grande levée.
 - Tests : `bot-coalition.test.ts` (le lieu du leader plutôt qu'un neutre moins cher, à coût au plus double ; levée qui
   suit la marche d'un tiers sur un château du leader ; les deux échouent sans la coalition).
+
+Série archipel et fleuve 1-16 (`docs/mesures/sim/2026-12-14-a0aa517`, contre `7ba5c91`, proposition 2 seule, et
+`bdc279a`, avant les deux) :
+
+| | avant (bdc279a) | proposition 2 (7ba5c91) | + proposition 3 (a0aa517) |
+|---|---|---|---|
+| victoires, archipel / fleuve | 16 / 16 | 13 / 16 | 14 / 16 |
+| dans 25-35 min (sur 32) | 12 | 13 | **17** |
+| durée médiane, archipel / fleuve | 24,3 / 23,1 min | 26,6 / 29,9 min | 31,4 / 29,9 min |
+| levées contre les châteaux du plus fort, par partie | 7,1 / 6,7 | 8,4 / 9,7 | 13,1 / 12,2 |
+| grandes levées contre le plus fort | 5,3 / 4,8 | 6,9 / 7,3 | 8,3 / 7,6 |
+| levées de coalition (dont après la colonne d'un tiers) | — | — | 35 (4,6) / 32 (3,4) |
+| châteaux perdus par le plus fort | 3,8 / 3,2 | 3,3 / 4,2 | 3,8 / 4,4 |
+| attaques de châteaux après 15 min (dont contre le plus grand) | 8,7 (3,1) | 14,3 (4,5) | 14,6 (5,8) |
+| leader désigné juste (cas nets) | 66 % / 54 % | 75 % / 84 % | 71 % / 84 % |
+
+Le leader est bien plus visé à ses châteaux, sans les perdre beaucoup plus souvent : la coalition le freine plus
+qu'elle ne l'abat. La coordination sur la marche d'un tiers reste rare (3 à 5 par partie) : il faut la voir, et que
+des lieux arrivent au même moment. Deux parties de l'archipel n'ont pas de vainqueur à 45 min (blocage à deux : le
+dernier château du petit, renforcé contre la menace, tient ; c'est la question « blocages à 2 » de `vision.md`).
