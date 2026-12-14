@@ -1,5 +1,8 @@
 // Réglages d'une partie : menu d'accueil, options d'URL, « Rejouer ». Mémorisés d'une fois sur l'autre (localStorage).
-import { CONFIG, DIFFICULTIES, DIFFICULTY_ALIASES, MAP_ALIASES, MAP_TYPES, PERSONALITIES, type Difficulty, type MapType, type Personality } from '@tdr/shared';
+import {
+  CONFIG, DIFFICULTIES, DIFFICULTY_ALIASES, MAP_ALIASES, MAP_TYPES, PERSONALITIES, cleanCustom, customFromUrl, emptyCustom,
+  type CustomSettings, type Difficulty, type MapType, type Personality,
+} from '@tdr/shared';
 
 export interface GameSettings {
   name: string;
@@ -20,6 +23,8 @@ export interface GameSettings {
   /** Démonstration (?auto=) : une personnalité de bot joue à votre place. */
   auto?: Personality | null;
   debug?: boolean;
+  /** Partie personnalisée (écran du même nom, ?custom=) : réglages de cette partie ; absente : partie normale. */
+  custom?: CustomSettings | null;
 }
 
 const KEY = 'tdr.settings';
@@ -54,20 +59,33 @@ export function loadSettings(): GameSettings {
 }
 
 export function saveSettings(s: GameSettings) {
-  const { auto: _a, debug: _d, ...keep } = s;
+  // les réglages personnalisés ont leur propre mémoire (`tdr.custom`) : « Lancer la partie » reste la partie normale
+  const { auto: _a, debug: _d, custom: _c, ...keep } = s;
   localStorage.setItem(KEY, JSON.stringify(keep));
   if (s.onboarding) localStorage.removeItem('tdr.onboarding'); else localStorage.setItem('tdr.onboarding', 'off');
 }
 
 export const clampPlayers = (n: number) => Math.max(PLAYERS.min, Math.min(PLAYERS.max, Math.round(Number(n) || PLAYERS.default)));
 
-const URL_KEYS = ['bots', 'seed', 'map', 'size', 'spectate', 'difficulty', 'fps', 'auto'];
+const URL_KEYS = ['bots', 'seed', 'map', 'size', 'spectate', 'difficulty', 'fps', 'auto', 'custom'];
 
-/** Options d'URL (?bots, ?seed, ?map, ?size, ?spectate, ?difficulty, ?fps, ?auto) : null s'il n'y en a aucune (→ menu). */
+/** Options d'URL (?bots, ?seed, ?map, ?size, ?spectate, ?difficulty, ?fps, ?auto, ?custom) : null s'il n'y en a aucune
+ *  (→ menu). `?custom=` : une partie personnalisée (lien copié de son écran), avec sa carte, sa graine et ses rivaux. */
 export function settingsFromUrl(search: string): GameSettings | null {
   const p = new URLSearchParams(search);
   if (!URL_KEYS.some((k) => p.has(k))) return null;
   const s = loadSettings();
+  if (p.has('custom')) {
+    try {
+      const { custom } = customFromUrl(p.get('custom')!);
+      applyGame(s, custom);
+      s.custom = custom;
+      return s;
+    } catch (e) {
+      alert(`Partie personnalisée : ${(e as Error).message}`);
+      return null;
+    }
+  }
   s.mode = p.get('spectate') === '1' ? 'watch' : 'play';
   if (p.has('bots')) s.players = Math.max(1, Math.min(CONFIG.bots.maxCount, Math.floor(Number(p.get('bots')) || 0))) + (s.mode === 'play' ? 1 : 0);
   if (p.has('seed') && Number.isFinite(Number(p.get('seed')))) { s.seedMode = 'fixed'; s.seed = Number(p.get('seed')); } else { s.seedMode = 'random'; s.seed = randomSeed(); }
@@ -103,4 +121,44 @@ export function lastGame(): { seed: number; map: MapType } | null {
 /** Nom de la taille de carte (menu, bandeau). */
 export function sizeName(size: number): string {
   return size < 2400 ? 'Petite' : size < 4200 ? 'Moyenne' : size < 5600 ? 'Grande' : 'Très grande';
+}
+
+// ------------------------------------------------------------------ partie personnalisée
+
+const CUSTOM = 'tdr.custom';
+const PRESETS = 'tdr.customPresets';
+/** Nom réservé : la partie normale, toujours proposée, jamais remplacée. */
+export const NORMAL_PRESET = 'Normal';
+
+/** Réglages personnalisés en cours (mémorisés d'une partie sur l'autre). */
+export function loadCustom(): CustomSettings {
+  try { return cleanCustom(JSON.parse(localStorage.getItem(CUSTOM) ?? 'null')).custom; } catch { return emptyCustom(); }
+}
+export function saveCustom(c: CustomSettings) { localStorage.setItem(CUSTOM, JSON.stringify(c)); }
+
+/** Préréglages enregistrés (nom → réglages, sans la partie : carte, graine…). */
+export function loadPresets(): Record<string, CustomSettings> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRESETS) ?? '{}') as Record<string, CustomSettings>;
+    return Object.fromEntries(Object.entries(raw).filter(([k]) => k !== NORMAL_PRESET).map(([k, v]) => [k, cleanCustom(v).custom]));
+  } catch { return {}; }
+}
+export function savePresets(p: Record<string, CustomSettings>) { localStorage.setItem(PRESETS, JSON.stringify(p)); }
+
+/** La partie d'un texte ou d'un lien de réglages (carte, graine, taille, rivaux, difficulté, spectateur) → réglages du menu. */
+export function applyGame(s: GameSettings, c: CustomSettings) {
+  const g = c.game;
+  if (!g) return;
+  if (g.watch !== undefined) s.mode = g.watch ? 'watch' : 'play';
+  if (g.map && (g.map === 'random' || MAP_TYPES.includes(g.map))) s.map = g.map;
+  if (typeof g.seed === 'number' && Number.isFinite(g.seed)) { s.seedMode = 'fixed'; s.seed = g.seed; }
+  if (g.size === null || (typeof g.size === 'number' && g.size > 0)) s.size = g.size ?? null;
+  if (g.difficulty && DIFFICULTIES.includes(g.difficulty)) s.difficulty = g.difficulty;
+  if (typeof g.bots === 'number' && g.bots > 0) s.players = Math.min(CONFIG.bots.maxCount, Math.floor(g.bots)) + (s.mode === 'play' ? 1 : 0);
+}
+
+/** La partie des réglages du menu, pour l'export et le lien (la même carte, les mêmes rivaux). */
+export function gameOf(s: GameSettings): NonNullable<CustomSettings['game']> {
+  const watch = s.mode === 'watch';
+  return { map: s.map, seed: s.seed, size: s.size, bots: Math.max(1, s.players - (watch ? 0 : 1)), difficulty: s.difficulty, watch };
 }

@@ -1,3 +1,5 @@
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { T, buildCheck } from '../src';
 import { flatTerrain, playingMatch, freeEconomy } from './helpers';
@@ -14,7 +16,7 @@ describe('construction et collisions', () => {
     expect(buildCheck({ ...ctx, buildings: m.world.buildings.values() }, 'p0', 'field', 1600, 600)).toBe('Hors de votre zone constructible');
   });
 
-  it('les tours et villages étendent la zone constructible', () => {
+  it.skip('les tours et villages étendent la zone constructible', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'build', kind: 'tower', x: 900, y: 900 });
     m.step();

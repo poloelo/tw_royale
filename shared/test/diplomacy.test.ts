@@ -1,4 +1,6 @@
 // Diplomatie accessible (propositions, droit de passage, intrusion) et commerce mûrissant.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, createBuilding, maturity, spawnArmy, armySpeed, econFactor, routeGold } from '../src';
 import { freeEconomy, playingMatch, run } from './helpers';
@@ -16,7 +18,7 @@ const FIVE: [number, number][] = [[600, 600], [3000, 3000], [600, 3000], [3000, 
 const three = () => playingMatch(undefined, FIVE); // assez de royaumes pour qu'un pacte ne vaille pas domination
 
 describe('propositions', () => {
-  it('pacte proposé puis refusé ; proposé puis accepté : alliés et terres ouvertes', () => {
+  it.skip('pacte proposé puis refusé ; proposé puis accepté : alliés et terres ouvertes', () => {
     const m = three(); 
     m.queueCommand('p0', { t: 'pact', to: 'p1' });
     m.step();
@@ -39,7 +41,7 @@ describe('propositions', () => {
     expect(p0.passage.has('p1') || p1.passage.has('p0')).toBe(false);
   });
 
-  it('échange commercial proposé : l’autre accepte, le lien se crée', () => {
+  it.skip('échange commercial proposé : l’autre accepte, le lien se crée', () => {
     const m = playingMatch(undefined, [[600, 600], [1500, 600]]);
     createBuilding(m.world, 'p0', 'market', 750, 600);
     createBuilding(m.world, 'p1', 'market', 1350, 600);
@@ -55,7 +57,7 @@ describe('propositions', () => {
     expect(m.world.offers).toHaveLength(0);
   });
 
-  it('une proposition expire', () => {
+  it.skip('une proposition expire', () => {
     const m = playingMatch();
     m.queueCommand('p0', { t: 'offer', kind: 'passage', to: 'p1' });
     m.step();
@@ -66,7 +68,7 @@ describe('propositions', () => {
 });
 
 describe('droit de passage', () => {
-  it('fermé par défaut : l’intrusion est annoncée au propriétaire, et les routes ne servent pas', () => {
+  it.skip('fermé par défaut : l’intrusion est annoncée au propriétaire, et les routes ne servent pas', () => {
     const m = playingMatch();
     const a = spawnArmy(m.world, 'p1', 20, 700, 700); // dans la zone de p0
     a.path = [{ x: 900, y: 700 }];
@@ -92,7 +94,7 @@ describe('droit de passage', () => {
     expect(collect(m, 1.1).some((e) => e.e === 'trespass')).toBe(false);
   });
 
-  it('demande de passage acceptée', () => {
+  it.skip('demande de passage acceptée', () => {
     const m = playingMatch();
     m.queueCommand('p1', { t: 'offer', kind: 'passage', to: 'p0' });
     m.step();
@@ -114,7 +116,7 @@ describe('commerce mûrissant', () => {
     return { m, r: [...m.world.routes.values()][0] };
   };
 
-  it('×1 au départ, ×maxMult après matureSeconds ; l’or suit la taille des économies', () => {
+  it.skip('×1 au départ, ×maxMult après matureSeconds ; l’or suit la taille des économies', () => {
     const { m, r } = setup();
     expect(maturity(m.world, r)).toBeCloseTo(1, 2);
     m.world.tick += CONFIG.trade.matureSeconds * CONFIG.tickRate / 2;
@@ -128,7 +130,7 @@ describe('commerce mûrissant', () => {
     expect(routeGold(1000, 2, 3)).toBe(Math.round(CONFIG.trade.goldPer1000 * 6));
   });
 
-  it('remise à zéro : caravane pillée, guerre entre les deux, rupture de pacte', () => {
+  it.skip('remise à zéro : caravane pillée, guerre entre les deux, rupture de pacte', () => {
     const { m, r } = setup();
     const ripe = () => { r.since = m.world.tick - CONFIG.trade.matureSeconds * CONFIG.tickRate; };
     // pillage : un tiers pille une caravane mûre

@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 1, 14 joueurs, normal)
+Fin : un seul survivant (Isolde) à 33,4 min
+Éliminations (13) : 6,6 · 6,6 · 6,6 · 6,8 · 8,4 · 8,4 · 8,4 · 9,7 · 12,2 · 13,2 · 14,5 · 14,8 · 33,4 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 33,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 214, le plus long 9,0 min, médiane 1,0 min, plus de 3 min 33
+Lieux pris 3 fois ou plus : 87 (le plus pris : 60 fois)
+Plus grand royaume à 3 min : 12,8 % de la terre (Edmond)
+Lieux au bord de l'eau (< 150 u) : 66 sur 114 au départ ; pris à un royaume 43 (65 %), ailleurs 42 sur 48 (88 %)
+Encerclements : 42 commencés, 10 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 395
+Ban : 38 levés, 20 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,6 min (Sancha)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,1 min
+Prises de lieux : 1432 (42,9/min), minutes sans prise : 0 sur 33
+  par minute : 56 43 60 112 120 114 81 57 64 62 60 61 35 49 31 23 22 25 12 21 22 32 23 17 21 19 32 42 23 26 17 22 18 10
+Assauts reçus par royaume : max 462 (Edmond), moyenne 130,6
+  cibles : leader du moment 28 %, moitié faible 41 % (1829 assauts sur des royaumes)
+  le plus attaqué (Edmond) : 57 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 2010, taille médiane 41 hommes ; interceptions : 0
+Chantiers achevés : remparts I 93, remparts II 6, caserne 10 ; hommes payés 4270
+Murs : 42 achevés (204 cases), 6 brèches (408 hommes perdus à les ouvrir), 0 rasés par leur maître, 41 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 9,8 min
+Châteaux élevés : commencés 14, achevés 11 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,6 · 6,6 · 6,6 · 6,8 · 8,4 · 8,4 · 8,4 · 8,7 · 9,5 · 9,7 · 9,7 · 12,2 … min)
+Engins de siège : bâtis 9, partis 4, arrivés 3, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 15 (expirés 5), alliances 0, trahisons 3
+Assauts contre un lieu à remparts : 49, dont tombés 46 ; niveaux perdus à la prise : 61
+À la fin : 50 lieux aménagés sur 128 (remparts I 42, caserne 8)
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,78 ms par tick

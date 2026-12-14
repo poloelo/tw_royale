@@ -1,0 +1,132 @@
+Performances, 2026-12-14 (point 1). Archipel, graine 1, 14 seigneurs + 1 (joué par un bot).
+
+1. Simulation seule (Node, `npm run perf`)
+
+archipel graine 1, 14 bots + 1, 10 ticks/s ; fenêtre ±30 s ; calcul 13 s
+temps moyen par tick (ms) ; un tick doit tenir bien sous 100 ms (10 ticks/s) pour laisser la place au rendu
+minute                     5        10        15        20
+step                    0.41      0.35      0.14      0.14
+colonnes                0.13      0.19      0.04      0.03
+batailles               0.03      0.02      0.01      0.01
+lieux                   0.04      0.02      0.01      0.02
+encerclement            0.02      0.01      0.01      0.01
+ralliement              0.05      0.03      0.03      0.03
+ban                     0.00      0.00      0.00      0.00
+chantiers               0.01      0.00      0.00      0.00
+murs                    0.07      0.03      0.01      0.01
+engins                  0.00      0.00      0.00      0.00
+traités                 0.00      0.00      0.00      0.00
+routes                  0.02      0.02      0.02      0.02
+fin                     0.03      0.02      0.01      0.01
+accéléré                0.00      0.00      0.00      0.00
+dont territoire         0.07      0.04      0.01      0.01
+recalculs/s              1.4       0.9       0.5       0.3
+bots                    0.89      0.46      0.24      0.24
+vue                     0.31      0.12      0.08      0.10
+total                   1.61      0.93      0.46      0.48
+colonnes                  63        61        40        31
+dont <50 h.               59        44        27        21
+hommes en marche        1131      3129      2751      1914
+soldats dessinés         307       806       702       490
+
+La simulation coûte 0,5 à 1,3 ms par tick (10 ticks/s), dont les bots pour moitié : moins de 1,5 % du temps.
+
+2. Navigateur (`?perf=1`, `window.__perf.report()`), Chromium sans carte graphique (SwiftShader : le dessin
+sur la carte graphique est fortement surestimé, le JavaScript ne l'est pas). Temps par image (ms).
+
+                                    min 5 près   min 5 carte   min 12 près   min 12 carte
+images/s                                 1,7          2,4           3,0           2,9
+carte politique (par image)             65,8         32,2           4,3          18,5
+  dont un recalcul                       190          223           144           150
+  recalculs par seconde                  0,6          0,3           0,1           0,3
+rendu Pixi (carte graphique)            42-49 à toutes les minutes
+lieux (dessins redessinés)               9-11 à toutes les minutes
+brouillard                              2,5-3
+simulation (bots + tick + vue)          ~4 par image à ×1
+
+Dans un recalcul de la carte politique (version du territoire qui change) : presque tout le temps est
+« envoi des textures » (140-220 ms), c'est-à-dire le dessin différé du canevas 720 × 720 de l'aquarelle
+(flou de bavure, 7 passes de bande et le motif par royaume, grain) que Chrome ne trace qu'au moment où Pixi
+le lit ; le reste (cases, contours, sous-frontières, image d'avant, front de l'encre) fait 10 à 15 ms.
+
+3. Partie d'affilée à ×4 (un relevé toutes les 2 min de partie)
+
+minute   tas (Mo)  carte politique   rendu Pixi   images/s   colonnes   en vie
+  2        330         121              65          1,6         57        15
+  4        691         230             138          1,1         42        15
+  6        741         193             130          1,2         46        15
+  8        696         125             111          1,3         28        11
+ 10        734          75              85          1,6         30        10
+ 12        752          65              79          1,7         23         8
+
+Le coût baisse avec le nombre de royaumes ; le tas monte jusqu'à 4 min puis reste vers 700-750 Mo (pas de fuite
+continue vue, mais il est gros).
+
+4. Correction 2 : un dessin par lieu, refait seulement quand ce qu'il montre change (même partie, même fenêtre
+de 12 s, ms par image, serveur sans carte graphique)
+
+                        avant → après
+min 5 près   lieux       13,9 → 2,1    rendu Pixi 67,8 → 37,8   JS 33,0 → 18,3
+min 5 carte  lieux        6,8 → 1,3    rendu Pixi 54,2 → 34,6   JS 24,5 → 19,0
+min 12 près  lieux        8,6 → 1,7    rendu Pixi 36,5 → 14,0   JS 14,7 →  6,8
+min 12 carte lieux        7,6 → 1,9    rendu Pixi 38,8 → 17,5   JS 13,5 →  8,1
+
+Image inchangée : 6 captures figées des calques des lieux (minutes 1,5, 5 et 7 ; zooms proche à carte entière ;
+lieux choisis, survolés, sélectionnés) identiques pixel pour pixel avant et après ; et en pleine partie (graine 2,
+×4, 40 images sur 8 min, zoom et survol qui changent), image avec les dessins gardés = image entièrement
+redessinée, 40 fois sur 40.
+
+5. Compteurs du rendu Pixi (`?perf=1`, `compteurs` et `temps` dans `__perf.report()`), minute 5, après la
+correction 2, serveur sans carte graphique (le JavaScript de Pixi est mesuré tel quel)
+
+« pixi : rendu » ≈ 37 ms, dont :
+  - préparation 28-31 ms, presque entièrement la triangulation des Graphics retracés (23-30 ms) :
+    1 850 à 2 650 instructions retracées par image, dont les lieux 1 000-1 700 (environ 5 lieux par image dont la
+    garnison a changé, chaque lieu redessiné en entier), le mur 380-570 (redessiné à chaque image), la minicarte 165,
+    les étiquettes 80-120 ;
+  - regroupement en lots 1-2 ms, envoi des sommets ~0 ;
+  - exécution des ~157 appels de dessin : le reste.
+Aucun filtre ; résolution 1 ; 14 à 17 textes changés par image (garnisons), environ 0,7 envoi du brouillard
+(720 × 720) par image.
+Essai sans suite : un groupe de rendu par calque fait tomber le regroupement de 27 à 6 ms, mais le temps passe dans
+la triangulation, qui reste : aucun gain.
+
+6. Lieux en deux dessins (corps, puis anneaux), même méthode
+Instructions des lieux retracées par image : minute 5 1 000-1 700 → 90-190 ; minute 12 → 50-90.
+« rendu : lieux » 1,3-2,1 → 0,5-1,1 ms. Image identique (6 captures pixel pour pixel ; 40 images en pleine partie
+avec les dessins gardés = image redessinée, 40 sur 40).
+Triangulation par calque à la minute 5 (ms par image) : frontières 15-20, mur 2,6-3,7, lieux 0,5-0,7,
+étiquettes 0,6, routes 0,5, le reste moins de 0,3. Les frontières sont donc le poste suivant.
+
+7. Frontières : un dessin par royaume et par passe (relations, liserés, encre, filigrane), retracé seulement si sa
+frontière (signature du tracé), le zoom ou sa relation change ; le fondu pendant que l'encre coule passe par
+l'opacité du dessin au lieu de le retracer (avant : toute la frontière de tous les royaumes retracée à presque
+chaque image, dès qu'un royaume était en fondu)
+
+                 triangulation (ms)   rendu Pixi (ms)
+min 5 près          24,1 → 11,1        37,0 → 20,1
+min 5 carte         22,9 →  8,7        35,6 → 16,7
+min 12 près          6,1 →  4,8        11,4 →  9,8
+min 12 carte         9,5 →  5,2        16,3 → 10,2
+Frontières seules : 15-20 → 1,5-4 ms de triangulation. Image identique pixel pour pixel : frontières seules et
+image entière (6 captures chacune), et 6 captures prises en plein fondu (14 à 15 royaumes en train de s'effacer).
+Seule différence en partie : l'opacité d'un fondu suit maintenant chaque image au lieu de changer par paliers
+de 5 %.
+
+8. Temps non attribué (point 3)
+`?perf=1` donne maintenant « temps » (intervalle entre deux images, part mesurée par les postes de premier niveau,
+reste non attribué), les gestionnaires d'événements par type et les minuteries (comptés dans la part mesurée), les
+images longues du navigateur (scripts, rendu, style et mise en page HTML) ; `&gpu=1` attend la fin du travail du
+GPU après chaque rendu (lecture d'un pixel) et chronomètre l'attente ; `__perf.layers()` et `__perf.toggle(nom)`
+masquent un calque pour mesurer son coût.
+Ici (GPU logiciel) : événements de souris 0,3-0,4 ms par image, minuteries ~0 ; non attribué 290-410 ms par image,
+dont l'attente du GPU 280-400 ms : le reste est le dessin par la carte graphique. Calques masqués un à un
+(attente du GPU, ms par image) : tout 389, sans le terrain 230, sans l'encre 310, sans le brouillard 391.
+
+9. Armées en gélules (point 2), à la place de la foule de soldats
+Partie de référence (ms par image) : armées 0,18-0,41 → 0,11-0,18 (JavaScript) ; le reste dans le bruit.
+Essai de charge (40 colonnes de 600 hommes, 30 en marche et 10 en bataille, armées seules à l'écran) :
+mise à jour 3,4 → 0,8-1,0 ms par image ; rendu et GPU logiciel 32 → 25 ms (zooms 0,6 et 0,3).
+Captures : docs/captures/gelules-*.jpg (scène construite de 20, 600 et 1 500 hommes, une bataille 300 contre 400 et
+120 hommes à l'arrêt, avant et après, de près, à mi-distance et de très loin ; puis en partie : une bataille, une
+colonne de 556 hommes, la carte entière).

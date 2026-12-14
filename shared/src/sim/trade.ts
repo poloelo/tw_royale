@@ -165,8 +165,8 @@ export function stepTrade(world: World, dt: number) {
     const step = cartSpeed(world, c.x, c.y) * dt;
     c.dist += step;
     const p = pointAt(r, c.from === 0 ? c.dist : r.length - c.dist);
+    noteMove(world, c.x, c.y, p.x, p.y);
     c.x = p.x; c.y = p.y;
-    noteMove(world, c.x, c.y, step);
     const oa = world.buildings.get(r.a)!.owner, ob = world.buildings.get(r.b)!.owner;
     const thief = findThief(world, hash, c.x, c.y, [oa, ob]);
     if (thief) {

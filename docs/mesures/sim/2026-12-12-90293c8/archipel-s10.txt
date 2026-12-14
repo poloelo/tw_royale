@@ -1,0 +1,29 @@
+Tableau de jouabilité (archipel, graine 10, 14 joueurs, normal)
+Fin : un seul survivant (Daria) à 30,4 min
+Éliminations (13) : 6,6 · 6,8 · 7,2 · 7,3 · 8,5 · 8,5 · 9,0 · 9,9 · 10,3 · 23,0 · 24,1 · 27,8 · 30,4 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 30,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 252, le plus long 8,2 min, médiane 0,7 min, plus de 3 min 18
+Lieux pris 3 fois ou plus : 108 (le plus pris : 41 fois)
+Plus grand royaume à 3 min : 9,9 % de la terre (Déodat)
+Lieux au bord de l'eau (< 150 u) : 66 sur 111 au départ ; pris à un royaume 58 (88 %), ailleurs 40 sur 45 (89 %)
+Encerclements : 52 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 282
+Ban : 44 levés, 27 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,6 min (Déodat)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,7 min
+Prises de lieux : 1302 (42,9/min), minutes sans prise : 0 sur 30
+  par minute : 56 38 59 129 107 94 53 71 44 38 25 30 31 41 36 35 39 30 42 27 24 45 28 32 29 21 18 22 22 29 7
+Assauts reçus par royaume : max 280 (Ximena), moyenne 120,0
+  cibles : leader du moment 24 %, moitié faible 41 % (1680 assauts sur des royaumes)
+  le plus attaqué (Ximena) : 71 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1842, taille médiane 50 hommes ; interceptions : 0
+Chantiers achevés : remparts I 139, remparts II 13, caserne 19, tour de guet 0 ; fortins 13 (détruits en chantier 2, pris achevés 155) ; hommes payés 7670
+  premier achevé à 2,8 min, médiane 12,3 min
+Châteaux élevés : commencés 22, achevés 19 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 32 (6,5 · 6,6 · 6,8 · 7,2 · 7,3 · 7,7 · 8,5 · 8,5 · 8,5 · 9,0 · 9,3 · 9,7 … min)
+Engins de siège : bâtis 18, partis 15, arrivés 9, détruits avec leur colonne 4
+Diplomatie : pactes de non-agression 17 (expirés 3), alliances 16, trahisons 5 ; tout tombe à 27,8 min
+Assauts contre un lieu à remparts : 65, dont tombés 61 ; niveaux perdus à la prise : 100
+À la fin : 70 lieux aménagés sur 136 (remparts I 66, caserne 4, remparts II 1), fortins 11
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,72 ms par tick

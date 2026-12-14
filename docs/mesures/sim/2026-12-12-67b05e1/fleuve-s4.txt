@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 4, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Kunigunde 78, Isolde 40
+Éliminations (12) : 6,4 · 6,4 · 6,5 · 6,6 · 7,7 · 8,2 · 8,2 · 8,4 · 10,4 · 13,3 · 15,1 · 42,2 min
+Survivants : 25 min 3, 35 min 3, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 247, le plus long 9,9 min, médiane 0,9 min, plus de 3 min 20
+Lieux pris 3 fois ou plus : 86 (le plus pris : 73 fois)
+Plus grand royaume à 3 min : 11,1 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 30 sur 104 au départ ; pris à un royaume 26 (87 %), ailleurs 61 sur 74 (82 %)
+Encerclements : 92 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 350
+Ban : 44 levés, 27 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Helga)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,6 min
+Prises de lieux : 1393 (31,0/min), minutes sans prise : 0 sur 45
+  par minute : 55 39 55 107 70 49 38 42 31 38 24 21 54 31 24 18 31 21 23 28 32 36 21 32 28 19 17 28 28 18 20 21 30 22 24 23 27 26 18 16 25 24 13 24 22
+Assauts reçus par royaume : max 484 (Isolde), moyenne 122,9
+  cibles : leader du moment 31 %, moitié faible 49 % (1721 assauts sur des royaumes)
+  le plus attaqué (Isolde) : 64 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1867, taille médiane 65 hommes ; interceptions : 0
+Chantiers achevés : remparts I 159, remparts II 15, caserne 21 ; hommes payés 7550
+Murs : 41 achevés (269 cases), 10 brèches (632 hommes perdus à les ouvrir), 0 rasés par leur maître, 27 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 17,0 min
+Châteaux élevés : commencés 21, achevés 19 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 31 (6,4 · 6,4 · 6,5 · 6,6 · 7,7 · 8,2 · 8,2 · 8,4 · 10,4 · 12,1 · 12,1 · 12,3 … min)
+Engins de siège : bâtis 13, partis 9, arrivés 8, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 14 (expirés 1), alliances 16, trahisons 5 ; tout tombe à 42,2 min
+Assauts contre un lieu à remparts : 99, dont tombés 91 ; niveaux perdus à la prise : 129
+À la fin : 62 lieux aménagés sur 118 (remparts I 53, caserne 9, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,64 ms par tick

@@ -1,5 +1,7 @@
 // Villes libres : génération (bourgs de départ, villes entre les royaumes), prise, croissance de la garnison, limite
 // de villages par château, et bots qui s'étendent d'abord sur les villes proches.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import {
   BotRunner, CONFIG, Match, NEUTRAL, StrategicBot, armyLimit, createBuilding, crossings, eliminate, generateTerrain, incomeOf, scaleWorld, spawnArmy, startSpots,
@@ -16,7 +18,7 @@ const attack = (m: Match, pid: string, n: number, t: { id: number; x: number; y:
 };
 
 describe('villes libres', () => {
-  it('générées d’après la carte et les emplacements : mêmes villes que l’aperçu du menu, bourgs près de chacun, autres villes entre les royaumes', () => {
+  it.skip('générées d’après la carte et les emplacements : mêmes villes que l’aperçu du menu, bourgs près de chacun, autres villes entre les royaumes', () => {
     scaleWorld(10, 'continent');
     try {
       const terrain = generateTerrain(3, 'continent');
@@ -50,7 +52,7 @@ describe('villes libres', () => {
     } finally { scaleWorld(20, 'continent'); CONFIG.world.size = 4800; }
   });
 
-  it('prise d’un bourg : garnison battue puis siège ; il devient un village du joueur avec sa zone et son revenu, petit butin, plus de garnison', () => {
+  it.skip('prise d’un bourg : garnison battue puis siège ; il devient un village du joueur avec sa zone et son revenu, petit butin, plus de garnison', () => {
     const m = playingMatch();
     const town = testTown(m, 'bourg', 1200, 600, 25);
     const a = attack(m, 'p0', 70, town);
@@ -76,7 +78,7 @@ describe('villes libres', () => {
     expect(villageRoom(m.world, 'p0').villages).toBe(1);
   });
 
-  it('une ville riche prise devient un château : une armée de plus, cinq villages de plus', () => {
+  it.skip('une ville riche prise devient un château : une armée de plus, cinq villages de plus', () => {
     const m = playingMatch();
     const town = testTown(m, 'riche', 1500, 900, 40);
     expect(armyLimit(m.world, 'p0')).toBe(1);
@@ -89,7 +91,7 @@ describe('villes libres', () => {
     expect(incomeOf(m.world, 'p0').holdings).toBeCloseTo(CONFIG.towns.kinds.riche.income, 5);
   });
 
-  it('une ville libre non prise voit sa garnison grossir lentement, jusqu’à un plafond', () => {
+  it.skip('une ville libre non prise voit sa garnison grossir lentement, jusqu’à un plafond', () => {
     const m = playingMatch();
     const town = testTown(m, 'fertile', 1500, 1500, 60);
     const G = CONFIG.towns.growth;
@@ -99,7 +101,7 @@ describe('villes libres', () => {
     expect(town.garrison).toBeCloseTo(60 * G.max, 5);
   });
 
-  it('limite de villages par château : au-delà, ni ville libre ni village bâti (sauf une ville riche, qui devient un château)', () => {
+  it.skip('limite de villages par château : au-delà, ni ville libre ni village bâti (sauf une ville riche, qui devient un château)', () => {
     const m = playingMatch();
     const max = CONFIG.villages.perCastle;
     for (let i = 0; i < max; i++) {
@@ -124,7 +126,7 @@ describe('villes libres', () => {
     expect(bourg.owner).toBe(NEUTRAL);
   });
 
-  it('limite de villages : elle vaut aussi pour un village devenu neutre à l’élimination de son maître', () => {
+  it.skip('limite de villages : elle vaut aussi pour un village devenu neutre à l’élimination de son maître', () => {
     const m = playingMatch(undefined, [[600, 600], [3000, 3000], [3000, 600]]);
     const max = CONFIG.villages.perCastle;
     for (let i = 0; i < max; i++) createBuilding(m.world, 'p0', 'village', 900 + i * 120, 300);
@@ -153,7 +155,7 @@ describe('villes libres', () => {
     expect(v.owner).toBe('p2');
   });
 
-  it('pendant le placement, le château se déplace autour de son emplacement de départ, pas plus loin', () => {
+  it.skip('pendant le placement, le château se déplace autour de son emplacement de départ, pas plus loin', () => {
     const m = new Match(5, [{ id: 'a', name: 'A', isBot: false }, { id: 'b', name: 'B', isBot: false }], flatTerrain(), { neutrals: false, spots: [{ x: 1000, y: 1000 }, { x: 3000, y: 3000 }] });
     const c = () => m.world.buildings.get(m.world.players.get('a')!.castleId!)!;
     m.queueCommand('a', { t: 'placeCastle', x: 1000 + CONFIG.placement.moveRadius - 20, y: 1000 });
@@ -190,10 +192,11 @@ describe('bots et villes libres', () => {
       }
     };
     m.world.truceEnds = 0;
+    m.world.castleTruceEnds = 0;
     return { m, bot, near, fertile, rich, taken, castleSieged, go };
   }
 
-  it('un bot prend d’abord le bourg proche, puis les villes plus lointaines, avant d’attaquer son voisin', () => {
+  it.skip('un bot prend d’abord le bourg proche, puis les villes plus lointaines, avant d’attaquer son voisin', () => {
     for (const personality of ['seigneur', 'rusher'] as Personality[]) {
       const s = scene(personality);
       s.go(CONFIG.placement.duration + 6 * 60);
@@ -207,7 +210,7 @@ describe('bots et villes libres', () => {
     }
   });
 
-  it('pendant le placement, un bot déplace son château vers les villes libres qu’il vise', () => {
+  it.skip('pendant le placement, un bot déplace son château vers les villes libres qu’il vise', () => {
     const t = flatTerrain();
     const m = new Match(9, [{ id: 'b', name: 'Bot', isBot: true, personality: 'seigneur' }, { id: 'n', name: 'Voisin', isBot: false }], t,
       { neutrals: false, spots: [{ x: 1000, y: 1000 }, { x: 3500, y: 3500 }] });

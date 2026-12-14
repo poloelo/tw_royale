@@ -1,0 +1,46 @@
+=== 8 parties, 14 joueurs, normal (1,0 min de calcul, 4 à la fois) ===
+Cible : un seul survivant entre 25 et 35 min → 0 sur 8 ; aucun combat de plus de 5 min sur un même lieu → 0 sur 8
+Survivant unique : 0 sur 8 ; limite de 45 min atteinte : 8
+Survivants (médiane) : 10 min 11,0, 20 min 8,5, 30 min 8,0, 45 min 6,5
+Plus long combat sur un même lieu (médiane des parties) : 13,5 min ; plus forte garnison (médiane) : 515
+
+--- archipel-s1 : pas de survivant unique à 45,0 min
+  survivants : 10 min 12, 20 min 7, 30 min 7, 45 min 6
+  plus grand royaume : 10 min 15 lieux (13,0 % de la terre), 20 min 29 lieux (20,1 % de la terre), 30 min 27 lieux (17,7 % de la terre), 45 min 33 lieux (25,0 % de la terre)
+  plus long combat sur un même lieu : 10,8 min (village, 48 assauts, dès 23,7 min) ; plus forte garnison : 616 (castle, 35,5 min)
+  éliminations (8) : 7,2 Ingrid (par Perrine, 6 lieux au plus) · 7,7 Thibault (par Isolde, 11 lieux au plus) · 10,3 Nerys (par Odile, 8 lieux au plus) · 10,9 Tancrède (par Perrine, 13 lieux au plus) · 11,8 Sigurd (par Mathilde, 9 lieux au plus) · 16,7 Odile (par Jorund, 16 lieux au plus) · 18,7 Daria (par Edmond, 19 lieux au plus) · 32,1 Isolde (par Jorund, 18 lieux au plus)
+--- archipel-s2 : pas de survivant unique à 45,0 min
+  survivants : 10 min 12, 20 min 10, 30 min 10, 45 min 9
+  plus grand royaume : 10 min 23 lieux (15,7 % de la terre), 20 min 20 lieux (13,0 % de la terre), 30 min 21 lieux (13,0 % de la terre), 45 min 23 lieux (16,4 % de la terre)
+  plus long combat sur un même lieu : 14,0 min (village, 112 assauts, dès 17,8 min) ; plus forte garnison : 372 (castle, 33,0 min)
+  éliminations (5) : 6,3 Frédégonde (par Kaelen, 8 lieux au plus) · 8,1 Radegonde (par Fiona, 10 lieux au plus) · 13,1 Déodat (par Helga, 12 lieux au plus) · 14,8 Gauvain (par Kaelen, 13 lieux au plus) · 30,3 Pépin (par Kaelen, 16 lieux au plus)
+--- archipel-s3 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 10, 30 min 9, 45 min 8
+  plus grand royaume : 10 min 25 lieux (17,0 % de la terre), 20 min 24 lieux (17,0 % de la terre), 30 min 28 lieux (19,2 % de la terre), 45 min 29 lieux (23,3 % de la terre)
+  plus long combat sur un même lieu : 13,0 min (village, 77 assauts, dès 31,7 min) ; plus forte garnison : 312 (castle, 22,3 min)
+  éliminations (6) : 4,8 Déodat (par Edmond, 10 lieux au plus) · 12,8 Sancha (par Brunhild, 13 lieux au plus) · 16,5 Josselin (par Ulric, 14 lieux au plus) · 19,8 Ximena (par Zénobie, 19 lieux au plus) · 23,4 Brunhild (par Valdemar, 15 lieux au plus) · 45,0 Valdemar (par Urraca, 25 lieux au plus)
+--- archipel-s4 : pas de survivant unique à 45,0 min
+  survivants : 10 min 11, 20 min 6, 30 min 3, 45 min 3
+  plus grand royaume : 10 min 25 lieux (17,3 % de la terre), 20 min 39 lieux (24,8 % de la terre), 30 min 46 lieux (29,7 % de la terre), 45 min 48 lieux (32,4 % de la terre)
+  plus long combat sur un même lieu : 12,0 min (village, 76 assauts, dès 5,3 min) ; plus forte garnison : 701 (bourg, 30,0 min)
+  éliminations (11) : 6,3 Sigurd (par Brunhild, 10 lieux au plus) · 7,2 Perrine (par Helga, 13 lieux au plus) · 8,8 Cedric (par Jorund, 11 lieux au plus) · 10,6 Pépin (par Brunhild, 14 lieux au plus) · 11,1 Déodat (par Brunhild, 18 lieux au plus) · 12,0 Isolde (par Radegonde, 7 lieux au plus) · 16,1 Kunigunde (par Amaury, 11 lieux au plus) · 17,8 Yseult (par Brunhild, 11 lieux au plus) · 25,3 Radegonde (par Brunhild, 22 lieux au plus) · 26,4 Aldric (par Jorund, 15 lieux au plus) · 29,8 Amaury (par Jorund, 22 lieux au plus)
+--- archipel-s5 : pas de survivant unique à 45,0 min
+  survivants : 10 min 11, 20 min 9, 30 min 8, 45 min 7
+  plus grand royaume : 10 min 25 lieux (18,1 % de la terre), 20 min 27 lieux (17,0 % de la terre), 30 min 26 lieux (16,6 % de la terre), 45 min 36 lieux (25,9 % de la terre)
+  plus long combat sur un même lieu : 16,1 min (village, 103 assauts, dès 13,4 min) ; plus forte garnison : 987 (village, 37,8 min)
+  éliminations (7) : 6,1 Clovis (par Lancelot, 11 lieux au plus) · 6,8 Josselin (par Zoran, 6 lieux au plus) · 7,8 Ximena (par Zoran, 16 lieux au plus) · 10,6 Zénobie (par Mathilde, 5 lieux au plus) · 12,8 Gauvain (par Zoran, 16 lieux au plus) · 25,8 Lancelot (par Perrine, 11 lieux au plus) · 36,5 Isolde (par Perrine, 16 lieux au plus)
+--- archipel-s6 : pas de survivant unique à 45,0 min
+  survivants : 10 min 10, 20 min 9, 30 min 8, 45 min 7
+  plus grand royaume : 10 min 19 lieux (14,4 % de la terre), 20 min 25 lieux (18,1 % de la terre), 30 min 25 lieux (15,9 % de la terre), 45 min 26 lieux (18,8 % de la terre)
+  plus long combat sur un même lieu : 12,9 min (village, 68 assauts, dès 32,0 min) ; plus forte garnison : 413 (castle, 30,2 min)
+  éliminations (7) : 5,1 Aldric (par Rowena, 7 lieux au plus) · 6,5 Magnus (par Bérengère, 11 lieux au plus) · 8,5 Perrine (par Hildegarde, 9 lieux au plus) · 9,8 Zénobie (par Hildegarde, 14 lieux au plus) · 11,8 Rowena (par Isolde, 11 lieux au plus) · 20,6 Zoran (par Isolde, 17 lieux au plus) · 31,4 Tancrède (par Quentin, 20 lieux au plus)
+--- archipel-s7 : pas de survivant unique à 45,0 min
+  survivants : 10 min 9, 20 min 7, 30 min 7, 45 min 6
+  plus grand royaume : 10 min 21 lieux (12,6 % de la terre), 20 min 30 lieux (18,1 % de la terre), 30 min 27 lieux (23,5 % de la terre), 45 min 26 lieux (17,4 % de la terre)
+  plus long combat sur un même lieu : 17,2 min (village, 85 assauts, dès 18,6 min) ; plus forte garnison : 338 (castle, 32,2 min)
+  éliminations (8) : 3,9 Déodat (par Pépin, 7 lieux au plus) · 5,9 Helga (par Viviane, 7 lieux au plus) · 7,4 Odile (par Urraca, 14 lieux au plus) · 9,2 Sancha (par Radegonde, 12 lieux au plus) · 9,7 Pépin (par Daria, 9 lieux au plus) · 10,5 Fiona (par Urraca, 17 lieux au plus) · 16,2 Viviane (par Thibault, 15 lieux au plus) · 34,5 Godric (par Wenceslas, 22 lieux au plus)
+--- archipel-s8 : pas de survivant unique à 45,0 min
+  survivants : 10 min 8, 20 min 8, 30 min 8, 45 min 5
+  plus grand royaume : 10 min 25 lieux (18,4 % de la terre), 20 min 28 lieux (18,2 % de la terre), 30 min 29 lieux (21,7 % de la terre), 45 min 35 lieux (25,8 % de la terre)
+  plus long combat sur un même lieu : 14,5 min (fortin, 58 assauts, dès 26,0 min) ; plus forte garnison : 1453 (village, 45,0 min)
+  éliminations (9) : 4,8 Sigurd (par Ygraine, 9 lieux au plus) · 5,6 Viviane (par Bérengère, 9 lieux au plus) · 6,4 Osric (par Aldric, 9 lieux au plus) · 6,6 Godric (par Ulric, 6 lieux au plus) · 7,6 Josselin (par Ulric, 9 lieux au plus) · 8,3 Bérengère (par Odile, 11 lieux au plus) · 30,7 Norbert (par Odile, 18 lieux au plus) · 36,8 Ygraine (par Cedric, 13 lieux au plus) · 38,1 Mathilde (par Odile, 14 lieux au plus)

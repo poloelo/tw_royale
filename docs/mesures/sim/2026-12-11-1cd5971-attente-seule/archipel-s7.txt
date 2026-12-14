@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Urraca) à 30,9 min
+Éliminations (13) : 3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,9 · 5,0 · 5,4 · 5,6 · 8,8 · 13,7 · 23,3 · 30,9 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 30,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 253, le plus long 4,8 min, médiane 0,5 min, plus de 3 min 10
+Lieux pris 3 fois ou plus : 75 (le plus pris : 41 fois)
+Plus grand royaume à 3 min : 12,5 % de la terre (Fiona)
+Lieux au bord de l'eau (< 150 u) : 57 sur 108 au départ ; pris à un royaume 35 (61 %), ailleurs 46 sur 51 (90 %)
+Encerclements : 65 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 29 levés, 23 lieux pris par lui (dont 1 châteaux)
+Première élimination : 3,1 min (Viviane)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,6 min
+Prises de lieux : 923 (29,9/min), minutes sans prise : 0 sur 30
+  par minute : 57 34 50 90 73 49 33 34 35 26 21 20 18 17 17 21 21 28 17 26 29 25 19 20 24 19 24 23 20 14 19
+Assauts reçus par royaume : max 346 (Urraca), moyenne 91,9
+  cibles : leader du moment 37 %, moitié faible 46 % (1286 assauts sur des royaumes)
+  le plus attaqué (Urraca) : 129 lieux au plus, 1e sur 14 — le leader
+Batailles : 1445, taille médiane 42 hommes ; interceptions : 0
+Chantiers achevés : remparts I 109, remparts II 6, caserne 20, tour de guet 0 ; fortins 9 (détruits en chantier 2, pris achevés 100) ; hommes payés 5430
+  premier achevé à 3,0 min, médiane 12,8 min
+Châteaux élevés : commencés 13, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 25 (3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,9 · 5,0 · 5,4 · 5,5 · 5,6 · 6,6 · 7,4 … min)
+Engins de siège : bâtis 8, partis 4, arrivés 2, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 4 (expirés 0), alliances 9, trahisons 2 ; tout tombe à 23,3 min
+Assauts contre un lieu à remparts : 44, dont tombés 40 ; niveaux perdus à la prise : 51
+À la fin : 82 lieux aménagés sur 129 (remparts I 72, caserne 11), fortins 7
+Lieux neutres restants : 3 min 1, 6 min 1, 10 min 1
+Calcul : 0,77 ms par tick

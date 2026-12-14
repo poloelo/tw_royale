@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Gauvain) à 16,9 min
+Éliminations (13) : 6,3 · 6,4 · 6,5 · 6,7 · 7,1 · 7,4 · 8,4 · 9,7 · 10,4 · 11,9 · 12,1 · 13,3 · 16,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 16,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 136, le plus long 9,0 min, médiane 0,9 min, plus de 3 min 7
+Lieux pris 3 fois ou plus : 86 (le plus pris : 26 fois)
+Plus grand royaume à 3 min : 15,6 % de la terre (Zoran)
+Lieux au bord de l'eau (< 150 u) : 30 sur 106 au départ ; pris à un royaume 24 (80 %), ailleurs 70 sur 76 (92 %)
+Encerclements : 37 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 171
+Ban : 31 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Frédégonde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,0 min
+Prises de lieux : 714 (42,4/min), minutes sans prise : 0 sur 16
+  par minute : 59 34 54 115 59 64 35 39 52 43 35 39 25 15 16 16 14
+Assauts reçus par royaume : max 144 (Zénobie), moyenne 59,3
+  cibles : leader du moment 23 %, moitié faible 38 % (830 assauts sur des royaumes)
+  le plus attaqué (Zénobie) : 34 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 975, taille médiane 53 hommes ; interceptions : 0
+Chantiers achevés : remparts I 49, remparts II 8, caserne 7 ; hommes payés 2550
+Murs : 36 achevés (182 cases), 10 brèches (576 hommes perdus à les ouvrir), 0 rasés par leur maître, 32 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 7,0 min
+Châteaux élevés : commencés 12, achevés 10 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 20 (6,3 · 6,4 · 6,5 · 6,7 · 7,1 · 7,4 · 8,3 · 8,4 · 8,7 · 9,1 · 9,5 · 9,7 … min)
+Engins de siège : bâtis 4, partis 2, arrivés 0, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 14 (expirés 1), alliances 16, trahisons 5 ; tout tombe à 12,4 min
+Assauts contre un lieu à remparts : 30, dont tombés 28 ; niveaux perdus à la prise : 35
+À la fin : 30 lieux aménagés sur 120 (remparts I 24, caserne 5, remparts II 2)
+Lieux neutres restants : 3 min 3, 6 min 0, 10 min 0
+Calcul : 1,03 ms par tick

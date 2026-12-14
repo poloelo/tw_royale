@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Viviane) à 40,7 min
+Éliminations (13) : 6,6 · 7,3 · 7,8 · 8,0 · 8,6 · 10,3 · 11,2 · 13,3 · 13,3 · 15,1 · 33,6 · 34,8 · 40,7 min
+Survivants : 25 min 4, 35 min 2, 45 min 1 ; survivant unique à 40,7 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 250, le plus long 10,5 min, médiane 1,0 min, plus de 3 min 23
+Lieux pris 3 fois ou plus : 88 (le plus pris : 41 fois)
+Plus grand royaume à 3 min : 11,6 % de la terre (Déodat)
+Lieux au bord de l'eau (< 150 u) : 75 sur 112 au départ ; pris à un royaume 59 (79 %), ailleurs 34 sur 37 (92 %)
+Encerclements : 61 commencés, 10 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 509
+Ban : 54 levés, 25 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,6 min (Urraca)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,4 min
+Prises de lieux : 1485 (36,5/min), minutes sans prise : 0 sur 40
+  par minute : 61 32 68 104 48 46 51 59 52 50 33 43 35 24 26 28 18 20 44 28 37 44 26 29 32 33 30 22 41 42 36 36 36 37 25 19 14 13 24 17 22
+Assauts reçus par royaume : max 431 (Zénobie), moyenne 133,2
+  cibles : leader du moment 27 %, moitié faible 40 % (1865 assauts sur des royaumes)
+  le plus attaqué (Zénobie) : 71 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 2023, taille médiane 69 hommes ; interceptions : 0
+Chantiers achevés : remparts I 149, remparts II 19, caserne 17 ; hommes payés 8530
+Murs : 21 achevés (105 cases), 6 brèches (247 hommes perdus à les ouvrir), 0 rasés par leur maître, 14 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 14,8 min
+Châteaux élevés : commencés 23, achevés 16 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,6 · 6,7 · 7,3 · 7,8 · 8,0 · 8,6 · 9,7 · 10,3 · 11,2 · 11,7 · 11,7 · 12,7 … min)
+Engins de siège : bâtis 28, partis 24, arrivés 22, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 20 (expirés 4), alliances 0, trahisons 5
+Assauts contre un lieu à remparts : 120, dont tombés 105 ; niveaux perdus à la prise : 125
+À la fin : 50 lieux aménagés sur 126 (remparts I 42, caserne 9, remparts II 1)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 1,10 ms par tick

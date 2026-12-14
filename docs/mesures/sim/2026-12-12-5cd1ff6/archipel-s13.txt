@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 13, 14 joueurs, normal)
+Fin : un seul survivant (Thibault) à 25,8 min
+Éliminations (13) : 6,5 · 6,5 · 6,5 · 6,7 · 7,1 · 8,5 · 8,8 · 10,5 · 10,6 · 13,8 · 17,2 · 21,2 · 25,8 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 25,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 254, le plus long 6,2 min, médiane 0,6 min, plus de 3 min 21
+Lieux pris 3 fois ou plus : 88 (le plus pris : 49 fois)
+Plus grand royaume à 3 min : 10,7 % de la terre (Brunhild)
+Lieux au bord de l'eau (< 150 u) : 60 sur 111 au départ ; pris à un royaume 50 (83 %), ailleurs 48 sur 51 (94 %)
+Encerclements : 32 commencés, 1 lieux tombés ainsi (dont 0 châteaux)
+Ban : 36 levés, 23 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Rowena)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,0 min
+Prises de lieux : 1238 (48,0/min), minutes sans prise : 0 sur 25
+  par minute : 59 39 46 134 136 117 87 67 66 46 46 35 37 39 24 20 14 24 29 30 31 19 24 27 23 19
+Assauts reçus par royaume : max 306 (Tancrède), moyenne 128,1
+  cibles : leader du moment 19 %, moitié faible 49 % (1794 assauts sur des royaumes)
+  le plus attaqué (Tancrède) : 39 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 1965, taille médiane 38 hommes ; interceptions : 0
+Chantiers achevés : remparts I 119, remparts II 9, caserne 20, tour de guet 0 ; fortins 3 (détruits en chantier 0, pris achevés 31) ; hommes payés 5830
+  premier achevé à 2,9 min, médiane 9,9 min
+Châteaux élevés : commencés 18, achevés 18 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 30 (6,5 · 6,5 · 6,5 · 6,7 · 6,7 · 7,1 · 8,3 · 8,5 · 8,6 · 8,8 · 10,3 · 10,3 … min)
+Engins de siège : bâtis 10, partis 3, arrivés 3, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 14 (expirés 4), alliances 12, trahisons 4 ; tout tombe à 17,2 min
+Assauts contre un lieu à remparts : 60, dont tombés 56 ; niveaux perdus à la prise : 74
+À la fin : 73 lieux aménagés sur 128 (remparts I 64, caserne 9, remparts II 1), fortins 3
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,64 ms par tick

@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Urraca) à 35,5 min
+Éliminations (13) : 3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,9 · 5,0 · 5,4 · 5,6 · 8,5 · 12,5 · 19,8 · 35,5 min
+Survivants : 25 min 2, 35 min 2, 45 min 1 ; survivant unique à 35,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 266, le plus long 6,2 min, médiane 0,4 min, plus de 3 min 10
+Lieux pris 3 fois ou plus : 86 (le plus pris : 42 fois)
+Plus grand royaume à 3 min : 12,5 % de la terre (Fiona)
+Lieux au bord de l'eau (< 150 u) : 57 sur 108 au départ ; pris à un royaume 39 (68 %), ailleurs 47 sur 51 (92 %)
+Encerclements : 68 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 32 levés, 25 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,1 min (Viviane)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,5 min
+Prises de lieux : 1052 (29,6/min), minutes sans prise : 0 sur 35
+  par minute : 57 34 50 90 73 49 33 41 32 24 25 21 20 28 22 22 26 24 26 25 21 18 24 20 17 21 21 22 24 20 24 20 30 21 15 12
+Assauts reçus par royaume : max 361 (Urraca), moyenne 97,7
+  cibles : leader du moment 39 %, moitié faible 48 % (1368 assauts sur des royaumes)
+  le plus attaqué (Urraca) : 129 lieux au plus, 1e sur 14 — le leader
+Batailles : 1528, taille médiane 47 hommes ; interceptions : 0
+Chantiers achevés : remparts I 88, remparts II 14, caserne 21, tour de guet 0 ; fortins 9 (détruits en chantier 2, pris achevés 58) ; hommes payés 5720
+  premier achevé à 3,0 min, médiane 13,4 min
+Châteaux élevés : commencés 28, achevés 26 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 39 (3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,9 · 5,0 · 5,4 · 5,5 · 5,6 · 6,6 · 7,4 … min)
+Engins de siège : bâtis 13, partis 4, arrivés 3, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 4 (expirés 0), alliances 10, trahisons 3 ; tout tombe à 19,8 min
+Assauts contre un lieu à remparts : 54, dont tombés 47 ; niveaux perdus à la prise : 59
+À la fin : 61 lieux aménagés sur 129 (remparts I 52, caserne 10), fortins 7
+Lieux neutres restants : 3 min 1, 6 min 1, 10 min 1
+Calcul : 0,55 ms par tick

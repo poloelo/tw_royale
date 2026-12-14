@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 9, 14 joueurs, normal)
+Fin : un seul survivant (Godric) à 25,8 min
+Éliminations (13) : 6,3 · 6,4 · 6,6 · 6,8 · 7,3 · 7,5 · 8,2 · 10,3 · 11,1 · 13,4 · 15,2 · 17,7 · 25,8 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 25,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 193, le plus long 9,1 min, médiane 0,7 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 88 (le plus pris : 41 fois)
+Plus grand royaume à 3 min : 11,7 % de la terre (Sigurd)
+Lieux au bord de l'eau (< 150 u) : 70 sur 113 au départ ; pris à un royaume 54 (77 %), ailleurs 37 sur 43 (86 %)
+Encerclements : 14 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 309
+Ban : 34 levés, 23 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Frédégonde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,1 min, max 3,2 min
+Prises de lieux : 1118 (43,4/min), minutes sans prise : 0 sur 25
+  par minute : 55 43 64 120 90 80 50 60 64 44 68 39 35 23 24 28 32 28 26 16 21 19 27 29 21 12
+Assauts reçus par royaume : max 300 (Godric), moyenne 95,8
+  cibles : leader du moment 24 %, moitié faible 45 % (1341 assauts sur des royaumes)
+  le plus attaqué (Godric) : 127 lieux au plus, 1e sur 14 — le leader
+Batailles : 1503, taille médiane 53 hommes ; interceptions : 0
+Chantiers achevés : remparts I 80, remparts II 9, caserne 13 ; hommes payés 4260
+Murs : 29 achevés (167 cases), 3 brèches (190 hommes perdus à les ouvrir), 0 rasés par leur maître, 24 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 8,2 min
+Châteaux élevés : commencés 13, achevés 11 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 23 (6,3 · 6,4 · 6,6 · 6,8 · 7,3 · 7,5 · 8,2 · 8,4 · 8,5 · 10,3 · 11,1 · 12,0 … min)
+Engins de siège : bâtis 10, partis 6, arrivés 5, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 16 (expirés 3), alliances 16, trahisons 4 ; tout tombe à 15,2 min
+Assauts contre un lieu à remparts : 41, dont tombés 36 ; niveaux perdus à la prise : 56
+À la fin : 44 lieux aménagés sur 127 (remparts I 37, caserne 6, remparts II 1)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,73 ms par tick

@@ -4,3 +4,8 @@ dist/
 .DS_Store
 logs/
 docs/diagnostic/**/*.png
+
+# Journaux bruts des mesures (log=full) : gardés sur le disque, hors git (décision de Paul, 2026-12-11).
+# Seuls les résumés (resume-*.txt/.csv) et les relevés par partie (<carte>-s<graine>.csv/.txt) sont versionnés.
+docs/mesures/sim/**/*.jsonl
+docs/mesures/sim/**/*-royaumes.csv

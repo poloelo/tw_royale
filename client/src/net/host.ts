@@ -1,4 +1,5 @@
-import type { Command, PlayerId, Terrain, WorldView } from '@tdr/shared';
+import type { Command, PlayerId, Replay, Terrain, ViewObserve, WorldView } from '@tdr/shared';
+import type { ObserveSource } from '../render/observeLayer';
 
 export interface HostInfo { seed: number; playerId: PlayerId; terrain: Terrain }
 
@@ -9,4 +10,11 @@ export interface GameHost {
   send(cmd: Command): void;
   start(): void;
   stop(): void;
+  /** L'accéléré de la partie jusqu'ici (étape 5), si la source le garde. */
+  replay?(): Replay | null;
+  /** Observation d'une partie personnalisée (partie locale seulement) : ce que montre la vue, et la partie elle-même. */
+  setObserve?(o: ViewObserve): void;
+  observed?(): ObserveSource;
+  /** Le journal complet de la partie jusqu'ici, en un fichier (partie locale seulement) : « Télécharger le journal ». */
+  journalFile?(): { name: string; text: string };
 }

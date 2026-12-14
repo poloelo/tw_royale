@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Mathilde) à 41,2 min
+Éliminations (13) : 6,4 · 6,5 · 6,5 · 6,8 · 7,0 · 7,7 · 8,3 · 10,6 · 13,2 · 15,8 · 18,3 · 30,4 · 41,2 min
+Survivants : 25 min 3, 35 min 2, 45 min 1 ; survivant unique à 41,2 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 244, le plus long 6,3 min, médiane 0,7 min, plus de 3 min 24
+Lieux pris 3 fois ou plus : 94 (le plus pris : 58 fois)
+Plus grand royaume à 3 min : 14,6 % de la terre (Viviane)
+Lieux au bord de l'eau (< 150 u) : 34 sur 110 au départ ; pris à un royaume 27 (79 %), ailleurs 68 sur 76 (89 %)
+Encerclements : 101 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 337
+Ban : 47 levés, 24 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Josselin)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 9,6 min
+Prises de lieux : 1406 (34,1/min), minutes sans prise : 0 sur 41
+  par minute : 60 38 41 138 79 64 60 69 46 40 34 20 13 41 32 34 25 26 21 23 25 24 23 25 20 27 20 26 36 20 23 12 25 20 15 21 24 27 27 30 26 6
+Assauts reçus par royaume : max 495 (Edmond), moyenne 122,5
+  cibles : leader du moment 31 %, moitié faible 42 % (1715 assauts sur des royaumes)
+  le plus attaqué (Edmond) : 87 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1864, taille médiane 58 hommes ; interceptions : 0
+Chantiers achevés : remparts I 119, remparts II 21, caserne 19 ; hommes payés 7270
+Murs : 36 achevés (216 cases), 7 brèches (331 hommes perdus à les ouvrir), 0 rasés par leur maître, 29 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 13,4 min
+Châteaux élevés : commencés 16, achevés 14 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,4 · 6,5 · 6,5 · 6,8 · 7,0 · 7,7 · 8,3 · 10,5 · 10,6 · 11,5 · 13,1 · 13,2 … min)
+Engins de siège : bâtis 21, partis 17, arrivés 14, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 17 (expirés 4), alliances 15, trahisons 4 ; tout tombe à 30,4 min
+Assauts contre un lieu à remparts : 75, dont tombés 62 ; niveaux perdus à la prise : 89
+À la fin : 60 lieux aménagés sur 124 (remparts I 51, caserne 9)
+Lieux neutres restants : 3 min 3, 6 min 1, 10 min 0
+Calcul : 0,85 ms par tick

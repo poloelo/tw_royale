@@ -194,9 +194,11 @@ export class HumanLayer {
   private priority(c: Command, view: WorldView) {
     switch (c.t) {
       case 'send': case 'move': return c.target?.t === 'army' ? 0 : 1;
+      case 'levy': { const t = c.target; return t.t === 'building' && view.buildings.some((b) => b.id === t.id && b.owner === this.id) ? 0 : 1; }
+      case 'structure': case 'redirect': case 'engine': return 1;
       case 'recall': return view.armies.some((a) => a.id === c.army && a.battle !== undefined) ? 0 : 1;
       case 'hold': case 'split': return 1;
-      case 'answer': case 'acceptPact': return 2;
+      case 'answer': case 'acceptPact': case 'nap': case 'pact': case 'breakNap': case 'leaveAlliance': return 2;
       case 'build': case 'upgrade': case 'demolish': return 3;
       default: return 4;
     }

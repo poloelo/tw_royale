@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 15, 14 joueurs, normal)
+Fin : un seul survivant (Cedric) à 26,2 min
+Éliminations (13) : 6,2 · 6,5 · 6,5 · 6,6 · 6,8 · 7,8 · 8,8 · 10,0 · 13,3 · 15,1 · 17,4 · 19,8 · 26,2 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 26,2 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 216, le plus long 6,9 min, médiane 0,8 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 85 (le plus pris : 44 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Thibault)
+Lieux au bord de l'eau (< 150 u) : 67 sur 118 au départ ; pris à un royaume 48 (72 %), ailleurs 46 sur 51 (90 %)
+Encerclements : 63 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 271
+Ban : 38 levés, 23 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,2 min (Thibault)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,8 min
+Prises de lieux : 1232 (47,0/min), minutes sans prise : 0 sur 26
+  par minute : 56 46 83 119 98 90 60 72 61 53 30 35 47 30 37 36 42 26 36 21 28 18 32 28 24 18 6
+Assauts reçus par royaume : max 280 (Clovis), moyenne 107,1
+  cibles : leader du moment 22 %, moitié faible 42 % (1500 assauts sur des royaumes)
+  le plus attaqué (Clovis) : 68 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1667, taille médiane 48 hommes ; interceptions : 0
+Chantiers achevés : remparts I 64, remparts II 5, caserne 18 ; hommes payés 3740
+Murs : 57 achevés (288 cases), 3 brèches (379 hommes perdus à les ouvrir), 0 rasés par leur maître, 51 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 9,9 min
+Châteaux élevés : commencés 19, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 24 (6,2 · 6,5 · 6,5 · 6,6 · 6,8 · 7,8 · 8,2 · 8,8 · 9,8 · 10,0 · 11,1 · 13,3 … min)
+Engins de siège : bâtis 10, partis 6, arrivés 6, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 17 (expirés 3), alliances 17, trahisons 4 ; tout tombe à 18,1 min
+Assauts contre un lieu à remparts : 32, dont tombés 26 ; niveaux perdus à la prise : 45
+À la fin : 38 lieux aménagés sur 132 (remparts I 32, caserne 7, remparts II 1)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,77 ms par tick

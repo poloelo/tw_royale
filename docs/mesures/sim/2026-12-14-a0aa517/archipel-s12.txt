@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 12, 14 joueurs, normal)
+Fin : un seul survivant (Rowena) à 37,9 min
+Éliminations (13) : 6,5 · 6,5 · 6,9 · 7,3 · 8,4 · 8,8 · 10,0 · 10,2 · 13,5 · 15,5 · 23,0 · 25,4 · 37,9 min
+Survivants : 25 min 3, 35 min 2, 45 min 1 ; survivant unique à 37,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 214, le plus long 7,7 min, médiane 0,8 min, plus de 3 min 30
+Lieux pris 3 fois ou plus : 85 (le plus pris : 57 fois)
+Plus grand royaume à 3 min : 10,6 % de la terre (Zoran)
+Lieux au bord de l'eau (< 150 u) : 72 sur 117 au départ ; pris à un royaume 47 (65 %), ailleurs 36 sur 45 (80 %)
+Encerclements : 107 commencés, 13 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 436
+Ban : 40 levés, 21 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,5 min (Norbert)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,5 min
+Prises de lieux : 1384 (36,5/min), minutes sans prise : 0 sur 37
+  par minute : 68 32 67 107 64 66 70 66 50 33 52 43 48 45 33 40 34 29 36 44 37 38 35 28 36 17 13 16 11 16 15 9 8 12 15 15 19 17
+Assauts reçus par royaume : max 397 (Zoran), moyenne 118,7
+  cibles : leader du moment 29 %, moitié faible 38 % (1662 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 73 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1844, taille médiane 60 hommes ; interceptions : 0
+Chantiers achevés : remparts I 117, remparts II 17, caserne 15 ; hommes payés 6010
+Murs : 23 achevés (99 cases), 4 brèches (202 hommes perdus à les ouvrir), 0 rasés par leur maître, 22 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 12,8 min
+Châteaux élevés : commencés 19, achevés 15 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 28 (4,1 · 6,5 · 6,5 · 6,8 · 6,9 · 7,1 · 7,3 · 8,4 · 8,8 · 10,0 · 10,2 · 10,4 … min)
+Engins de siège : bâtis 11, partis 8, arrivés 6, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 19 (expirés 4), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 80, dont tombés 74 ; niveaux perdus à la prise : 92
+À la fin : 55 lieux aménagés sur 131 (remparts I 46, caserne 10)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 1,06 ms par tick

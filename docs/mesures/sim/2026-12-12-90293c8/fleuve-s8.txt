@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 8, 14 joueurs, normal)
+Fin : un seul survivant (Bérengère) à 21,2 min
+Éliminations (13) : 6,4 · 6,5 · 6,8 · 6,8 · 6,8 · 7,0 · 7,1 · 7,1 · 7,7 · 8,7 · 9,5 · 15,0 · 21,2 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 21,2 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 165, le plus long 5,8 min, médiane 0,7 min, plus de 3 min 22
+Lieux pris 3 fois ou plus : 83 (le plus pris : 35 fois)
+Plus grand royaume à 3 min : 13,6 % de la terre (Osric)
+Lieux au bord de l'eau (< 150 u) : 24 sur 105 au départ ; pris à un royaume 22 (92 %), ailleurs 56 sur 81 (69 %)
+Encerclements : 49 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 139
+Ban : 32 levés, 20 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Osric)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,0 min
+Prises de lieux : 882 (41,6/min), minutes sans prise : 0 sur 21
+  par minute : 54 41 37 124 106 108 74 30 21 25 30 31 23 31 21 16 19 17 19 22 26 7
+Assauts reçus par royaume : max 202 (Bérengère), moyenne 83,1
+  cibles : leader du moment 27 %, moitié faible 41 % (1163 assauts sur des royaumes)
+  le plus attaqué (Bérengère) : 131 lieux au plus, 1e sur 14 — le leader
+Batailles : 1315, taille médiane 45 hommes ; interceptions : 0
+Chantiers achevés : remparts I 83, remparts II 7, caserne 5, tour de guet 0 ; fortins 19 (détruits en chantier 7, pris achevés 132) ; hommes payés 4350
+  premier achevé à 2,9 min, médiane 7,3 min
+Châteaux élevés : commencés 8, achevés 6 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 19 (6,4 · 6,5 · 6,8 · 6,8 · 6,8 · 7,0 · 7,1 · 7,1 · 7,7 · 8,7 · 9,5 · 10,4 … min)
+Engins de siège : bâtis 6, partis 4, arrivés 4, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 12 (expirés 2), alliances 14, trahisons 2 ; tout tombe à 9,5 min
+Assauts contre un lieu à remparts : 30, dont tombés 27 ; niveaux perdus à la prise : 41
+À la fin : 57 lieux aménagés sur 131 (remparts I 55, caserne 2), fortins 12
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,74 ms par tick

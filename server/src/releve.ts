@@ -1,0 +1,252 @@
+// Relevé compact d'une partie, pour les lots de parties (`npm run sim -- seeds=1-8 …`, voir server/README.md).
+// - une ligne toutes les `every` s (CSV de la partie) : en vie, lieux neutres, plus grand royaume (lieux, part de la
+//   terre, hommes), plus forte garnison du moment, colonnes ;
+// - éliminations (minute, qui, par qui, combien de lieux au plus) ;
+// - survivants à 10, 20, 30 et 45 min ;
+// - plus long combat sur un même lieu : suite d'assauts sans trou de plus de `SIEGE_GAP` s (comme le tableau de
+//   jouabilité), avec le lieu ;
+// - plus forte garnison d'un lieu sur toute la partie (vue chaque seconde).
+// Relevé seulement : rien ici ne change une règle.
+import { CONFIG, NEUTRAL, isLieu, isWater, territory, typeAt, type Game, type PlayerId } from '@tdr/shared';
+
+/** Relevé seulement : minutes où l'on compte les survivants. */
+export const RELEVE_MINUTES = [10, 20, 30, 45];
+/** Relevé seulement : courbe des survivants, toutes les `CURVE_STEP` min jusqu'à `CURVE_END`. */
+export const CURVE_STEP = 5;
+const CURVE_END = 45;
+/** Relevé seulement : un combat sur un lieu dure tant qu'il reçoit un assaut au moins toutes les `SIEGE_GAP` s. */
+const SIEGE_GAP = 60;
+/** Relevé seulement : minutes où l'on note l'éclatement des royaumes (morceaux de territoire). */
+export const PIECES_MINUTES = [3, 5, 10, 15, 20, 25, 30];
+/** Relevé seulement : « par l'eau », deux morceaux séparés par au plus tant de cases d'eau (50 u) se rejoignent
+ *  (une rivière, un bras de mer étroit ; pas la mer). */
+const PIECES_WATER_CELLS = 4;
+
+/** Éclatement des royaumes en vie à une minute donnée. Un morceau : cases de terre d'un même royaume qui se touchent
+ *  (8 voisines). « Par l'eau » : deux morceaux séparés seulement par une eau étroite (`PIECES_WATER_CELLS`) comptent pour un. */
+export interface Pieces {
+  /** Morceaux par royaume : médiane et maximum ; morceaux du plus grand royaume. */
+  med: number; max: number; big: number;
+  /** Part du territoire hors du plus grand morceau (%) : médiane des royaumes et plus grand royaume. */
+  outMed: number; outBig: number;
+  /** Mêmes comptes en reliant les morceaux par l'eau. */
+  waterMed: number; waterMax: number; waterBig: number; waterOutBig: number;
+}
+
+export interface Sample {
+  min: number; alive: number; neutral: number; columns: number;
+  bigName: string; bigLieux: number; bigLand: number; bigMen: number;
+  maxGarrison: number; maxGarrisonKind: string;
+}
+export interface Elimination { min: number; name: string; by: string; maxLieux: number }
+export interface Resume {
+  seed: number; map: string; bots: number; difficulty: string;
+  minutes: number; single: boolean; winner: string;
+  survivors: Record<number, number>;
+  /** En vie à 0, 5, 10… 45 min (une partie finie garde son dernier compte). */
+  curve: number[];
+  eliminations: Elimination[];
+  /** Plus grand royaume (lieux, % de la terre) aux minutes de `RELEVE_MINUTES`. */
+  biggest: Record<number, { lieux: number; land: number }>;
+  longestFight: { seconds: number; kind: string; assaults: number; atMin: number };
+  maxGarrison: { men: number; kind: string; atMin: number };
+  /** Royaumes tombés avec leur dernier château, châteaux élevés (commencés), bans partis et châteaux pris par un ban. */
+  castles: { kingdomFalls: number; raised: number; demoted: number; bans: number; banCastles: number };
+  /** Hommes partis par désertion (au-dessus du plafond de leur lieu). */
+  deserted: number;
+  /** Grandes levées des bots contre un château ; châteaux pris à un royaume après 10 min. */
+  grand: number;
+  castlesLate: number;
+  computeSeconds: number;
+  /** Éclatement des royaumes aux minutes de `PIECES_MINUTES` atteintes. */
+  pieces: Record<number, Pieces>;
+}
+
+export class Releve {
+  readonly samples: Sample[] = [];
+  readonly eliminations: Elimination[] = [];
+  private survivors = new Map<number, number>();
+  private curve: number[] = [];
+  private biggest = new Map<number, { lieux: number; land: number }>();
+  private maxLieux = new Map<PlayerId, number>();
+  private siege = new Map<number, { from: number; last: number; n: number }>();
+  private longest = { seconds: 0, kind: '-', assaults: 0, atMin: 0 };
+  private maxGar = { men: 0, kind: '-', atMin: 0 };
+  private castlesLate = 0;
+  private pieces = new Map<number, Pieces>();
+  private everyTicks: number;
+  private land = 0;
+
+  constructor(private g: Game, everySeconds = 30) { this.everyTicks = Math.max(1, Math.round(everySeconds * CONFIG.tickRate)); }
+
+  private get w() { return this.g.match.world; }
+  private min(tick = this.w.tick) { return tick / CONFIG.tickRate / 60; }
+  private name(id: PlayerId | null) { return id ? this.w.players.get(id)?.name ?? id : '-'; }
+
+  /** À appeler après chaque `match.step()`. */
+  tick() {
+    const w = this.w;
+    if (w.tick < 0) return;
+    for (const e of w.events) {
+      if (e.e === 'assault') {
+        const s = this.siege.get(e.id);
+        if (s && w.tick - s.last <= SIEGE_GAP * CONFIG.tickRate) { s.last = w.tick; s.n++; this.closeSiege(e.id, s); }
+        else this.siege.set(e.id, { from: w.tick, last: w.tick, n: 1 });
+      } else if (e.e === 'lieuTaken' && e.kind === 'castle' && e.from !== NEUTRAL && this.min() >= 10) {
+        this.castlesLate++;
+      } else if (e.e === 'eliminated') {
+        this.eliminations.push({ min: this.min(), name: this.name(e.player), by: this.name(e.by), maxLieux: this.maxLieux.get(e.player) ?? 0 });
+      }
+    }
+    if (w.tick % CONFIG.tickRate === 0) this.second();
+    for (const m of RELEVE_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.atMinute(m);
+    for (const m of PIECES_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.pieces.set(m, this.piecesNow());
+    if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) this.curve.push(this.aliveCount());
+    if (w.tick % this.everyTicks === 0) this.sample();
+  }
+
+  /** Fin de partie (victoire ou limite) : dernier relevé et minutes pas encore atteintes. */
+  finish() {
+    if (this.samples[this.samples.length - 1]?.min !== this.min()) this.sample();
+    const alive = this.aliveCount();
+    for (const m of RELEVE_MINUTES) if (!this.survivors.has(m) && this.w.phase === 'over') this.survivors.set(m, alive);
+    if (this.w.phase === 'over') while (this.curve.length <= CURVE_END / CURVE_STEP) this.curve.push(alive);
+  }
+
+  private aliveCount() { return [...this.w.players.values()].filter((p) => p.alive).length; }
+
+  private closeSiege(id: number, s: { from: number; last: number; n: number }) {
+    const sec = (s.last - s.from) / CONFIG.tickRate;
+    if (sec > this.longest.seconds) {
+      this.longest = { seconds: sec, kind: this.w.buildings.get(id)?.kind ?? '?', assaults: s.n, atMin: this.min(s.from) };
+    }
+  }
+
+  /** Chaque seconde : plus forte garnison, maximum de lieux par royaume. */
+  private second() {
+    const counts = new Map<PlayerId, number>();
+    for (const b of this.w.buildings.values()) {
+      if (!isLieu(b) || b.owner === NEUTRAL) continue;
+      counts.set(b.owner, (counts.get(b.owner) ?? 0) + 1);
+      if (b.garrison > this.maxGar.men) this.maxGar = { men: Math.floor(b.garrison), kind: b.kind, atMin: this.min() };
+    }
+    for (const [id, n] of counts) if (n > (this.maxLieux.get(id) ?? 0)) this.maxLieux.set(id, n);
+  }
+
+  private atMinute(m: number) {
+    this.survivors.set(m, this.aliveCount());
+    const s = this.sample(false);
+    this.biggest.set(m, { lieux: s.bigLieux, land: s.bigLand });
+  }
+
+  /** Cases de terre (centre hors de l'eau) : calculées une fois, l'eau ne bouge pas. */
+  private landMask: Uint8Array | null = null;
+
+  private landShare(): Map<PlayerId, number> {
+    const w = this.w, t = territory(w), per = new Map<PlayerId, number>();
+    if (!this.landMask) {
+      this.landMask = new Uint8Array(t.n * t.n);
+      for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) {
+        if (!isWater(typeAt(w.terrain, (i + 0.5) * t.cell, (j + 0.5) * t.cell))) { this.landMask[j * t.n + i] = 1; this.land++; }
+      }
+    }
+    for (let k = 0; k < t.n * t.n; k++) {
+      const o = t.owner[k];
+      if (o >= 0 && this.landMask[k]) per.set(t.ids[o], (per.get(t.ids[o]) ?? 0) + 1);
+    }
+    for (const [k, v] of per) per.set(k, (100 * v) / Math.max(1, this.land));
+    return per;
+  }
+
+  /** Morceaux de territoire de chaque royaume en vie (voir `Pieces`). */
+  private piecesNow(): Pieces {
+    const w = this.w, t = territory(w), n = t.n;
+    this.landShare();
+    const mask = this.landMask!;
+    const comp = (own: number, viaWater: boolean) => {
+      // run[k] : cases d'eau traversées d'affilée pour l'atteindre (255 : pas vue) ; une terre à soi remet à 0.
+      const run = new Uint8Array(n * n).fill(255), sizes: number[] = [];
+      for (let k0 = 0; k0 < n * n; k0++) {
+        if (run[k0] !== 255 || t.owner[k0] !== own || !mask[k0]) continue;
+        let size = 0; const stack = [k0]; run[k0] = 0;
+        while (stack.length) {
+          const k = stack.pop()!, i = k % n, j = (k - i) / n;
+          if (mask[k]) size++;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const a = i + di, b = j + dj, q = b * n + a;
+            if (!(di || dj) || a < 0 || b < 0 || a >= n || b >= n) continue;
+            const r = t.owner[q] === own && mask[q] ? 0 : viaWater && !mask[q] && t.owner[q] < 0 ? run[k] + 1 : 255;
+            if (r <= PIECES_WATER_CELLS && r < run[q]) { run[q] = r; stack.push(q); }
+          }
+        }
+        sizes.push(size);
+      }
+      const total = sizes.reduce((x, y) => x + y, 0);
+      return { count: sizes.length, out: total ? (100 * (total - Math.max(...sizes))) / total : 0, total };
+    };
+    const strict: { count: number; out: number; total: number }[] = [], water: typeof strict = [];
+    t.ids.forEach((id, o) => {
+      if (!w.players.get(id)?.alive) return;
+      const s = comp(o, false);
+      if (!s.count) return;
+      strict.push(s); water.push(comp(o, true));
+    });
+    const big = strict.reduce((bi, s, i) => (s.total > (strict[bi]?.total ?? -1) ? i : bi), 0);
+    const med = (v: number[]) => { if (!v.length) return 0; const a = [...v].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+    return {
+      med: med(strict.map((s) => s.count)), max: Math.max(0, ...strict.map((s) => s.count)), big: strict[big]?.count ?? 0,
+      outMed: med(strict.map((s) => s.out)), outBig: strict[big]?.out ?? 0,
+      waterMed: med(water.map((s) => s.count)), waterMax: Math.max(0, ...water.map((s) => s.count)), waterBig: water[big]?.count ?? 0, waterOutBig: water[big]?.out ?? 0,
+    };
+  }
+
+  private sample(keep = true): Sample {
+    const w = this.w;
+    const lieux = new Map<PlayerId, number>(), men = new Map<PlayerId, number>();
+    let neutral = 0, maxGarrison = 0, maxGarrisonKind = '-', columns = 0;
+    for (const b of w.buildings.values()) {
+      if (!isLieu(b)) continue;
+      if (b.owner === NEUTRAL) { neutral++; continue; }
+      lieux.set(b.owner, (lieux.get(b.owner) ?? 0) + 1);
+      men.set(b.owner, (men.get(b.owner) ?? 0) + Math.floor(b.garrison));
+      if (b.garrison > maxGarrison) { maxGarrison = Math.floor(b.garrison); maxGarrisonKind = b.kind; }
+    }
+    for (const a of w.armies.values()) {
+      if (a.dead) continue;
+      columns++;
+      men.set(a.owner, (men.get(a.owner) ?? 0) + a.count);
+    }
+    let big: PlayerId | null = null, bigLieux = 0;
+    for (const [id, n] of lieux) if (n > bigLieux) { bigLieux = n; big = id; }
+    const share = this.landShare();
+    const s: Sample = {
+      min: this.min(), alive: this.aliveCount(), neutral, columns,
+      bigName: this.name(big), bigLieux, bigLand: big ? share.get(big) ?? 0 : 0, bigMen: big ? men.get(big) ?? 0 : 0,
+      maxGarrison, maxGarrisonKind,
+    };
+    if (keep) this.samples.push(s);
+    return s;
+  }
+
+  csv(): string {
+    const head = 'minute;en_vie;lieux_neutres;colonnes;plus_grand;ses_lieux;sa_terre_pct;ses_hommes;plus_forte_garnison;sorte';
+    const r = (v: number) => v.toFixed(1).replace('.', ',');
+    return [head, ...this.samples.map((s) => [r(s.min), s.alive, s.neutral, s.columns, s.bigName, s.bigLieux, r(s.bigLand), s.bigMen, s.maxGarrison, s.maxGarrisonKind].join(';'))].join('\n') + '\n';
+  }
+
+  resume(meta: { seed: number; map: string; bots: number; difficulty: string; computeSeconds: number }): Resume {
+    const w = this.w, alive = [...w.players.values()].filter((p) => p.alive);
+    for (const [id, s] of this.siege) if (s.n >= 2) this.closeSiege(id, s);
+    const single = w.phase === 'over' && alive.length <= 1;
+    return {
+      ...meta, minutes: this.min(), single, winner: single && alive[0] ? alive[0].name : '-',
+      survivors: Object.fromEntries(this.survivors), curve: this.curve, eliminations: this.eliminations,
+      biggest: Object.fromEntries(this.biggest), longestFight: this.longest, maxGarrison: this.maxGar,
+      castles: { kingdomFalls: w.stats.kingdomFalls ?? 0, raised: w.stats.raised ?? 0, demoted: w.stats.castlesDemoted ?? 0, bans: w.stats.bans, banCastles: w.stats.banCastles },
+      deserted: Math.round(w.stats.deserted ?? 0),
+      grand: this.g.bots.reduce((n, b) => n + (b.decisions['grande levée'] ?? 0), 0),
+      castlesLate: this.castlesLate,
+      pieces: Object.fromEntries(this.pieces),
+    };
+  }
+}

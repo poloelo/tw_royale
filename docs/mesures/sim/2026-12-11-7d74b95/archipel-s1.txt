@@ -1,0 +1,29 @@
+Tableau de jouabilité (archipel, graine 1, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (5 en vie) — classement par lieux :
+  Sigurd 40, Edmond 27, Sancha 25, Brunhild 21, Tancrède 17
+Éliminations (9) : 3,6 · 4,9 · 5,7 · 6,5 · 21,0 · 21,5 · 28,1 · 30,8 · 32,3 min
+Survivants : 25 min 8, 35 min 5, 45 min 5 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 447, le plus long 12,5 min, médiane 1,2 min, plus de 3 min 82
+Lieux pris 3 fois ou plus : 97 (le plus pris : 90 fois)
+Plus grand royaume à 3 min : 9,4 % de la terre (Tancrède)
+Lieux au bord de l'eau (< 150 u) : 66 sur 114 au départ ; pris à un royaume 51 (77 %), ailleurs 45 sur 48 (94 %)
+Encerclements : 63 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Ban : 86 levés, 57 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,6 min (Thibault)
+Agonie (moitié du max de lieux → élimination) : médiane 1,3 min, max 15,3 min
+Prises de lieux : 2723 (60,5/min), minutes sans prise : 0 sur 45
+  par minute : 56 43 50 122 108 92 81 84 78 97 77 85 80 69 77 76 78 61 60 77 78 67 63 56 58 54 64 48 54 51 53 44 43 31 41 29 49 42 34 36 40 30 33 30 44
+Assauts reçus par royaume : max 658 (Tancrède), moyenne 316,1
+  cibles : leader du moment 16 %, moitié faible 43 % (4426 assauts sur des royaumes)
+  le plus attaqué (Tancrède) : 29 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 4600, taille médiane 39 hommes ; interceptions : 0
+Chantiers achevés : remparts I 232, remparts II 17, caserne 16, tour de guet 0 ; fortins 2 (détruits en chantier 0, pris achevés 9) ; hommes payés 10860
+  premier achevé à 2,9 min, médiane 16,0 min
+Châteaux élevés : commencés 11, achevés 10 ; royaumes tombés avec leur dernier château 9
+Châteaux pris : 13 (3,6 · 4,9 · 5,7 · 6,5 · 15,4 · 21,0 · 21,5 · 22,5 · 23,2 · 28,1 · 30,8 · 32,2 … min)
+Engins de siège : bâtis 27, partis 22, arrivés 19, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 37 (expirés 15), alliances 8, trahisons 11
+Assauts contre un lieu à remparts : 139, dont tombés 133 ; niveaux perdus à la prise : 163
+À la fin : 89 lieux aménagés sur 130 (remparts I 73, caserne 15, remparts II 9), fortins 2
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 1,09 ms par tick

@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 10, 14 joueurs, normal)
+Fin : un seul survivant (Mathilde) à 26,5 min
+Éliminations (13) : 6,4 · 6,5 · 6,6 · 7,0 · 8,6 · 8,9 · 10,0 · 10,7 · 13,6 · 15,1 · 16,7 · 18,3 · 26,5 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 26,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 276, le plus long 6,2 min, médiane 0,6 min, plus de 3 min 18
+Lieux pris 3 fois ou plus : 81 (le plus pris : 41 fois)
+Plus grand royaume à 3 min : 8,5 % de la terre (Kunigunde)
+Lieux au bord de l'eau (< 150 u) : 66 sur 111 au départ ; pris à un royaume 46 (70 %), ailleurs 40 sur 45 (89 %)
+Encerclements : 70 commencés, 2 lieux tombés ainsi (dont 0 châteaux)
+Ban : 39 levés, 24 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Jorund)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,6 min
+Prises de lieux : 1255 (47,3/min), minutes sans prise : 0 sur 26
+  par minute : 56 38 61 130 134 111 84 73 62 50 34 38 38 38 38 32 32 28 17 19 19 25 26 21 24 17 10
+Assauts reçus par royaume : max 304 (Daria), moyenne 131,1
+  cibles : leader du moment 24 %, moitié faible 40 % (1835 assauts sur des royaumes)
+  le plus attaqué (Daria) : 62 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1997, taille médiane 37 hommes ; interceptions : 0
+Chantiers achevés : remparts I 120, remparts II 11, caserne 13, tour de guet 0 ; fortins 13 (détruits en chantier 2, pris achevés 88) ; hommes payés 6340
+  premier achevé à 2,9 min, médiane 9,5 min
+Châteaux élevés : commencés 15, achevés 15 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,4 · 6,5 · 6,6 · 7,0 · 7,5 · 8,5 · 8,6 · 8,6 · 8,9 · 10,0 · 10,7 · 11,5 … min)
+Engins de siège : bâtis 13, partis 7, arrivés 3, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 18 (expirés 4), alliances 16, trahisons 6 ; tout tombe à 18,3 min
+Assauts contre un lieu à remparts : 61, dont tombés 55 ; niveaux perdus à la prise : 68
+À la fin : 77 lieux aménagés sur 136 (remparts I 71, caserne 7), fortins 11
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,68 ms par tick

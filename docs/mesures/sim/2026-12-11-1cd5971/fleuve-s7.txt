@@ -1,0 +1,28 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Déodat) à 16,6 min
+Éliminations (13) : 3,1 · 3,3 · 3,3 · 3,5 · 3,5 · 3,5 · 4,2 · 4,9 · 4,9 · 9,9 · 11,6 · 15,2 · 16,6 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 16,6 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 172, le plus long 4,4 min, médiane 0,3 min, plus de 3 min 6
+Lieux pris 3 fois ou plus : 65 (le plus pris : 20 fois)
+Plus grand royaume à 3 min : 12,9 % de la terre (Fiona)
+Lieux au bord de l'eau (< 150 u) : 29 sur 101 au départ ; pris à un royaume 20 (69 %), ailleurs 52 sur 72 (72 %)
+Encerclements : 34 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Ban : 26 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,1 min (Thibault)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,0 min
+Prises de lieux : 583 (35,1/min), minutes sans prise : 0 sur 16
+  par minute : 60 32 35 86 49 32 31 37 43 34 21 25 19 25 20 19 15
+Assauts reçus par royaume : max 161 (Radegonde), moyenne 55,5
+  cibles : leader du moment 31 %, moitié faible 46 % (777 assauts sur des royaumes)
+  le plus attaqué (Radegonde) : 104 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 917, taille médiane 44 hommes ; interceptions : 0
+Chantiers achevés : remparts I 53, remparts II 5, caserne 11, tour de guet 0 ; fortins 17 (détruits en chantier 0, pris achevés 71) ; hommes payés 3410
+  premier achevé à 2,9 min, médiane 7,6 min
+Châteaux élevés : commencés 11, achevés 8 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 21 (3,1 · 3,3 · 3,3 · 3,5 · 3,5 · 3,5 · 4,2 · 4,9 · 4,9 · 5,5 · 7,1 · 8,6 … min)
+Engins de siège : bâtis 5, partis 2, arrivés 2, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 8 (expirés 1), alliances 9, trahisons 2 ; tout tombe à 15,2 min
+Assauts contre un lieu à remparts : 20, dont tombés 18 ; niveaux perdus à la prise : 23
+À la fin : 44 lieux aménagés sur 132 (remparts I 37, caserne 7, remparts II 1), fortins 17
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,93 ms par tick

@@ -56,6 +56,10 @@ export class Minimap {
     }
     for (const a of armies) g.circle(a.x * s, a.y * s, 2).fill(0xffffff).circle(a.x * s, a.y * s, 1.3).fill(colorOf(a.owner));
     const v = this.cam.view;
-    this.frame.clear().rect(Math.max(0, v.x * s), Math.max(0, v.y * s), Math.min(this.size, v.w * s), Math.min(this.size, v.h * s)).stroke({ width: 1.5, color: 0xffffff });
+    // rectangle de la vue, coupé aux bords de la minimap (la vue peut sortir de la carte)
+    const x0 = Math.max(0, v.x * s), y0 = Math.max(0, v.y * s);
+    const x1 = Math.min(this.size, (v.x + v.w) * s), y1 = Math.min(this.size, (v.y + v.h) * s);
+    this.frame.clear();
+    if (x1 > x0 && y1 > y0) this.frame.rect(x0, y0, x1 - x0, y1 - y0).stroke({ width: 1.5, color: 0xffffff });
   }
 }

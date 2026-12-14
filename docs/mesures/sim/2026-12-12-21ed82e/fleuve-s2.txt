@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 2, 14 joueurs, normal)
+Fin : un seul survivant (Helga) à 15,9 min
+Éliminations (13) : 6,4 · 6,4 · 6,5 · 6,6 · 6,9 · 7,0 · 7,5 · 7,7 · 10,4 · 11,1 · 11,9 · 15,2 · 15,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 15,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 157, le plus long 6,1 min, médiane 0,6 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 77 (le plus pris : 33 fois)
+Plus grand royaume à 3 min : 11,4 % de la terre (Helga)
+Lieux au bord de l'eau (< 150 u) : 32 sur 111 au départ ; pris à un royaume 28 (88 %), ailleurs 55 sur 79 (70 %)
+Encerclements : 52 commencés, 7 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 150
+Ban : 29 levés, 15 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Magnus)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,8 min
+Prises de lieux : 797 (50,2/min), minutes sans prise : 0 sur 15
+  par minute : 58 41 58 114 116 86 54 38 38 51 42 20 22 21 20 18
+Assauts reçus par royaume : max 139 (Clovis), moyenne 75,2
+  cibles : leader du moment 13 %, moitié faible 47 % (1053 assauts sur des royaumes)
+  le plus attaqué (Clovis) : 34 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 1218, taille médiane 44 hommes ; interceptions : 0
+Chantiers achevés : remparts I 34, remparts II 3, caserne 0 ; hommes payés 1520
+Murs : 56 achevés (394 cases), 12 brèches (716 hommes perdus à les ouvrir), 0 rasés par leur maître, 49 écroulés (terres perdues)
+  premier achevé à 2,9 min, médiane 8,1 min
+Châteaux élevés : commencés 13, achevés 7 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 17 (6,4 · 6,4 · 6,5 · 6,6 · 6,9 · 7,0 · 7,5 · 7,7 · 9,1 · 10,4 · 11,1 · 11,9 … min)
+Engins de siège : bâtis 4, partis 2, arrivés 2, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 12 (expirés 4), alliances 12, trahisons 1 ; tout tombe à 14,6 min
+Assauts contre un lieu à remparts : 19, dont tombés 16 ; niveaux perdus à la prise : 23
+À la fin : 13 lieux aménagés sur 125 (remparts I 11, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 1,10 ms par tick

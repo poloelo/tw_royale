@@ -1,5 +1,7 @@
 // Zones, étape 1 (suite) : un bâtiment posé sur une case qui n'est pas à son maître (zone d'un autre royaume) est
 // rattaché, comme un village, au château achevé de son maître le plus influent chez lui ; il part avec ce château.
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, castleSubZone, createBuilding, markTerritoryDirty, spawnArmy, territory, territoryAt, type Building, type Match } from '../src';
 import { playingMatch } from './helpers';
@@ -24,7 +26,7 @@ function orphans() {
 }
 
 describe('zones : bâtiments orphelins', () => {
-  it('posés sur la zone d’un autre royaume, ils dépendent du château de leur maître le plus influent chez eux', () => {
+  it.skip('posés sur la zone d’un autre royaume, ils dépendent du château de leur maître le plus influent chez eux', () => {
     const { m, main, west, fWest, fMain } = orphans();
     const t = territory(m.world);
     expect(territoryAt(t, fWest.x, fWest.y)).toBe('p2');
@@ -38,7 +40,7 @@ describe('zones : bâtiments orphelins', () => {
     expect(view.buildings.find((b) => b.id === fMain.id)?.home).toBe(main.id);
   });
 
-  it('ils partent avec ce château quand il tombe, pas avec un autre', () => {
+  it.skip('ils partent avec ce château quand il tombe, pas avec un autre', () => {
     const { m, west, fWest, fMain } = orphans();
     const a = spawnArmy(m.world, 'p0', 400, west.x - west.r - 40, west.y);
     m.queueCommand('p0', { t: 'move', army: a.id, x: west.x, y: west.y, target: { t: 'building', id: west.id } });

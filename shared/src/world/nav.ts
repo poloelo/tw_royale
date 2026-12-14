@@ -6,6 +6,10 @@ import { cellIndex, terrainSpeed, type Terrain } from './terrain';
 
 const SQRT2 = Math.SQRT2;
 
+/** Coût ajouté en entrant dans une cellule (mur de frontière, par exemple), en unités de coût de cellule ; Infinity :
+ *  infranchissable. */
+export type ExtraCost = (idx: number) => number;
+
 export class NavGrid {
   readonly w: number;
   readonly h: number;
@@ -70,22 +74,22 @@ export class NavGrid {
    * Trajet lissé de `from` à `to`, ou null si inaccessible.
    * Si la destination est infranchissable, vise le point accessible le plus proche.
    */
-  findPath(from: Vec, to: Vec): Vec[] | null {
+  findPath(from: Vec, to: Vec, extra?: ExtraCost): Vec[] | null {
     const t = this.terrain;
     const start = this.nearestPassable(cellIndex(t, from.x, from.y), 6);
     const goalRaw = cellIndex(t, to.x, to.y);
     const goal = this.nearestPassable(goalRaw, 25);
     if (start < 0 || goal < 0) return null;
-    const cells = this.astar(start, goal);
+    const cells = this.astar(start, goal, extra);
     if (!cells) return null;
     const pts = cells.map((c) => this.center(c));
     pts[0] = { x: from.x, y: from.y };
     if (goal === goalRaw) pts[pts.length - 1] = { x: to.x, y: to.y };
     if (pts.length === 1) pts.push(goal === goalRaw ? { x: to.x, y: to.y } : this.center(goal));
-    return this.smooth(pts, cells);
+    return this.smooth(pts, cells, extra);
   }
 
-  private astar(start: number, goal: number): number[] | null {
+  private astar(start: number, goal: number, extra?: ExtraCost): number[] | null {
     const { w, h, g, came, stamp, closed, heap } = this;
     const id = ++this.search;
     const minCost = 1 / CONFIG.roads.speed;
@@ -117,8 +121,11 @@ export class NavGrid {
           if (di !== 0 && dj !== 0) {
             // pas de coupe de coin entre deux cellules bloquées
             if (!Number.isFinite(this.cost(cj * w + ni)) || !Number.isFinite(this.cost(nj * w + ci))) continue;
+            if (extra && (!Number.isFinite(extra(cj * w + ni)) || !Number.isFinite(extra(nj * w + ci)))) continue;
           }
-          const ng = g[cur] + c * (di !== 0 && dj !== 0 ? SQRT2 : 1);
+          const ex = extra ? extra(nk) : 0;
+          if (!Number.isFinite(ex)) continue;
+          const ng = g[cur] + c * (di !== 0 && dj !== 0 ? SQRT2 : 1) + ex;
           if (stamp[nk] !== id || ng < g[nk]) {
             stamp[nk] = id;
             g[nk] = ng;
@@ -152,20 +159,43 @@ export class NavGrid {
     return true;
   }
 
-  /** String pulling glouton : depuis chaque point, va le plus loin possible en ligne droite. */
-  smooth(pts: Vec[], cells: number[]): Vec[] {
+  /** Coût d'un trajet en ligne droite (longueur × coût des cellules traversées), Infinity s'il touche un obstacle
+   *  (avec `margin`, s'il le frôle). */
+  lineCost(a: Vec, b: Vec, margin = true, extra?: ExtraCost): number {
+    const t = this.terrain;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(len / (this.cell * 0.4)));
+    const nx = len > 0 ? -(b.y - a.y) / len : 0, ny = len > 0 ? (b.x - a.x) / len : 0;
+    const off = this.cell * 0.4; // marge latérale : on ne frôle pas les obstacles
+    let sum = 0, last = -1;
+    for (let s = 0; s <= steps; s++) {
+      const x = a.x + ((b.x - a.x) * s) / steps;
+      const y = a.y + ((b.y - a.y) * s) / steps;
+      const idx = cellIndex(t, x, y), c = this.cost(idx);
+      if (!Number.isFinite(c)) return Infinity;
+      // coût ajouté : une fois par cellule entrée (comme dans A*)
+      if (extra && s > 0 && idx !== last) sum += extra(idx) * this.cell;
+      last = idx;
+      if (margin && (!Number.isFinite(this.cost(cellIndex(t, x + nx * off, y + ny * off))) || !Number.isFinite(this.cost(cellIndex(t, x - nx * off, y - ny * off))))) return Infinity;
+      if (s > 0) sum += c * (len / steps);
+    }
+    return sum;
+  }
+
+  /**
+   * String pulling glouton : depuis chaque point, va le plus loin possible en ligne droite, tant que la ligne ne coûte
+   * pas plus que le trajet qu'elle remplace (à `roads.smoothSlack` près). Une route reste donc suivie quand la couper
+   * coûterait plus de temps : les colonnes empruntent les routes, qui s'en renforcent (routes émergentes).
+   */
+  smooth(pts: Vec[], _cells: number[], extra?: ExtraCost): Vec[] {
     if (pts.length <= 2) return pts;
+    const prefix = [0];
+    for (let k = 1; k < pts.length; k++) prefix.push(prefix[k - 1] + this.lineCost(pts[k - 1], pts[k], false, extra));
     const out: Vec[] = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
-      let maxCost = Math.max(this.cost(cells[i]), this.cost(cells[i + 1]));
       let j = i + 1;
-      while (j + 1 < pts.length) {
-        const m = Math.max(maxCost, this.cost(cells[j + 1]));
-        if (!this.lineClear(pts[i], pts[j + 1], m)) break;
-        maxCost = m;
-        j++;
-      }
+      while (j + 1 < pts.length && this.lineCost(pts[i], pts[j + 1], true, extra) <= (prefix[j + 1] - prefix[i]) * CONFIG.roads.smoothSlack) j++;
       out.push(pts[j]);
       i = j;
     }

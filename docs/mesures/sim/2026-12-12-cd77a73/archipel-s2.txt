@@ -1,0 +1,29 @@
+Tableau de jouabilité (archipel, graine 2, 14 joueurs, normal)
+Fin : un seul survivant (Helga) à 31,1 min
+Éliminations (13) : 6,3 · 6,4 · 6,5 · 6,5 · 6,7 · 7,1 · 8,0 · 8,9 · 9,3 · 9,6 · 19,4 · 22,1 · 31,1 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 31,1 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 187, le plus long 6,6 min, médiane 0,7 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 87 (le plus pris : 40 fois)
+Plus grand royaume à 3 min : 10,2 % de la terre (Clovis)
+Lieux au bord de l'eau (< 150 u) : 66 sur 113 au départ ; pris à un royaume 49 (74 %), ailleurs 39 sur 47 (83 %)
+Encerclements : 33 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 263
+Ban : 34 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Clovis)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,4 min
+Prises de lieux : 1071 (34,5/min), minutes sans prise : 0 sur 31
+  par minute : 58 42 59 125 86 66 55 37 44 30 22 17 22 23 20 18 24 20 15 20 31 33 19 27 23 20 18 23 26 24 22 2
+Assauts reçus par royaume : max 283 (Helga), moyenne 89,1
+  cibles : leader du moment 28 %, moitié faible 46 % (1248 assauts sur des royaumes)
+  le plus attaqué (Helga) : 127 lieux au plus, 1e sur 14 — le leader
+Batailles : 1412, taille médiane 57 hommes ; interceptions : 0
+Chantiers achevés : remparts I 132, remparts II 8, caserne 23, tour de guet 0 ; hommes payés 6160
+  premier achevé à 2,9 min, médiane 11,3 min
+Châteaux élevés : commencés 17, achevés 14 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 26 (6,3 · 6,4 · 6,5 · 6,5 · 6,7 · 7,1 · 8,0 · 8,6 · 8,8 · 8,9 · 9,3 · 9,5 … min)
+Engins de siège : bâtis 10, partis 7, arrivés 4, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 20 (expirés 2), alliances 12, trahisons 3 ; tout tombe à 22,1 min
+Assauts contre un lieu à remparts : 74, dont tombés 66 ; niveaux perdus à la prise : 111
+À la fin : 57 lieux aménagés sur 127 (remparts I 52, caserne 5)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,60 ms par tick

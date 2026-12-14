@@ -1,13 +1,14 @@
 import type { Container } from 'pixi.js';
 import { CONFIG, type Vec } from '@tdr/shared';
 
-/** Caméra : déplacement (glisser, clavier), zoom centré sur la souris. */
+/** Caméra : déplacement (glisser, clavier), zoom centré sur la souris. On peut dézoomer jusqu'à voir toute la carte
+ *  entourée de hors-carte, et le centre de la vue peut aller jusqu'aux bords de la carte (plus une petite marge). */
 export class Camera {
   x = CONFIG.world.size / 2;
   y = CONFIG.world.size / 2;
   zoom = 0.2;
   minZoom = 0.12;
-  maxZoom = 2.2;
+  maxZoom = CONFIG.camera.maxZoom;
   w = 800;
   h = 600;
 
@@ -16,16 +17,16 @@ export class Camera {
   resize(w: number, h: number) {
     this.w = w;
     this.h = h;
-    this.minZoom = Math.min(w, h) / CONFIG.world.size * 0.9;
+    this.minZoom = Math.min(w, h) / CONFIG.world.size * CONFIG.camera.minFit;
     this.apply();
   }
 
   apply() {
     const size = CONFIG.world.size;
     this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom));
-    const hw = this.w / 2 / this.zoom, hh = this.h / 2 / this.zoom;
-    this.x = hw * 2 >= size ? size / 2 : Math.max(hw, Math.min(size - hw, this.x));
-    this.y = hh * 2 >= size ? size / 2 : Math.max(hh, Math.min(size - hh, this.y));
+    const pad = CONFIG.camera.edgePadPx / this.zoom;
+    this.x = Math.max(-pad, Math.min(size + pad, this.x));
+    this.y = Math.max(-pad, Math.min(size + pad, this.y));
     this.world.scale.set(this.zoom);
     this.world.position.set(this.w / 2 - this.x * this.zoom, this.h / 2 - this.y * this.zoom);
   }
@@ -36,6 +37,12 @@ export class Camera {
 
   toScreen(x: number, y: number): Vec {
     return { x: (x - this.x) * this.zoom + this.w / 2, y: (y - this.y) * this.zoom + this.h / 2 };
+  }
+
+  /** Le point (coordonnées monde) est-il sur la carte ? */
+  onMap(p: Vec) {
+    const size = CONFIG.world.size;
+    return p.x >= 0 && p.y >= 0 && p.x <= size && p.y <= size;
   }
 
   panBy(dxScreen: number, dyScreen: number) {

@@ -1,0 +1,79 @@
+Refonte « Lieux », étape 3 — tableaux de jouabilité (14 bots, Normal, sans rendu, limite 45 min), avec remparts, caserne, tour de guet et fortins
+npm run sim -- bots=14 seed=N map=M
+Comparaison avec l'étape 1 : docs/mesures/lieux-etape1.txt (mêmes graines, mêmes cartes).
+
+=== Tableau de jouabilité (archipel, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (9 en vie) — classement par lieux :
+  Nerys 25, Isolde 21, Thibault 19, Sancha 19, Sigurd 15, Perrine 12, Ingrid 12, Jorund 2, Edmond 1
+Éliminations (5) : 9,1 · 14,6 · 15,9 · 25,2 · 25,8 min
+Première élimination : 9,1 min (Mathilde)
+Agonie (moitié du max de lieux → élimination) : médiane 2,1 min, max 9,8 min
+Prises de lieux : 4415 (98,1/min), minutes sans prise : 0 sur 45
+  par minute : 57 91 151 140 153 156 139 127 119 130 110 111 108 112 104 100 94 94 97 90 87 83 102 97 95 81 80 83 88 79 76 82 86 76 87 84 86 80 77 92 93 91 83 81 83
+Assauts reçus par royaume : max 859 (Nerys), moyenne 497,4
+  cibles : leader du moment 17 %, moitié faible 36 % (6963 assauts sur des royaumes)
+  le plus attaqué (Nerys) : 27 lieux au plus, 1e sur 14 — le leader
+Batailles : 7104, taille médiane 26 hommes ; interceptions : 0
+Chantiers achevés : remparts I 200, remparts II 12, caserne 8, tour de guet 0 ; fortins 1 (détruits en chantier 0, pris achevés 0) ; hommes payés 7080
+  premier achevé à 1,9 min, médiane 22,3 min
+Assauts contre un lieu à remparts : 102, dont tombés 99 ; niveaux perdus à la prise : 120
+À la fin : 97 lieux aménagés sur 126 (remparts II 12, remparts I 79, caserne 8), fortins 1
+Lieux neutres restants : 3 min 25, 6 min 15, 10 min 15
+Calcul : 0,51 ms par tick
+
+=== Tableau de jouabilité (archipel, graine 2, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (10 en vie) — classement par lieux :
+  Hildegarde 27, Kaelen 26, Déodat 21, Radegonde 17, Gauvain 16, Fiona 9, Viviane 6, Frédégonde 6, Clovis 1, Pépin 1
+Éliminations (4) : 5,7 · 16,3 · 21,4 · 22,3 min
+Première élimination : 5,7 min (Lancelot)
+Agonie (moitié du max de lieux → élimination) : médiane 2,6 min, max 8,0 min
+Prises de lieux : 4891 (108,7/min), minutes sans prise : 0 sur 45
+  par minute : 54 91 132 134 117 126 139 131 134 136 135 136 133 125 131 132 142 129 134 118 126 111 96 106 101 98 89 111 93 100 103 80 92 91 82 87 93 93 83 87 89 96 92 90 93
+Assauts reçus par royaume : max 883 (Kaelen), moyenne 565,5
+  cibles : leader du moment 14 %, moitié faible 37 % (7917 assauts sur des royaumes)
+  le plus attaqué (Kaelen) : 28 lieux au plus, 1e sur 14 — le leader
+Batailles : 8073, taille médiane 24 hommes ; interceptions : 0
+Chantiers achevés : remparts I 184, remparts II 14, caserne 4, tour de guet 0 ; fortins 7 (détruits en chantier 0, pris achevés 406) ; hommes payés 6800
+  premier achevé à 2,2 min, médiane 19,7 min
+Assauts contre un lieu à remparts : 99, dont tombés 96 ; niveaux perdus à la prise : 109
+À la fin : 88 lieux aménagés sur 130 (remparts II 13, remparts I 72, caserne 4), fortins 7
+Lieux neutres restants : 3 min 26, 6 min 18, 10 min 17
+Calcul : 0,50 ms par tick
+
+=== Tableau de jouabilité (archipel, graine 3, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Edmond 24, Valdemar 24, Ulric 20, Sancha 19, Brunhild 19, Odile 16, Zénobie 14, Mathilde 2
+Éliminations (6) : 11,8 · 13,5 · 19,0 · 20,1 · 24,4 · 29,6 min
+Première élimination : 11,8 min (Viviane)
+Agonie (moitié du max de lieux → élimination) : médiane 11,2 min, max 25,1 min
+Prises de lieux : 4213 (93,6/min), minutes sans prise : 0 sur 45
+  par minute : 55 90 134 144 136 103 126 108 120 106 120 117 91 122 102 108 110 87 85 99 93 86 94 90 91 79 75 78 91 82 80 79 57 80 70 73 79 88 80 79 84 85 93 78 86
+Assauts reçus par royaume : max 795 (Brunhild), moyenne 498,2
+  cibles : leader du moment 16 %, moitié faible 36 % (6975 assauts sur des royaumes)
+  le plus attaqué (Brunhild) : 24 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 7141, taille médiane 25 hommes ; interceptions : 0
+Chantiers achevés : remparts I 203, remparts II 13, caserne 8, tour de guet 0 ; fortins 8 (détruits en chantier 0, pris achevés 609) ; hommes payés 7510
+  premier achevé à 2,0 min, médiane 16,2 min
+Assauts contre un lieu à remparts : 100, dont tombés 96 ; niveaux perdus à la prise : 113
+À la fin : 109 lieux aménagés sur 138 (remparts II 12, caserne 8, remparts I 91), fortins 8
+Lieux neutres restants : 3 min 27, 6 min 19, 10 min 15
+Calcul : 0,54 ms par tick
+
+=== Tableau de jouabilité (fleuve, graine 1, 14 bots) ===
+Fin : pas de survivant unique à 45,0 min (5 en vie) — classement par lieux :
+  Thibault 40, Isolde 28, Mathilde 24, Sancha 23, Perrine 19
+Éliminations (9) : 3,8 · 4,7 · 11,5 · 19,5 · 21,2 · 21,6 · 23,2 · 27,0 · 41,8 min
+Première élimination : 3,8 min (Ingrid)
+Agonie (moitié du max de lieux → élimination) : médiane 3,8 min, max 16,8 min
+Prises de lieux : 3449 (76,6/min), minutes sans prise : 0 sur 45
+  par minute : 51 88 129 125 120 100 96 88 83 85 90 92 87 97 104 79 99 86 99 90 81 80 72 86 75 64 67 59 59 45 64 62 65 70 65 50 58 61 58 50 62 54 49 52 53
+Assauts reçus par royaume : max 878 (Mathilde), moyenne 398,5
+  cibles : leader du moment 15 %, moitié faible 39 % (5579 assauts sur des royaumes)
+  le plus attaqué (Mathilde) : 30 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 5699, taille médiane 26 hommes ; interceptions : 0
+Chantiers achevés : remparts I 166, remparts II 12, caserne 8, tour de guet 0 ; fortins 16 (détruits en chantier 0, pris achevés 907) ; hommes payés 6660
+  premier achevé à 1,9 min, médiane 15,9 min
+Assauts contre un lieu à remparts : 64, dont tombés 63 ; niveaux perdus à la prise : 81
+À la fin : 106 lieux aménagés sur 134 (remparts II 11, caserne 8, remparts I 89), fortins 16
+Lieux neutres restants : 3 min 27, 6 min 23, 10 min 16
+Calcul : 0,47 ms par tick

@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (4 en vie) — classement par lieux :
+  Déodat 48, Sigurd 41, Viviane 34, Mathilde 6
+Éliminations (10) : 6,7 · 6,7 · 6,7 · 6,9 · 8,4 · 8,8 · 9,0 · 10,0 · 12,6 · 13,5 min
+Survivants : 25 min 4, 35 min 4, 45 min 4 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 282, le plus long 24,5 min, médiane 0,9 min, plus de 3 min 42
+Lieux pris 3 fois ou plus : 98 (le plus pris : 65 fois)
+Plus grand royaume à 3 min : 9,4 % de la terre (Ximena)
+Lieux au bord de l'eau (< 150 u) : 77 sur 115 au départ ; pris à un royaume 64 (83 %), ailleurs 34 sur 38 (89 %)
+Encerclements : 36 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 533
+Ban : 58 levés, 30 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,7 min (Valdemar)
+Agonie (moitié du max de lieux → élimination) : médiane 0,6 min, max 8,8 min
+Prises de lieux : 1752 (38,9/min), minutes sans prise : 0 sur 45
+  par minute : 58 40 65 110 107 95 67 57 39 45 32 31 25 36 31 32 36 28 27 28 33 32 30 26 15 10 17 30 29 39 30 33 35 32 32 34 44 36 31 34 23 28 36 27 47
+Assauts reçus par royaume : max 505 (Mathilde), moyenne 167,0
+  cibles : leader du moment 22 %, moitié faible 42 % (2338 assauts sur des royaumes)
+  le plus attaqué (Mathilde) : 42 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 2499, taille médiane 55 hommes ; interceptions : 0
+Chantiers achevés : remparts I 131, remparts II 11, caserne 36 ; hommes payés 7950
+Murs : 81 achevés (423 cases), 13 brèches (712 hommes perdus à les ouvrir), 0 rasés par leur maître, 61 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 20,9 min
+Châteaux élevés : commencés 23, achevés 20 ; royaumes tombés avec leur dernier château 10
+Châteaux pris : 25 (6,7 · 6,7 · 6,7 · 6,9 · 7,8 · 8,4 · 8,8 · 9,0 · 9,6 · 9,6 · 10,0 · 10,4 … min)
+Engins de siège : bâtis 24, partis 20, arrivés 16, détruits avec leur colonne 3
+Diplomatie : pactes de non-agression 18 (expirés 2), alliances 10, trahisons 3
+Assauts contre un lieu à remparts : 77, dont tombés 66 ; niveaux perdus à la prise : 88
+À la fin : 75 lieux aménagés sur 129 (remparts I 49, caserne 27, remparts II 4)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 1,10 ms par tick

@@ -1,0 +1,28 @@
+Tableau de jouabilité (fleuve, graine 5, 14 joueurs, normal)
+Fin : un seul survivant (Isolde) à 17,9 min
+Éliminations (13) : 3,0 · 3,2 · 3,4 · 3,5 · 3,6 · 3,7 · 4,0 · 4,5 · 4,9 · 4,9 · 5,1 · 11,2 · 17,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 17,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 166, le plus long 4,6 min, médiane 0,3 min, plus de 3 min 3
+Lieux pris 3 fois ou plus : 62 (le plus pris : 24 fois)
+Plus grand royaume à 3 min : 10,9 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 35 sur 113 au départ ; pris à un royaume 21 (60 %), ailleurs 52 sur 78 (67 %)
+Encerclements : 44 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Ban : 21 levés, 15 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,0 min (Ximena)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,8 min
+Prises de lieux : 568 (31,8/min), minutes sans prise : 0 sur 17
+  par minute : 58 41 51 82 43 24 21 31 24 26 25 19 23 24 21 24 16 15
+Assauts reçus par royaume : max 173 (Lancelot), moyenne 50,9
+  cibles : leader du moment 29 %, moitié faible 56 % (713 assauts sur des royaumes)
+  le plus attaqué (Lancelot) : 48 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 870, taille médiane 42 hommes ; interceptions : 0
+Chantiers achevés : remparts I 45, remparts II 2, caserne 7, tour de guet 0 ; fortins 11 (détruits en chantier 1, pris achevés 56) ; hommes payés 2510
+  premier achevé à 2,9 min, médiane 7,0 min
+Châteaux élevés : commencés 9, achevés 8 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 20 (3,0 · 3,2 · 3,4 · 3,5 · 3,6 · 3,7 · 4,0 · 4,5 · 4,9 · 4,9 · 5,1 · 8,2 … min)
+Engins de siège : bâtis 4, partis 3, arrivés 2, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 7 (expirés 0), alliances 5, trahisons 0 ; tout tombe à 10,9 min
+Assauts contre un lieu à remparts : 19, dont tombés 17 ; niveaux perdus à la prise : 20
+À la fin : 34 lieux aménagés sur 136 (remparts I 30, caserne 4), fortins 10
+Lieux neutres restants : 3 min 2, 6 min 2, 10 min 1
+Calcul : 0,62 ms par tick

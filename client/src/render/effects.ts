@@ -5,7 +5,7 @@ import type { Camera } from './camera';
 type Fx =
   | { k: 'line'; x1: number; y1: number; x2: number; y2: number; color: number }
   | { k: 'ring'; x: number; y: number; r0: number; r1: number; color: number }
-  | { k: 'text'; x: number; y: number; obj: Text }
+  | { k: 'text'; x: number; y: number; obj: Text; minZoom: number }
   | { k: 'file'; x1: number; y1: number; to: () => { x: number; y: number } | null; n: number; color: number };
 
 interface Active { fx: Fx; t0: number; dur: number }
@@ -20,11 +20,12 @@ export class Effects {
   /** Hommes qui sortent en file du château (x1, y1) jusqu'à l'armée (position suivie) : effet visuel seulement. */
   file(x1: number, y1: number, to: () => { x: number; y: number } | null, n: number, color: number, dur = 2200) { this.add({ k: 'file', x1, y1, to, n, color }, dur); }
 
-  text(x: number, y: number, text: string, color: number, size = 15, dur = 2200) {
+  /** `minZoom` : caché tant que la carte est vue de plus loin. */
+  text(x: number, y: number, text: string, color: number, size = 15, dur = 2200, minZoom = 0) {
     const obj = new Text({ text, style: { fontFamily: 'system-ui, sans-serif', fontWeight: '800', fontSize: size, fill: color, stroke: { color: 0x000000, width: 4 } } });
     obj.anchor.set(0.5);
     this.texts.addChild(obj);
-    this.add({ k: 'text', x, y, obj }, dur);
+    this.add({ k: 'text', x, y, obj, minZoom }, dur);
   }
 
   private add(fx: Fx, dur: number) { this.list.push({ fx, t0: performance.now(), dur }); }
@@ -33,6 +34,8 @@ export class Effects {
     const { g, cam } = this;
     g.clear();
     const z = cam.zoom;
+    // textes déjà posés à cette image (écran) : un nouveau qui en chevaucherait un remonte d'une ligne
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
     this.list = this.list.filter((a) => {
       const t = (now - a.t0) / a.dur;
       if (t >= 1) {
@@ -56,7 +59,14 @@ export class Effects {
         }
       } else {
         const p = cam.toScreen(f.x, f.y);
-        f.obj.position.set(p.x, p.y - 30 * t);
+        f.obj.visible = z >= f.minZoom;
+        let y = p.y - 30 * t;
+        if (f.obj.visible) {
+          const hw = f.obj.width / 2, hh = f.obj.height / 2;
+          for (let k = 0; k < 8 && placed.some((o) => p.x - hw < o.x1 && p.x + hw > o.x0 && y - hh < o.y1 && y + hh > o.y0); k++) y -= 2 * hh + 2;
+          placed.push({ x0: p.x - hw, x1: p.x + hw, y0: y - hh, y1: y + hh });
+        }
+        f.obj.position.set(p.x, y);
         f.obj.alpha = Math.min(1, alpha * 2.5);
       }
       return true;

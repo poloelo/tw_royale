@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Bérengère) à 27,8 min
+Éliminations (13) : 6,3 · 6,3 · 6,6 · 6,8 · 6,9 · 7,8 · 8,1 · 8,9 · 9,0 · 10,6 · 11,0 · 15,4 · 27,8 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 27,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 161, le plus long 8,0 min, médiane 0,9 min, plus de 3 min 14
+Lieux pris 3 fois ou plus : 84 (le plus pris : 35 fois)
+Plus grand royaume à 3 min : 13,1 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 80 sur 113 au départ ; pris à un royaume 64 (80 %), ailleurs 28 sur 33 (85 %)
+Encerclements : 18 commencés, 2 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 291
+Ban : 30 levés, 20 lieux pris par lui (dont 1 châteaux)
+Première élimination : 6,3 min (Frédégonde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,2 min, max 3,7 min
+Prises de lieux : 913 (32,9/min), minutes sans prise : 0 sur 27
+  par minute : 57 36 63 100 76 57 34 35 51 39 42 21 30 20 26 23 28 17 22 15 17 18 14 13 19 14 14 12
+Assauts reçus par royaume : max 252 (Bérengère), moyenne 78,6
+  cibles : leader du moment 32 %, moitié faible 39 % (1101 assauts sur des royaumes)
+  le plus attaqué (Bérengère) : 127 lieux au plus, 1e sur 14 — le leader
+Batailles : 1263, taille médiane 63 hommes ; interceptions : 0
+Chantiers achevés : remparts I 84, remparts II 13, caserne 9 ; hommes payés 4220
+Murs : 19 achevés (78 cases), 1 brèches (40 hommes perdus à les ouvrir), 0 rasés par leur maître, 18 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 8,4 min
+Châteaux élevés : commencés 15, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 24 (6,3 · 6,3 · 6,6 · 6,8 · 6,9 · 7,8 · 7,8 · 8,1 · 8,6 · 8,9 · 9,0 · 10,3 … min)
+Engins de siège : bâtis 7, partis 5, arrivés 3, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 15 (expirés 3), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 67, dont tombés 61 ; niveaux perdus à la prise : 70
+À la fin : 39 lieux aménagés sur 127 (caserne 5, remparts I 35)
+Lieux neutres restants : 3 min 4, 6 min 0, 10 min 0
+Calcul : 0,81 ms par tick

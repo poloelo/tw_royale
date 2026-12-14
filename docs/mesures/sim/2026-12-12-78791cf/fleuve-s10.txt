@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 10, 14 joueurs, normal)
+Fin : un seul survivant (Jorund) à 28,9 min
+Éliminations (13) : 6,4 · 6,6 · 6,7 · 7,4 · 8,2 · 8,4 · 8,6 · 11,4 · 12,7 · 15,2 · 15,3 · 20,1 · 28,9 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 28,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 190, le plus long 5,4 min, médiane 0,8 min, plus de 3 min 19
+Lieux pris 3 fois ou plus : 84 (le plus pris : 47 fois)
+Plus grand royaume à 3 min : 12,2 % de la terre (Urraca)
+Lieux au bord de l'eau (< 150 u) : 23 sur 104 au départ ; pris à un royaume 19 (83 %), ailleurs 70 sur 81 (86 %)
+Encerclements : 50 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 335
+Ban : 43 levés, 20 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,4 min (Sancha)
+Agonie (moitié du max de lieux → élimination) : médiane 0,1 min, max 2,8 min
+Prises de lieux : 1211 (41,9/min), minutes sans prise : 0 sur 28
+  par minute : 57 37 59 118 90 45 51 83 61 44 50 44 36 44 34 21 25 25 32 27 17 26 21 25 23 31 27 32 26
+Assauts reçus par royaume : max 298 (Jorund), moyenne 98,6
+  cibles : leader du moment 27 %, moitié faible 41 % (1381 assauts sur des royaumes)
+  le plus attaqué (Jorund) : 118 lieux au plus, 1e sur 14 — le leader
+Batailles : 1527, taille médiane 55 hommes ; interceptions : 0
+Chantiers achevés : remparts I 47, remparts II 6, caserne 13 ; hommes payés 3090
+Palissades : 97 achevées, 84 tombées, 28 colonnes arrêtées à leur pied
+  premier achevé à 3,5 min, médiane 9,6 min
+Châteaux élevés : commencés 15, achevés 14 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,4 · 6,6 · 6,7 · 7,3 · 7,4 · 7,9 · 8,2 · 8,4 · 8,6 · 9,6 · 10,0 · 11,4 … min)
+Engins de siège : bâtis 10, partis 7, arrivés 3, détruits avec leur colonne 4
+Diplomatie : pactes de non-agression 16 (expirés 2), alliances 14, trahisons 6 ; tout tombe à 20,1 min
+Assauts contre un lieu à remparts : 28, dont tombés 26 ; niveaux perdus à la prise : 45
+À la fin : 24 lieux aménagés sur 118 (remparts I 22, caserne 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,72 ms par tick

@@ -12,8 +12,38 @@ import { acceptPact, breakPact, offerPact } from './pacts';
 import type { World } from './state';
 import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
+import { levy, redirect } from './columns';
+import { buildStructure, raiseCastle } from './works';
+import { buildWall, razeWall } from './wall';
+import { buildEngine } from './engines';
+import { callBan } from './ban';
+import { answerTreaty, breakNap, NO_ALLIANCE, offerNap } from './treaties';
 
+/** Refonte (docs/rework.md) : la levée, le changement d'ordre des colonnes et les aménagements ; la diplomatie revient à l'étape 4. */
 export function applyCommand(world: World, pid: PlayerId, cmd: Command): string | null {
+  const p = world.players.get(pid);
+  if (!p || !p.alive) return 'Éliminé';
+  if (world.phase !== 'play') return 'La partie est finie';
+  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target, cmd.engine === true);
+  if (cmd.t === 'engine') return buildEngine(world, pid, cmd.at);
+  if (cmd.t === 'ban') return callBan(world, pid, cmd.from, cmd.target);
+  if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
+  if (cmd.t === 'pickSpot') return 'Le placement est terminé';
+  if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
+  if (cmd.t === 'raiseCastle') return raiseCastle(world, pid, cmd.at);
+  if (cmd.t === 'wall') return buildWall(world, pid, cmd.cells);
+  if (cmd.t === 'razeWall') return razeWall(world, pid, cmd.id);
+  // diplomatie (étape 4) : non-agression, alliance, réponses, trahisons
+  if (cmd.t === 'nap') return offerNap(world, pid, cmd.to);
+  if (cmd.t === 'breakNap') return breakNap(world, pid, cmd.with);
+  // alliances supprimées (Paul, 2026-12-12) : seul le pacte de non-agression reste
+  if (cmd.t === 'pact' || cmd.t === 'leaveAlliance' || cmd.t === 'breakPact' || cmd.t === 'acceptPact' || (cmd.t === 'answer' && cmd.kind === 'pact')) return NO_ALLIANCE;
+  if (cmd.t === 'answer' && cmd.kind === 'nap') return answerTreaty(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
+  return 'Ordre indisponible';
+}
+
+/** Ancien jeu (débranché) : construction, réserve, armées, commerce, passage, pactes. */
+export function applyOldCommand(world: World, pid: PlayerId, cmd: Command): string | null {
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Éliminé';
   if (cmd.t === 'placeCastle') {
@@ -71,7 +101,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
     case 'offer':
       return makeOffer(world, pid, cmd.kind, cmd.to);
     case 'answer':
-      return answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
+      return cmd.kind === 'nap' ? 'Ordre indisponible' : answerOffer(world, pid, cmd.kind, cmd.from, cmd.accept, cmd.reason);
     case 'passage':
       return setPassage(world, pid, cmd.with, cmd.open);
     case 'move': case 'split': case 'recall': case 'hold': {

@@ -1,6 +1,8 @@
 // Zones, étape 3 : le gué comme effet de position. Une armée qui entre en bataille sur un gué s'y bat moins bien
 // (force × battle.fordMult), comme la montagne la fait se battre mieux (defense.mountain) ; les deux se multiplient,
 // sous le plafond defense.cap ; les effets de chaque camp sont donnés dans la vue (barre d'équilibre).
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, T, buildView, positionMods, positionMult, spawnArmy, type Army, type Match } from '../src';
 import { flatTerrain, freeEconomy, playingMatch } from './helpers';
@@ -28,7 +30,7 @@ function fight(a: [number, number], b: [number, number]) {
 }
 
 describe('gué : effet de position', () => {
-  it('100 contre 100, l’un sur un gué : l’armée hors du gué gagne, il lui reste environ 25 soldats', () => {
+  it.skip('100 contre 100, l’un sur un gué : l’armée hors du gué gagne, il lui reste environ 25 soldats', () => {
     const r = fight([100, 1480], [100, 1520]);
     expect(r.mult).toEqual([CONFIG.battle.fordMult, 1]);
     expect(r.a).toBe(0);
@@ -39,7 +41,7 @@ describe('gué : effet de position', () => {
     expect(r.view.b.mods).toEqual([]);
   });
 
-  it('les deux armées sur un gué : le résultat est identique à celui sans gué', () => {
+  it.skip('les deux armées sur un gué : le résultat est identique à celui sans gué', () => {
     const both = fight([100, 1440], [80, 1480]);
     expect(both.mult).toEqual([CONFIG.battle.fordMult, CONFIG.battle.fordMult]);
     const none = fight([100, PLAIN], [80, PLAIN + 40]);
@@ -49,7 +51,7 @@ describe('gué : effet de position', () => {
     expect(none.a).toBe(20);
   });
 
-  it('montagne et gué cumulés : la valeur est correcte et le plafond est respecté', () => {
+  it.skip('montagne et gué cumulés : la valeur est correcte et le plafond est respecté', () => {
     const D = CONFIG.defense, F = CONFIG.battle.fordMult;
     const mountain = { kind: 'mountain' as const, mult: D.mountain }, ford = { kind: 'ford' as const, mult: F };
     expect(positionMods(terrain(), FORD, 2000)).toEqual([ford]);

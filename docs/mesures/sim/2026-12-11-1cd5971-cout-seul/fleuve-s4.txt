@@ -1,0 +1,28 @@
+Tableau de jouabilité (fleuve, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Pépin) à 18,5 min
+Éliminations (13) : 3,1 · 3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,6 · 5,3 · 6,3 · 6,4 · 10,2 · 14,7 · 18,5 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 18,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 178, le plus long 4,4 min, médiane 0,3 min, plus de 3 min 5
+Lieux pris 3 fois ou plus : 73 (le plus pris : 26 fois)
+Plus grand royaume à 3 min : 11,8 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 30 sur 104 au départ ; pris à un royaume 20 (67 %), ailleurs 50 sur 74 (68 %)
+Encerclements : 25 commencés, 2 lieux tombés ainsi (dont 0 châteaux)
+Ban : 23 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,1 min (Jorund)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,7 min
+Prises de lieux : 596 (32,2/min), minutes sans prise : 0 sur 18
+  par minute : 55 39 38 82 50 45 35 21 24 28 24 21 22 21 26 20 16 21 8
+Assauts reçus par royaume : max 166 (Radegonde), moyenne 57,6
+  cibles : leader du moment 25 %, moitié faible 50 % (806 assauts sur des royaumes)
+  le plus attaqué (Radegonde) : 51 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 955, taille médiane 41 hommes ; interceptions : 0
+Chantiers achevés : remparts I 53, remparts II 5, caserne 10, tour de guet 0 ; fortins 13 (détruits en chantier 0, pris achevés 84) ; hommes payés 3210
+  premier achevé à 2,9 min, médiane 6,9 min
+Châteaux élevés : commencés 11, achevés 10 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 22 (3,1 · 3,1 · 3,2 · 3,3 · 3,5 · 3,7 · 4,6 · 5,1 · 5,3 · 6,3 · 6,4 · 9,0 … min)
+Engins de siège : bâtis 5, partis 2, arrivés 1, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 7 (expirés 2), alliances 7, trahisons 0 ; tout tombe à 13,3 min
+Assauts contre un lieu à remparts : 18, dont tombés 16 ; niveaux perdus à la prise : 24
+À la fin : 45 lieux aménagés sur 131 (remparts I 42, caserne 4), fortins 13
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,94 ms par tick

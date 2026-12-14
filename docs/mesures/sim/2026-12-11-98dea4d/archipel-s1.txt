@@ -1,0 +1,29 @@
+Tableau de jouabilité (archipel, graine 1, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (5 en vie) — classement par lieux :
+  Brunhild 36, Odile 35, Jorund 33, Isolde 15, Edmond 11
+Éliminations (9) : 4,1 · 4,3 · 5,8 · 6,6 · 9,5 · 17,3 · 19,1 · 26,5 · 30,3 min
+Survivants : 25 min 7, 35 min 5, 45 min 5 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 404, le plus long 18,3 min, médiane 1,1 min, plus de 3 min 55
+Lieux pris 3 fois ou plus : 87 (le plus pris : 111 fois)
+Plus grand royaume à 3 min : 10,0 % de la terre (Edmond)
+Lieux au bord de l'eau (< 150 u) : 66 sur 114 au départ ; pris à un royaume 49 (74 %), ailleurs 40 sur 48 (83 %)
+Encerclements : 112 commencés, 5 lieux tombés ainsi (dont 0 châteaux)
+Ban : 75 levés, 51 lieux pris par lui (dont 0 châteaux)
+Première élimination : 4,1 min (Nerys)
+Agonie (moitié du max de lieux → élimination) : médiane 1,1 min, max 6,5 min
+Prises de lieux : 2605 (57,9/min), minutes sans prise : 0 sur 45
+  par minute : 56 43 51 126 101 102 77 85 68 76 65 75 70 84 70 83 82 57 67 59 60 46 51 57 49 56 44 54 57 59 46 44 37 38 35 34 38 32 36 32 42 39 43 39 40
+Assauts reçus par royaume : max 602 (Edmond), moyenne 286,6
+  cibles : leader du moment 17 %, moitié faible 49 % (4012 assauts sur des royaumes)
+  le plus attaqué (Edmond) : 34 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 4183, taille médiane 39 hommes ; interceptions : 0
+Chantiers achevés : remparts I 211, remparts II 14, caserne 20, tour de guet 0 ; fortins 2 (détruits en chantier 0, pris achevés 8) ; hommes payés 9730
+  premier achevé à 2,9 min, médiane 13,8 min
+Châteaux élevés : commencés 11, achevés 9 ; royaumes tombés avec leur dernier château 9
+Châteaux pris : 12 (4,1 · 4,3 · 5,8 · 6,6 · 9,5 · 17,2 · 17,3 · 17,5 · 19,1 · 26,5 · 29,6 · 30,3 min)
+Engins de siège : bâtis 21, partis 17, arrivés 17, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 27 (expirés 15), alliances 11, trahisons 9
+Assauts contre un lieu à remparts : 107, dont tombés 101 ; niveaux perdus à la prise : 124
+À la fin : 102 lieux aménagés sur 130 (remparts I 88, caserne 17, remparts II 7), fortins 2
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,87 ms par tick

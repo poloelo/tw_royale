@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 9, 14 joueurs, normal)
+Fin : un seul survivant (Helga) à 22,5 min
+Éliminations (13) : 6,3 · 6,3 · 6,3 · 6,6 · 7,1 · 8,5 · 8,6 · 10,5 · 12,3 · 12,3 · 19,9 · 21,0 · 22,5 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 22,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 166, le plus long 9,3 min, médiane 0,8 min, plus de 3 min 21
+Lieux pris 3 fois ou plus : 78 (le plus pris : 46 fois)
+Plus grand royaume à 3 min : 10,0 % de la terre (Valdemar)
+Lieux au bord de l'eau (< 150 u) : 27 sur 104 au départ ; pris à un royaume 23 (85 %), ailleurs 60 sur 77 (78 %)
+Encerclements : 61 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 285
+Ban : 36 levés, 26 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Rowena)
+Agonie (moitié du max de lieux → élimination) : médiane 0,1 min, max 2,8 min
+Prises de lieux : 1071 (47,5/min), minutes sans prise : 0 sur 22
+  par minute : 57 39 55 105 87 68 50 58 58 61 57 41 34 36 30 31 31 29 38 40 21 29 16
+Assauts reçus par royaume : max 230 (Godric), moyenne 90,6
+  cibles : leader du moment 21 %, moitié faible 45 % (1268 assauts sur des royaumes)
+  le plus attaqué (Godric) : 34 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 1421, taille médiane 53 hommes ; interceptions : 0
+Chantiers achevés : remparts I 56, remparts II 8, caserne 18 ; hommes payés 3520
+Palissades : 65 achevées, 56 tombées, 3 colonnes arrêtées à leur pied
+  premier achevé à 3,9 min, médiane 9,7 min
+Châteaux élevés : commencés 16, achevés 14 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 24 (6,3 · 6,3 · 6,3 · 6,6 · 7,1 · 8,5 · 8,6 · 8,9 · 9,0 · 9,0 · 10,4 · 10,5 … min)
+Engins de siège : bâtis 8, partis 1, arrivés 1, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 14 (expirés 4), alliances 12, trahisons 1 ; tout tombe à 20,1 min
+Assauts contre un lieu à remparts : 20, dont tombés 20 ; niveaux perdus à la prise : 45
+À la fin : 35 lieux aménagés sur 118 (remparts I 27, caserne 7, remparts II 2)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,82 ms par tick

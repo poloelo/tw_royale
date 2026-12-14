@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Zénobie) à 36,4 min
+Éliminations (13) : 3,0 · 3,1 · 3,2 · 3,2 · 3,3 · 3,4 · 3,8 · 4,6 · 7,0 · 10,6 · 12,2 · 18,7 · 36,4 min
+Survivants : 25 min 2, 35 min 2, 45 min 1 ; survivant unique à 36,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 252, le plus long 7,7 min, médiane 0,4 min, plus de 3 min 16
+Lieux pris 3 fois ou plus : 76 (le plus pris : 63 fois)
+Plus grand royaume à 3 min : 9,7 % de la terre (Sigurd)
+Lieux au bord de l'eau (< 150 u) : 77 sur 115 au départ ; pris à un royaume 48 (62 %), ailleurs 35 sur 38 (92 %)
+Encerclements : 47 commencés, 3 lieux tombés ainsi (dont 0 châteaux)
+Ban : 34 levés, 26 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,0 min (Valdemar)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 0,0 min
+Prises de lieux : 1114 (30,6/min), minutes sans prise : 0 sur 36
+  par minute : 58 40 54 79 54 54 41 29 45 41 35 26 21 32 24 25 20 24 18 22 23 22 25 23 19 26 24 22 26 22 26 17 20 26 20 21 10
+Assauts reçus par royaume : max 485 (Zénobie), moyenne 106,8
+  cibles : leader du moment 38 %, moitié faible 49 % (1495 assauts sur des royaumes)
+  le plus attaqué (Zénobie) : 135 lieux au plus, 1e sur 14 — le leader
+Batailles : 1659, taille médiane 45 hommes ; interceptions : 0
+Chantiers achevés : remparts I 96, remparts II 13, caserne 21, tour de guet 0 ; fortins 6 (détruits en chantier 0, pris achevés 22) ; hommes payés 5140
+  premier achevé à 2,9 min, médiane 12,6 min
+Châteaux élevés : commencés 18, achevés 16 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 28 (3,0 · 3,1 · 3,2 · 3,2 · 3,3 · 3,4 · 3,8 · 4,6 · 5,1 · 6,9 · 7,0 · 8,5 … min)
+Engins de siège : bâtis 5, partis 2, arrivés 2, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 4 (expirés 0), alliances 7, trahisons 1 ; tout tombe à 12,2 min
+Assauts contre un lieu à remparts : 51, dont tombés 45 ; niveaux perdus à la prise : 58
+À la fin : 74 lieux aménagés sur 135 (remparts I 62, caserne 13), fortins 6
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,65 ms par tick

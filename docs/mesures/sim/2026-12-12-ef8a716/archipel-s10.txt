@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 10, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Urraca 95, Zénobie 30
+Éliminations (12) : 6,3 · 6,3 · 6,5 · 6,6 · 6,6 · 8,3 · 9,4 · 10,3 · 12,4 · 13,3 · 16,1 · 20,1 min
+Survivants : 25 min 2, 35 min 2, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 255, le plus long 9,7 min, médiane 0,9 min, plus de 3 min 28
+Lieux pris 3 fois ou plus : 90 (le plus pris : 69 fois)
+Plus grand royaume à 3 min : 12,3 % de la terre (Zénobie)
+Lieux au bord de l'eau (< 150 u) : 66 sur 111 au départ ; pris à un royaume 52 (79 %), ailleurs 42 sur 45 (93 %)
+Encerclements : 60 commencés, 9 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 462
+Ban : 41 levés, 21 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,3 min (Kunigunde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,6 min, max 3,5 min
+Prises de lieux : 1580 (35,1/min), minutes sans prise : 0 sur 45
+  par minute : 56 38 63 120 100 60 37 52 52 40 32 52 42 39 44 37 27 40 27 22 20 24 15 26 28 30 31 21 17 33 29 24 24 27 20 23 29 19 20 32 22 20 23 20 23
+Assauts reçus par royaume : max 607 (Zénobie), moyenne 138,4
+  cibles : leader du moment 30 %, moitié faible 46 % (1938 assauts sur des royaumes)
+  le plus attaqué (Zénobie) : 52 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 2098, taille médiane 51 hommes ; interceptions : 0
+Chantiers achevés : remparts I 120, remparts II 14, caserne 15 ; hommes payés 5920
+Murs : 57 achevés (314 cases), 18 brèches (907 hommes perdus à les ouvrir), 0 rasés par leur maître, 42 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 12,3 min
+Châteaux élevés : commencés 20, achevés 14 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 24 (6,3 · 6,3 · 6,5 · 6,6 · 6,6 · 8,3 · 9,4 · 10,3 · 12,2 · 12,4 · 12,6 · 12,7 … min)
+Engins de siège : bâtis 11, partis 6, arrivés 5, détruits avec leur colonne 1
+Diplomatie : pactes de non-agression 17 (expirés 5), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 68, dont tombés 62 ; niveaux perdus à la prise : 82
+À la fin : 62 lieux aménagés sur 125 (remparts I 51, remparts II 4, caserne 10)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,71 ms par tick

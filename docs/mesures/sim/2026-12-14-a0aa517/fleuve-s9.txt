@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 9, 14 joueurs, normal)
+Fin : un seul survivant (Nerys) à 33,3 min
+Éliminations (13) : 6,5 · 6,6 · 6,8 · 7,3 · 8,6 · 8,8 · 9,7 · 10,6 · 10,6 · 11,3 · 18,8 · 19,4 · 33,3 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 33,3 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 203, le plus long 9,1 min, médiane 1,0 min, plus de 3 min 19
+Lieux pris 3 fois ou plus : 96 (le plus pris : 46 fois)
+Plus grand royaume à 3 min : 11,1 % de la terre (Frédégonde)
+Lieux au bord de l'eau (< 150 u) : 28 sur 108 au départ ; pris à un royaume 24 (86 %), ailleurs 70 sur 80 (88 %)
+Encerclements : 77 commencés, 15 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 379
+Ban : 37 levés, 31 lieux pris par lui (dont 3 châteaux)
+Première élimination : 6,5 min (Ingrid)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,8 min
+Prises de lieux : 1199 (36,0/min), minutes sans prise : 0 sur 33
+  par minute : 59 32 58 122 83 56 61 41 55 60 36 24 35 33 34 32 31 41 36 16 13 19 14 18 16 23 23 15 22 14 28 23 18 8
+Assauts reçus par royaume : max 308 (Liesel), moyenne 98,9
+  cibles : leader du moment 28 %, moitié faible 43 % (1384 assauts sur des royaumes)
+  le plus attaqué (Liesel) : 52 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1537, taille médiane 65 hommes ; interceptions : 0
+Chantiers achevés : remparts I 120, remparts II 15, caserne 7 ; hommes payés 6060
+Murs : 21 achevés (73 cases), 7 brèches (259 hommes perdus à les ouvrir), 0 rasés par leur maître, 18 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 12,3 min
+Châteaux élevés : commencés 24, achevés 15 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 27 (6,5 · 6,6 · 6,8 · 7,0 · 7,3 · 8,6 · 8,7 · 8,8 · 8,9 · 9,7 · 9,7 · 10,6 … min)
+Engins de siège : bâtis 16, partis 7, arrivés 7, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 20 (expirés 3), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 91, dont tombés 84 ; niveaux perdus à la prise : 99
+À la fin : 45 lieux aménagés sur 122 (remparts I 42, caserne 2, remparts II 1)
+Lieux neutres restants : 3 min 2, 6 min 0, 10 min 0
+Calcul : 1,11 ms par tick

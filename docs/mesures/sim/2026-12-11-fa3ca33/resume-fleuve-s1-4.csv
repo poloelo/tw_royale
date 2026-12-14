@@ -1,0 +1,5 @@
+partie;carte;graine;joueurs;difficulte;duree_min;survivant_unique;vainqueur;survivants_10;survivants_20;survivants_30;survivants_45;plus_grand_lieux_10;plus_grand_lieux_20;plus_grand_lieux_30;plus_grand_lieux_45;plus_grand_terre_pct_10;plus_grand_terre_pct_20;plus_grand_terre_pct_30;plus_grand_terre_pct_45;eliminations;premiere_elimination_min;plus_long_combat_min;plus_long_combat_lieu;garnison_max;garnison_max_lieu;dates_eliminations_min;calcul_s
+fleuve-s1;fleuve;1;14;normal;45,0;non;-;10;7;6;5;20;26;34;40;15,4;18,5;22,8;27,9;9;5,6;14,7;fortin;328;castle;5,6 6,4 9,0 9,5 11,3 19,7 19,8 26,7 31,2;21
+fleuve-s2;fleuve;2;14;normal;45,0;non;-;8;6;5;3;27;33;40;59;19,0;20,4;23,7;40,7;11;4,6;11,4;bourg;914;fortin;4,6 6,3 6,5 6,5 7,1 8,5 11,0 14,6 21,3 35,7 40,3;20
+fleuve-s3;fleuve;3;14;normal;45,0;non;-;13;11;7;3;22;20;35;50;12,6;12,3;24,7;35,1;11;7,6;15,3;village;558;bourg;7,6 11,7 11,8 20,1 22,6 26,4 28,2 33,3 36,2 39,9 44,8;23
+fleuve-s4;fleuve;4;14;normal;45,0;non;-;9;6;5;5;21;33;37;35;15,6;23,9;24,1;22,9;9;3,7;12,7;village;422;bourg;3,7 4,8 6,8 7,5 7,9 14,4 18,2 19,3 28,1;21

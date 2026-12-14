@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 13, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Cedric 85, Brunhild 40
+Éliminations (12) : 6,5 · 6,6 · 6,6 · 6,6 · 6,7 · 9,1 · 9,4 · 10,3 · 12,2 · 27,6 · 32,9 · 36,2 min
+Survivants : 25 min 5, 35 min 3, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 282, le plus long 8,0 min, médiane 0,9 min, plus de 3 min 24
+Lieux pris 3 fois ou plus : 91 (le plus pris : 56 fois)
+Plus grand royaume à 3 min : 9,7 % de la terre (Brunhild)
+Lieux au bord de l'eau (< 150 u) : 60 sur 111 au départ ; pris à un royaume 48 (80 %), ailleurs 47 sur 51 (92 %)
+Encerclements : 51 commencés, 4 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 448
+Ban : 49 levés, 28 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Hildegarde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 3,8 min
+Prises de lieux : 1651 (36,7/min), minutes sans prise : 0 sur 45
+  par minute : 59 39 55 134 100 93 66 62 55 47 33 25 21 32 24 29 36 41 33 28 38 37 26 27 32 32 26 24 21 25 20 15 21 31 24 34 23 20 26 22 22 21 27 26 19
+Assauts reçus par royaume : max 417 (Brunhild), moyenne 144,4
+  cibles : leader du moment 26 %, moitié faible 46 % (2021 assauts sur des royaumes)
+  le plus attaqué (Brunhild) : 61 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 2190, taille médiane 59 hommes ; interceptions : 0
+Chantiers achevés : remparts I 128, remparts II 16, caserne 38 ; hommes payés 7440
+Murs : 69 achevés (408 cases), 10 brèches (679 hommes perdus à les ouvrir), 0 rasés par leur maître, 58 écroulés (terres perdues)
+  premier achevé à 2,8 min, médiane 20,0 min
+Châteaux élevés : commencés 21, achevés 20 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 32 (6,5 · 6,6 · 6,6 · 6,6 · 6,6 · 6,7 · 9,1 · 9,4 · 9,5 · 9,7 · 10,3 · 12,0 … min)
+Engins de siège : bâtis 14, partis 8, arrivés 3, détruits avec leur colonne 3
+Diplomatie : pactes de non-agression 17 (expirés 3), alliances 12, trahisons 5 ; tout tombe à 36,2 min
+Assauts contre un lieu à remparts : 77, dont tombés 71 ; niveaux perdus à la prise : 121
+À la fin : 59 lieux aménagés sur 125 (remparts I 49, caserne 11, remparts II 1)
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,77 ms par tick

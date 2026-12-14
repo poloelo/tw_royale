@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Radegonde) à 17,3 min
+Éliminations (13) : 3,0 · 3,2 · 3,3 · 3,8 · 4,2 · 4,5 · 5,0 · 5,2 · 8,3 · 8,4 · 11,0 · 15,6 · 17,3 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 17,3 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 185, le plus long 5,4 min, médiane 0,4 min, plus de 3 min 5
+Lieux pris 3 fois ou plus : 68 (le plus pris : 26 fois)
+Plus grand royaume à 3 min : 8,7 % de la terre (Brunhild)
+Lieux au bord de l'eau (< 150 u) : 72 sur 113 au départ ; pris à un royaume 51 (71 %), ailleurs 33 sur 41 (80 %)
+Encerclements : 15 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Ban : 24 levés, 19 lieux pris par lui (dont 0 châteaux)
+Première élimination : 3,0 min (Kunigunde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,2 min
+Prises de lieux : 701 (40,6/min), minutes sans prise : 0 sur 17
+  par minute : 52 42 44 95 62 53 54 53 37 19 12 32 37 25 35 24 22 3
+Assauts reçus par royaume : max 200 (Jorund), moyenne 66,4
+  cibles : leader du moment 21 %, moitié faible 50 % (930 assauts sur des royaumes)
+  le plus attaqué (Jorund) : 58 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1104, taille médiane 40 hommes ; interceptions : 0
+Chantiers achevés : remparts I 71, remparts II 8, caserne 8, tour de guet 0 ; fortins 6 (détruits en chantier 0, pris achevés 38) ; hommes payés 3410
+  premier achevé à 3,0 min, médiane 7,1 min
+Châteaux élevés : commencés 10, achevés 9 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 21 (3,0 · 3,2 · 3,3 · 3,8 · 4,2 · 4,5 · 5,0 · 5,2 · 5,6 · 6,3 · 6,8 · 8,0 … min)
+Engins de siège : bâtis 3, partis 0, arrivés 0, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 6 (expirés 0), alliances 7, trahisons 0 ; tout tombe à 11,0 min
+Assauts contre un lieu à remparts : 25, dont tombés 24 ; niveaux perdus à la prise : 31
+À la fin : 57 lieux aménagés sur 133 (remparts I 52, caserne 5, remparts II 1), fortins 6
+Lieux neutres restants : 3 min 2, 6 min 1, 10 min 0
+Calcul : 1,04 ms par tick

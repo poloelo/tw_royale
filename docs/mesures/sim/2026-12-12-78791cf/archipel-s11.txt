@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 11, 14 joueurs, normal)
+Fin : un seul survivant (Radegonde) à 18,1 min
+Éliminations (13) : 6,5 · 6,5 · 6,6 · 6,6 · 6,8 · 6,8 · 7,2 · 7,5 · 8,3 · 8,8 · 10,2 · 13,3 · 18,1 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 18,1 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 147, le plus long 7,9 min, médiane 0,6 min, plus de 3 min 11
+Lieux pris 3 fois ou plus : 81 (le plus pris : 37 fois)
+Plus grand royaume à 3 min : 13,2 % de la terre (Sigurd)
+Lieux au bord de l'eau (< 150 u) : 63 sur 113 au départ ; pris à un royaume 48 (76 %), ailleurs 43 sur 50 (86 %)
+Encerclements : 26 commencés, 8 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 211
+Ban : 29 levés, 17 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,5 min (Zénobie)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,9 min
+Prises de lieux : 865 (47,7/min), minutes sans prise : 0 sur 18
+  par minute : 59 41 63 128 96 70 57 47 30 40 27 36 34 24 27 22 29 30 5
+Assauts reçus par royaume : max 188 (Eudes), moyenne 69,9
+  cibles : leader du moment 21 %, moitié faible 44 % (978 assauts sur des royaumes)
+  le plus attaqué (Eudes) : 66 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 1157, taille médiane 45 hommes ; interceptions : 0
+Chantiers achevés : remparts I 21, remparts II 3, caserne 2 ; hommes payés 1290
+Palissades : 68 achevées, 60 tombées, 5 colonnes arrêtées à leur pied
+  premier achevé à 3,6 min, médiane 7,0 min
+Châteaux élevés : commencés 11, achevés 8 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 18 (6,5 · 6,5 · 6,6 · 6,6 · 6,8 · 6,8 · 7,2 · 7,5 · 8,3 · 8,8 · 10,2 · 11,5 … min)
+Engins de siège : bâtis 5, partis 1, arrivés 1, détruits avec leur colonne 0
+Diplomatie : pactes de non-agression 10 (expirés 0), alliances 11, trahisons 3 ; tout tombe à 10,2 min
+Assauts contre un lieu à remparts : 7, dont tombés 6 ; niveaux perdus à la prise : 14
+À la fin : 10 lieux aménagés sur 127 (remparts I 9, remparts II 1)
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,82 ms par tick

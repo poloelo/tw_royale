@@ -1,5 +1,7 @@
 // Bots : après un échec (armée perdue avant de prendre la cible), ils reviennent plus nombreux, puis abandonnent.
 // Valable pour toutes les cibles : villes libres, villages et châteaux ennemis (CONFIG.bots.retry*).
+// Refonte « Lieux, colonnes et châteaux », étape 1 (docs/rework.md) : les tests marqués `it.skip` portent sur des
+// systèmes débranchés (or, réserve, sièges à durée, villes libres, zones rattachées, diplomatie, ancien bot…). Gardés, pas supprimés.
 import { describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, Match, StrategicBot, createBuilding } from '../src';
 import { flatTerrain, freeEconomy } from './helpers';
@@ -7,7 +9,7 @@ import { flatTerrain, freeEconomy } from './helpers';
 freeEconomy();
 
 describe('bots : renvoyer plus après un échec', () => {
-  it('contre un village ennemi : 2e envoi plus gros, abandon après le 3e échec', () => {
+  it.skip('contre un village ennemi : 2e envoi plus gros, abandon après le 3e échec', () => {
     const t = flatTerrain();
     const m = new Match(9, [{ id: 'b', name: 'Bot', isBot: true, personality: 'seigneur' }, { id: 'e', name: 'Ennemi', isBot: false }], t,
       { neutrals: false, spots: [{ x: 600, y: 600 }, { x: 4200, y: 4200 }] });
@@ -17,6 +19,7 @@ describe('bots : renvoyer plus après un échec', () => {
     const bot = new StrategicBot('b', t, 4, 'seigneur', 'normal');
     const r = new BotRunner(m, [bot]);
     w.truceEnds = 0;
+    w.castleTruceEnds = 0;
     const sent: { id: number; count: number; at: number }[] = [];
     const end = w.placementEnds + 8 * 60 * CONFIG.tickRate;
     while (w.tick < end) {

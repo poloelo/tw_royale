@@ -1,0 +1,29 @@
+Tableau de jouabilité (fleuve, graine 14, 14 joueurs, normal)
+Fin : un seul survivant (Cedric) à 31,8 min
+Éliminations (13) : 6,6 · 6,8 · 6,8 · 7,2 · 7,6 · 8,5 · 8,9 · 9,8 · 10,6 · 11,8 · 14,5 · 24,4 · 31,8 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 31,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 200, le plus long 9,5 min, médiane 0,8 min, plus de 3 min 25
+Lieux pris 3 fois ou plus : 83 (le plus pris : 68 fois)
+Plus grand royaume à 3 min : 10,9 % de la terre (Cedric)
+Lieux au bord de l'eau (< 150 u) : 27 sur 104 au départ ; pris à un royaume 25 (93 %), ailleurs 62 sur 77 (81 %)
+Encerclements : 76 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 314
+Ban : 43 levés, 23 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,6 min (Ingrid)
+Agonie (moitié du max de lieux → élimination) : médiane 0,1 min, max 3,3 min
+Prises de lieux : 1281 (40,2/min), minutes sans prise : 0 sur 31
+  par minute : 55 38 53 107 90 68 43 63 66 35 43 42 35 47 36 29 34 32 29 38 31 32 33 29 30 22 19 27 21 25 17 12
+Assauts reçus par royaume : max 357 (Cedric), moyenne 112,9
+  cibles : leader du moment 27 %, moitié faible 48 % (1581 assauts sur des royaumes)
+  le plus attaqué (Cedric) : 118 lieux au plus, 1e sur 14 — le leader
+Batailles : 1739, taille médiane 57 hommes ; interceptions : 0
+Chantiers achevés : remparts I 138, remparts II 15, caserne 12, tour de guet 0 ; hommes payés 6800
+  premier achevé à 2,8 min, médiane 11,1 min
+Châteaux élevés : commencés 12, achevés 12 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 25 (6,6 · 6,8 · 6,8 · 7,2 · 7,6 · 8,5 · 8,9 · 9,8 · 10,0 · 10,6 · 11,4 · 11,8 … min)
+Engins de siège : bâtis 16, partis 9, arrivés 7, détruits avec leur colonne 2
+Diplomatie : pactes de non-agression 15 (expirés 5), alliances 15, trahisons 4
+Assauts contre un lieu à remparts : 68, dont tombés 61 ; niveaux perdus à la prise : 102
+À la fin : 64 lieux aménagés sur 118 (remparts I 63, caserne 2)
+Lieux neutres restants : 3 min 1, 6 min 0, 10 min 0
+Calcul : 0,58 ms par tick

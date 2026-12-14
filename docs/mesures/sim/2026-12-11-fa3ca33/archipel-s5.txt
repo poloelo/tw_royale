@@ -1,0 +1,28 @@
+Tableau de jouabilité (archipel, graine 5, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Zoran 23, Edmond 23, Sancha 22, Lancelot 18, Clovis 16, Mathilde 16, Perrine 13, Cedric 4
+Éliminations (6) : 4,0 · 8,7 · 11,6 · 12,0 · 19,6 · 27,6 min
+Survivants : 25 min 9, 35 min 8, 45 min 8 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 505, le plus long 16,2 min, médiane 1,2 min, plus de 3 min 80
+Lieux pris 3 fois ou plus : 99 (le plus pris : 94 fois)
+Plus grand royaume à 3 min : 10,0 % de la terre (Isolde)
+Lieux au bord de l'eau (< 150 u) : 68 sur 113 au départ ; pris à un royaume 54 (79 %), ailleurs 43 sur 45 (96 %)
+Encerclements : 127 commencés, 6 lieux tombés ainsi (dont 0 châteaux)
+Ban : 97 levés, 59 lieux pris par lui (dont 0 châteaux)
+Première élimination : 4,0 min (Brunhild)
+Agonie (moitié du max de lieux → élimination) : médiane 2,8 min, max 3,7 min
+Prises de lieux : 3160 (70,2/min), minutes sans prise : 0 sur 45
+  par minute : 57 43 56 118 108 113 107 107 86 82 69 74 73 72 75 82 71 77 64 59 62 69 63 65 69 66 78 78 55 72 55 64 62 56 60 51 85 59 68 65 59 66 51 44 45
+Assauts reçus par royaume : max 650 (Zoran), moyenne 366,9
+  cibles : leader du moment 17 %, moitié faible 40 % (5136 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 27 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 5306, taille médiane 39 hommes ; interceptions : 0
+Chantiers achevés : remparts I 246, remparts II 17, caserne 15, tour de guet 0 ; fortins 8 (détruits en chantier 0, pris achevés 404) ; hommes payés 12920
+  premier achevé à 2,9 min, médiane 18,7 min
+Châteaux pris : 8 (3,7 · 6,1 · 10,9 · 12,0 · 19,1 · 24,7 · 39,4 · 41,8 min)
+Engins de siège : bâtis 45, partis 54, arrivés 36, détruits avec leur colonne 3
+Diplomatie : pactes de non-agression 51 (expirés 22), alliances 13, trahisons 6
+Assauts contre un lieu à remparts : 147, dont tombés 136 ; niveaux perdus à la prise : 195
+À la fin : 96 lieux aménagés sur 135 (remparts I 78, caserne 14, remparts II 13), fortins 8
+Lieux neutres restants : 3 min 0, 6 min 0, 10 min 0
+Calcul : 0,89 ms par tick
