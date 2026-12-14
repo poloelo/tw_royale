@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype — armées en bandes</title>
+<style>
+  html,body{margin:0;height:100%;background:#e9dfc7;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#3a2f22;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:fixed;left:12px;top:12px;background:rgba(250,244,230,.93);border:1px solid #cbb994;border-radius:10px;padding:10px 12px;font-size:13px;max-width:290px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  #ui h1{font-size:14px;margin:0 0 6px}
+  #ui p{margin:0 0 8px;line-height:1.35}
+  label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:4px 0}
+  input[type=range]{width:120px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #a8916a;background:#fff8ea;cursor:pointer;margin-right:4px}
+  button:hover{background:#f3e6c8}
+  #msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#3a2f22;color:#fff6e2;padding:6px 14px;border-radius:8px;font-weight:600;font-size:14px;opacity:0;transition:opacity .3s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>Armées en bandes</h1>
+  <p>Un régiment rouge marche sur ton château. En passant à portée de ton fort, il prend des flèches. <b>Clique sur sa file</b> : ton fort envoie une interception qui le coupe en deux.</p>
+  <label>Effectif rouge <span><input id="nRed" type="range" min="60" max="600" step="10" value="300"> <b id="vRed">300</b></span></label>
+  <label>Largeur de la bande <span><input id="w" type="range" min="2" max="7" step="1" value="6"> <b id="vW">6</b></span></label>
+  <label>Interception <span><input id="nBlue" type="range" min="30" max="300" step="10" value="120"> <b id="vBlue">120</b></span></label>
+  <label>Garnison du château <span><input id="nCastle" type="range" min="0" max="300" step="10" value="100"> <b id="vCastle">100</b></span></label>
+  <label>Flèches du fort <input id="arrows" type="checkbox" checked></label><label>Clic = couper la colonne <input id="cutOn" type="checkbox" checked></label><div style="margin-top:8px"><button id="restart">Relancer</button><button id="speed">Vitesse ×1</button></div>
+</div>
+<div id="msg"></div>
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W_WORLD = 1200, H_WORLD = 700;
+let scale = 1, ox = 0, oy = 0, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  scale = Math.min(innerWidth / W_WORLD, innerHeight / H_WORLD);
+  ox = (innerWidth - W_WORLD * scale) / 2; oy = (innerHeight - H_WORLD * scale) / 2;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- chemins ----------
+function makePath(pts) {
+  // lissage Catmull-Rom puis échantillonnage
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let t = 0; t < 1; t += 0.05) {
+      const t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  const cum = [0];
+  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+  return { pts: out, cum, len: cum[cum.length - 1] };
+}
+function at(path, d) {
+  d = Math.max(0, Math.min(path.len, d));
+  let lo = 0, hi = path.cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path.cum[m] <= d) lo = m; else hi = m; }
+  const a = path.pts[lo], b = path.pts[hi], seg = path.cum[hi] - path.cum[lo] || 1, t = (d - path.cum[lo]) / seg;
+  const tx = (b[0] - a[0]) / seg, ty = (b[1] - a[1]) / seg;
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx, ty };
+}
+function closestOnPath(path, x, y) {
+  let best = 1e9, bd = 0;
+  for (let i = 0; i < path.pts.length; i++) {
+    const dd = Math.hypot(path.pts[i][0] - x, path.pts[i][1] - y);
+    if (dd < best) { best = dd; bd = path.cum[i]; }
+  }
+  return { dist: best, d: bd };
+}
+
+const ROAD = makePath([[70, 470], [230, 360], [420, 470], [610, 390], [800, 450], [960, 320], [1110, 350]]);
+const RED_FORT = { x: 70, y: 470 }, CASTLE = { x: 1120, y: 345 }, BLUE_FORT = { x: 600, y: 600 };
+
+// ---------- couleurs ----------
+const RED = [178, 52, 44], BLUE = [42, 88, 168];
+function shade(c, k) { return `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`; }
+
+// ---------- état ----------
+let bands = [], dying = [], castleGarrison = 100, speedMul = 1, ended = false, time = 0;
+const ROW_GAP = 6.4, COL_GAP = 5.2, SPEED = 24, FORT_R = 190;
+let arrows = [], arrowAcc = 0;
+
+function newSoldiers(n, x, y) {
+  const s = [];
+  for (let i = 0; i < n; i++) s.push({ x: x + (Math.random() - .5) * 8, y: y + (Math.random() - .5) * 8, ph: Math.random() * 6.28, sh: 0.93 + Math.random() * 0.1, lag: 0.12 });
+  return s;
+}
+function band(side, path, n, width, head) {
+  const p = at(path, head);
+  return { side, path, soldiers: newSoldiers(n, p.x, p.y), width, head, state: 'march', target: null, foe: null, acc: 0 };
+}
+function rows(b) { return Math.ceil(b.soldiers.length / b.width); }
+function tailD(b) { return b.head - (rows(b) - 1) * ROW_GAP; }
+
+function reset() {
+  const n = +nRed.value, w = +document.getElementById('w').value;
+  castleGarrison = +nCastle.value;
+  bands = [band('red', ROAD, n, w, 0)];
+  // la colonne sort du fort : on décale la tête pour que la file soit déjà sur la route
+  bands[0].head = Math.min(ROAD.len * 0.18, (rows(bands[0]) - 1) * ROW_GAP + 10);
+  bands[0].soldiers.forEach((s, i) => { const t = slot(bands[0], i); s.x = t.x; s.y = t.y; });
+  dying = []; arrows = []; ended = false; time = 0; flash('');
+}
+
+// position cible d'un soldat dans sa bande
+function slot(b, i) {
+  const r = Math.floor(i / b.width), c = i % b.width;
+  const p = at(b.path, b.head - r * ROW_GAP);
+  const off = (c - (b.width - 1) / 2) * COL_GAP;
+  return { x: p.x - p.ty * off, y: p.y + p.tx * off, tx: p.tx };
+}
+
+// ---------- interactions ----------
+cv.addEventListener('click', e => {
+  if (ended) return;
+  const x = (e.clientX - ox) / scale, y = (e.clientY - oy) / scale;
+  const c = closestOnPath(ROAD, x, y);
+  if (c.dist > 30 || !document.getElementById('cutOn').checked) return;
+  const n = +nBlue.value, w = 3;
+  const pt = at(ROAD, c.d);
+  const path = makePath([[BLUE_FORT.x, BLUE_FORT.y], [(BLUE_FORT.x + pt.x) / 2 + 20, (BLUE_FORT.y + pt.y) / 2 + 10], [pt.x, pt.y]]);
+  const b = band('blue', path, n, w, 0);
+  b.head = Math.min(path.len, (rows(b) - 1) * ROW_GAP * 0.3);
+  b.soldiers.forEach(s => { s.x = BLUE_FORT.x + (Math.random() - .5) * 20; s.y = BLUE_FORT.y + (Math.random() - .5) * 20; });
+  b.interceptD = c.d;
+  bands.push(b);
+});
+
+// ---------- logique ----------
+function kill(b, k) {
+  for (let i = 0; i < k && b.soldiers.length; i++) {
+    const s = b.soldiers.pop();
+    dying.push({ x: s.x, y: s.y, t: 0, side: b.side, sh: s.sh, dir: Math.random() < .5 ? -1 : 1 });
+  }
+}
+function fight(a, b, dt) {
+  // loi linéaire simple : chaque camp perd proportionnellement à l'effectif adverse au contact
+  const front = 40; // hommes au contact max
+  const ea = Math.min(a.soldiers.length, front), eb = Math.min(b.soldiers.length, front);
+  a.acc += eb * 0.055 * dt; b.acc += ea * 0.055 * dt;
+  const ka = Math.floor(a.acc), kb = Math.floor(b.acc); a.acc -= ka; b.acc -= kb;
+  kill(a, ka); kill(b, kb);
+}
+function step(dt) {
+  time += dt;
+  for (const b of bands) {
+    if (b.state === 'march') {
+      b.head = Math.min(b.path.len, b.head + SPEED * dt);
+    }
+  }
+  // flèches du fort
+  if (document.getElementById('arrows').checked) {
+    const targets = [];
+    for (const b of bands) if (b.side === 'red') for (const s of b.soldiers) if (Math.hypot(s.x - BLUE_FORT.x, s.y - BLUE_FORT.y) < FORT_R) targets.push([b, s]);
+    if (targets.length) {
+      arrowAcc += 4 * dt; // 4 flèches/s
+      while (arrowAcc >= 1) {
+        arrowAcc -= 1;
+        const [b, s] = targets[Math.floor(Math.random() * targets.length)];
+        arrows.push({ x0: BLUE_FORT.x + (Math.random() - .5) * 20, y0: BLUE_FORT.y - 30, b, s, tx: s.x, ty: s.y, t: 0, hit: Math.random() < 0.7 });
+      }
+    } else arrowAcc = 0;
+  }
+  for (const a of arrows) {
+    a.t += dt / 0.7;
+    if (!a.done && a.s) { a.tx = a.s.x; a.ty = a.s.y; }
+    if (a.t >= 1 && !a.done) {
+      a.done = true;
+      const i = a.b.soldiers.indexOf(a.s);
+      if (a.hit && i >= 0) { a.b.soldiers.splice(i, 1); dying.push({ x: a.s.x, y: a.s.y, t: 0, side: 'red', sh: a.s.sh, dir: Math.random() < .5 ? -1 : 1 }); }
+    }
+  }
+  arrows = arrows.filter(a => a.t < 1.15);
+  // interceptions
+  for (const bl of bands.filter(b => b.side === 'blue' && b.state === 'march' && b.head >= b.path.len - 0.5)) {
+    bl.state = 'wait';
+  }
+  for (const bl of bands.filter(b => b.side === 'blue' && b.state === 'wait')) {
+    for (const rd of bands.filter(b => b.side === 'red' && b.state === 'march' && b.path === ROAD)) {
+      const d = bl.interceptD;
+      if (d <= rd.head + 4 && d >= tailD(rd) - 4) {
+        const r = Math.round((rd.head - d) / ROW_GAP);
+        if (r <= 0 || r >= rows(rd) - 1) {
+          // en tête ou en queue : toute la colonne s'arrête et combat
+          rd.state = 'fight'; rd.foe = bl; bl.state = 'fight'; bl.foe = rd;
+        } else {
+          // coupe : l'avant continue, l'arrière s'arrête
+          const cut = r * rd.width;
+          const rear = { side: 'red', path: ROAD, soldiers: rd.soldiers.splice(cut), width: rd.width, head: rd.head - r * ROW_GAP - ROW_GAP * 0.8, state: 'fight', foe: bl, acc: 0 };
+          bands.push(rear);
+          bl.state = 'fight'; bl.foe = rear;
+          flash('Colonne coupée : ' + rd.soldiers.length + ' continuent, ' + rear.soldiers.length + ' bloqués');
+        }
+        break;
+      }
+    }
+  }
+  // combats
+  for (const b of bands) {
+    if (b.state === 'fight' && b.foe && b.side === 'red') fight(b, b.foe, dt);
+  }
+  for (const b of bands) {
+    if (b.state === 'fight' && b.foe && b.foe.soldiers.length === 0) {
+      b.foe = null;
+      b.state = b.side === 'red' ? 'march' : 'wait';
+      if (b.side === 'red') flash('Les rouges ont percé, ils reprennent la route');
+      else flash('Interception gagnée');
+    }
+  }
+  // arrivée au château
+  for (const b of bands.filter(b => b.side === 'red' && b.path === ROAD && b.head >= ROAD.len - 0.5 && b.soldiers.length)) {
+    b.state = 'siege';
+    b.acc += Math.min(b.soldiers.length, 40) * 0.055 * dt;
+    const k = Math.floor(b.acc); b.acc -= k;
+    // la garnison tue aussi
+    b.cacc = (b.cacc || 0) + Math.min(castleGarrison, 40) * 0.07 * dt;
+    const kc = Math.floor(b.cacc); b.cacc -= kc;
+    castleGarrison = Math.max(0, castleGarrison - k);
+    kill(b, kc);
+    if (castleGarrison === 0 && !ended) { ended = true; flash('Château pris par ' + b.soldiers.length + ' rouges'); }
+  }
+  bands = bands.filter(b => b.soldiers.length > 0);
+  if (!ended && !bands.some(b => b.side === 'red')) { ended = true; flash('La colonne rouge est détruite'); }
+  // soldats : ressort vers leur place
+  for (const b of bands) {
+    b.soldiers.forEach((s, i) => {
+      const t = slot(b, i);
+      const k = 1 - Math.pow(1 - s.lag * 2, dt * 60);
+      s.x += (t.x - s.x) * k; s.y += (t.y - s.y) * k; s.tx = t.tx;
+      s.moving = b.state === 'march';
+    });
+  }
+  dying.forEach(d => d.t += dt); dying = dying.filter(d => d.t < 1.2);
+}
+
+// ---------- rendu ----------
+function pill(x, y, col, sh, lean, alpha) {
+  const w = 4.6, h = 9.5;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(lean); ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(40,30,15,.22)';
+  ctx.beginPath(); ctx.ellipse(0, 0.5, 3.4, 1.4, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = shade(col, sh);
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, w / 2); ctx.fill();
+  ctx.fillStyle = shade([150, 150, 150], sh * 0.95); // casque
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h * 0.36, [w / 2, w / 2, 1, 1]); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.fillRect(-w / 2 + 0.8, -h + 3.6, 0.9, h - 5);
+  ctx.restore();
+}
+function flag(x, y, col) {
+  ctx.strokeStyle = '#4a3a26'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x + 2, y - 8); ctx.lineTo(x + 2, y - 24); ctx.stroke();
+  const wave = Math.sin(time * 6) * 1.5;
+  ctx.fillStyle = shade(col, 1.1);
+  ctx.beginPath(); ctx.moveTo(x + 2, y - 24); ctx.lineTo(x + 12, y - 22 + wave); ctx.lineTo(x + 2, y - 17); ctx.fill();
+}
+function drawWorld() {
+  ctx.fillStyle = '#e9dfc7'; ctx.fillRect(0, 0, W_WORLD, H_WORLD);
+  // route
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#d6c49c'; ctx.lineWidth = 34;
+  ctx.beginPath(); ROAD.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  ctx.strokeStyle = '#cdb88b'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+  ctx.beginPath(); ROAD.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  ctx.setLineDash([]);
+  // bâtiments
+  building(RED_FORT.x, RED_FORT.y, RED, 'Fort rouge', 20);
+  building(BLUE_FORT.x, BLUE_FORT.y, BLUE, 'Ton fort', 20);
+  building(CASTLE.x, CASTLE.y, BLUE, 'Ton château · ' + castleGarrison, 30);
+  if (document.getElementById('arrows').checked) {
+    ctx.fillStyle = 'rgba(42,88,168,.06)'; ctx.strokeStyle = 'rgba(42,88,168,.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
+    ctx.beginPath(); ctx.arc(BLUE_FORT.x, BLUE_FORT.y, FORT_R, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // cibles en attente
+  for (const b of bands.filter(b => b.side === 'blue' && b.interceptD != null && b.state !== 'fight')) {
+    const p = at(ROAD, b.interceptD);
+    ctx.strokeStyle = 'rgba(42,88,168,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 6.29); ctx.stroke();
+  }
+  // réticule sur le château si visé
+  if (bands.some(b => b.side === 'red')) {
+    const r = 46 + Math.sin(time * 6) * 3;
+    ctx.strokeStyle = 'rgba(200,30,30,.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(CASTLE.x, CASTLE.y - 8, r, 0, 6.29); ctx.stroke();
+  }
+}
+function building(x, y, col, label, s) {
+  ctx.fillStyle = 'rgba(40,30,15,.2)'; ctx.beginPath(); ctx.ellipse(x, y + 4, s * 1.1, s * 0.4, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = shade(col, 0.8); ctx.fillRect(x - s * 0.8, y - s * 1.2, s * 1.6, s * 1.2);
+  ctx.fillStyle = shade(col, 1.05);
+  for (let i = -1; i <= 1; i++) ctx.fillRect(x + i * s * 0.55 - s * 0.18, y - s * 1.55, s * 0.36, s * 0.4);
+  ctx.fillStyle = '#3a2f22'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(label, x, y + s * 0.4 + 16);
+}
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#d9cdb0'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  drawWorld();
+  const items = [];
+  for (const b of bands) {
+    const col = b.side === 'red' ? RED : BLUE;
+    b.soldiers.forEach((s, i) => {
+      const row = Math.floor(i / b.width);
+      const cad = time * 8 - row * 0.55; // pas cadencé : chaque rang suit le précédent
+      const bob = s.moving ? Math.abs(Math.sin(cad)) * 1.0 : (b.state === 'fight' || b.state === 'siege' ? Math.abs(Math.sin(time * 14 + s.ph)) * 0.8 : 0);
+      const lean = s.moving ? (s.tx || 0) * 0.05 : (b.state === 'fight' || b.state === 'siege' ? Math.sin(time * 11 + s.ph) * 0.15 : 0);
+      items.push([s.y, s.x, s.y - bob, col, s.sh, lean, 1]);
+      if (i === Math.floor(b.width / 2)) items.push([s.y + 0.01, s.x, s.y - bob, col, 1, 0, 1, 'flag']);
+    });
+  }
+  for (const d of dying) {
+    const col = d.side === 'red' ? RED : BLUE;
+    items.push([d.y, d.x, d.y, col, d.sh * 0.8, d.dir * Math.min(1.4, d.t * 4), Math.max(0, 1 - d.t / 1.2)]);
+  }
+  items.sort((a, b) => a[0] - b[0]);
+  for (const it of items) it[7] === 'flag' ? flag(it[1], it[2], it[3]) : pill(it[1], it[2], it[3], it[4], it[5], it[6]);
+  // flèches
+  ctx.strokeStyle = '#3a2f22'; ctx.lineWidth = 1.2;
+  for (const a of arrows) {
+    if (a.t >= 1) continue;
+    const t = a.t, x = a.x0 + (a.tx - a.x0) * t, y = a.y0 + (a.ty - 4 - a.y0) * t - Math.sin(t * Math.PI) * 60;
+    const t2 = Math.max(0, t - 0.04), x2 = a.x0 + (a.tx - a.x0) * t2, y2 = a.y0 + (a.ty - 4 - a.y0) * t2 - Math.sin(t2 * Math.PI) * 60;
+    const dx = x - x2, dy = y - y2, l = Math.hypot(dx, dy) || 1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx / l * 7, y - dy / l * 7); ctx.stroke();
+  }
+  // étiquettes d'effectif
+  ctx.font = '700 12px system-ui'; ctx.textAlign = 'center';
+  for (const b of bands) {
+    const p = at(b.path, b.head);
+    const txt = String(b.soldiers.length);
+    const x = p.x, y = p.y - 22;
+    ctx.fillStyle = b.side === 'red' ? 'rgba(150,35,30,.92)' : 'rgba(30,65,130,.92)';
+    const w = ctx.measureText(txt).width + 10;
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 16, 5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(txt, x, y + 1);
+  }
+}
+
+// ---------- boucle ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * speedMul; last = now;
+  if (!ended || dying.length) step(dt);
+  else time += dt;
+  draw();
+  requestAnimationFrame(loop);
+}
+let msgTimer;
+function flash(t) {
+  const m = document.getElementById('msg');
+  if (!t) { m.style.opacity = 0; return; }
+  m.textContent = t; m.style.opacity = 1; clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => m.style.opacity = 0, 2600);
+}
+const nRed = document.getElementById('nRed'), nBlue = document.getElementById('nBlue'), nCastle = document.getElementById('nCastle');
+[['nRed', 'vRed'], ['w', 'vW'], ['nBlue', 'vBlue'], ['nCastle', 'vCastle']].forEach(([i, v]) => {
+  const el = document.getElementById(i); el.addEventListener('input', () => { document.getElementById(v).textContent = el.value; if (i !== 'nBlue') reset(); });
+});
+document.getElementById('restart').onclick = reset;
+document.getElementById('speed').onclick = e => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1; e.target.textContent = 'Vitesse ×' + speedMul; };
+reset();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

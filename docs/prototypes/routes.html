@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype — le pays des routes</title>
+<style>
+  html,body{margin:0;height:100%;background:#d9cdb0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#3a2f22;overflow:hidden;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:fixed;left:12px;top:12px;background:rgba(250,244,230,.94);border:1px solid #cbb994;border-radius:10px;padding:10px 12px;font-size:12.5px;width:270px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  #ui h1{font-size:14px;margin:0 0 6px}
+  #ui ul{margin:0 0 8px;padding-left:16px;line-height:1.4}
+  .row{display:flex;gap:4px;align-items:center;margin:5px 0;flex-wrap:wrap}
+  button{font:inherit;padding:4px 9px;border-radius:6px;border:1px solid #a8916a;background:#fff8ea;cursor:pointer}
+  button.on{background:#3a2f22;color:#fff6e2;border-color:#3a2f22}
+  #hud{position:fixed;right:12px;top:12px;background:rgba(250,244,230,.94);border:1px solid #cbb994;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;line-height:1.5}
+  #msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#3a2f22;color:#fff6e2;padding:6px 14px;border-radius:8px;font-weight:600;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+  #alert{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#a3231b;color:#fff;padding:8px 16px;border-radius:8px;font-weight:700;font-size:15px;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>Le pays des routes</h1>
+  <ul>
+    <li><b>Clic</b> sur ton château, un fort ou une armée pour le sélectionner.</li>
+    <li>Puis <b>clic sur un lieu</b> : l'armée y va <b>par les routes</b>.</li>
+    <li>Puis <b>clic ailleurs</b> (sur une colonne ennemie) : interception <b>hors route</b>, plus lente, qui coupe la colonne.</li>
+    <li><b>Clic droit sur un pont</b> : tu le brûles 35 s. Les armées recalculent leur route.</li>
+    <li>Les villages envoient des <b>charrettes de recrues</b> à leur fort. Elles se font piller si une armée ennemie les croise.</li>
+    <li>Les forts et châteaux tirent des flèches, et <b>un fort ennemi bloque la route</b> : pour passer, il faut le prendre.</li>
+    <li>Tu gagnes en prenant le château rouge.</li>
+  </ul>
+  <div class="row">Part envoyée : <button data-p="0.25">25 %</button><button data-p="0.5">50 %</button><button data-p="0.75" class="on">75 %</button><button data-p="1">100 %</button></div>
+  <div class="row"><button id="routes" class="on">Routes des armées visibles</button></div>
+  <div class="row"><button id="speed">Vitesse ×1</button><button id="pause">Pause</button><button id="restart">Relancer</button></div>
+</div>
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="alert"></div>
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const WW = 1200, WH = 700;
+let scale = 1, ox = 0, oy = 0, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  const left = innerWidth > 900 ? 292 : 0;
+  scale = Math.min((innerWidth - left) / WW, innerHeight / WH);
+  ox = left + (innerWidth - left - WW * scale) / 2; oy = (innerHeight - WH * scale) / 2;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- géométrie ----------
+function smooth(pts, step = 0.05) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let t = 0; t < 1; t += step) {
+      const t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1].slice());
+  return out;
+}
+function withCum(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1] };
+}
+function at(path, d) {
+  if (path.pts.length < 2) return { x: path.pts[0][0], y: path.pts[0][1], tx: 1, ty: 0 };
+  d = Math.max(0, Math.min(path.len, d));
+  let lo = 0, hi = path.cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path.cum[m] <= d) lo = m; else hi = m; }
+  const a = path.pts[lo], b = path.pts[hi], seg = path.cum[hi] - path.cum[lo] || 1, t = (d - path.cum[lo]) / seg;
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx: (b[0] - a[0]) / seg, ty: (b[1] - a[1]) / seg };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ---------- carte ----------
+const P = 1, R = 2, N = 0; // joueur (bleu), rouge, neutre
+const COL = { 1: [42, 88, 168], 2: [178, 52, 44], 0: [140, 128, 104] };
+const NODE_DEFS = [
+  // id, x, y, type, owner, garrison
+  ['C1', 120, 360, 'castle', P, 160], ['B1', 330, 200, 'fort', P, 70], ['B2', 330, 525, 'fort', P, 70],
+  ['v1', 190, 110, 'village', P], ['v2', 445, 120, 'village', P], ['v3', 200, 610, 'village', P], ['v4', 450, 625, 'village', P], ['v5', 245, 365, 'village', P],
+  ['C2', 1080, 340, 'castle', R, 160], ['R1', 870, 190, 'fort', R, 70], ['R2', 870, 520, 'fort', R, 70],
+  ['w1', 1010, 105, 'village', R], ['w2', 760, 115, 'village', R], ['w3', 1000, 615, 'village', R], ['w4', 755, 630, 'village', R], ['w5', 960, 350, 'village', R],
+  ['J1w', 515, 210, 'cross', N], ['J1e', 700, 205, 'cross', N], ['J2w', 510, 515, 'cross', N], ['J2e', 695, 520, 'cross', N],
+  ['n1', 520, 370, 'village', N], ['n2', 690, 362, 'village', N], ['n3', 600, 40, 'village', N], ['n4', 605, 672, 'village', N],
+];
+const EDGE_DEFS = [
+  ['C1', 'B1'], ['C1', 'B2'], ['C1', 'v5'], ['B1', 'v1'], ['B1', 'v2'], ['B2', 'v3'], ['B2', 'v4'], ['v1', 'C1'], ['v3', 'C1'],
+  ['B1', 'J1w'], ['v2', 'J1w'], ['B2', 'J2w'], ['v4', 'J2w'], ['B1', 'n1'], ['B2', 'n1'], ['v5', 'n1'],
+  ['J1w', 'J1e', 'bridge'], ['J2w', 'J2e', 'bridge'], ['n1', 'n2', 'ford'],
+  ['v2', 'n3'], ['n3', 'w2'], ['v4', 'n4'], ['n4', 'w4'],
+  ['C2', 'R1'], ['C2', 'R2'], ['C2', 'w5'], ['R1', 'w1'], ['R1', 'w2'], ['R2', 'w3'], ['R2', 'w4'], ['w1', 'C2'], ['w3', 'C2'],
+  ['R1', 'J1e'], ['w2', 'J1e'], ['R2', 'J2e'], ['w4', 'J2e'], ['R1', 'n2'], ['R2', 'n2'], ['w5', 'n2'],
+];
+const RIVER = withCum(smooth([[600, -30], [625, 120], [592, 290], [612, 450], [588, 600], [606, 740]]));
+
+let nodes, nodeById, edges, adj;
+function buildMap() {
+  nodes = NODE_DEFS.map(([id, x, y, type, owner, g]) => ({ id, x, y, type, owner, garrison: g || 0, burnUntil: 0, cartT: Math.random() * 6 }));
+  nodeById = Object.fromEntries(nodes.map(n => [n.id, n]));
+  edges = EDGE_DEFS.map(([a, b, kind], i) => {
+    const A = nodeById[a], B = nodeById[b];
+    let pts;
+    if (kind) pts = [[A.x, A.y], [B.x, B.y]];
+    else {
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, L = Math.hypot(B.x - A.x, B.y - A.y);
+      const off = (((i * 37) % 7) - 3) * L * 0.035;
+      pts = smooth([[A.x, A.y], [mx - (B.y - A.y) / L * off, my + (B.x - A.x) / L * off], [B.x, B.y]], 0.1);
+    }
+    const e = withCum(pts);
+    return Object.assign(e, { a, b, kind: kind || 'road', burnedUntil: 0, cooldown: 0 });
+  });
+  adj = {};
+  nodes.forEach(n => adj[n.id] = []);
+  edges.forEach(e => { adj[e.a].push(e); adj[e.b].push(e); });
+}
+const SPEED_FACTOR = { road: 1, bridge: 1, ford: 0.45, off: 0.55 };
+function passable(e) { return !(e.kind === 'bridge' && e.burnedUntil > time); }
+function dijkstra(from, side, dest) {
+  const d = {}, prev = {}, done = {};
+  nodes.forEach(n => d[n.id] = Infinity); d[from] = 0;
+  for (;;) {
+    let u = null;
+    for (const n of nodes) if (!done[n.id] && d[n.id] < Infinity && (u === null || d[n.id] < d[u])) u = n.id;
+    if (u === null) break;
+    done[u] = true;
+    const un = nodeById[u];
+    if (side && u !== from && u !== dest && (un.type === 'fort' || un.type === 'castle') && un.owner !== side && un.owner !== N) continue; // un fort ennemi bloque la route
+    for (const e of adj[u]) {
+      if (!passable(e)) continue;
+      const v = e.a === u ? e.b : e.a, c = d[u] + e.len / SPEED_FACTOR[e.kind];
+      if (c < d[v]) { d[v] = c; prev[v] = { u, e }; }
+    }
+  }
+  return { d, prev };
+}
+function nodePath(from, to, side) {
+  const { d, prev } = dijkstra(from, side, to);
+  if (d[to] === Infinity) return null;
+  const list = [to];
+  while (list[0] !== from) list.unshift(prev[list[0]].u);
+  return list;
+}
+function edgeBetween(a, b) { return adj[a].find(e => (e.a === a && e.b === b) || (e.a === b && e.b === a)); }
+
+// construit un chemin continu : (point de départ hors route ?) + suite de nœuds
+function buildRoute(startPt, ids) {
+  const pts = [], segs = [];
+  let d0 = 0;
+  const push = (arr, kind, edge, from, to) => {
+    const start = pts.length ? pts.length - 1 : 0;
+    arr.forEach((p, i) => { if (i === 0 && pts.length) return; pts.push(p); });
+    const c = withCum(pts);
+    segs.push({ kind, edge, from, to, startD: d0, endD: c.len });
+    d0 = c.len;
+  };
+  if (startPt) {
+    const first = ids.length ? nodeById[ids[0]] : null;
+    if (first && Math.hypot(first.x - startPt.x, first.y - startPt.y) > 2) push([[startPt.x, startPt.y], [first.x, first.y]], 'off', null, null, ids[0]);
+    else pts.push([startPt.x, startPt.y]);
+  }
+  for (let i = 0; i < ids.length - 1; i++) {
+    const e = edgeBetween(ids[i], ids[i + 1]);
+    const arr = e.a === ids[i] ? e.pts : e.pts.slice().reverse();
+    push(arr, e.kind, e, ids[i], ids[i + 1]);
+  }
+  if (!pts.length) { const n = nodeById[ids[0]]; pts.push([n.x, n.y]); }
+  return Object.assign(withCum(pts), { segs });
+}
+function segAt(path, d) {
+  for (const s of path.segs) if (d < s.endD) return s;
+  return path.segs[path.segs.length - 1];
+}
+
+// ---------- état ----------
+let time, armies, carts, dying, arrows, selected, sendPart = 0.75, speedMul = 1, paused = false, over = false, showRoutes = true, aiTimer, hover = null;
+const ROW_GAP = 6.2, COL_GAP = 5.2, SPEED = 26, FRONT = 40, KILL = 0.06;
+function widthFor(n) { return Math.max(2, Math.min(6, Math.round(Math.sqrt(n) / 2.2))); }
+function mkSoldiers(n, x, y) {
+  const s = [];
+  for (let i = 0; i < n; i++) s.push({ x: x + (Math.random() - .5) * 10, y: y + (Math.random() - .5) * 10, sh: 0.92 + Math.random() * 0.12 });
+  return s;
+}
+function newArmy(side, n, path, dest, x, y) {
+  return { side, soldiers: mkSoldiers(n, x, y), width: widthFor(n), path, head: 0, dest, state: 'march', foe: null, acc: 0, atNode: null, idleT: 0 };
+}
+function rowsOf(a) { return Math.ceil(a.soldiers.length / a.width); }
+function slot(a, i) {
+  const r = Math.floor(i / a.width), c = i % a.width;
+  const p = at(a.path, a.head - r * ROW_GAP);
+  const off = (c - (a.width - 1) / 2) * COL_GAP;
+  return { x: p.x - p.ty * off, y: p.y + p.tx * off, tx: p.tx };
+}
+function headPos(a) { return at(a.path, a.head); }
+
+function reset() {
+  time = 0; buildMap(); armies = []; carts = []; dying = []; arrows = []; selected = null; over = false; aiTimer = 10;
+  document.getElementById('alert').style.display = 'none';
+  flash('');
+}
+
+// ---------- ordres ----------
+function forts(side) { return nodes.filter(n => n.owner === side && n.type === 'fort').length; }
+function armyLimit(side) { return forts(side) + 2; }
+function armyCount(side) { return armies.filter(a => a.side === side).length; }
+
+function sendFromNode(src, target, part, offPt) {
+  const side = src.owner;
+  if (armyCount(side) >= armyLimit(side)) { if (side === P) flash('Limite d\'armées atteinte (' + armyLimit(side) + ')'); return null; }
+  const n = Math.floor(src.garrison * part);
+  if (n < 5) { if (side === P) flash('Pas assez d\'hommes'); return null; }
+  let path;
+  if (offPt) path = withCumSegs([[src.x, src.y], [offPt.x, offPt.y]], 'off');
+  else {
+    const ids = nodePath(src.id, target.id, side);
+    if (!ids || ids.length < 2) { if (side === P) flash('Aucune route praticable'); return null; }
+    path = buildRoute(null, ids);
+  }
+  src.garrison -= n;
+  const a = newArmy(side, n, path, offPt ? null : target.id, src.x, src.y);
+  armies.push(a);
+  return a;
+}
+function withCumSegs(pts, kind) { const p = withCum(pts); p.segs = [{ kind, edge: null, from: null, to: null, startD: 0, endD: p.len }]; return p; }
+function redirectArmy(a, target, offPt) {
+  const hp = headPos(a);
+  let path;
+  if (offPt) path = withCumSegs([[hp.x, hp.y], [offPt.x, offPt.y]], 'off');
+  else {
+    let ids;
+    if (a.atNode) ids = nodePath(a.atNode, target.id, a.side);
+    else {
+      // hors route : rejoindre le nœud le plus proche
+      let best = null; for (const n of nodes) if (!best || dist(n, hp) < dist(best, hp)) best = n;
+      const rest = nodePath(best.id, target.id, a.side); ids = rest;
+      if (ids) { path = buildRoute(hp, ids); }
+    }
+    if (!path) {
+      if (!ids || ids.length < 2) { if (a.side === P) flash('Aucune route praticable'); return; }
+      path = buildRoute(null, ids);
+    }
+  }
+  a.path = path; a.head = 0; a.dest = offPt ? null : target.id; a.state = 'march'; a.atNode = null; a.foe = null; a.idleT = 0;
+}
+
+// recalcul quand un pont brûle
+function reroute(m, isCart) {
+  const segs = m.path.segs; if (!segs) return;
+  const cur = segs.indexOf(segAt(m.path, m.head));
+  let k = -1;
+  for (let i = cur; i < segs.length; i++) {
+    const s = segs[i];
+    if (s.edge && !passable(s.edge) && (i > cur || m.head < s.startD + 3)) { k = i; break; }
+  }
+  if (k < 0) return;
+  const cutD = segs[k].startD, from = segs[k].from;
+  const keep = [];
+  for (let i = 0; i < m.path.pts.length && m.path.cum[i] <= cutD + 0.01; i++) keep.push(m.path.pts[i]);
+  let ids = m.dest ? nodePath(from, m.dest, m.side) : null;
+  if (isCart && !ids) { m.dead = true; return; }
+  const tail = ids && ids.length > 1 ? buildRoute(null, ids) : null;
+  const pts = keep.slice();
+  const newSegs = segs.slice(0, k);
+  if (tail) {
+    tail.pts.forEach((p, i) => { if (i > 0) pts.push(p); });
+    tail.segs.forEach(s => newSegs.push(Object.assign({}, s, { startD: s.startD + cutD, endD: s.endD + cutD })));
+  } else { m.dest = from; }
+  m.path = Object.assign(withCum(pts), { segs: newSegs });
+  if (m.side === P && !isCart) flash(tail ? 'Pont brûlé : ton armée fait un détour' : 'Pont brûlé : ton armée s\'arrête avant le pont');
+}
+function burnBridge(e) {
+  if (e.burnedUntil > time || e.cooldown > time) return;
+  e.burnedUntil = time + 35; e.cooldown = time + 60;
+  flash('Pont en feu pour 35 s');
+  armies.forEach(a => reroute(a, false));
+  carts.forEach(c => reroute(c, true));
+  carts = carts.filter(c => !c.dead);
+}
+
+// ---------- combat ----------
+function kill(a, k) {
+  for (let i = 0; i < k && a.soldiers.length; i++) {
+    const s = a.soldiers.pop();
+    dying.push({ x: s.x, y: s.y, t: 0, side: a.side, sh: s.sh, dir: Math.random() < .5 ? -1 : 1 });
+  }
+}
+function fallen(node, side) {
+  if (node.type === 'castle') {
+    const loser = node.owner;
+    nodes.forEach(n => { if (n.owner === loser) n.owner = side; });
+    armies.forEach(a => { if (a.side === loser) a.side = side; });
+    over = true;
+    flash(side === P ? 'Victoire : le royaume rouge est à toi' : 'Défaite : ton château est tombé');
+    return;
+  }
+  if (node.type === 'fort') {
+    const loser = node.owner;
+    // les villages dont c'était le fort le plus proche redeviennent neutres
+    for (const v of nodes.filter(n => n.type === 'village' && n.owner === loser)) {
+      const dv = dijkstra(v.id, loser).d;
+      let best = null;
+      for (const f of nodes.filter(n => n.owner === loser && (n.type === 'fort' || n.type === 'castle'))) if (!best || dv[f.id] < dv[best.id]) best = f;
+      if (best === node) v.owner = N;
+    }
+    node.owner = side;
+    flash((side === P ? 'Fort pris' : 'Fort perdu') + ' : ses villages deviennent neutres');
+  }
+}
+function arrive(a) {
+  const node = a.dest ? nodeById[a.dest] : null;
+  if (!node) { a.state = 'idle'; a.atNode = null; return; }
+  a.atNode = node.id;
+  if (node.owner === a.side) {
+    if (node.type === 'fort' || node.type === 'castle') { node.garrison += a.soldiers.length; a.soldiers = []; return; }
+    a.state = 'idle'; return;
+  }
+  if (node.type === 'cross') { a.state = 'idle'; return; }
+  if (node.type === 'village') {
+    if (node.owner === N) { node.owner = a.side; flash(a.side === P ? 'Village pris' : 'Le rouge prend un village'); }
+    else { node.burnUntil = time + 30; flash(a.side === P ? 'Village pillé (son fort tient encore)' : 'Un de tes villages est pillé'); }
+    a.state = 'idle'; return;
+  }
+  a.state = 'siege';
+}
+function nearbySoldier(pos, army, r) {
+  for (let j = 0; j < army.soldiers.length; j++) { const s = army.soldiers[j]; if (Math.abs(s.x - pos.x) < r && Math.abs(s.y - pos.y) < r) return j; }
+  return -1;
+}
+function contacts() {
+  for (const A of armies) {
+    if (A.state !== 'march' || A.foe) continue;
+    const hp = A.soldiers.length ? A.soldiers[0] : null; if (!hp) continue;
+    for (const B of armies) {
+      if (B.side === A.side || !B.soldiers.length) continue;
+      const j = nearbySoldier(hp, B, 8);
+      if (j < 0) continue;
+      const r = Math.floor(j / B.width);
+      if (B.state === 'march' && !B.foe && r > 0 && r < rowsOf(B) - 1 && B.path.segs) {
+        const rear = { side: B.side, soldiers: B.soldiers.splice(r * B.width), width: B.width, path: B.path, head: B.head - r * ROW_GAP - ROW_GAP, dest: B.dest, state: 'fight', foe: A, acc: 0, atNode: null, idleT: 0 };
+        armies.push(rear);
+        A.state = 'fight'; A.foe = rear;
+        flash('Colonne coupée : ' + B.soldiers.length + ' continuent, ' + rear.soldiers.length + ' sont bloqués');
+      } else {
+        A.state = 'fight'; A.foe = B;
+        if (!B.foe) { B.prevState = B.state; B.state = 'fight'; B.foe = A; }
+      }
+      break;
+    }
+  }
+}
+
+// ---------- IA rouge ----------
+function aiTick() {
+  // armées rouges qui attendent : les renvoyer
+  for (const a of armies.filter(a => a.side === R && a.state === 'idle' && a.idleT > 5)) {
+    const tgt = aiTarget(a.atNode, a.soldiers.length);
+    if (tgt) redirectArmy(a, tgt);
+    else { const f = nearestOwn(R, a.atNode); if (f) redirectArmy(a, f); }
+  }
+  aiTimer -= 1;
+  if (aiTimer > 0) return;
+  aiTimer = 16 + Math.random() * 8;
+  const srcs = nodes.filter(n => n.owner === R && (n.type === 'fort' || n.type === 'castle') && n.garrison > 50);
+  if (!srcs.length) return;
+  srcs.sort((a, b) => b.garrison - a.garrison);
+  const src = srcs[0];
+  const part = src.type === 'castle' ? 0.5 : 0.75;
+  const tgt = aiTarget(src.id, Math.floor(src.garrison * part));
+  if (tgt) sendFromNode(src, tgt, part);
+}
+function nearestOwn(side, from) {
+  if (!from) return null;
+  const { d } = dijkstra(from, side); let best = null;
+  for (const n of nodes) if (n.owner === side && (n.type === 'fort' || n.type === 'castle') && d[n.id] < Infinity && (!best || d[n.id] < d[best.id])) best = n;
+  return best;
+}
+function aiTarget(from, n) {
+  if (!from) return null;
+  const { d } = dijkstra(from, R); let best = null, bs = Infinity;
+  for (const t of nodes) {
+    if (t.owner === R || t.type === 'cross' || d[t.id] === Infinity) continue;
+    let s = d[t.id] * 0.4;
+    if (t.type === 'village') { if (t.owner === P && t.burnUntil > time) continue; s += t.owner === N ? 20 : 70; }
+    else { if (n < t.garrison * 1.4 + 10) continue; s += t.garrison * 2 - (t.type === 'castle' ? 120 : 0); }
+    if (s < bs) { bs = s; best = t; }
+  }
+  return best;
+}
+
+// ---------- simulation ----------
+let aiAcc = 0;
+function step(dt) {
+  time += dt;
+  // production
+  for (const n of nodes) {
+    if (n.type === 'castle' && n.owner !== N) n.garrison += 1.1 * dt;
+    if ((n.type === 'fort' && n.garrison > 300) || (n.type === 'castle' && n.garrison > 400)) n.garrison -= n.garrison * 0.02 * dt;
+    if (n.type === 'village' && n.owner !== N && n.burnUntil < time) {
+      n.cartT += dt;
+      if (n.cartT > 10) {
+        n.cartT = 0;
+        const f = nearestOwn(n.owner, n.id);
+        if (f) { const ids = nodePath(n.id, f.id, n.owner); if (ids && ids.length > 1) carts.push({ side: n.owner, path: buildRoute(null, ids), head: 0, dest: f.id, n: 6 }); }
+      }
+    }
+  }
+  // déplacements
+  for (const a of armies) if (a.state === 'march') {
+    const s = segAt(a.path, a.head);
+    a.head = Math.min(a.path.len, a.head + SPEED * SPEED_FACTOR[s ? s.kind : 'road'] * dt);
+    if (a.head >= a.path.len - 0.01) arrive(a);
+  }
+  for (const a of armies) if (a.state === 'idle') a.idleT += dt;
+  for (const c of carts) {
+    const s = segAt(c.path, c.head);
+    c.head += 30 * SPEED_FACTOR[s ? s.kind : 'road'] * dt;
+    if (c.head >= c.path.len) {
+      const f = nodeById[c.dest];
+      if (f.owner === c.side) f.garrison += c.n;
+      c.dead = true;
+    } else {
+      const p = at(c.path, c.head);
+      for (const a of armies) if (a.side !== c.side && nearbySoldier(p, a, 12) >= 0) {
+        c.dead = true;
+        a.soldiers.push(...mkSoldiers(c.n, p.x, p.y));
+        flash(a.side === P ? 'Charrette ennemie pillée : +' + c.n + ' recrues' : 'Une de tes charrettes a été pillée');
+        break;
+      }
+    }
+  }
+  carts = carts.filter(c => !c.dead);
+  contacts();
+  // combats armée contre armée
+  for (const a of armies) if (a.state === 'fight' && a.foe) {
+    a.foe.acc += Math.min(a.soldiers.length, FRONT) * KILL * dt;
+  }
+  // sièges
+  for (const a of armies) if (a.state === 'siege') {
+    const node = nodeById[a.dest];
+    if (node.owner === a.side) { node.garrison += a.soldiers.length; a.soldiers = []; continue; }
+    a.sacc = (a.sacc || 0) + Math.min(a.soldiers.length, FRONT) * KILL * dt;
+    const k = Math.floor(a.sacc); a.sacc -= k; node.garrison = Math.max(0, node.garrison - k);
+    a.acc += Math.min(node.garrison, FRONT) * KILL * 1.3 * dt;
+    if (node.garrison <= 0.5 && a.soldiers.length) {
+      fallen(node, a.side);
+      node.garrison = a.soldiers.length; a.soldiers = [];
+    }
+  }
+  for (const a of armies) { const k = Math.floor(a.acc); a.acc -= k; kill(a, k); }
+  // flèches des forts et châteaux
+  for (const n of nodes) {
+    if (!(n.type === 'fort' || n.type === 'castle') || n.owner === N || n.garrison < 1) continue;
+    const Rr = n.type === 'castle' ? 165 : 145;
+    const targets = [];
+    for (const a of armies) if (a.side !== n.owner) for (const s of a.soldiers) if (Math.hypot(s.x - n.x, s.y - n.y) < Rr) targets.push([a, s]);
+    if (!targets.length) { n.arrowAcc = 0; continue; }
+    n.arrowAcc = (n.arrowAcc || 0) + Math.min(4, 1 + n.garrison / 50) * dt;
+    while (n.arrowAcc >= 1) {
+      n.arrowAcc -= 1;
+      const [a, s] = targets[Math.floor(Math.random() * targets.length)];
+      arrows.push({ x0: n.x + (Math.random() - .5) * 16, y0: n.y - 26, a, s, tx: s.x, ty: s.y, t: 0, hit: Math.random() < 0.65 });
+    }
+  }
+  for (const ar of arrows) {
+    ar.t += dt / 0.7;
+    if (!ar.done) { ar.tx = ar.s.x; ar.ty = ar.s.y; }
+    if (ar.t >= 1 && !ar.done) {
+      ar.done = true;
+      const i = ar.a.soldiers.indexOf(ar.s);
+      if (ar.hit && i >= 0) { ar.a.soldiers.splice(i, 1); dying.push({ x: ar.s.x, y: ar.s.y, t: 0, side: ar.a.side, sh: ar.s.sh, dir: Math.random() < .5 ? -1 : 1 }); }
+    }
+  }
+  arrows = arrows.filter(ar => ar.t < 1.15);
+  // fins de combat
+  for (const a of armies) {
+    if (a.state === 'fight' && (!a.foe || !a.foe.soldiers.length || !armies.includes(a.foe))) {
+      a.foe = null;
+      if (a.head < a.path.len - 0.5) a.state = 'march';
+      else if (a.dest && a.atNode == null) arrive(a); else a.state = 'idle';
+    }
+  }
+  armies = armies.filter(a => a.soldiers.length > 0);
+  if (selected && selected.soldiers && !armies.includes(selected)) selected = null;
+  // ressort des soldats vers leur place
+  for (const a of armies) {
+    a.soldiers.forEach((s, i) => {
+      const t = slot(a, i);
+      const k = 1 - Math.pow(0.78, dt * 60);
+      s.x += (t.x - s.x) * k; s.y += (t.y - s.y) * k; s.tx = t.tx;
+    });
+  }
+  dying.forEach(d => d.t += dt); dying = dying.filter(d => d.t < 1.2);
+  aiAcc += dt; while (aiAcc >= 1) { aiAcc -= 1; if (!over) aiTick(); }
+}
+
+// ---------- entrée ----------
+function toWorld(e) { return { x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale }; }
+function nodeAt(p) { let best = null; for (const n of nodes) { const r = n.type === 'castle' ? 30 : n.type === 'fort' ? 22 : 16; if (dist(n, p) < r && (!best || dist(n, p) < dist(best, p))) best = n; } return best; }
+function armyAt(p, side) { for (const a of armies) if ((side == null || a.side === side) && nearbySoldier(p, a, 7) >= 0) return a; return null; }
+function bridgeAt(p) { for (const e of edges) if (e.kind === 'bridge') { const m = at(e, e.len / 2); if (Math.hypot(m.x - p.x, m.y - p.y) < 40) return e; } return null; }
+cv.addEventListener('contextmenu', e => {
+  e.preventDefault(); if (over) return;
+  const p = toWorld(e), b = bridgeAt(p);
+  if (b) burnBridge(b); else selected = null;
+});
+cv.addEventListener('click', e => {
+  if (over) return;
+  const p = toWorld(e);
+  const node = nodeAt(p), myArmy = armyAt(p, P);
+  if (!selected) {
+    if (node && node.owner === P && (node.type === 'fort' || node.type === 'castle')) selected = node;
+    else if (myArmy) selected = myArmy;
+    return;
+  }
+  if (node && node === selected) { selected = null; return; }
+  if (myArmy && myArmy === selected) { selected = null; return; }
+  if (node) {
+    if (selected.soldiers) redirectArmy(selected, node);
+    else sendFromNode(selected, node, sendPart);
+    selected = null; return;
+  }
+  // hors route : interception
+  if (selected.soldiers) redirectArmy(selected, null, p);
+  else sendFromNode(selected, null, sendPart, p);
+  selected = null;
+});
+cv.addEventListener('mousemove', e => { hover = toWorld(e); });
+addEventListener('keydown', e => { if (e.key === 'Escape') selected = null; });
+
+// ---------- rendu ----------
+function rgb(c, k = 1, a = 1) { return `rgba(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)},${a})`; }
+function pill(x, y, col, sh, lean, alpha) {
+  const w = 4.4, h = 9;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(lean); ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(40,30,15,.22)'; ctx.beginPath(); ctx.ellipse(0, 0.5, 3.2, 1.3, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = rgb(col, sh); ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, w / 2); ctx.fill();
+  ctx.fillStyle = rgb([150, 150, 150], sh * 0.95); ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h * 0.36, [w / 2, w / 2, 1, 1]); ctx.fill();
+  ctx.restore();
+}
+function flagAt(x, y, col) {
+  ctx.strokeStyle = '#4a3a26'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 2, y - 8); ctx.lineTo(x + 2, y - 22); ctx.stroke();
+  const w = Math.sin(time * 6) * 1.4;
+  ctx.fillStyle = rgb(col, 1.1); ctx.beginPath(); ctx.moveTo(x + 2, y - 22); ctx.lineTo(x + 11, y - 20 + w); ctx.lineTo(x + 2, y - 16); ctx.fill();
+}
+function strokePath(pts, from = 0) {
+  ctx.beginPath(); for (let i = from; i < pts.length; i++) i === from ? ctx.moveTo(pts[i][0], pts[i][1]) : ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
+}
+function drawMap() {
+  ctx.fillStyle = '#e9dfc7'; ctx.fillRect(0, 0, WW, WH);
+  // territoires (halo doux)
+  for (const n of nodes) {
+    if (n.owner === N || n.type === 'cross') continue;
+    const r = n.type === 'castle' ? 120 : n.type === 'fort' ? 95 : 60;
+    const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r);
+    g.addColorStop(0, rgb(COL[n.owner], 1, 0.13)); g.addColorStop(1, rgb(COL[n.owner], 1, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.29); ctx.fill();
+  }
+  // rivière
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#9fbcc8'; ctx.lineWidth = 40; strokePath(RIVER.pts);
+  ctx.strokeStyle = '#b6d0d9'; ctx.lineWidth = 26; strokePath(RIVER.pts);
+  // routes
+  for (const e of edges) {
+    if (e.kind === 'ford') {
+      ctx.strokeStyle = 'rgba(200,185,150,.6)'; ctx.lineWidth = 12; strokePath(e.pts);
+      ctx.fillStyle = '#a99c7f';
+      for (let d = 6; d < e.len; d += 11) { const p = at(e, d); ctx.beginPath(); ctx.ellipse(p.x, p.y, 4, 2.6, 0, 0, 6.29); ctx.fill(); }
+      continue;
+    }
+    ctx.strokeStyle = '#d6c49c'; ctx.lineWidth = 16; strokePath(e.pts);
+    ctx.strokeStyle = '#cdb88b'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 7]); strokePath(e.pts); ctx.setLineDash([]);
+    if (e.kind === 'bridge') {
+      const burned = e.burnedUntil > time;
+      const m = at(e, e.len / 2), ang = Math.atan2(m.ty, m.tx);
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(ang);
+      ctx.fillStyle = burned ? '#3d3026' : '#8a6a44'; ctx.fillRect(-40, -11, 80, 22);
+      ctx.strokeStyle = burned ? '#2a211a' : '#6d5232'; ctx.lineWidth = 1;
+      for (let x = -38; x < 40; x += 6) { ctx.beginPath(); ctx.moveTo(x, -11); ctx.lineTo(x, 11); ctx.stroke(); }
+      if (burned) {
+        for (let i = 0; i < 9; i++) {
+          const fx = -34 + i * 8.5, fh = 8 + Math.abs(Math.sin(time * 9 + i * 1.7)) * 9;
+          ctx.fillStyle = i % 2 ? 'rgba(240,130,40,.9)' : 'rgba(250,200,60,.9)';
+          ctx.beginPath(); ctx.moveTo(fx - 4, 0); ctx.quadraticCurveTo(fx, -fh * 1.6, fx + 4, 0); ctx.fill();
+        }
+      }
+      ctx.restore();
+      if (burned) { ctx.fillStyle = '#7a2a1a'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(e.burnedUntil - time) + ' s', m.x, m.y + 28); }
+    }
+  }
+}
+function house(x, y, col, burning) {
+  ctx.fillStyle = 'rgba(40,30,15,.18)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 9, 3, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = burning ? '#5a4a3a' : '#efe4cc'; ctx.fillRect(x - 6, y - 7, 12, 9);
+  ctx.fillStyle = burning ? '#3a2f22' : rgb(col, 0.95); ctx.beginPath(); ctx.moveTo(x - 8, y - 6); ctx.lineTo(x, y - 13); ctx.lineTo(x + 8, y - 6); ctx.fill();
+  if (burning) for (let i = 0; i < 3; i++) {
+    const fx = x - 4 + i * 4, fh = 6 + Math.abs(Math.sin(time * 8 + i)) * 6;
+    ctx.fillStyle = 'rgba(245,150,40,.9)'; ctx.beginPath(); ctx.moveTo(fx - 2.5, y - 10); ctx.quadraticCurveTo(fx, y - 10 - fh, fx + 2.5, y - 10); ctx.fill();
+  }
+}
+function keep(x, y, col, s) {
+  ctx.fillStyle = 'rgba(40,30,15,.2)'; ctx.beginPath(); ctx.ellipse(x, y + 3, s * 1.1, s * 0.38, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = rgb(col, 0.8); ctx.fillRect(x - s * 0.8, y - s * 1.15, s * 1.6, s * 1.15);
+  ctx.fillStyle = rgb(col, 1.05); for (let i = -1; i <= 1; i++) ctx.fillRect(x + i * s * 0.55 - s * 0.18, y - s * 1.5, s * 0.36, s * 0.4);
+  ctx.fillStyle = 'rgba(30,20,10,.5)'; ctx.fillRect(x - s * 0.15, y - s * 0.45, s * 0.3, s * 0.45);
+}
+function drawNodes() {
+  const targeted = new Set(armies.filter(a => a.side === R && a.dest).map(a => a.dest));
+  for (const n of nodes) {
+    const col = COL[n.owner];
+    if (n.type === 'cross') continue;
+    if (n.type === 'village') {
+      house(n.x - 6, n.y + 2, col, n.burnUntil > time); house(n.x + 7, n.y - 3, col, n.burnUntil > time);
+    } else keep(n.x, n.y, col, n.type === 'castle' ? 26 : 17);
+    if (n.type !== 'village') {
+      const txt = String(Math.floor(n.garrison));
+      ctx.font = '700 12px system-ui'; ctx.textAlign = 'center';
+      const w = ctx.measureText(txt).width + 10;
+      ctx.fillStyle = rgb(col, 0.85, 0.95); ctx.beginPath(); ctx.roundRect(n.x - w / 2, n.y + 9, w, 16, 5); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, n.x, n.y + 21);
+    }
+    if (targeted.has(n.id) && n.owner === P) {
+      const r = (n.type === 'castle' ? 44 : n.type === 'fort' ? 34 : 24) + Math.sin(time * 6) * 3;
+      ctx.strokeStyle = 'rgba(200,30,30,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(n.x, n.y - 6, r, 0, 6.29); ctx.stroke();
+    }
+  }
+  if (selected && !selected.soldiers) {
+    const n = selected, Rr = n.type === 'castle' ? 165 : 145;
+    ctx.strokeStyle = 'rgba(42,88,168,.4)'; ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(n.x, n.y, Rr, 0, 6.29); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(n.x, n.y - 8, n.type === 'castle' ? 36 : 27, 0, 6.29); ctx.stroke();
+  }
+}
+function drawRoutes() {
+  ctx.lineWidth = 2.5; ctx.setLineDash([3, 7]);
+  for (const a of armies) {
+    if (a.state !== 'march' || !showRoutes) continue;
+    const pts = [];
+    const hp = at(a.path, a.head); pts.push([hp.x, hp.y]);
+    for (let i = 0; i < a.path.pts.length; i++) if (a.path.cum[i] > a.head) pts.push(a.path.pts[i]);
+    ctx.strokeStyle = rgb(COL[a.side], 1, 0.55); strokePath(pts);
+    const end = pts[pts.length - 1];
+    ctx.setLineDash([]); ctx.fillStyle = rgb(COL[a.side], 1, 0.6); ctx.beginPath(); ctx.arc(end[0], end[1], 4, 0, 6.29); ctx.fill(); ctx.setLineDash([3, 7]);
+  }
+  ctx.setLineDash([]);
+  // aperçu de l'ordre
+  if (selected && hover && !over) {
+    const node = nodeAt(hover);
+    const start = selected.soldiers ? (selected.atNode ? nodeById[selected.atNode] : null) : selected;
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    if (node && start && node !== start) {
+      const ids = nodePath(start.id, node.id, P);
+      if (ids) { ctx.setLineDash([8, 6]); strokePath(buildRoute(null, ids).pts); ctx.setLineDash([]); }
+    } else if (!node) {
+      const sp = selected.soldiers ? headPos(selected) : selected;
+      ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'left'; ctx.fillText('hors route (lent)', hover.x + 10, hover.y - 8);
+    }
+  }
+}
+function cartDraw(c) {
+  const p = at(c.path, c.head), ang = Math.atan2(p.ty, p.tx);
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.fillStyle = 'rgba(40,30,15,.2)'; ctx.beginPath(); ctx.ellipse(0, 2, 9, 3, 0, 0, 6.29); ctx.fill();
+  const dir = Math.cos(ang) >= 0 ? 1 : -1;
+  ctx.scale(dir, 1);
+  ctx.fillStyle = '#7a5a36'; ctx.fillRect(-7, -7, 10, 6);
+  ctx.fillStyle = rgb(COL[c.side], 1); ctx.fillRect(-7, -10, 10, 3);
+  ctx.fillStyle = '#3a2f22'; ctx.beginPath(); ctx.arc(-5, 0, 2.2, 0, 6.29); ctx.arc(1.5, 0, 2.2, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#6b4a2e'; ctx.beginPath(); ctx.ellipse(8, -5, 3.6, 2.4, 0, 0, 6.29); ctx.fill();
+  ctx.fillRect(10, -9, 2, 4);
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#d9cdb0'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  drawMap(); drawRoutes(); drawNodes();
+  carts.forEach(cartDraw);
+  const items = [];
+  for (const a of armies) {
+    const col = COL[a.side];
+    a.soldiers.forEach((s, i) => {
+      const row = Math.floor(i / a.width);
+      const moving = a.state === 'march', fighting = a.state === 'fight' || a.state === 'siege';
+      const bob = moving ? Math.abs(Math.sin(time * 8 - row * 0.55)) : fighting ? Math.abs(Math.sin(time * 14 + i)) * 0.8 : 0;
+      const lean = moving ? (s.tx || 0) * 0.05 : fighting ? Math.sin(time * 11 + i) * 0.15 : 0;
+      items.push([s.y, s.x, s.y - bob, col, s.sh, lean, 1]);
+      if (i === Math.floor(a.width / 2)) items.push([s.y + 0.01, s.x, s.y - bob, col, 1, 0, 1, 'flag']);
+    });
+  }
+  for (const d of dying) items.push([d.y, d.x, d.y, COL[d.side], d.sh * 0.8, d.dir * Math.min(1.4, d.t * 4), Math.max(0, 1 - d.t / 1.2)]);
+  items.sort((a, b) => a[0] - b[0]);
+  for (const it of items) it[7] === 'flag' ? flagAt(it[1], it[2], it[3]) : pill(it[1], it[2], it[3], it[4], it[5], it[6]);
+  // flèches
+  ctx.strokeStyle = '#3a2f22'; ctx.lineWidth = 1.2;
+  for (const a of arrows) {
+    if (a.t >= 1) continue;
+    const f = t => [a.x0 + (a.tx - a.x0) * t, a.y0 + (a.ty - 4 - a.y0) * t - Math.sin(t * Math.PI) * 55];
+    const [x, y] = f(a.t), [x2, y2] = f(Math.max(0, a.t - 0.04)), dx = x - x2, dy = y - y2, l = Math.hypot(dx, dy) || 1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx / l * 7, y - dy / l * 7); ctx.stroke();
+  }
+  // étiquettes d'armées
+  ctx.font = '700 11px system-ui'; ctx.textAlign = 'center';
+  for (const a of armies) {
+    const s = a.soldiers[0]; if (!s) continue;
+    const txt = String(a.soldiers.length), w = ctx.measureText(txt).width + 9;
+    ctx.fillStyle = rgb(COL[a.side], 0.85, 0.95); ctx.beginPath(); ctx.roundRect(s.x - w / 2, s.y - 34, w, 15, 5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(txt, s.x, s.y - 23);
+    if (a === selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(s.x - w / 2 - 2, s.y - 36, w + 4, 19, 6); ctx.stroke(); }
+  }
+  // HUD
+  document.getElementById('hud').innerHTML = `Armées ${armyCount(P)}/${armyLimit(P)} · Forts ${forts(P)}<br><span style="color:#a3231b">Rouge : armées ${armyCount(R)}/${armyLimit(R)} · forts ${forts(R)}</span>`;
+  const al = document.getElementById('alert');
+  const threat = armies.filter(a => a.side === R && a.dest === 'C1' && a.state === 'march');
+  if (threat.length && !over) {
+    const a = threat[0], eta = Math.round((a.path.len - a.head) / SPEED);
+    al.style.display = 'block'; al.textContent = `⚠ Ton château est visé : ${threat.reduce((s, a) => s + a.soldiers.length, 0)} hommes, arrivée ~${eta} s`;
+  } else al.style.display = 'none';
+}
+
+// ---------- boucle ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * speedMul; last = now;
+  if (!paused && !over) step(dt); else if (over) { time += dt; dying.forEach(d => d.t += dt); }
+  draw(); requestAnimationFrame(loop);
+}
+let msgTimer;
+function flash(t) {
+  const m = document.getElementById('msg');
+  if (!t) { m.style.opacity = 0; return; }
+  m.textContent = t; m.style.opacity = 1; clearTimeout(msgTimer); msgTimer = setTimeout(() => m.style.opacity = 0, 2800);
+}
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { sendPart = +b.dataset.p; document.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); });
+document.getElementById('routes').onclick = e => { showRoutes = !showRoutes; e.target.classList.toggle('on', showRoutes); };
+document.getElementById('speed').onclick = e => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1; e.target.textContent = 'Vitesse ×' + speedMul; };
+document.getElementById('pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Reprendre' : 'Pause'; };
+document.getElementById('restart').onclick = reset;
+window.__dbg = () => ({ time, armies: armies.map(a => [a.side, a.soldiers.length, a.state, a.dest]), nodes: nodes.filter(n => n.type !== 'cross').map(n => [n.id, n.owner, Math.floor(n.garrison)]), carts: carts.length });
+window.__step = (s) => { for (let i = 0; i < s * 20; i++) step(0.05); };
+window.__api = { sendFromNode: (a, b, p) => sendFromNode(nodeById[a], nodeById[b], p), burn: i => burnBridge(edges.filter(e => e.kind === 'bridge')[i]), nodeById: id => nodeById[id] };
+reset();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
