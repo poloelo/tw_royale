@@ -12,6 +12,7 @@ import {
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
 import { ClientNav } from './net/clientNav';
+import { download } from './net/download';
 import type { GameHost } from './net/host';
 import { Camera } from './render/camera';
 import { SnapshotBuffer } from './render/interp';
@@ -93,7 +94,7 @@ export class GameClient {
   private placeFit = false;
   /** Dernière annonce d'encerclement de chaque lieu (ms). */
   private encircleToast = new Map<string, number>();
-  private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {};
+  private endActions: { replay?: () => void; menu?: () => void; rewatch?: () => void; journal?: () => void } = {};
   private animator = new ArmyAnimator();
   private displayed: ArmyDisplay[] = [];
   private debugLabels: boolean;
@@ -126,7 +127,8 @@ export class GameClient {
 
   constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; custom?: CustomInfo; onReplay?: () => void; onMenu?: () => void } = {}) {
     this.custom = opts.custom ?? null;
-    this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined };
+    this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined,
+      journal: host.journalFile ? () => { const f = host.journalFile?.(); if (f) download(f.name, f.text); } : undefined };
     this.me = me;
     this.relations = new Relations(me);
     this.spectate = !!opts.spectate;
@@ -170,6 +172,15 @@ export class GameClient {
     // réglage du son : à gauche de la partie droite de la barre (qui déborde sur les petits écrans)
     const top = document.getElementById('topbar')!;
     top.insertBefore(soundControl(), top.querySelector('.spacer')?.nextSibling ?? null);
+    // journal de la partie jusqu'ici, à tout moment (le même bouton est sur l'écran de fin)
+    if (this.endActions.journal) {
+      const dl = document.createElement('button');
+      dl.className = 'journal-btn';
+      dl.textContent = '📜';
+      dl.title = 'Télécharger le journal de la partie jusqu’ici (fichier JSON : événements, royaumes, décisions des bots, vos ordres, accéléré)';
+      dl.onclick = this.endActions.journal;
+      top.insertBefore(dl, top.querySelector('.spacer')?.nextSibling ?? null);
+    }
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.reservoirs = new ReservoirsBlock(this.ui, (id, add) => this.pickReservoir(id, add));

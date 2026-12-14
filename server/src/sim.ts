@@ -16,9 +16,9 @@
 // dans docs/mesures/sim/<date>-<commit court>/ (`out=` pour un autre dossier, `csv=` / `rapport=` pour un fichier).
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { CONFIG, PERSONALITY_NAMES, createGame, gameOptionsFromArgs, isLieu, NEUTRAL, type Personality } from '@tdr/shared';
+import { CONFIG, PERSONALITY_NAMES, createGame, gameOptionsFromArgs, isLieu, Journal, NEUTRAL, type Personality } from '@tdr/shared';
 import { Jouabilite } from './jouabilite';
-import { Journal } from './journal';
+import { writeJournal } from './journal';
 import { Releve } from './releve';
 import { gameLabel, outputDir, runBatch } from './lot';
 import { customLine, loadCustomArgs, withPresetGame } from './customArgs';
@@ -45,7 +45,7 @@ function runOne() {
   // ---- journal --------------------------------------------------------------
   // trace brute (ancien `log=<chemin>`) : chaque événement, et les ordres des bots avec `cmds=1`
   const logPath = args.trace ? resolve(process.env.INIT_CWD ?? process.cwd(), args.trace) : null;
-  // journal complet de la partie (server/src/journal.ts) : `log=full` par défaut, `log=off` pour s'en passer
+  // journal complet de la partie (shared/src/journal.ts, écrit par server/src/journal.ts) : `log=full` par défaut, `log=off` pour s'en passer
   const journal = (args.log ?? 'full') === 'off' ? null : new Journal(game, custom?.name);
   if (logPath) mkdirSync(dirname(logPath), { recursive: true });
   const out = logPath ? createWriteStream(logPath) : null;
@@ -117,7 +117,7 @@ function runOne() {
   mkdirSync(dirname(csvPath), { recursive: true });
   mkdirSync(dirname(reportPath), { recursive: true });
   writeFileSync(csvPath, releve.csv());
-  const journalFiles = journal?.write(csvPath.replace(/\.csv$/, '')) ?? [];
+  const journalFiles = (journal ? writeJournal(journal, csvPath.replace(/\.csv$/, '')) : null) ?? [];
   const mark = customLine(custom, opts.difficulty);
   writeFileSync(reportPath, `Tableau de jouabilité (${game.map}, graine ${seed}, ${n} joueurs, ${opts.difficulty})\n${mark ? `${mark}\n` : ''}${table.report()}\n`);
   if (worker) process.send!(resume);

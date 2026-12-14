@@ -290,7 +290,7 @@ export class SeigneurBot implements Bot {
   }
 
   /**
-   * État d'esprit du bot, pour le journal des mesures (`server/src/journal.ts`) : royaume cible et pourquoi, les trois
+   * État d'esprit du bot, pour le journal des mesures (`shared/src/journal.ts`) : royaume cible et pourquoi, les trois
    * meilleures attaques envisagées (besoin, hommes réunissables, verdict) et le château ennemi le plus proche. Calculé
    * sur la dernière vue perçue, sans rien changer à ses décisions.
    */

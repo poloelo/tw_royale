@@ -15,9 +15,12 @@ Pour chaque partie `<carte>-s<graine>` :
 
 Et pour la série : `resume-<cartes>-s<graines>.txt` / `.csv`.
 
-Les trois derniers fichiers forment le **journal complet** (`server/src/journal.ts`). Il est écrit par défaut (`log=full`) ;
+Les trois derniers fichiers forment le **journal complet** (`shared/src/journal.ts`, fichiers écrits par `server/src/journal.ts`). Il est écrit par défaut (`log=full`) ;
 `log=off` s'en passe. Il ne change rien à la partie : même graine, même partie, avec ou sans journal. Taille : environ
 1,5 Mo par partie de 45 min à 14 joueurs.
+Le même journal se télécharge depuis le jeu (bouton 📜, et « Télécharger le journal » en fin de partie) : un seul
+fichier JSON qui contient les trois (`royaumes_csv`, `evenements`, `decisions_bots`), plus les phrases des bots et
+l'accéléré ; les ordres du joueur y ont la raison `joueur` (`docs/rework.md`, section 33).
 
 Conventions communes : `minute` = minutes de jeu depuis la fin du placement (la trêve commence à 0), à 0,01 près.
 Les royaumes sont nommés par le nom de leur seigneur ; `neutre` pour un lieu sans maître. Les lieux sont désignés par

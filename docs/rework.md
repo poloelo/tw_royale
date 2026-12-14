@@ -1060,3 +1060,19 @@ Archipel et fleuve, graines 1 à 8, 14 bots, Normal (`docs/mesures/sim/2026-12-1
   ville, 160).
 - **Durée** : plus de partie au-delà de 35 min ni avant 19 min ; la médiane de l'archipel passe de 35 à 24,5 min,
   sous la cible (25-35). L'effet combiné ne se sépare pas sans trois séries de plus.
+
+## 33. Télécharger le journal (point 7, demande de Paul, 2026-12-14 ; aucune règle ne change)
+
+Le journal complet des parties de mesure (`npm run sim`, champs dans `docs/mesures/README.md`) passe de `server` à
+`shared/src/journal.ts`, sans accès aux fichiers : `texts()` donne les trois textes, `server/src/journal.ts` les écrit
+(mêmes fichiers qu'avant). Dans le navigateur, `LocalHost` tient le même journal : branché sur les ordres des bots
+(`runner.onCommand`, avec leur raison) et sur ceux du joueur (raison « joueur »), mis à jour après chaque pas.
+
+- Bouton « 📜 Télécharger le journal » sur l'écran de fin, et bouton 📜 dans la barre du haut pendant la partie (il
+  n'y a pas de menu de pause dans une partie normale ; le journal est alors celui de la partie jusqu'ici).
+- Fichier `journal-<carte>-graine<N>-<date>.json` : `partie` (graine, carte, joueurs, minute, finie, vainqueur,
+  options changées), `royaumes_csv` (le CSV des royaumes toutes les 10 s), `evenements` et `decisions_bots` (les
+  lignes des deux fichiers JSONL, en tableaux), `bots` (personnalité, difficulté, phrases de chaque bot) et `replay`
+  (l'accéléré, cases en tableaux).
+- Test : `journal-telechargeable.test.ts` (ordre du joueur noté « joueur » avec ses hommes, levées des bots avec leur
+  raison, fichier lisible). Vérifié dans le navigateur : le bouton télécharge le fichier, aucune erreur.

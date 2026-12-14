@@ -15,4 +15,6 @@ export interface GameHost {
   /** Observation d'une partie personnalisée (partie locale seulement) : ce que montre la vue, et la partie elle-même. */
   setObserve?(o: ViewObserve): void;
   observed?(): ObserveSource;
+  /** Le journal complet de la partie jusqu'ici, en un fichier (partie locale seulement) : « Télécharger le journal ». */
+  journalFile?(): { name: string; text: string };
 }

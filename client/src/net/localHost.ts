@@ -1,9 +1,10 @@
 import {
-  BotRunner, CONFIG, Match, createGame, type CustomChange, type CustomSettings, type Difficulty, type MapType, type Personality, type Command,
+  BotRunner, CONFIG, Journal, Match, createGame, type Game, type CustomChange, type CustomSettings, type Difficulty, type MapType, type Personality, type Command,
   type PlayerId, type SeigneurBot, type Terrain, type ViewObserve, type WorldView,
 } from '@tdr/shared';
 import { timed } from '../perf';
 import type { GameHost, HostInfo } from './host';
+import { journalFile } from './journalFile';
 
 const ME = 'me';
 /** Identifiant du spectateur : hors partie, il voit toute la carte. */
@@ -30,6 +31,9 @@ export class LocalHost implements GameHost {
   readonly bots: SeigneurBot[];
   /** Lieux pris et perdus par chaque royaume depuis le début (panneau Stats ; neutres compris dans les prises). */
   readonly tally = new Map<PlayerId, { won: number; lost: number }>();
+  /** Journal complet de la partie, le même que celui des mesures (`npm run sim`) : bouton « Télécharger le journal ». */
+  private journal: Journal;
+  private game: Game;
 
   /** `auto` : une personnalité de bot joue à votre place (démonstration, captures). `spectate` : pas de royaume, carte entière visible. */
   constructor(private seed: number, botCount = CONFIG.bots.defaultCount, auto: Personality | null = null, spectate = false,
@@ -43,6 +47,9 @@ export class LocalHost implements GameHost {
     this.terrain = g.terrain;
     this.match = g.match;
     this.runner = g.runner;
+    this.game = g;
+    this.journal = new Journal(g, opts.custom?.name);
+    this.runner.onCommand = (bot, cmd) => this.journal.onCommand(bot, cmd);
   }
 
   async init(): Promise<HostInfo> {
@@ -60,8 +67,14 @@ export class LocalHost implements GameHost {
   replay() { return this.match.replay.replay; }
 
   send(cmd: Command) {
-    if (this.me === ME) this.match.queueCommand(ME, cmd);
+    if (this.me !== ME) return;
+    this.match.queueCommand(ME, cmd);
+    // l'ordre du joueur, noté « joueur » dans le journal (un royaume joué par un bot y est déjà par runner.onCommand)
+    if (!this.bots.some((b) => b.id === ME)) this.journal.onCommand(ME, cmd);
   }
+
+  /** Le journal de la partie jusqu'ici, en un fichier JSON (nom et contenu). */
+  journalFile() { return journalFile(this.game, this.journal, this.seed); }
 
   start() {
     const tickMs = 1000 / CONFIG.tickRate;
@@ -78,6 +91,7 @@ export class LocalHost implements GameHost {
         steps++;
         timed('simulation : bots', () => this.runner.tick());
         timed('simulation : tick', () => this.match.step());
+        timed('simulation : journal', () => this.journal.tick());
         for (const e of this.match.world.events) {
           events.push(e);
           if (e.e === 'lieuTaken') {
@@ -100,7 +114,7 @@ export class LocalHost implements GameHost {
    *  avait tourné ; la vue suivante repart de là. */
   skip(seconds: number) {
     const n = Math.round(seconds * CONFIG.tickRate);
-    for (let i = 0; i < n && this.match.world.phase !== 'over'; i++) { this.runner.tick(); this.match.step(); }
+    for (let i = 0; i < n && this.match.world.phase !== 'over'; i++) { this.runner.tick(); this.match.step(); this.journal.tick(); }
     this.dirty = true;
   }
 

@@ -35,7 +35,7 @@ function explain(view: WorldView, j: MatchJournal, nameOf: (p: string) => string
   return out;
 }
 
-export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void, actions: { replay?: () => void; menu?: () => void; rewatch?: () => void } = {}, custom: CustomInfo | null = null) {
+export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p: string) => string, onClose: () => void, actions: { replay?: () => void; menu?: () => void; rewatch?: () => void; journal?: () => void } = {}, custom: CustomInfo | null = null) {
   const root = document.getElementById('overlay')!;
   const won = view.winners.includes(view.me.id);
   const over = view.phase === 'over';
@@ -53,11 +53,13 @@ export function showGameOver(view: WorldView, journal: MatchJournal, nameOf: (p:
       <div class="why"><b>${won ? 'Pourquoi vous avez gagné' : 'Pourquoi vous avez perdu'}</b>${why.map((w) => `<p>${w}</p>`).join('')}</div>`}
       ${custom ? customBlock(custom) : ''}
       <table><tr class="muted"><td>Rang</td><td>Seigneur</td><td>${over ? 'Fin' : 'État'}</td></tr>${ranking.map((p) => `<tr class="${p.id === view.me.id ? 'me' : ''}"><td>${p.rank ?? '…'}</td><td>${blasonSvg(p.color, p.pattern, 14)} ${p.name}${p.id === view.me.id ? ' <i>(vous)</i>' : ''}</td><td>${view.winners.includes(p.id) ? 'vainqueur' : p.alive ? 'en vie' : 'éliminé'}</td></tr>`).join('')}</table>
-      <div class="end-actions">${actions.rewatch ? `<button id="rewatch" title="La carte de toute la partie en ${CONFIG.lieux.replay.seconds} s">${over ? 'Revoir la partie' : 'Revoir jusqu’ici'} (accéléré)</button> ` : ''}<button id="restart" title="Mêmes réglages, même carte">Rejouer</button> <button id="to-menu">Accueil</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}</div>
+      <div class="end-actions">${actions.journal ? `<button id="dl-journal" title="Toute la partie en un fichier JSON : événements, royaumes toutes les 10 s, décisions des bots, vos ordres et l’accéléré">📜 Télécharger le journal</button> ` : ''}${actions.rewatch ? `<button id="rewatch" title="La carte de toute la partie en ${CONFIG.lieux.replay.seconds} s">${over ? 'Revoir la partie' : 'Revoir jusqu’ici'} (accéléré)</button> ` : ''}<button id="restart" title="Mêmes réglages, même carte">Rejouer</button> <button id="to-menu">Accueil</button>${over ? '' : ' <button id="watch">Regarder la suite</button>'}${over ? ' <button id="watch">Voir la carte</button>' : ''}</div>
     </div>`;
   root.classList.remove('hidden');
   root.querySelector<HTMLButtonElement>('#restart')!.onclick = () => (actions.replay ? actions.replay() : location.reload());
   root.querySelector<HTMLButtonElement>("#to-menu")!.onclick = () => (actions.menu ? actions.menu() : (location.href = location.pathname));
+  const dl = root.querySelector<HTMLButtonElement>('#dl-journal');
+  if (dl && actions.journal) dl.onclick = actions.journal;
   const rw = root.querySelector<HTMLButtonElement>('#rewatch');
   if (rw && actions.rewatch) rw.onclick = actions.rewatch;
   const link = root.querySelector<HTMLButtonElement>('#custom-link');
