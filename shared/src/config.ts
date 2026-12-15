@@ -659,6 +659,13 @@ export const CONFIG = {
       maxPills: 1000, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05,
       fightHz: 14, fightBobPx: 0.8, fightLeanHz: 11, fightLean: 0.15,
       flag: { offsetPx: 2, footPx: 8, polePx: 24, widthPx: 10, heightPx: 7, waveHz: 6, wavePx: 1.5 },
+      /** Mêlée (le nombre compte, Paul 2026-12-15) : en bataille, les hommes au contact (`routes.combat`, `contactMen`)
+       *  quittent leur rang et se placent en arc autour de l'ennemi, de face d'abord puis sur les côtés jusqu'à
+       *  l'encercler, à `ringGap` u au-delà de son corps (`lieuRing` u du centre d'un lieu), un homme tous les
+       *  `spacing` u (au moins l'écart entre files à l'écran), en cercles successifs ; les autres resserrent leurs rangs
+       *  derrière. Le camp le moins nombreux se serre (écarts × `squeeze`). Après la bataille, le ressort les ramène en
+       *  régiment. */
+      melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7 },
     },
     look: { shades: 8, tintJitter: 0.08, outline: '#3b2d20', outlinePx: 0.75, highlight: 0.28, helmet: 0.55, visor: 0.6, lancePx: 6, pennantPx: 7, pennantEvery: 37 },
   },
@@ -781,14 +788,17 @@ export const CONFIG = {
      *  `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus
      *  d'hommes). */
     body: { width: [2, 5] as [number, number], widthDiv: 2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
-    /** Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la
-     *  fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
+    /** Combat (étape 2 ; docs/prototypes/routes.html ; le nombre compte, Paul 2026-12-15) : au contact, chaque camp fait
+     *  combattre `front` hommes, et le plus nombreux déborde : min(effectif, `front` × (effectif / effectif ennemi) ^
+     *  `flank`) (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
      *  garnison d'un fort ou d'un château jusqu'à son plafond : au-dessus, le bonus se dilue, × 1 + (`garrisonMult` − 1)
      *  × plafond / garnison ; × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à
      *  `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient :
-     *  pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. */
+     *  pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. Pertes d'une armée :
+     *  la part d'homme de chaque instant est tirée au sort (`randomLoss`), sinon deux camps égaux s'annulent. Une armée
+     *  postée à `contact` u d'une bataille où se bat son camp la rejoint ; celle d'un tiers attend la fin de la bataille. */
     combat: {
-      front: 8, kill: 0.06, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
+      front: 8, flank: 1, kill: 0.3, randomLoss: true, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
       /** Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range`
        *  u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort
        *  parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). */

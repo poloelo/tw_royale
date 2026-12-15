@@ -15,6 +15,7 @@
 //   (limite d'armées : forts + 2).
 import { CONFIG, sizeSpeed, type Difficulty, type RouteBotLimits } from '../config';
 import type { ArmyView, BuildingView, Command, WorldView } from '../messages';
+import { contactMen } from '../sim/battles';
 import { visionOf } from '../sim/buildings';
 import { garrisonBonus } from '../sim/roadMove';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type Vec } from '../types';
@@ -38,7 +39,7 @@ function arrowKills(g: number): number {
 }
 
 /**
- * Assaut de `att` hommes contre une garnison de `g` hommes d'un fort ou d'un château (front limité, garnison ×
+ * Assaut de `att` hommes contre une garnison de `g` hommes d'un fort ou d'un château (hommes au contact, garnison ×
  * `garrisonMult`, flèches si `armed` : un lieu d'un royaume, pas un neutre ; l'approche sous les flèches comprise).
  * Renvoie les survivants de l'attaquant, ou un nombre négatif (les défenseurs qui restent) s'il échoue.
  */
@@ -47,7 +48,7 @@ export function assault(att: number, g: number, armed: boolean, kind: LieuKind):
   let a = att, d = g;
   if (armed) a -= ((C.arrows.range[kind] ?? 0) / CONFIG.speed.base) * arrowKills(d);
   for (let t = 0; a > 0 && d > 0.5 && t < 900; t += dt) {
-    const fa = Math.min(C.front, a), fd = Math.min(C.front, d);
+    const fa = contactMen(a, d), fd = contactMen(d, a);
     const kd = fa * C.kill * dt, ka = (fd * C.kill * garrisonBonus(d, cap) + (armed ? arrowKills(d) : 0)) * dt;
     d -= kd;
     a -= ka;

@@ -179,6 +179,10 @@ export interface Army {
   battle: EntityId | null;
   /** Fin de la retraite (tick) : pas de nouvel accrochage avant. */
   retreatUntil: number;
+  /** Rework « routes » : tiers arrêté devant une bataille qui n'est pas la sienne, jusqu'à ce tick. */
+  waitUntil?: number;
+  /** Rework « routes » : seuil tiré au sort de la prochaine mort au combat (`combat.randomLoss`). */
+  lossAt?: number;
   repathAt: number;
   dead: boolean;
   /** Renfort en route vers une de ses armées : hors limite d'armées, il s'y fond au contact. */

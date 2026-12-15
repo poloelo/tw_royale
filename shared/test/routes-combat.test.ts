@@ -2,7 +2,7 @@
 // châteaux qui bloquent la route, flèches, villages sans garnison (pris s'ils sont neutres, pillés si leur fort tient),
 // fort pris (son fief redevient neutre), château pris (le vainqueur hérite de tout et le château devient un fort).
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, createGame, roadPath, spawnArmy, type Game, type PlayerId } from '../src';
+import { CONFIG, NEUTRAL, contactMen, createGame, roadPath, spawnArmy, type Game, type PlayerId } from '../src';
 import type { Army, Building, World } from '../src/sim/state';
 import { playPlacement } from './helpers';
 
@@ -151,7 +151,7 @@ describe('combat sur la route', () => {
     return { p: net.nodes[e.a], q: net.nodes[e.b] };
   };
 
-  it('deux armées ennemies qui se rencontrent se battent ; front limité à `front` hommes par camp', () => {
+  it('deux armées ennemies qui se rencontrent se battent ; le plus nombreux déborde (`contactMen`)', () => {
     const g = game(), w = g.match.world, { a, b } = two(w), { p, q } = longEdge(w);
     const A = spawnArmy(w, a, 400, p.x, p.y), B = spawnArmy(w, b, 100, q.x, q.y);
     A.path = roadPath(w, p, q, a)!.slice(1); A.target = { t: 'point', x: q.x, y: q.y };
@@ -161,12 +161,15 @@ describe('combat sur la route', () => {
     expect(A.battle).not.toBeNull();
     expect(B.battle).toBe(A.battle);
     const nA = A.count, nB = B.count;
-    step(g, 5);
-    const C = CONFIG.routes.combat, perSec = C.front * C.kill;
-    // B perd au rythme du front de A (40 hommes), pas des 400 ; et A au rythme du front de B
-    expect(nB - B.count).toBeGreaterThanOrEqual(Math.floor(perSec * 5) - 2);
-    expect(nB - B.count).toBeLessThanOrEqual(Math.ceil(perSec * 5 * 1.6) + 1);
-    expect(nA - A.count).toBeLessThanOrEqual(Math.ceil(perSec * 5 * 1.6) + 1);
+    step(g, 1);
+    const C = CONFIG.routes.combat;
+    // B perd au rythme des hommes de A au contact (front × 4), A au rythme du front de B
+    const onB = contactMen(nA, nB) * C.kill, onA = contactMen(nB, nA) * C.kill;
+    expect(contactMen(nA, nB)).toBeGreaterThan(C.front * 3);
+    expect(contactMen(nB, nA)).toBe(C.front);
+    expect(nB - B.count).toBeGreaterThanOrEqual(Math.floor(onB * 0.6));
+    expect(nB - B.count).toBeLessThanOrEqual(Math.ceil(onB * 1.4) + 2);
+    expect(nA - A.count).toBeLessThanOrEqual(Math.ceil(onA * 1.6) + 2);
   });
 
   it('deux armées ennemies postées côte à côte ne se battent pas (personne ne charge)', () => {

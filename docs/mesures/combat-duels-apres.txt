@@ -1,0 +1,36 @@
+Règle : au contact min(effectif, 8 × (effectif / ennemi) ^ 1) hommes, 0.3 mort par homme au contact et par seconde (part d’homme tirée au sort), garnison × 1.3
+
+## en plaine (hors route)
+A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque
+50 contre 10 | 0.4 s | 2 | 10 | 48 / 0 | A | 50/8 · – · – · – | 
+20 contre 20 | 8.0 s | 20 | 18 | 0 / 2 | B | 8/8 · 4/5 · – · – | 
+10 contre 50 | 0.4 s | 10 | 1 | 0 / 49 | B | 8/50 · – · – · – | 
+30 contre 15 | 1.5 s | 4 | 15 | 26 / 0 | A | 17/8 · – · – · – | 
+
+## sur une route (B posté)
+A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque
+50 contre 10 | 0.6 s | 2 | 10 | 48 / 0 | A | 50/8 · – · – · – | 
+20 contre 20 | 12.3 s | 20 | 19 | 0 / 1 | B | 8/8 · 8/7 · 1/2 · – | 
+10 contre 50 | 0.6 s | 10 | 1 | 0 / 49 | B | 8/44 · – · – · – | 
+30 contre 15 | 2.0 s | 4 | 15 | 26 / 0 | A | 17/8 · – · – · – | 
+
+## colonnes en marche (face à face)
+A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque
+50 contre 10 | 0.6 s | 2 | 10 | 48 / 0 | A | 50/8 · – · – · – | 
+20 contre 20 | 12.3 s | 20 | 19 | 0 / 1 | B | 8/8 · 8/7 · 1/2 · – | 
+10 contre 50 | 0.6 s | 10 | 1 | 0 / 49 | B | 8/44 · – · – · – | 
+30 contre 15 | 2.0 s | 4 | 15 | 26 / 0 | A | 17/8 · – · – · – | 
+
+## contre une colonne coupée
+A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque
+50 contre 10 | 0.1 s | 0 | 4 | 50 / 6 | aucun | 50/2 · – · – · – | 1 coupe(s), B en 1 morceau(x)
+20 contre 20 | 1.6 s | 3 | 10 | 17 / 10 | aucun | 18/8 · – · – · – | 1 coupe(s), B en 1 morceau(x)
+10 contre 50 | 1.2 s | 10 | 2 | 0 / 48 | B | 8/23 · – · – · – | 1 coupe(s), B en 2 morceau(x)
+30 contre 15 | 0.6 s | 1 | 7 | 29 / 8 | aucun | 30/6 · – · – · – | 1 coupe(s), B en 1 morceau(x)
+
+## assaut d’un fort (B = garnison)
+A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque
+50 contre 10 | 0.5 s | 2 | 10 | 48 / 0 | A | 45/8 · – · – · – | fort pris
+20 contre 20 | 4.5 s | 20 | 10 | 0 / 10 | B | 8/8 · 0/0 · – · – | fort tenu
+10 contre 50 | 0.3 s | 10 | 1 | 0 / 49 | B | 8/50 · – · – · – | fort tenu
+30 contre 15 | 2.0 s | 7 | 15 | 23 / 0 | A | 17/8 · – · – · – | fort pris

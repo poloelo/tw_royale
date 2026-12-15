@@ -172,12 +172,22 @@ function endBattle(world: World, bt: Battle) {
 }
 
 /**
- * Rework « routes » (étape 2, docs/rework-routes.md §4) : force d'un camp au front. Seuls `combat.front` hommes
+ * Rework « routes » (le nombre compte, Paul 2026-12-15) : hommes au contact d'un camp de `n` hommes contre `foe` :
+ * `combat.front`, et le plus nombreux déborde, min(n, front × (n / foe) ^ `flank`).
+ */
+export function contactMen(n: number, foe: number): number {
+  const C = CONFIG.routes.combat;
+  if (n <= 0) return 0;
+  return Math.min(n, C.front * Math.pow(Math.max(1, n / Math.max(1, foe)), C.flank));
+}
+
+/**
+ * Rework « routes » (étape 2, docs/rework-routes.md §4) : force d'un camp au front. Seuls `contactMen` hommes
  * combattent à la fois, la garnison d'abord (× `garrisonMult`), puis les armées (× le terrain où elles sont entrées).
  */
 function frontPower(world: World, b: Battle, k: 0 | 1): number {
-  const C = CONFIG.routes.combat, s = b.sides[k];
-  let room = C.front, p = 0;
+  const s = b.sides[k];
+  let room = contactMen(sideEff(world, b, k).count, sideEff(world, b, k === 0 ? 1 : 0).count), p = 0;
   const g = garrisonOf(world, s);
   if (g && g.garrison >= 1) { const n = Math.min(room, g.garrison); p += n * garrisonBonus(g.garrison, lieuCap(g)); room -= n; }
   for (const a of armiesOf(world, s)) {
@@ -189,9 +199,9 @@ function frontPower(world: World, b: Battle, k: 0 | 1): number {
   return p;
 }
 
-/** Hommes d'un camp au front (au contact) : au plus `combat.front`, garnison comprise (mesures, duels). */
+/** Hommes d'un camp au contact (`contactMen`, garnison comprise ; mesures, duels, rendu). */
 export function frontMen(world: World, b: Battle, k: 0 | 1): number {
-  return Math.min(CONFIG.routes.combat.front, sideEff(world, b, k).count);
+  return contactMen(sideEff(world, b, k).count, sideEff(world, b, k === 0 ? 1 : 0).count);
 }
 
 export function stepBattles(world: World, dt: number) {
@@ -216,8 +226,17 @@ export function stepBattles(world: World, dt: number) {
       const perSoldier = dealt ? Math.min(1, dealt[k === 0 ? 1 : 0] / e[k].count) : Math.min(1, (bt.rate * dt) / e[k].eff);
       for (const a of armiesOf(world, s)) {
         a.lossAcc += a.count * perSoldier;
-        const n = Math.min(a.count, Math.floor(a.lossAcc + 1e-9));
-        if (n > 0) { a.lossAcc -= n; setCount(a, a.count - n); creditKills(world, foe, n); foeSide.killed += n; }
+        let n = 0;
+        if (dealt && CONFIG.routes.combat.randomLoss) {
+          // rework « routes » : chaque mort tombe quand les pertes dues atteignent un seuil tiré au sort entre 0 et 1
+          // (même rythme moyen ; deux camps égaux ne s'annulent plus exactement)
+          a.lossAt ??= world.rng.next();
+          while (a.lossAcc >= a.lossAt && n < a.count) { n++; a.lossAcc -= 1; a.lossAt = world.rng.next(); }
+        } else {
+          n = Math.min(a.count, Math.floor(a.lossAcc + 1e-9));
+          a.lossAcc -= n;
+        }
+        if (n > 0) { setCount(a, a.count - n); creditKills(world, foe, n); foeSide.killed += n; }
       }
       const g = garrisonOf(world, s);
       if (g && g.garrison >= 1) {

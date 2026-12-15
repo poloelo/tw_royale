@@ -4,7 +4,7 @@ import { CONFIG, DUEL_KINDS, DUEL_LABEL, runDuel } from '@tdr/shared';
 
 const SIZES: [number, number][] = [[50, 10], [20, 20], [10, 50], [30, 15]];
 const C = CONFIG.routes.combat;
-console.log(`Règle : front ${C.front} hommes par camp, ${C.kill} mort par homme au front et par seconde, garnison × ${C.garrisonMult}`);
+console.log(`Règle : au contact min(effectif, ${C.front} × (effectif / ennemi) ^ ${C.flank}) hommes, ${C.kill} mort par homme au contact et par seconde${C.randomLoss ? " (part d’"+"homme tirée au sort)" : ""}, garnison × ${C.garrisonMult}`);
 for (const kind of DUEL_KINDS) {
   console.log(`\n## ${DUEL_LABEL[kind]}`);
   console.log('A contre B | durée | pertes A | pertes B | restent A / B | vainqueur | au contact A/B à 0, 5, 10, 20 s | remarque');

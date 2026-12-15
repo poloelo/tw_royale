@@ -194,6 +194,8 @@ export function moveColumns(world: World, dt: number) {
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
     // rework « routes » : un fort ou un château a changé de maître, la route peut s'ouvrir ou se fermer
     if (onRoads(world) && a.blockSeen !== world.blockVersion) rerouteAround(world, a);
+    // rework « routes » : un tiers attend devant une bataille qui n'est pas la sienne (`roadContacts`)
+    if (a.waitUntil !== undefined && world.tick <= a.waitUntil) continue;
     // colonne qui ronge un mur ennemi (`lieux.wall`)
     if (breaching(world, a, dt)) continue;
     stoppedAtWall(world, a);
@@ -316,7 +318,9 @@ export function resolveColumns(world: World) {
  * Rework « routes » (étape 2, docs/rework-routes.md §4) : la tête d'une armée qui marche (ou qui en chasse une autre)
  * touche le corps d'une armée ennemie, à `combat.contact` u plus la demi-largeur de celle-ci : elles se battent (une
  * armée déjà en bataille y entraîne l'autre, dans le camp opposé). Une colonne qui marche, prise sur sa longueur, est
- * coupée (`cutColumn`). Pas pendant la trêve, ni entre royaumes en paix.
+ * coupée (`cutColumn`). Pas pendant la trêve, ni entre royaumes en paix. Une bataille dont aucun camp n'est le sien :
+ * l'armée (un tiers) s'arrête et attend qu'elle finisse. Une armée postée (ou arrêtée) au contact d'une bataille où se
+ * bat un camp allié le rejoint.
  */
 function roadContacts(world: World) {
   if (truceLeft(world) > 0) return;
@@ -327,14 +331,35 @@ function roadContacts(world: World) {
     if (b.dead || b.count < 1) continue;
     hash.insert(b, b.x, b.y, bodyLength(b.count) + bodyHalfWidth(b.count) + C.contact);
   }
+  const touches = (a: Army, b: Army) => {
+    let line = lines.get(b.id);
+    if (!line) lines.set(b.id, (line = bodyLine(b)));
+    return distToLine(a.x, a.y, line) <= C.contact + bodyHalfWidth(b.count) ? line : null;
+  };
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.count < 1) continue;
-    if (a.path.length === 0 && a.target?.t !== 'army') continue; // postée : elle ne charge pas, elle peut être chargée
+    const posted = a.path.length === 0 && a.target?.t !== 'army';
+    // postée (elle ne charge pas, elle peut être chargée) : elle rejoint une bataille de son camp qu'elle touche
+    if (posted || (a.waitUntil !== undefined && world.tick <= a.waitUntil + 1)) {
+      for (const b of hash.query(a.x, a.y, C.contact)) {
+        if (b === a || b.dead || b.battle === null) continue;
+        const bt = world.battles.get(b.battle);
+        const k = !bt ? -1 : allied(world, bt.sides[0].owner, a.owner) ? 0 : allied(world, bt.sides[1].owner, a.owner) ? 1 : -1;
+        if (k < 0 || !touches(a, b)) continue;
+        joinBattle(world, bt!, k as 0 | 1, a);
+        break;
+      }
+      if (posted || a.battle !== null) continue;
+    }
     for (const b of hash.query(a.x, a.y, C.contact)) {
       if (b === a || b.dead || allied(world, a.owner, b.owner) || atPeace(world, a.owner, b.owner)) continue;
-      let line = lines.get(b.id);
-      if (!line) lines.set(b.id, (line = bodyLine(b)));
-      if (distToLine(a.x, a.y, line) > C.contact + bodyHalfWidth(b.count)) continue;
+      const line = touches(a, b);
+      if (!line) continue;
+      // une bataille où aucun camp n'est le sien : le tiers s'arrête et attend qu'elle finisse
+      if (b.battle !== null) {
+        const bt = world.battles.get(b.battle);
+        if (bt && !bt.sides.some((s) => allied(world, s.owner, a.owner))) { a.waitUntil = world.tick + 1; break; }
+      }
       const foe = cutColumn(world, a, b, line) ?? b;
       engage(world, a, foe);
       if (a.battle === null) continue;
