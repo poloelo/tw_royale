@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (332 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Modèle** (339 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
 - **Interface** (428 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Non lues** (420 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -167,7 +167,7 @@ Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pac
 
 ### `lieux.botDiplo`
 
-Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`). - Une levée part des `sources` lieux libres les plus proches de la cible au plus. - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double : ses lieux × `finishBias` (on achève). - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner au moins `engineGain` × les hommes nécessaires. - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou plus, est trahi avec la probabilité `betray` à chaque décision.
+Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`). - Une levée part des `sources` lieux libres les plus proches de la cible au plus. - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double : ses lieux × `finishBias` (on achève). - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner au moins `engineGain` × les hommes nécessaires. - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou plus, est trahi avec la probabilité `betray` à chaque décision. - Pactes (Paul, 2026-12-15 : trop de pactes) : `maxNaps` pacte actif au plus, en proposant comme en acceptant ; jamais avec le leader ni avec un voisin direct (lieu à moins de `napReach` u) qui a moins de lieux qu'eux ; pas de nouveau pacte avec le même royaume pendant `napCooldown` s après la fin du précédent (un pacte dure `diplomacy.napSeconds`) ; un partenaire qui masse au moins `napBreakMen` hommes devant leur château (à moins de `botThreat.radius` u, plus de `botThreat.ratio` × sa garnison) voit son pacte rompu.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
@@ -176,6 +176,8 @@ Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `di
 | `napReach` | 1000 |  |
 | `maxNaps` | 1 |  |
 | `napAlive` | 6 |  |
+| `napCooldown` | 240 |  |
+| `napBreakMen` | 40 |  |
 
 ### `lieux.botFinish`
 
@@ -193,6 +195,8 @@ Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` roy
 | `byMen` | true |  |
 | `leaderAbove` | 1.3 |  |
 | `columnMemory` | 60 |  |
+| `radius` | 700 |  |
+| `ratio` | 1.5 |  |
 
 ### `lieux.bots`
 
@@ -531,6 +535,9 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `bot.ambush.keep` | 90 | (bot.ambush) Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus proche du château qu'elle atteint `lead` s avant l'ennemie ; une seule à la fois. Elle coupe l'arrière, et l'avant arrive seul au pied des murs. Postée sans charger, elle rentre après `keep` s. |
 | `bot.ambush.watch` | 900 | (bot.ambush) Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus proche du château qu'elle atteint `lead` s avant l'ennemie ; une seule à la fois. Elle coupe l'arrière, et l'avant arrive seul au pied des murs. Postée sans charger, elle rentre après `keep` s. |
 | `bot.ambush.guardEvery` | 10 | (bot.ambush) Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus proche du château qu'elle atteint `lead` s avant l'ennemie ; une seule à la fois. Elle coupe l'arrière, et l'avant arrive seul au pied des murs. Postée sans charger, elle rentre après `keep` s. |
+| `bot.reachGrow.from` | 300 | (bot.reachGrow) Portée d'attaque (Paul, 2026-12-15 : « trop loin » en fin de partie) : `bots.<difficulté>.reach` u de route, × (1 + `perMin` par minute après `from` s), sans limite après `freeAt` s. |
+| `bot.reachGrow.perMin` | 0.1 | (bot.reachGrow) Portée d'attaque (Paul, 2026-12-15 : « trop loin » en fin de partie) : `bots.<difficulté>.reach` u de route, × (1 + `perMin` par minute après `from` s), sans limite après `freeAt` s. |
+| `bot.reachGrow.freeAt` | 900 | (bot.reachGrow) Portée d'attaque (Paul, 2026-12-15 : « trop loin » en fin de partie) : `bots.<difficulté>.reach` u de route, × (1 + `perMin` par minute après `from` s), sans limite après `freeAt` s. |
 
 ### `siege`
 
@@ -1435,7 +1442,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `lieux.botGather` : `step`, `wait`, `surplus`, `launch`, `cityExtra`
 - `lieux.botOverflow` : `enabled`, `minExcess`, `frontGain`
 - `lieux.botRaise` : `minLieux`, `perLieux`
-- `lieux.botThreat` : `enabled`, `radius`, `minMen`, `ratio`, `every`, `mark`
+- `lieux.botThreat` : `enabled`, `minMen`, `every`, `mark`
 - `lieux.botWall` : `threat`, `calmSeconds`, `guard`, `maxCells`, `perLieu`, `keep`
 - `lieux.botWorks` : `front`, `fordNear`, `back`, `spare`
 - `lieux.bots` : `easy.margin`, `easy.keep`, `easy.castleKeep`, `easy.reach`, `easy.worksEvery`, `easy.sources`, `easy.focus`, `easy.engines`, `easy.gatherSeconds`, `easy.grandKeep`, `easy.grandEvery`, `normal.margin`, `normal.keep`, `normal.castleKeep`, `normal.reach`, `normal.worksEvery`, `normal.sources`, `normal.focus`, `normal.engines`, `normal.gatherSeconds`, `normal.grandKeep`, `normal.grandEvery`, `hard.margin`, `hard.keep`, `hard.castleKeep`, `hard.reach`, `hard.worksEvery`, `hard.sources`, `hard.focus`, `hard.engines`, `hard.gatherSeconds`, `hard.grandKeep`, `hard.grandEvery`

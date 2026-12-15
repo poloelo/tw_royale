@@ -82,6 +82,9 @@ export class SeigneurBot implements Bot {
   protected get threatPid(): PlayerId | null { return this.threat?.pid ?? null; }
   /** Propositions déjà répondues (genre:royaume → quand). */
   protected answered = new Map<string, number>();
+  /** Pactes en cours (partenaire → vu actif) et fin du dernier pacte avec chacun (`botDiplo.napCooldown`). */
+  protected napSeen = new Set<PlayerId>();
+  protected napEnded = new Map<PlayerId, number>();
   /** Plus grand nombre de lieux vu pour chaque royaume. */
   protected peak = new Map<PlayerId, number>();
 
@@ -1171,6 +1174,15 @@ export class SeigneurBot implements Bot {
       const id = a.target.id, b = view.buildings.find((o) => o.id === id);
       if (b && b.owner !== this.id && b.owner !== NEUTRAL) marching.add(b.owner);
     }
+    // pactes finis depuis la dernière décision : on note quand (pas de nouveau pacte avec lui avant `napCooldown` s)
+    for (const pid of [...this.napSeen]) if (!((players.get(pid)?.nap ?? 0) > 0)) { this.napSeen.delete(pid); this.napEnded.set(pid, this.now); }
+    for (const p of view.players) if ((p.nap ?? 0) > 0) this.napSeen.add(p.id);
+    const napCount = view.players.filter((p) => (p.nap ?? 0) > 0).length;
+    const lieuxOf = (pid: PlayerId) => view.buildings.filter((b) => isLieu(b) && b.owner === pid);
+    const near = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => a.some((x) => b.some((y) => dist(x, y) <= D.napReach));
+    // un voisin direct plus faible : on ne l'épargne pas
+    const weakNeighbor = (p: (typeof view.players)[number]) => p.lieux < self.lieux && near(mine, lieuxOf(p.id));
+    const cooling = (pid: PlayerId) => this.now - (this.napEnded.get(pid) ?? -1e9) < D.napCooldown;
     // réponses
     for (const o of view.me.offers) {
       if (o.kind !== 'nap') continue;
@@ -1185,6 +1197,9 @@ export class SeigneurBot implements Bot {
       else if (p.traitor) why = 'Vous portez encore la marque du traître';
       else if (o.kind === 'nap' && (p.id === this.focusOn?.pid || marching.has(p.id))) why = 'Nos armées sont déjà en marche contre vous';
       else if (o.kind === 'nap' && late) why = 'L’heure n’est plus aux traités';
+      else if (o.kind === 'nap' && napCount >= D.maxNaps) why = 'Nous sommes déjà liés par un pacte';
+      else if (o.kind === 'nap' && weakNeighbor(p)) why = 'Un voisin aussi faible n’a rien à nous offrir';
+      else if (o.kind === 'nap' && cooling(p.id)) why = 'Notre dernier pacte vient à peine de finir';
       this.note(why ? 'refuse' : 'accepte paix');
       this.log(`${why ? 'refuse' : 'accepte'} ${o.kind} de ${o.from}${why ? ` : ${why}` : ''}`);
       return { t: 'answer', kind: o.kind, from: o.from, accept: !why, ...(why ? { reason: why } : {}) };
@@ -1192,6 +1207,20 @@ export class SeigneurBot implements Bot {
     if (view.truce > 0 || this.now - this.lastDiplo < this.limits.diploEvery) return null;
     this.lastDiplo = this.now;
     const leader = this.leader !== this.id ? this.leader : null;
+    // un partenaire qui masse ses hommes devant notre château (au moins `napBreakMen` vus à moins de `botThreat.radius`
+    // u, plus de `botThreat.ratio` × sa garnison) : le pacte est rompu
+    const T = CONFIG.lieux.botThreat;
+    const massing = (pid: PlayerId) => mine.some((c) => {
+      if (c.kind !== 'castle') return false;
+      const men = view.armies.reduce((n, a) => n + (a.owner === pid && dist(a, c) <= T.radius ? a.count : 0), 0);
+      return men >= D.napBreakMen && men > T.ratio * Math.max(0, c.garrison);
+    });
+    const menace = [...this.napSeen].find((pid) => (players.get(pid)?.nap ?? 0) > 0 && massing(pid));
+    if (menace) {
+      this.note('trahit');
+      this.log(`rompt la paix avec ${menace}, qui masse ses hommes devant son château`);
+      return { t: 'breakNap', with: menace };
+    }
     // trahison : un partenaire devenu leader
     if (leader && (players.get(leader)?.lieux ?? 0) >= CONFIG.lieux.botDiplo.betrayAbove * self.lieux && this.rng.next() < this.limits.betray) {
       if ((players.get(leader)?.nap ?? 0) > 0) {
@@ -1201,9 +1230,7 @@ export class SeigneurBot implements Bot {
       }
     }
     if (view.me.offersSent.length) return null;
-    const lieuxOf = (pid: PlayerId) => view.buildings.filter((b) => isLieu(b) && b.owner === pid);
-    const near = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => a.some((x) => b.some((y) => dist(x, y) <= D.napReach));
-    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !p.traitor && !this.peace.has(p.id);
+    const ok = (p: (typeof view.players)[number]) => p.alive && p.id !== this.id && p.id !== leader && p.betrayals < D.trust && !p.traitor && !this.peace.has(p.id) && !weakNeighbor(p) && !cooling(p.id);
     // paix sur nos arrières : avec le plus fort voisin qui n'est pas notre cible, quand nous en avons une
     const naps = view.players.filter((p) => (p.nap ?? 0) > 0).length;
     // menacé (proposition 2) : la paix avec un autre voisin que celui qui masse ses hommes

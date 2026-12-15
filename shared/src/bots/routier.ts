@@ -300,6 +300,15 @@ export class RoutierBot extends SeigneurBot {
     return n;
   }
 
+  /** Portée d'attaque (u de route) : `bots.<difficulté>.reach`, qui grandit de `reachGrow.perMin` par minute après
+   *  `reachGrow.from` s de partie, puis sans limite après `reachGrow.freeAt` s : en fin de partie, plus rien n'est
+   *  « trop loin ». */
+  private reach(): number {
+    const G = CONFIG.routes.bot.reachGrow;
+    if (this.now >= G.freeAt) return Infinity;
+    return this.R.reach * (1 + G.perMin * Math.max(0, this.now - G.from) / 60);
+  }
+
   /** Plus grand pourcentage d'envoi (paliers des bots) qui garde la part voulue d'un fort ou du château. */
   private pctOf(b: Lieu, defending = false): number {
     const keep = defending ? (b.kind === 'castle' ? this.R.castleKeep : 0) : b.kind === 'castle' ? this.R.castleKeep : this.R.fortKeep;
@@ -527,7 +536,7 @@ export class RoutierBot extends SeigneurBot {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       const n = this.node(b);
       if (n < 0 || Number.isFinite(free[n]) || !Number.isFinite(open.d[n])) continue;
-      if (open.d[n] > this.R.reach) continue;
+      if (open.d[n] > this.reach()) continue;
       // premier fort ou château bloquant en partant de chez soi
       let first = -1;
       for (let v = open.prev[n]; v >= 0; v = open.prev[v]) if (keep.has(v)) first = v;
@@ -582,7 +591,7 @@ export class RoutierBot extends SeigneurBot {
       else if ((b.burning ?? 0) > 0) verdict = 'en feu';
       else if (b.kind === 'village' && !enemy && this.allyGoing(view, b)) verdict = 'visé par un allié';
       else if (!Number.isFinite(u)) verdict = 'pas de route';
-      else if (u > this.R.reach * (b.kind === 'castle' && this.finishing(view) ? CONFIG.lieux.botFinish.reachMult : 1)) verdict = 'trop loin';
+      else if (u > this.reach() * (b.kind === 'castle' && this.finishing(view) ? CONFIG.lieux.botFinish.reachMult : 1)) verdict = 'trop loin';
       let kind: Option['kind'] = 'take', need: number, value: number;
       if (b.kind === 'village') {
         const seat = b.seat !== undefined ? view.buildings.find((o) => o.id === b.seat) : undefined;
@@ -649,7 +658,7 @@ export class RoutierBot extends SeigneurBot {
       if (this.now - (this.sentTo.get(o.b.id) ?? -1e9) < 8) { o.verdict = 'ordre donné il y a moins de 8 s'; continue; }
       // une armée sans ordre (ou qui rentre) assez grosse
       const arm = myArmies.filter((a) => a.battle === undefined && a.count >= need && !this.atRally(a) && ((a.path?.length ?? 0) === 0 || (a.target?.t === 'building' && mine.some((m) => m.id === (a.target as { id: EntityId }).id))))
-        .map((a) => ({ a, u: this.road(a, true, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach * 1.5)
+        .map((a) => ({ a, u: this.road(a, true, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.reach() * 1.5)
         // la plus petite qui suffit pour un village, la plus proche sinon
         .sort((p, q) => (o.b.kind === 'village' ? p.a.count - q.a.count : p.u - q.u))[0];
       if (arm) return this.go(o, `son armée ${arm.a.id} (${arm.a.count} h.)`, { t: 'redirect', armies: [arm.a.id], target: { t: 'building', id: o.b.id } });
@@ -658,7 +667,7 @@ export class RoutierBot extends SeigneurBot {
       // aucune pendant un rassemblement
       if (!hold(o.b) && ((holds > 1 && slots <= CONFIG.routes.bot.reserveSlots) || this.muster)) { o.verdict = 'places gardées pour un assaut'; continue; }
       // levée : une seule armée (attaques centralisées), depuis la source la plus proche qui suffit seule
-      const near = sources.map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach)
+      const near = sources.map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.reach())
         .sort((p, q) => p.u - q.u);
       for (const { b } of near) {
         const pct = CONFIG.lieux.sendPercents.find((p) => p <= this.pctOf(b) && Math.floor(b.garrison * p / 100) >= Math.max(need, minArmy));
@@ -670,7 +679,7 @@ export class RoutierBot extends SeigneurBot {
         if (field === 'short') { o.verdict = 'pas assez d’hommes'; continue; }
         if (field !== undefined) { if (field) return field; o.verdict = 'pas assez d’hommes'; continue; }
         // lieu de rassemblement : un rassemblement récent à portée (ses hommes y sont déjà), sinon le plus proche
-        const all = mine.filter((b) => hold(b) && b.battle === undefined).map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach);
+        const all = mine.filter((b) => hold(b) && b.battle === undefined).map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.reach());
         const recent = all.filter((h) => (this.rallies.get(h.b.id) ?? -1e9) > this.now).sort((p, q) => q.b.garrison - p.b.garrison)[0];
         const rally = recent?.b ?? all.sort((p, q) => p.u - q.u)[0]?.b;
         if (rally) {
@@ -997,7 +1006,7 @@ export class RoutierBot extends SeigneurBot {
       if (o.verdict || o.b.id === old?.id || (inbound.get(o.b.id) ?? 0) >= o.need || a.count < o.need) continue;
       if (o.kind === 'pillage' && (o.b.burning ?? 0) > 0) continue;
       const u = this.road(a, true, o.b);
-      if (!Number.isFinite(u) || u > this.R.reach) continue;
+      if (!Number.isFinite(u) || u > this.reach()) continue;
       const s = (o.need * (1 + secs(u, a.count) / 60)) / o.value;
       if (!best || s < best.s) best = { o, s };
     }
@@ -1018,7 +1027,7 @@ export class RoutierBot extends SeigneurBot {
 
   override observed() {
     return {
-      ...super.observed(), reach: this.R.reach,
+      ...super.observed(), reach: this.reach(),
       gather: this.muster ? { target: this.muster.target, rally: this.muster.rally, until: this.muster.until } : null,
     };
   }

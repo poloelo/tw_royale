@@ -875,6 +875,9 @@ export const CONFIG = {
        *  proche du château qu'elle atteint `lead` s avant l'ennemie ; une seule à la fois. Elle coupe l'arrière, et
        *  l'avant arrive seul au pied des murs. Postée sans charger, elle rentre après `keep` s. */
       ambush: { enabled: true, minFoe: 30, share: 0.3, lead: 2, keep: 90, watch: 900, guardEvery: 10 },
+      /** Portée d'attaque (Paul, 2026-12-15 : « trop loin » en fin de partie) : `bots.<difficulté>.reach` u de route,
+       *  × (1 + `perMin` par minute après `from` s), sans limite après `freeAt` s. */
+      reachGrow: { from: 300, perMin: 0.1, freeAt: 900 },
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
@@ -1130,8 +1133,13 @@ export const CONFIG = {
      *    moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader
      *    quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste
      *    plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou
-     *    plus, est trahi avec la probabilité `betray` à chaque décision. */
-    botDiplo: { focusBias: 0.6, castleBias: 0.5, lastCastleBias: 0.4, finishAt: 3, finishBias: 0.5, betrayAbove: 1.5, tries: 3, triesReset: 180, engineDefense: 1.25, engineGain: 0.25, trust: 2, napReach: 1000, maxNaps: 1, napAlive: 6 },
+     *    plus, est trahi avec la probabilité `betray` à chaque décision.
+     *  - Pactes (Paul, 2026-12-15 : trop de pactes) : `maxNaps` pacte actif au plus, en proposant comme en acceptant ;
+     *    jamais avec le leader ni avec un voisin direct (lieu à moins de `napReach` u) qui a moins de lieux qu'eux ; pas
+     *    de nouveau pacte avec le même royaume pendant `napCooldown` s après la fin du précédent (un pacte dure
+     *    `diplomacy.napSeconds`) ; un partenaire qui masse au moins `napBreakMen` hommes devant leur château (à moins de
+     *    `botThreat.radius` u, plus de `botThreat.ratio` × sa garnison) voit son pacte rompu. */
+    botDiplo: { focusBias: 0.6, castleBias: 0.5, lastCastleBias: 0.4, finishAt: 3, finishBias: 0.5, betrayAbove: 1.5, tries: 3, triesReset: 180, engineDefense: 1.25, engineGain: 0.25, trust: 2, napReach: 1000, maxNaps: 1, napAlive: 6, napCooldown: 240, napBreakMen: 40 },
     /** Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils veulent un second château, puis
      *  un de plus tous les `perLieux` lieux ; ils élèvent le bourg ou la ville la plus loin du front qui a les hommes
      *  (ordre de chantier, même rythme que les autres). Le dernier château d'un rival compte × `botDiplo.lastCastleBias`
