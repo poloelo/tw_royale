@@ -12,6 +12,7 @@ export const BUILDING_DEFS: Record<BuildingKind, BuildingDef> = {
   town: { name: 'Ville libre', key: '', description: 'Neutre et défendue. Battez sa garnison puis assiégez-la : elle devient un de vos villages, avec sa zone et un revenu selon sa sorte (une ville riche devient un château). Elle compte dans la limite de villages par château. Sa garnison grossit lentement tant que personne ne la prend.' },
   bourg: { name: 'Bourg', key: '', description: 'Lieu moyen : il produit des hommes plus vite qu’un village et se défend un peu mieux.' },
   ville: { name: 'Ville', key: '', description: 'Grand lieu : il produit beaucoup d’hommes, en garde davantage et se défend bien.' },
+  fort: { name: 'Fort', key: '', description: 'Il ne produit rien : il garde les hommes que ses villages lui envoient, et bloque la route à ses ennemis.' },
 };
 
 /** Sortes de villes libres : nom et rôle. */

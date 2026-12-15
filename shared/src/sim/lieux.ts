@@ -4,6 +4,8 @@
 // prend le lieu : ses survivants deviennent sa garnison. Un royaume sans lieu ni colonne est éliminé ; le dernier
 // royaume debout gagne, seul (s'il ne reste que des alliés, les alliances tombent).
 import { CONFIG } from '../config';
+import { nodeNear } from '../world/roadNet';
+import { onRoads } from './roadMove';
 import { LIEU_KINDS, NEUTRAL, type EntityId, type LieuKind, type PlayerId } from '../types';
 import { fertilityAt } from '../world/terrain';
 import { createBuilding } from './buildings';
@@ -32,6 +34,7 @@ export function addLieu(world: World, owner: PlayerId, kind: LieuKind, x: number
   b.prodMult = fertilityFactor(fertilityAt(world.terrain, x, y));
   b.garrison = owner === NEUTRAL ? lieuStats(kind).neutral : 0;
   b.structures = new Array(slotsFor(kind)).fill(null);
+  if (world.roadNet) { const n = nodeNear(world.roadNet, x, y); if (n >= 0) b.node = n; }
   return b;
 }
 
@@ -78,11 +81,16 @@ export function stepLieux(world: World, dt: number) {
     }
     const rate = productionRate(b) * betrayalMult(world, b.owner);
     if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
-    if (b.garrison >= cap) continue;
-    const before = b.garrison;
-    b.garrison = Math.min(cap, b.garrison + rate * dt);
+    // rework « routes » : un village envoie ses recrues au fort ou au château de son seigneur le plus proche par la
+    // route (en attendant les charrettes, étape 3 : elles y arrivent aussitôt)
+    const seat = b.seat !== undefined ? world.buildings.get(b.seat) : undefined;
+    const into = seat && seat.owner === b.owner && !fighting.has(seat.id) ? seat : b;
+    const intoCap = lieuCap(into);
+    if (into.garrison >= intoCap) continue;
+    const before = into.garrison;
+    into.garrison = Math.min(intoCap, into.garrison + rate * dt);
     const p = world.players.get(b.owner);
-    if (p) p.stats.soldiersProduced += b.garrison - before;
+    if (p) p.stats.soldiersProduced += into.garrison - before;
   }
 }
 
@@ -216,6 +224,8 @@ export function homeward(world: World, a: Army, nearest = false) {
   // le ban ne rentre nulle part : il se disperse (jouabilité 2b)
   if (a.ban) { dissolveBan(world, a); return; }
   a.sieging = null;
+  // rework « routes » : pas de retour automatique, l'armée reste postée là où elle est
+  if (onRoads(world)) { a.path = []; a.target = null; a.wallStop = null; return; }
   let dest: Building | null = null;
   const src = a.source !== null ? world.buildings.get(a.source) : undefined;
   // un lieu encerclé ne reçoit plus personne (jouabilité 2a) : on rentre au plus proche des autres

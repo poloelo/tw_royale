@@ -72,9 +72,9 @@ describe('réglages d’une partie', () => {
   it('valeurs bornées et arrondies, clés inconnues ignorées', () => {
     const { custom, ignored } = cleanCustom({ v: 1, config: {
       'lieux.startGarrison': 99999, 'lieux.perPlayer': 4.6, 'economy.startGold': 5, 'lieux.truce': 'abc', 'lieux.castleTaken.becomes': 'castle',
-      'lieux.raise.kinds': ['ville', 'rien', 'village'], 'lieux.rally.enabled': false,
+      'lieux.raise.kinds': ['ville', 'rien', 'village'], 'lieux.rally.enabled': true,
     } as unknown as Record<string, number> });
-    expect(custom.config).toEqual({ 'lieux.startGarrison': 500, 'lieux.perPlayer': 5, 'lieux.raise.kinds': ['village', 'ville'], 'lieux.rally.enabled': false });
+    expect(custom.config).toEqual({ 'lieux.startGarrison': 500, 'lieux.perPlayer': 5, 'lieux.raise.kinds': ['village', 'ville'], 'lieux.rally.enabled': true });
     expect(ignored.sort()).toEqual(['economy.startGold', 'lieux.castleTaken.becomes', 'lieux.truce']);
   });
 
@@ -89,10 +89,10 @@ describe('réglages d’une partie', () => {
   });
 
   it('liste des options changées, pour l’écran de fin et le journal', () => {
-    const ch = customChanges({ v: 1, config: { 'lieux.kinds.ville.cap': 200, 'lieux.ban.enabled': false }, placement: false, difficulties: [null, 'hard'] });
+    const ch = customChanges({ v: 1, config: { 'lieux.kinds.ville.cap': 200, 'lieux.ban.enabled': true }, placement: false, difficulties: [null, 'hard'] });
     expect(ch.map((c) => c.label)).toEqual(['Villes · Plafond', 'Ban', 'Départ · Placement imposé', 'Bots · Difficulté du rival 2']);
     expect(ch[0]).toMatchObject({ value: '200 h', def: '160 h' });
-    expect(ch[1]).toMatchObject({ value: 'non', def: 'oui' });
+    expect(ch[1]).toMatchObject({ value: 'oui', def: 'non' }); // branche routes : le ban est débranché
   });
 });
 
@@ -111,6 +111,8 @@ describe('interrupteurs des systèmes', () => {
   const off = (key: string) => applyCustomConfig({ v: 1, config: { [key]: false } });
 
   it('villages qui suivent leur seigneur : coupé, un village d’un royaume se prend en bataille', () => {
+    // branche routes : ces systèmes sont débranchés par défaut ; on les rebranche pour vérifier l'interrupteur
+    applyCustomConfig({ v: 1, config: { 'lieux.rally.enabled': true } });
     expect(followsInfluence({ kind: 'village', owner: 'p0' })).toBe(true);
     off('lieux.rally.enabled');
     expect(followsInfluence({ kind: 'village', owner: 'p0' })).toBe(false);
@@ -134,6 +136,8 @@ describe('interrupteurs des systèmes', () => {
   });
 
   it('encerclement : coupé, un lieu entouré de terres ennemies n’est pas encerclé', () => {
+    // branche routes : ces systèmes sont débranchés par défaut ; on les rebranche pour vérifier l'interrupteur
+    applyCustomConfig({ v: 1, config: { 'lieux.encircle.enabled': true } });
     const ring = () => {
       const m = duel();
       const v = addLieu(m.world, 'p0', 'village', 2000, 2000);
@@ -150,6 +154,8 @@ describe('interrupteurs des systèmes', () => {
   });
 
   it('remparts, caserne, mur, ban, engin, diplomatie : coupés, l’ordre est refusé', () => {
+    // branche routes : ces systèmes sont débranchés par défaut ; on les rebranche pour vérifier l'interrupteur
+    applyCustomConfig({ v: 1, config: { 'lieux.structures.remparts.enabled': true, 'lieux.structures.caserne.enabled': true, 'lieux.wall.enabled': true, 'lieux.ban.enabled': true, 'lieux.engine.enabled': true } });
     const tryAll = () => {
       const m = duel(), c = castle(m, 'p0');
       c.garrison = 250;

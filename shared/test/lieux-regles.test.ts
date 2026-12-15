@@ -441,7 +441,17 @@ describe('génération des lieux', () => {
     playPlacement(g);
     const w = g.match.world;
     const lieux = [...w.buildings.values()].filter(isLieu);
-    for (const a of lieux) for (const b of lieux) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(CONFIG.lieux.spacing - 1); // positions arrondies
+    // branche routes : les villages d'un fief sont posés à `routes.forts.villageDistance` de leur fort, à la moitié de l'espacement
+    const spacing = CONFIG.routes.enabled ? CONFIG.lieux.spacing / 2 : CONFIG.lieux.spacing;
+    for (const a of lieux) for (const b of lieux) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(spacing - 1); // positions arrondies
+    if (CONFIG.routes.enabled) {
+      const forts = lieux.filter((b) => b.kind === 'fort');
+      expect(forts.length).toBeGreaterThanOrEqual(Math.round(CONFIG.routes.forts.perPlayer * 14 * 0.8)); // moins s'il manque de place
+      for (const f of forts) {
+        const fief = lieux.filter((b) => b.kind === 'village' && b.owner === NEUTRAL && Math.hypot(b.x - f.x, b.y - f.y) <= CONFIG.routes.forts.villageDistance[1] + 1);
+        expect(fief.length).toBeGreaterThanOrEqual(1);
+      }
+    }
     const castles = lieux.filter((b) => b.kind === 'castle');
     expect(castles).toHaveLength(14);
     for (const c of castles) {

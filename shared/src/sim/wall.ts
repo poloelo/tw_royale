@@ -4,6 +4,7 @@
 // l'influence des autres royaumes ne passe pas ses cases (territory.ts) : ce qui est derrière reste à son maître. Une
 // colonne d'un autre royaume qui l'atteint y ouvre une brèche (la case touchée et ses voisines), un homme perdu par
 // point de solidité. Son maître le rase quand il veut ; une case qui n'est plus à lui s'écroule.
+import { isNodeAt, mayLeaveRoad, offroadPath, onRoads, roadPath } from './roadMove';
 import { CONFIG } from '../config';
 import type { ExtraCost } from '../world/nav';
 import { cellIndex, terrainSpeed, type Terrain } from '../world/terrain';
@@ -288,6 +289,8 @@ export function wallExtra(world: World, owner: PlayerId, men = Infinity, avoid?:
 /** Chemin d'une colonne de `owner` de `men` hommes qui tient compte des murs (`avoid` : un mur qu'elle ne franchira
  *  pas). */
 export function columnPath(world: World, owner: PlayerId, from: Vec, to: Vec, men = Infinity, avoid?: EntityId): Vec[] | null {
+  // réseau de routes (rework « routes ») : les routes, sauf une petite troupe qui va à un point du terrain
+  if (onRoads(world)) return mayLeaveRoad(men) && !isNodeAt(world, to) ? offroadPath(world, from, to) : roadPath(world, from, to, owner);
   const p = world.nav.findPath(from, to, wallExtra(world, owner, men, avoid));
   // pas d'autre chemin que par un mur trop solide pour elle : elle part quand même, et s'arrêtera à son pied
   return p || !Number.isFinite(men) || !world.wallCells.size ? p : world.nav.findPath(from, to, wallExtra(world, owner, Infinity, avoid));

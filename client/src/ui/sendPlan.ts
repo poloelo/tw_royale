@@ -45,7 +45,10 @@ export const mixedPct = (ui: { kindPct: Record<string, number>; kindOff: string[
 /** Hommes qu'un lieu lève à `pct` % (comme le moteur : arrondi en dessous). */
 export const outOf = (garrison: number, pct: number) => (pct > 0 ? Math.floor((garrison * Math.min(100, pct)) / 100 + 1e-9) : 0);
 
-const same = (a: TargetRef, b: TargetRef) => a.t === b.t && (a as { id: EntityId }).id === (b as { id: EntityId }).id;
+const same = (a: TargetRef, b: TargetRef) => {
+  if (a.t === 'site' || b.t === 'site') return a.t === 'site' && b.t === 'site' && a.x === b.x && a.y === b.y;
+  return a.t === b.t && a.id === b.id;
+};
 const isSelf = (t: TargetRef, l: PlanLieu) => t.t === 'building' && t.id === l.id;
 const isSelfCol = (t: TargetRef, c: PlanColumn) => t.t === 'army' && t.id === c.id;
 

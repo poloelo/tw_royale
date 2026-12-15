@@ -3,7 +3,9 @@
 // s, il mure ce tronçon seulement.
 import { describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, Match, SeigneurBot, addLieu, territory, type Command } from '../src';
-import { flatTerrain } from './helpers';
+import { flatTerrain, legacySystems } from './helpers';
+
+legacySystems();
 
 /** Le bot (château à 600, 600, trois villages à l'ouest) et un voisin plus gros juste à l'est (château et six villages). */
 function setup() {

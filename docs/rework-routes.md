@@ -74,3 +74,20 @@ Victoires, durée des parties, forts par joueur au fil du temps, villages neutre
 ## Étape 3 : économie (plus tard)
 
 Fermes et charrettes d'or, péages sur les ponts, construction de ponts et de routes, butins. Les améliorations éventuelles (remparts, etc.) seront payées en or, plus en hommes.
+
+---
+
+## Mise en œuvre (branche `routes`)
+
+Ce qui suit note ce qui est codé ; le cadrage ci-dessus fait foi. Décisions de Paul du 2026-12-14 : section « Branche routes » de `CLAUDE.md`.
+
+### Étape 1 : carte, routes, régiments, trajets (2026-12-14)
+
+- **Lieux** (`CONFIG.routes.forts`, `lieux.kinds.fort`) : à la place des villes, `perPlayer` (2,5) forts par joueur, posés comme l'étaient les villes (entre les royaumes, près des passages) et seulement là où leur fief tient ; chacun avec 2 ou 3 villages à 130-260 u. Fort neutre : 40 hommes, plafond 300, défense ×1,25, ne produit rien. Les villages de départ autour de chaque château ne changent pas.
+- **Réseau** (`world/roadNet.ts`, `CONFIG.routes.gen`), généré avec la carte, même graine même réseau : ponts posés le long des rivières tous les `bridgeEvery` u ; arbre couvrant entre les lieux plus quelques boucles (`loops`) ; chaque route tracée par A* sur la grille de passage, où une route déjà tracée coûte `reuse` × moins (les routes se rejoignent en carrefours) ; une rivière ne se passe que sur un pont ou un gué ; tracés lissés ; carrefours plus proches que `mergeBelow` fondus. Sur les 5 cartes (graine 1, 14 joueurs) : 0,2 à 0,3 s, 240 à 260 routes, 80 à 90 carrefours, tous les lieux reliés.
+- **Marche** (`sim/roadMove.ts`) : au-dessus de `offroadMax` (80) hommes, une armée prend le plus court chemin (en temps) sur le réseau ; vitesse ×1 sur route et pont, ×0,45 sur un gué. Une petite troupe qui vise un point du terrain y va hors route (×0,55) ; une grosse est refusée (« une armée suit les routes »). Arrivée sur un carrefour ou un point : elle y reste postée ; une armée qui perd sa cible reste où elle est (pas de retour automatique). Limite d'armées : forts + 2 (`armyLimitBase`), refus à la levée.
+- **Villages** : en attendant les charrettes (étape 3), les recrues d'un village possédé vont aussitôt au fort ou au château de son seigneur le plus proche par la route (son fief, recalculé chaque seconde), jusqu'au plafond de celui-ci.
+- **Client** : réseau dessiné une fois (chaussée claire bordée, pointillé au milieu, ponts en planches, gués en pierres ; `routes.look`) ; régiments de gélules en rangs le long du chemin parcouru (une gélule par homme jusqu'à 150, pas cadencé, inclinaison, bannière au premier rang ; `crowd.regiment`) ; trajet restant de toute armée vue en pointillés à sa couleur, point sur la cible ; aperçu d'un ordre en pointillés blancs ; clic droit sur un carrefour (s'y poster) ou ailleurs (hors route) ; « Armées n / limite » dans la barre du haut.
+- **Débranchés** (interrupteurs `enabled: false`, code gardé, tests rebranchés par `legacySystems()`) : villages qui suivent, encerclement, mur, ban, engin, remparts, caserne.
+
+**Manque à l'étape 1** : villages encore avec une garnison et prenables en bataille (étape 2) ; forts et châteaux ne bloquent pas encore la route (une armée traverse un château ennemi) ; pas de front, de flèches, de coupe, de ponts brûlables ni de charrettes ; anciens bots (ils n'utilisent ni carrefours ni hors route).

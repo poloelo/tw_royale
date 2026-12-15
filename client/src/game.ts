@@ -7,7 +7,7 @@
 // Plus d'or ni de réserve.
 import { Texture, Container, type Application } from 'pixi.js';
 import {
-  BUILDING_DEFS, CONFIG, NEUTRAL, armyRadius, followsInfluence, isLieuKind, terrainBlocked, breachAt, canBreach, frontierCell, payError, wallCellHp, wallCost, wallPayers, wallShapeError, positionMods, type ArmyView,
+  BUILDING_DEFS, CONFIG, nodeNear, NEUTRAL, armyRadius, followsInfluence, isLieuKind, terrainBlocked, breachAt, canBreach, frontierCell, payError, wallCellHp, wallCost, wallPayers, wallShapeError, positionMods, type ArmyView, type RoadNet,
   type BuildingView, type EntityId, type PlayerId, type PositionMod, type TargetRef, type Terrain, type Vec, type WorldView, territoryAt,
 } from '@tdr/shared';
 import { blasonSvg } from './render/blason';
@@ -125,7 +125,7 @@ export class GameClient {
   /** Observation d'une partie personnalisée : options allumées, calques, panneaux Stats (K) et Observation (O). */
   private obs: { on: Record<string, boolean>; layer: ObserveLayer; stats: StatsPanel; panel: ObservePanel } | null = null;
 
-  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; custom?: CustomInfo; onReplay?: () => void; onMenu?: () => void } = {}) {
+  constructor(private app: Application, private host: GameHost, private terrain: Terrain, me: PlayerId, seed: number, extra: Partial<HudCallbacks> = {}, opts: { debugLabels?: boolean; roadNet?: RoadNet | null; spectate?: boolean; speed?: number; mapName?: string; guide?: boolean; custom?: CustomInfo; onReplay?: () => void; onMenu?: () => void } = {}) {
     this.custom = opts.custom ?? null;
     this.endActions = { replay: opts.onReplay, menu: opts.onMenu, rewatch: host.replay ? () => { const r = host.replay?.(); if (r) showReplay(r, terrain); } : undefined,
       journal: host.journalFile ? () => { const f = host.journalFile?.(); if (f) download(f.name, f.text); } : undefined };
@@ -147,7 +147,7 @@ export class GameClient {
     const worldLayer = new Container();
     this.cam = new Camera(worldLayer);
     this.sound = new SoundDirector(me, this.cam, this.spectate);
-    this.renderer = new WorldRenderer(terrain, this.cam);
+    this.renderer = new WorldRenderer(terrain, this.cam, opts.roadNet ?? null);
     worldLayer.addChild(this.renderer.world);
     const mini = Texture.from(renderTerrain(terrain));
     mini.source.scaleMode = 'linear';
@@ -162,7 +162,7 @@ export class GameClient {
       this.obs = { on, layer, stats: new StatsPanel(on.stats), panel: new ObservePanel(on, (k, v) => { on[k] = v; this.applyObserve(); }) };
       this.applyObserve();
     }
-    this.nav = new ClientNav(terrain);
+    this.nav = new ClientNav(terrain, opts.roadNet ?? null);
     this.tooltip = new Tooltip(terrain, (p) => this.nameOf(p));
     this.hud = new Hud({ send: (cmd) => host.send(cmd), nameOf: (p) => this.nameOf(p), setPercent: (p) => this.setPercent(p), pickKinds: (k, add) => this.pickKinds(k, add), toggleEngine: () => this.toggleEngine(), toggleBan: () => this.toggleBan(), toggleWall: () => this.toggleWall(), ...extra }, seed, this.spectate, {
       speed: opts.speed, mapName: opts.mapName,
@@ -828,6 +828,28 @@ export class GameClient {
   }
 
   /** Cible sous la souris pour un ordre : un lieu (quel qu'il soit) ou une colonne ennemie. */
+  /** Rework « routes » : un carrefour sous la souris (`routes.look.nodePickPx`), sinon le point du terrain (seules les
+   *  petites troupes y vont hors route ; le serveur le vérifie). Null sans réseau. */
+  private siteAt(w: Vec): { t: 'site'; x: number; y: number } | null {
+    const net = this.nav.net;
+    if (!net) return null;
+    const tol = CONFIG.routes.look.nodePickPx / this.cam.zoom;
+    let best: { x: number; y: number } | null = null, bd = tol;
+    for (const n of net.nodes) { if (!net.adj[n.id].length) continue; const d = Math.hypot(n.x - w.x, n.y - w.y); if (d < bd) { bd = d; best = n; } }
+    const p = best ?? w;
+    return { t: 'site', x: p.x, y: p.y };
+  }
+
+  /** Une source qui vise un point du terrain (pas un carrefour) part hors route si elle est petite (`routes.offroadMax`). */
+  private offroadLeg(view: WorldView, l: { id: EntityId }, ref: TargetRef, plan: SendPlan): boolean {
+    if (ref.t !== 'site' || !this.nav.net || nodeNear(this.nav.net, ref.x, ref.y) >= 0) return false;
+    const a = view.armies.find((o) => o.id === l.id);
+    if (a) return a.count <= CONFIG.routes.offroadMax;
+    const b = view.buildings.find((o) => o.id === l.id);
+    const pct = plan.commands.find((c) => c.t === 'levy' && c.from.includes(l.id));
+    return !!b && b.garrison !== undefined && Math.floor(b.garrison * ((pct && pct.t === 'levy' ? pct.pct : 100) / 100)) <= CONFIG.routes.offroadMax;
+  }
+
   private targetAt(view: WorldView, w: Vec): Pick {
     const p = this.pick(view, this.displayed, w);
     if (p?.t === 'army' && this.isFriend(p.a.owner)) {
@@ -851,7 +873,8 @@ export class GameClient {
       return;
     }
     const hov = h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.targetAt(view, h) : null;
-    const extra: TargetRef | null = hov ? (hov.t === 'army' ? { t: 'army', id: hov.a.id } : { t: 'building', id: hov.b.id }) : null;
+    const extra: TargetRef | null = hov ? (hov.t === 'army' ? { t: 'army', id: hov.a.id } : { t: 'building', id: hov.b.id })
+      : h && (this.ui.picked.length || this.ui.columns.length) && !this.spectate ? this.siteAt(h) : null;
     if ((!extra && !this.ui.targets.length) || (!this.ui.picked.length && !this.ui.columns.length) || this.spectate) {
       this.ui.plannedPaths = []; this.legPaths = []; this.pathTargets = []; this.pathKey = ''; return;
     }
@@ -861,13 +884,13 @@ export class GameClient {
       .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)).slice(0, MAX_PLANNED).map((l) => ({ l, t, j })));
     // une colonne bouge : son trajet est recalculé au plus toutes les 300 ms
     const moving = legs.some((o) => o.l.id < 0 || o.t.ref.t === 'army');
-    const key = legs.map((o) => `${o.l.id}>${o.t.ref.t}${(o.t.ref as { id: EntityId }).id}`).join();
+    const key = legs.map((o) => `${o.l.id}>${o.t.ref.t}${o.t.ref.t === 'site' ? `${Math.round(o.t.ref.x / 20)},${Math.round(o.t.ref.y / 20)}` : o.t.ref.id}`).join();
     if (key === this.pathKey && (!moving || now - this.lastPathCalc < 300)) return;
     if (now - this.lastPathCalc < 120) return;
     this.lastPathCalc = now;
     this.pathKey = key;
     this.pathTargets = targets.map((t) => t.ref);
-    this.legPaths = legs.map((o) => ({ to: o.j, path: this.nav.path(o.l, o.t) })).filter((p): p is { to: number; path: Vec[] } => !!p.path);
+    this.legPaths = legs.map((o) => ({ to: o.j, path: this.nav.path(o.l, o.t, this.offroadLeg(view, o.l, o.t.ref, plan)) })).filter((p): p is { to: number; path: Vec[] } => !!p.path);
     this.ui.plannedPaths = this.legPaths.map((p) => p.path);
   }
 
@@ -1082,9 +1105,10 @@ export class GameClient {
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
     if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
     const t = this.targetAt(view, w);
-    if (!t) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
-    const ref: TargetRef = t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
-    const dest = t.t === 'army' ? t.a : t.b;
+    const site = t ? null : this.siteAt(w);
+    if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
+    const ref: TargetRef = site ?? (t!.t === 'army' ? { t: 'army', id: t!.a.id } : { t: 'building', id: t!.b.id });
+    const dest = site ?? (t!.t === 'army' ? t!.a : t!.b);
     // Maj + clic droit : noter la cible (ou la retirer), sans rien envoyer
     if (shift) {
       const i = targetIndex(this.ui.targets, ref);
@@ -1131,6 +1155,10 @@ export class GameClient {
     if (t.t === 'army') {
       const a = this.displayed.find((o) => o.id === t.id) ?? view.armies.find((o) => o.id === t.id);
       return a ? { ref: t, x: a.x, y: a.y, r: a.r, label: `Colonne de ${this.nameOf(a.owner)} (${a.count})` } : null;
+    }
+    if (t.t === 'site') {
+      const node = !!this.nav.net && nodeNear(this.nav.net, t.x, t.y) >= 0;
+      return { ref: t, x: t.x, y: t.y, r: 6, label: node ? 'Carrefour' : 'Terrain (hors route)' };
     }
     if (t.t !== 'building') return null;
     const b = view.buildings.find((o) => o.id === t.id) ?? this.memory.ghosts(view).find((o) => o.id === t.id);

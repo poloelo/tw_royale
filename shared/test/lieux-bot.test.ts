@@ -2,7 +2,9 @@
 // marge, garde une part de ses hommes dans chaque lieu et n'envoie que des levées aux pourcentages de l'interface.
 import { describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, napLeft, offerNap, spawnArmy, type Command } from '../src';
-import { flatTerrain } from './helpers';
+import { flatTerrain, legacySystems } from './helpers';
+
+legacySystems();
 
 function botMatch() {
   const t = flatTerrain();

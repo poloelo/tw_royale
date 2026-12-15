@@ -2,7 +2,9 @@
 // plus en bataille ; il passe au royaume dont un bourg, une ville, un château ou un fortin pèse le plus sur lui.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, buildView, isLieu, rallyMessage, type Building, type PlayerId, type TargetRef } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 function lieuxMatch(castles: [number, number][]) {
   const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), flatTerrain(), {

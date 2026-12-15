@@ -93,6 +93,8 @@ export class Hud {
   private banBtn = el('button', 'btn tool-btn ban-btn');
   private wallBtn = el('button', 'btn tool-btn');
   private menBox = el('span', 'stat men-box');
+  /** Rework « routes » : armées en campagne / limite (forts + 2). */
+  private armies = el('span', 'stat');
   /** Pause ou reprise (touche Pause, observation d'une partie personnalisée) ; sans effet sans bouton de pause. */
   togglePause: () => void = () => {};
 
@@ -108,7 +110,7 @@ export class Hud {
     line.append(this.men, ' ', this.cap, el('span', 'spacer-s'), this.rate);
     this.menBox.append(line, this.capBar);
     if (spectate) top.append(el('span', 'stat spectator-tag', '👁 Spectateur · cliquez un royaume dans la liste'));
-    else top.append(meBox, lieuxBox, this.menBox, this.where);
+    else top.append(meBox, lieuxBox, this.menBox, this.armies, this.where);
     top.append(el('span', 'spacer'), this.truce, this.alive, this.time, el('span', 'muted seed-tag', `${opts.mapName ? `${opts.mapName} · ` : ''}graine ${seed}`));
     if (opts.custom) {
       // partie personnalisée : marquée dans le bandeau, les options changées dans l'infobulle
@@ -173,7 +175,7 @@ export class Hud {
     this.wallBtn.onclick = () => cb.toggleWall?.();
     bar.append(el('span', 'sep'), this.wallBtn, this.engineBtn, this.banBtn, el('span', 'sep'));
     const sel = el('span', 'sel-box');
-    sel.append(this.selInfo, el('span', 'muted help', '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
+    sel.append(this.selInfo, el('span', 'muted help', CONFIG.routes.enabled ? `<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une armée ennemie : l’intercepter · sur un carrefour : s’y poster · ailleurs : hors route (${CONFIG.routes.offroadMax} hommes au plus) · glisser au clic droit : carte` : '<b>clic droit</b> sur un lieu : envoyer (le vôtre : renfort) · sur une colonne ennemie : l’intercepter · glisser au clic droit : carte'));
     bar.append(sel);
   }
 
@@ -190,6 +192,11 @@ export class Hud {
     this.rate.classList.toggle('zero', st.rate <= 0);
     (this.capBar.firstChild as HTMLElement).style.width = `${Math.min(100, st.cap ? (100 * st.inLieux) / st.cap : 0).toFixed(1)}%`;
     this.menBox.title = `Hommes : tous vos hommes, dans vos lieux (${st.inLieux}) et en colonnes (${st.inArmies}). Plafond : la somme des plafonds de vos lieux (${st.cap}) ; la barre montre vos garnisons face à lui. Un lieu plein ne recrute plus. +${f1(st.rate)}/s : vos recrues par seconde${st.full ? ` (${st.full} lieu${st.full > 1 ? 'x' : ''} plein${st.full > 1 ? 's' : ''} : 0)` : ''}${st.fighting ? ` (${st.fighting} en bataille : 0)` : ''}.${st.desert >= 0.05 ? ` Désertion : −${f1(st.desert)}/s (hommes au-dessus du plafond de leur lieu, ${Math.round(CONFIG.lieux.desertion.perSecond * 100)} % par seconde).` : ''}`;
+    if (me.maxArmies > 0) {
+      setText(this.armies, `Armées ${me.campaign} / ${me.maxArmies}`);
+      this.armies.classList.toggle('neg', me.campaign >= me.maxArmies);
+      this.armies.title = `Vos armées en campagne, et leur limite : vos forts + ${CONFIG.routes.armyLimitBase}. Au-dessus de ${CONFIG.routes.offroadMax} hommes, une armée suit les routes ; en dessous, elle peut couper à travers champs, plus lentement.`;
+    } else setText(this.armies, '');
     setText(this.where, `dans vos lieux ${st.inLieux} · en colonnes ${st.inArmies}${st.full ? ` · ${st.full} plein${st.full > 1 ? 's' : ''}` : ''}`);
     this.where.title = 'Où sont vos hommes. Un lieu plein (à son plafond) ne recrute plus : levez-en des hommes.';
     const alive = view.players.filter((p) => p.alive).sort((a, b) => b.lieux - a.lieux);

@@ -104,7 +104,7 @@ export const CONFIG = {
       river: { halfWidth: 75, meander: 0.12, fordEvery: 1000 } },
     montagnes: { terrain: { lakeShare: 0.06, mountainShare: 0.3, peakShare: 0.14, elevationScale: 750, rivers: 4 } },
     plaines: { terrain: { lakeShare: 0.03, mountainShare: 0.03, peakShare: 0.006, forestMoisture: 0.68, rivers: 2 } },
-  } as Record<MapType, { terrain?: Partial<Record<string, number>>; fertility?: Partial<Record<string, number>>; water?: Partial<Record<string, number>>; river?: { halfWidth: number; meander: number; fordEvery: number } }>,
+  } as Record<MapType, { terrain?: Partial<Record<string, number>>; fertility?: Partial<Record<string, number>>; water?: Partial<Record<string, number>>; river?: { halfWidth: number; meander: number; fordEvery: number }; routes?: Partial<{ loops: number; maxEdge: number; bridgeEvery: number }> }>,
 
   /** Multiplicateurs de vitesse par terrain (0 = infranchissable). */
   speed: {
@@ -259,6 +259,7 @@ export const CONFIG = {
     town: { cost: 0, radius: 30, vision: 320 },
     bourg: { cost: 0, radius: 31, vision: 340 },
     ville: { cost: 0, radius: 36, vision: 380 },
+    fort: { cost: 0, radius: 34, vision: 400 },
   } as Record<BuildingKind, BuildingStats>,
 
   /** Villes libres : neutres et défendues, à prendre pour s'étendre avant de se battre. Prise, une ville devient un
@@ -647,6 +648,15 @@ export const CONFIG = {
     /** Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`,
      *  `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion
      *  (hauteur au-dessus de la gélule, pixels). */
+    /** Régiment sur la route (rework « routes », docs/prototypes/regiments.html) : écart entre files et entre rangs
+     *  (pixels à l'écran ; les rangs s'écartent assez pour couvrir la longueur du corps, `routes.body`), ressort vers la
+     *  place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche,
+     *  agitation en bataille, bannière (pixels). */
+    regiment: {
+      maxPills: 150, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05,
+      fightHz: 14, fightBobPx: 0.8, fightLeanHz: 11, fightLean: 0.15,
+      flag: { offsetPx: 2, footPx: 8, polePx: 24, widthPx: 10, heightPx: 7, waveHz: 6, wavePx: 1.5 },
+    },
     look: { shades: 8, tintJitter: 0.08, outline: '#3b2d20', outlinePx: 0.75, highlight: 0.28, helmet: 0.55, visor: 0.6, lancePx: 6, pennantPx: 7, pennantEvery: 37 },
   },
 
@@ -720,6 +730,58 @@ export const CONFIG = {
     cap: 1.6,
   },
 
+  /** Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le réseau de routes est généré avec la
+   *  carte ; au-dessus de `offroadMax` hommes, une armée suit les routes (plus court chemin, en temps de marche) ; en
+   *  dessous, elle peut aller hors route. Vitesses : `speed.base` × la taille (`army.speedBySize`) × le facteur de ce
+   *  qu'elle foule (`speed` ci-dessous ; hors route, aussi × le terrain). Armées en marche ou postées au plus : forts
+   *  tenus + `armyLimitBase` (les hommes dans un fort ou un château ne comptent pas). */
+  routes: {
+    enabled: true,
+    offroadMax: 80,
+    speed: { road: 1, bridge: 1, ford: 0.45, off: 0.55 },
+    armyLimitBase: 2,
+    /** Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y
+     *  raccroche au point de route le plus proche, à `snap` u au plus. */
+    indexCell: 200,
+    snap: 800,
+    /** Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et
+     *  rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des
+     *  arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont
+     *  tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius`
+     *  u ; `smooth` passes de lissage du tracé. */
+    gen: {
+      cost: { plain: 1, forest: 1.4, mountain: 2.6, ford: 1.6, bridge: 2.2 },
+      reuse: 0.35,
+      loops: 0.3,
+      maxEdge: 900,
+      bridgeEvery: 650,
+      bridgeGap: 300,
+      bridgeRadius: 30,
+      smooth: 2,
+      /** Un carrefour à moins de `mergeBelow` u (par la route) d'un autre nœud s'y fond. */
+      mergeBelow: 70,
+    },
+    /** Forts (à la place des villes) : `perPlayer` par joueur, chacun avec `villages` villages (au plus, entre
+     *  `villageDistance` u de lui). */
+    forts: { perPlayer: 2.5, villages: [2, 3] as [number, number], villageDistance: [130, 260] as [number, number] },
+    /** Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre
+     *  `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus
+     *  d'hommes). */
+    body: { width: [2, 6] as [number, number], widthDiv: 2.2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
+    /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
+     *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
+     *  (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. */
+    look: {
+      width: 14, fill: 0xd6c49c, edgeWidth: 19, edge: 0x8a6a44, edgeAlpha: 0.55, centerWidth: 1.5, center: 0xb59a6a, dash: 6, gap: 8,
+      bridgeWidth: 24, bridgeOver: 12, plank: 6, deck: 0x8a6a44, plankLine: 0x6d5232, rail: 0x4e3a24,
+      fordWidth: 16, fordBed: 0xc8b996, stoneEvery: 11, stone: [5, 3.2] as [number, number], stoneColor: 0xa99c7f,
+      routeWidthPx: 2.5, routeDashPx: 4, routeGapPx: 8, routeDotPx: 4, routeAlpha: 0.55, routeAlphaChosen: 0.85,
+      previewWidthPx: 3.5, previewDashPx: 9, previewGapPx: 6,
+      /** Un clic droit à moins de ce rayon (pixels à l'écran) d'un carrefour le vise ; plus loin, le point du terrain. */
+      nodePickPx: 14,
+    },
+  },
+
   /** Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource : les hommes. Chaque lieu garde
    *  ses hommes, en produit tout seul jusqu'à son plafond et les envoie en colonnes ; une colonne ne se bat qu'à
    *  l'arrivée, ou contre une colonne ennemie qu'elle vise. Valeurs de départ, à régler. Le rayon (dessin, contact) et
@@ -732,6 +794,8 @@ export const CONFIG = {
       village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 0 },
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
       ville: { production: 1.2, cap: 160, neutral: 40, defense: 1.25, influence: 400, slots: 1 },
+      /** Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. */
+      fort: { production: 0, cap: 300, neutral: 40, defense: 1.25, influence: 400, slots: 0 },
       castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
@@ -743,14 +807,14 @@ export const CONFIG = {
      *  diplomatie) : toujours vrais dans la partie normale ; une partie personnalisée peut couper un système. */
     /** Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un
      *  homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour. */
-    encircle: { enabled: true, lossEvery: 3 },
+    encircle: { enabled: false, lossEvery: 3 },
     /** Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne
      *  se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château
      *  (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui
      *  n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison
      *  rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille.
      *  Pas pendant la trêve. Recalculé une fois par seconde. */
-    rally: { enabled: true, kinds: ['village'] as LieuKind[], delay: 10 },
+    rally: { enabled: false, kinds: ['village'] as LieuKind[], delay: 10 },
     /** Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de
      *  sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à
      *  soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case,
@@ -766,7 +830,7 @@ export const CONFIG = {
      *  `smallAvoid` (P1, décision de Paul du 2026-12-14) : une colonne trop petite pour percer le mur là où elle le
      *  toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le
      *  contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s. */
-    wall: { enabled: true, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70, smallAvoid: true, stopRepath: 5 },
+    wall: { enabled: false, menPerCell: 5, minCells: 2, maxCells: 24, payReach: 900, buildSeconds: 30, solidity: 4, breachRate: 3, breachRadius: 1, enemyPathSeconds: 60, navPad: 10, brush: 70, smallAvoid: true, stopRepath: 5 },
     /** Murs des bots, après la trêve (P2, décision de Paul du 2026-12-14 : murer avant de tomber, pas pendant) : quand
      *  ils n'ont perdu aucun lieu depuis `calmSeconds` s, face à un voisin qui a au moins `threat` fois leurs lieux et
      *  dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux. Ils
@@ -777,7 +841,7 @@ export const CONFIG = {
      *  `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse
      *  `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses
      *  survivants y restent en garnison. Vue de tous et annoncée. */
-    ban: { enabled: true, every: 240, men: 100, afterArrival: 90, lifeMax: 150 },
+    ban: { enabled: false, every: 240, men: 100, afterArrival: 90, lifeMax: 150 },
     /** Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus
      *  prenable à leur portée que le ban suffit à prendre (estimation comme une attaque, colonnes en route déduites) ;
      *  un lieu déjà attaqué sans succès compte × `triedBias`. */
@@ -808,8 +872,8 @@ export const CONFIG = {
      *  chaque aménagement (un chantier en cours est perdu). */
     structures: {
       buildSeconds: 20,
-      remparts: { enabled: true, cost: [30, 60], defense: [1.3, 1.6] },
-      caserne: { enabled: true, cost: 40, production: 1.5 },
+      remparts: { enabled: false, cost: [30, 60], defense: [1.3, 1.6] },
+      caserne: { enabled: false, cost: 40, production: 1.5 },
     },
     /** Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une ville depuis le 2026-12-14) devient un château.
      *  Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de
@@ -837,7 +901,7 @@ export const CONFIG = {
      *  `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande,
      *  et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts
      *  et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt. */
-    engine: { enabled: true, from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
+    engine: { enabled: false, from: 600, cost: 80, buildSeconds: 45, slow: 0.6, kill: 0.3 },
     /** Diplomatie (étape 4) : pacte de non-agression de `napSeconds` s (renouvelable, il expire seul), propositions
      *  valables `offerSeconds` s. Les alliances sont supprimées (Paul, 2026-12-12) : seul le pacte reste. */
     diplomacy: { enabled: true, napSeconds: 300, offerSeconds: 60 },

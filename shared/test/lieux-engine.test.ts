@@ -2,7 +2,9 @@
 // situations construites à la main (terrain plat, sans neutres tirés au hasard).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, buildView, columnSpeed, type Building, type GameEvent, type PlayerId } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 const E = CONFIG.lieux.engine;
 

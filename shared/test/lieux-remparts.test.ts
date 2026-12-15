@@ -9,7 +9,9 @@
 // Un recalcul du territoire, ou l'encerclement tant que le lieu n'est pas vide, ne touche jamais aux remparts.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, detectEncirclements, lieuDefense, markTerritoryDirty, type Building, type PlayerId } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 const R = CONFIG.lieux.structures.remparts;
 

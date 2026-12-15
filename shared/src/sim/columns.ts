@@ -20,6 +20,7 @@ import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
 import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall';
 import { noteMove } from './roads';
+import { roadArmyCount, roadArmyLimit, bodyLength, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
@@ -29,6 +30,7 @@ import { followsInfluence, rallyMessage } from './rally';
 /** Vitesse d'une colonne : celle des armées, × `engine.slow` si elle emmène un engin de siège. */
 export const columnSpeed = (world: World, a: Army) => armySpeed(world, a.x, a.y, a.count) * (a.engine ? CONFIG.lieux.engine.slow : 1);
 
+const offroadMessage = `Plus de ${CONFIG.routes.offroadMax} hommes : une armée suit les routes (visez un lieu ou un carrefour)`;
 const truceMessage = (world: World) => `Trêve : seuls les lieux neutres sont attaquables encore ${truceLeft(world)} s`;
 const castleTruceMessage = (world: World) => `Trêve des châteaux : aucun château n'est attaquable avant ${Math.round(CONFIG.lieux.castleTruce / 60)} min (encore ${castleTruceLeft(world)} s)`;
 
@@ -37,7 +39,11 @@ const castleTruceMessage = (world: World) => `Trêve des châteaux : aucun chât
  * de fortin, cible `site`, n'existe plus : le fortin a été retiré, Paul 2026-12-12.)
  */
 export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x: number; y: number; to: Target } | string {
-  if (target?.t === 'site') return 'Ordre indisponible';
+  if (target?.t === 'site') {
+    // rework « routes » : un carrefour (toute armée) ou un point du terrain (petites troupes, vérifié à chaque colonne)
+    if (!onRoads(world) || !Number.isFinite(target.x) || !Number.isFinite(target.y)) return 'Ordre indisponible';
+    return { x: target.x, y: target.y, to: { t: 'point', x: target.x, y: target.y } };
+  }
   const to = (pos: { x: number; y: number }) => ({ x: pos.x, y: pos.y, to: { t: target.t, id: target.id } as Target });
   if (target?.t === 'building') {
     const b = world.buildings.get(target.id);
@@ -79,6 +85,11 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     if (lieuBattle(world, b.id)) { err ??= 'Lieu en bataille : ses hommes se battent'; continue; }
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
+    if (onRoads(world)) {
+      // limite d'armées (forts + 2) ; hors route : petites troupes seulement
+      if (roadArmyCount(world, pid) >= roadArmyLimit(world, pid)) { err ??= `Limite d’armées atteinte (${roadArmyLimit(world, pid)} : vos forts + ${CONFIG.routes.armyLimitBase})`; continue; }
+      if (target.t === 'site' && !mayLeaveRoad(n) && !isNodeAt(world, dest)) { err ??= offroadMessage; continue; }
+    }
     const path = columnPath(world, pid, b, dest, n);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     b.garrison -= n;
@@ -111,6 +122,7 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     if (target.t === 'army' && target.id === a.id) continue;
     if (a.ban && (target.t !== 'building' || world.buildings.get(target.id)?.owner === pid)) { err ??= 'Le ban ne vise qu’un lieu neutre ou ennemi'; continue; }
     if (a.battle !== null) { err ??= 'Colonne en bataille : elle ne peut pas partir'; continue; }
+    if (onRoads(world) && target.t === 'site' && !mayLeaveRoad(a.count) && !isNodeAt(world, dest)) { err ??= offroadMessage; continue; }
     const path = columnPath(world, pid, a, dest, a.count);
     if (!path) { err ??= 'Cible inaccessible'; continue; }
     a.sieging = null;
@@ -161,11 +173,13 @@ export function moveColumns(world: World, dt: number) {
     if (breaching(world, a, dt)) continue;
     stoppedAtWall(world, a);
     if (a.dead) continue;
-    let budget = columnSpeed(world, a) * dt;
-    while (budget > 0 && a.path.length > 0) {
-      const next = a.path[0];
+    // temps de marche : sur le réseau (rework « routes »), chaque point dit ce que l'on foule pour y arriver
+    let time = dt;
+    while (time > 1e-9 && a.path.length > 0) {
+      const next = a.path[0] as Leg;
+      const v = next.k ? legSpeed(world, a, next.k) : columnSpeed(world, a);
       const d = Math.hypot(next.x - a.x, next.y - a.y);
-      const step = Math.min(d, budget);
+      const step = Math.min(d, v * time);
       const nx = d > 0 ? a.x + ((next.x - a.x) / d) * step : next.x;
       const ny = d > 0 ? a.y + ((next.y - a.y) / d) * step : next.y;
       const wall = wallAhead(world, a.x, a.y, nx, ny);
@@ -177,9 +191,23 @@ export function moveColumns(world: World, dt: number) {
       noteMove(world, a.x, a.y, nx, ny);
       a.x = nx;
       a.y = ny;
-      budget -= step;
-      if (step >= d - 1e-6) a.path.shift();
+      time -= v > 0 ? step / v : time;
+      if (step >= d - 1e-6) { a.path.shift(); if (a.trail) noteTrail(a, next); }
     }
+    // rework « routes » : arrivée sur un carrefour ou un point du terrain, l'armée y reste postée
+    if (a.path.length === 0 && a.target?.t === 'point' && onRoads(world)) a.target = null;
+  }
+}
+
+/** Corps du régiment (rework « routes ») : les sommets de son trajet derrière sa tête, assez pour sa longueur. */
+function noteTrail(a: Army, p: { x: number; y: number }) {
+  const t = a.trail!;
+  t.push({ x: p.x, y: p.y });
+  const keep = bodyLength(a.count) + CONFIG.routes.body.rowGap * 4;
+  let len = Math.hypot(a.x - t[t.length - 1].x, a.y - t[t.length - 1].y);
+  for (let i = t.length - 1; i > 0; i--) {
+    len += Math.hypot(t[i].x - t[i - 1].x, t[i].y - t[i - 1].y);
+    if (len > keep) { t.splice(0, i - 1); break; }
   }
 }
 

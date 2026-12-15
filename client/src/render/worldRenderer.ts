@@ -3,7 +3,7 @@ import { lapper } from '../perf';
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type EntityId, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
-  roadLines, wallCellHp,
+  roadLines, wallCellHp, type RoadNet,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime, modColor, modLabel } from '../ui/dom';
@@ -145,7 +145,7 @@ export class WorldRenderer {
   private navCell: number;
   private navH: number;
 
-  constructor(terrain: Terrain, private cam: Camera) {
+  constructor(terrain: Terrain, private cam: Camera, private readonly net: RoadNet | null = null) {
     this.costs = territoryCosts(terrain);
     this.navW = terrain.w;
     this.navCell = terrain.cell;
@@ -155,6 +155,7 @@ export class WorldRenderer {
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
     this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    if (net) drawRoadNet(this.routesG, net);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.bordersC.addChild(this.subBordersG, this.relC, this.colC, this.inkC, this.filC);
     this.labels.root.addChild(this.fxTexts);
@@ -549,7 +550,7 @@ export class WorldRenderer {
     // reconstruit seulement quand la liste change (une fois par seconde au plus) : axe des bandes de route, lissé
     // (roadLines : pas de points isolés, de triangles ni d'échelles)
     const sum = roads.reduce((h, r) => (h * 31 + r) | 0, roads.length);
-    if (roads !== this.roadsKey && sum !== this.roadsSum) {
+    if (!this.net && roads !== this.roadsKey && sum !== this.roadsSum) {
       this.roadsSum = sum;
       g.clear();
       const c = this.navCell, lines = roadLines(roads, this.navW, this.navH, c, CONFIG.lieux.roadDraw.smooth, CONFIG.lieux.roadDraw.minCells, CONFIG.lieux.roadDraw.simplify);
@@ -886,14 +887,37 @@ export class WorldRenderer {
       const end = pts[pts.length - 1];
       g.circle(end.x, end.y, 6 / z).fill({ color, alpha });
     };
-    // trajets en cours de mes armées (fins), celui de l'armée sélectionnée en évidence
-    for (const a of s.armies) {
-      if (a.owner !== s.me || !a.path || a.path.length === 0) continue;
-      const selected = ui.selected?.t === 'army' && ui.selected.id === a.id;
-      polyline([{ x: a.x, y: a.y }, ...a.path], INK, selected ? 0.75 : 0.25, false);
+    if (this.net) {
+      // rework « routes » : le trajet restant de chaque armée vue, en pointillés à sa couleur, un point sur la cible
+      // (docs/prototypes/routes.html) ; mes armées choisies plus marquées
+      const R = CONFIG.routes.look;
+      for (const a of s.armies) {
+        if (!a.path || a.path.length === 0 || a.approx) continue;
+        const chosen = ui.columns.includes(a.id) || (ui.selected?.t === 'army' && ui.selected.id === a.id);
+        const color = s.colorOf(a.owner), al = chosen ? R.routeAlphaChosen : R.routeAlpha;
+        dashedLine(g, [a.x, a.y, ...a.path.flatMap((p) => [p.x, p.y])], R.routeDashPx / z, R.routeGapPx / z);
+        g.stroke({ width: R.routeWidthPx / z, color, alpha: al, cap: 'round' });
+        const end = a.path[a.path.length - 1];
+        g.circle(end.x, end.y, R.routeDotPx / z).fill({ color, alpha: Math.min(1, al + 0.05) });
+      }
+      // aperçu d'un ordre : pointillés blancs plus larges
+      for (const p of [...(ui.plannedPath ? [ui.plannedPath] : []), ...ui.plannedPaths]) {
+        if (p.length < 2) continue;
+        dashedLine(g, p.flatMap((q) => [q.x, q.y]), R.previewDashPx / z, R.previewGapPx / z);
+        g.stroke({ width: (R.previewWidthPx + 2) / z, color: INK, alpha: 0.35, cap: 'round' });
+        dashedLine(g, p.flatMap((q) => [q.x, q.y]), R.previewDashPx / z, R.previewGapPx / z);
+        g.stroke({ width: R.previewWidthPx / z, color: 0xffffff, alpha: 0.85, cap: 'round' });
+      }
+    } else {
+      // trajets en cours de mes armées (fins), celui de l'armée sélectionnée en évidence
+      for (const a of s.armies) {
+        if (a.owner !== s.me || !a.path || a.path.length === 0) continue;
+        const selected = ui.selected?.t === 'army' && ui.selected.id === a.id;
+        polyline([{ x: a.x, y: a.y }, ...a.path], INK, selected ? 0.75 : 0.25, false);
+      }
+      if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
+      for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
     }
-    if (ui.plannedPath) polyline(ui.plannedPath, 0x8a2b1a, 0.9, true);
-    for (const p of ui.plannedPaths) polyline(p, 0x8a2b1a, 0.9, true);
     // cibles notées (Maj + clic droit) : double anneau vermillon et numéro (avec la part en répartition)
     const marks = ui.targetMarks;
     for (const m of marks) {
@@ -1002,7 +1026,7 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville']);
+    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville', 'fort']);
     const lieu = (k: string) => k in CONFIG.lieux.kinds;
     // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
     const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));
@@ -1030,7 +1054,7 @@ export class WorldRenderer {
         // hors de vue, la dernière vue en pâle, ou « ? »
         const last = b.garrison >= 0 ? null : this.lastSeen.get(b.id);
         const txt = b.garrison >= 0 ? String(b.garrison) : last !== undefined && last !== null && last >= 0 ? `${last}?` : '?';
-        const big = castle || focus || b.kind === 'ville';
+        const big = castle || focus || b.kind === 'ville' || b.kind === 'fort';
         // réservoirs : le chiffre grossit avec la garnison (`lieux.reservoir`), les gros se lisent de loin
         const RV = CONFIG.lieux.reservoir, grow = b.garrison >= 0 ? Math.min(RV.labelMax, Math.floor(b.garrison / RV.labelStep)) : 0;
         L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11) + grow, b.garrison >= 0 ? 0xffffff : 0xd8ccb0, (big ? 17 : 14) + grow, prio + (mine ? 5 + grow : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
@@ -1175,5 +1199,41 @@ function dashedLine(g: Graphics, pts: number[], dash: number, gap: number) {
       x = nx; y = ny; len -= step; left -= step;
       if (left <= 0) { on = !on; left = on ? dash : gap; }
     }
+  }
+}
+
+/** Réseau de routes (rework « routes », docs/prototypes/routes.html) : chaussée de terre claire bordée d'un trait
+ *  sombre, pointillé au milieu ; ponts en planches, gués en pierres. Dessiné une fois (il ne change pas). */
+function drawRoadNet(g: Graphics, net: RoadNet) {
+  const L = CONFIG.routes.look;
+  const line = (pts: Vec[]) => { g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); };
+  const roads = net.edges.filter((e) => e.kind === 'road');
+  for (const e of roads) line(e.pts);
+  g.stroke({ width: L.edgeWidth, color: L.edge, alpha: L.edgeAlpha, cap: 'round', join: 'round' });
+  for (const e of roads) line(e.pts);
+  g.stroke({ width: L.width, color: L.fill, alpha: 1, cap: 'round', join: 'round' });
+  for (const e of roads) dashedLine(g, e.pts.flatMap((p) => [p.x, p.y]), L.dash, L.gap);
+  g.stroke({ width: L.centerWidth, color: L.center, alpha: 0.9 });
+  for (const e of net.edges) {
+    const a = e.pts[0], b = e.pts[e.pts.length - 1], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, nx = -uy, ny = ux;
+    if (e.kind === 'ford') {
+      line(e.pts);
+      g.stroke({ width: L.fordWidth, color: L.fordBed, alpha: 0.6, cap: 'round' });
+      for (let d = L.stoneEvery / 2; d < len; d += L.stoneEvery) {
+        const x = a.x + ux * d + nx * ((d * 7) % 5 - 2), y = a.y + uy * d + ny * ((d * 13) % 5 - 2);
+        g.ellipse(x, y, L.stone[0], L.stone[1]).fill({ color: L.stoneColor, alpha: 1 });
+      }
+      continue;
+    }
+    if (e.kind !== 'bridge') continue;
+    // tablier : de la longueur du passage plus une marge sur chaque rive, planches en travers, garde-corps
+    const half = len / 2 + L.bridgeOver, w = L.bridgeWidth / 2, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const corner = (s: number, t: number) => [cx + ux * s + nx * t, cy + uy * s + ny * t];
+    g.poly([...corner(-half, -w), ...corner(half, -w), ...corner(half, w), ...corner(-half, w)]).fill({ color: L.deck, alpha: 1 });
+    for (let s = -half + L.plank; s < half; s += L.plank) g.moveTo(...(corner(s, -w) as [number, number])).lineTo(...(corner(s, w) as [number, number]));
+    g.stroke({ width: 1, color: L.plankLine, alpha: 1 });
+    for (const t of [-w, w]) g.moveTo(...(corner(-half, t) as [number, number])).lineTo(...(corner(half, t) as [number, number]));
+    g.stroke({ width: 2.2, color: L.rail, alpha: 1 });
   }
 }

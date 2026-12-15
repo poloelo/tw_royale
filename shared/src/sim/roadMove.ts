@@ -1,0 +1,209 @@
+// Marche sur le réseau de routes (rework « routes et régiments », docs/rework-routes.md §3). Au-dessus de
+// `routes.offroadMax` hommes, une armée suit les routes : plus court chemin en temps de marche (gué × `speed.ford`),
+// depuis le nœud où elle est (ou le point de route le plus proche, même au milieu d'une route : elle peut y faire
+// demi-tour) jusqu'au nœud visé (ou au point de route le plus proche de la cible). En dessous, elle peut aussi aller
+// hors route (à un point du terrain), plus lentement (× `speed.off`, et le terrain).
+import { CONFIG, sizeSpeed } from '../config';
+import { NEUTRAL, type PlayerId, type Vec } from '../types';
+import { nearestOnNet, nodeNear, type RoadKind, type RoadNet } from '../world/roadNet';
+import { armySpeed } from './armies';
+import type { Army, World } from './state';
+
+/** Point d'un trajet : `k` dit ce que l'on foule pour y arriver (absent : ancien modèle, marche libre). */
+export type Leg = Vec & { k?: RoadKind | 'off' };
+
+/** Une armée de `men` hommes peut-elle aller hors route ? */
+export const mayLeaveRoad = (men: number) => men <= CONFIG.routes.offroadMax;
+
+/** Le réseau est-il en service dans cette partie ? */
+export const onRoads = (world: World): world is World & { roadNet: RoadNet } => !!world.roadNet && CONFIG.routes.enabled;
+
+/** Vitesse d'une armée sur un point de trajet de sorte `k`. */
+export function legSpeed(world: World, a: Army, k: Leg['k']): number {
+  const engine = a.engine ? CONFIG.lieux.engine.slow : 1;
+  if (k === 'off') return armySpeed(world, a.x, a.y, a.count, false) * CONFIG.routes.speed.off * engine;
+  return CONFIG.speed.base * sizeSpeed(a.count) * CONFIG.routes.speed[k ?? 'road'] * engine;
+}
+
+/** Pont fermé (brûlé) ? */
+const closed = (world: World, edge: number) => (world.burnt.get(edge) ?? -1) > world.tick;
+
+interface Anchor { node: number; edge: number; along: number; x: number; y: number }
+
+/** Où l'on se raccroche au réseau : un nœud (à 3 u près), sinon le point de route le plus proche. */
+function anchor(net: RoadNet, p: Vec): Anchor | null {
+  const n = nodeNear(net, p.x, p.y, 3);
+  if (n >= 0) return { node: n, edge: -1, along: 0, x: net.nodes[n].x, y: net.nodes[n].y };
+  const q = nearestOnNet(net, p.x, p.y, CONFIG.routes.snap);
+  return q ? { node: -1, edge: q.edge, along: q.along, x: q.x, y: q.y } : null;
+}
+
+/** Morceau d'un tracé entre deux distances depuis son début, dans le sens de `from` vers `to`. */
+function slice(pts: Vec[], from: number, to: number): Vec[] {
+  const lo = Math.min(from, to), hi = Math.max(from, to);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const at = (d: number): Vec => {
+    let i = 1;
+    while (i < pts.length - 1 && cum[i] < d) i++;
+    const L = cum[i] - cum[i - 1] || 1, u = Math.max(0, Math.min(1, (d - cum[i - 1]) / L));
+    return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * u, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * u };
+  };
+  const out: Vec[] = [at(lo)];
+  for (let i = 0; i < pts.length; i++) if (cum[i] > lo && cum[i] < hi) out.push(pts[i]);
+  out.push(at(hi));
+  return to < from ? out.reverse() : out;
+}
+
+/** Temps de marche (u ramenées à la route) d'une arête. */
+const cost = (net: RoadNet, e: number) => net.edges[e].len / CONFIG.routes.speed[net.edges[e].kind];
+
+/**
+ * Trajet sur les routes de `from` à `to` (premier point : `from`), ou null (pas de réseau, ou rien n'y mène). `to` sur un
+ * nœud : on y va ; sinon on va au point de route le plus proche de `to`.
+ */
+export function roadPath(world: World, from: Vec, to: Vec, _owner?: PlayerId): Leg[] | null {
+  if (!onRoads(world)) return null;
+  return netRoute(world.roadNet, from, to, (e) => closed(world, e));
+}
+
+/** Le même trajet, sur un réseau seul (aperçu du client) : `isClosed` dit si une arête est fermée (pont brûlé). */
+export function netRoute(net: RoadNet, from: Vec, to: Vec, isClosed: (edge: number) => boolean = () => false): Leg[] | null {
+  const A = anchor(net, from), B = anchor(net, to);
+  if (!A || !B) return null;
+  const N = net.nodes.length, S = N, E = N + 1;
+  const dist = new Float64Array(N + 2).fill(Infinity);
+  const prev = new Int32Array(N + 2).fill(-1);
+  /** Arête prise pour arriver à chaque nœud (-1 : depuis le départ virtuel ; -2 : rien). */
+  const via = new Int32Array(N + 2).fill(-2);
+  const done = new Uint8Array(N + 2);
+  // départ
+  const startN = A.node >= 0 ? A.node : S;
+  dist[startN] = 0;
+  const open: number[] = [startN];
+  const relax = (u: number, v: number, c: number, e: number) => {
+    if (dist[u] + c < dist[v]) { dist[v] = dist[u] + c; prev[v] = u; via[v] = e; open.push(v); }
+  };
+  // arrivée virtuelle : depuis les deux bouts de l'arête de B
+  const endOf = (u: number) => {
+    if (B.node >= 0) return;
+    const e = net.edges[B.edge], sp = CONFIG.routes.speed[e.kind];
+    if (isClosed(B.edge)) return;
+    if (u === e.a) relax(u, E, B.along / sp, B.edge);
+    if (u === e.b) relax(u, E, (e.len - B.along) / sp, B.edge);
+  };
+  while (open.length) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+    const u = open[bi];
+    open[bi] = open[open.length - 1];
+    open.pop();
+    if (done[u]) continue;
+    done[u] = 1;
+    const goal = B.node >= 0 ? B.node : E;
+    if (u === goal) break;
+    if (u === S) {
+      const e = net.edges[A.edge], sp = CONFIG.routes.speed[e.kind];
+      if (isClosed(A.edge)) continue;
+      relax(S, e.a, A.along / sp, A.edge);
+      relax(S, e.b, (e.len - A.along) / sp, A.edge);
+      // départ et arrivée sur la même arête
+      if (B.node < 0 && B.edge === A.edge) relax(S, E, Math.abs(B.along - A.along) / sp, A.edge);
+      continue;
+    }
+    if (u === E) continue;
+    for (const eid of net.adj[u]) {
+      if (isClosed(eid)) continue;
+      const e = net.edges[eid];
+      relax(u, e.a === u ? e.b : e.a, cost(net, eid), eid);
+    }
+    endOf(u);
+  }
+  const goal = B.node >= 0 ? B.node : E;
+  if (!Number.isFinite(dist[goal])) return null;
+  // reconstruction
+  const chain: number[] = [];
+  for (let v = goal; v !== -1; v = prev[v]) chain.unshift(v);
+  const out: Leg[] = [{ x: from.x, y: from.y }];
+  const push = (pts: Vec[], k: Leg['k']) => { for (const p of pts) { const last = out[out.length - 1]; if (Math.hypot(p.x - last.x, p.y - last.y) > 0.5) out.push({ x: p.x, y: p.y, k }); } };
+  // du point de départ au réseau (petit écart, hors route)
+  if (Math.hypot(A.x - from.x, A.y - from.y) > 0.5) push([{ x: A.x, y: A.y }], 'off');
+  for (let i = 1; i < chain.length; i++) {
+    const u = chain[i - 1], v = chain[i], eid = via[v], e = net.edges[eid];
+    const posU = u === S ? A.along : u === e.a ? 0 : e.len;
+    const posV = v === E ? B.along : v === e.a ? 0 : e.len;
+    push(slice(e.pts, posU, posV), e.kind);
+  }
+  if (chain.length === 1 && A.node >= 0 && B.node >= 0) push([{ x: net.nodes[B.node].x, y: net.nodes[B.node].y }], 'road');
+  return out;
+}
+
+/** Trajet hors route (petites troupes) : l'A* du terrain, chaque point marqué `off`. */
+export function offroadPath(world: World, from: Vec, to: Vec): Leg[] | null {
+  const p = world.nav.findPath(from, to);
+  return p ? p.map((q, i) => (i === 0 ? { x: q.x, y: q.y } : { x: q.x, y: q.y, k: 'off' as const })) : null;
+}
+
+/** Le point visé est-il sur le réseau (un nœud) ? */
+export const isNodeAt = (world: World, p: Vec) => onRoads(world) && nodeNear(world.roadNet, p.x, p.y, 3) >= 0;
+
+/** Armées d'un royaume en marche ou postées (le ban ne compte pas), et sa limite : forts tenus + `armyLimitBase`. */
+export function roadArmyCount(world: World, pid: PlayerId): number {
+  let n = 0;
+  for (const a of world.armies.values()) if (!a.dead && a.owner === pid && !a.ban) n++;
+  return n;
+}
+export function roadArmyLimit(world: World, pid: PlayerId): number {
+  let forts = 0;
+  for (const b of world.buildings.values()) if (b.owner === pid && b.kind === 'fort') forts++;
+  return forts + CONFIG.routes.armyLimitBase;
+}
+
+/** Longueur du corps d'un régiment de `count` hommes (u) : rangs × écart. */
+export function bodyLength(count: number): number {
+  const B = CONFIG.routes.body;
+  const width = Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(count) / B.widthDiv)));
+  return Math.min(B.maxRows, Math.ceil(count / width)) * B.rowGap;
+}
+
+/** Fief de chaque village possédé : le fort ou le château de son seigneur le plus proche par la route (ponts brûlés
+ *  compris). Recalculé une fois par seconde. */
+export function stepSeats(world: World) {
+  if (!onRoads(world) || world.tick % CONFIG.tickRate !== 0) return;
+  const net = world.roadNet, N = net.nodes.length;
+  const seats = new Map<PlayerId, { node: number; id: number }[]>();
+  for (const b of world.buildings.values()) {
+    if ((b.kind === 'fort' || b.kind === 'castle') && b.node !== undefined && b.owner !== NEUTRAL) {
+      let l = seats.get(b.owner);
+      if (!l) seats.set(b.owner, (l = []));
+      l.push({ node: b.node, id: b.id });
+    }
+  }
+  const near = new Map<PlayerId, Int32Array>();
+  for (const [pid, list] of seats) {
+    const dist = new Float64Array(N).fill(Infinity), owner = new Int32Array(N).fill(-1);
+    const open: number[] = [];
+    for (const s of list) { dist[s.node] = 0; owner[s.node] = s.id; open.push(s.node); }
+    const done = new Uint8Array(N);
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+      const u = open[bi];
+      open[bi] = open[open.length - 1];
+      open.pop();
+      if (done[u]) continue;
+      done[u] = 1;
+      for (const eid of net.adj[u]) {
+        if (closed(world, eid)) continue;
+        const e = net.edges[eid], v = e.a === u ? e.b : e.a, d = dist[u] + cost(net, eid);
+        if (d < dist[v]) { dist[v] = d; owner[v] = owner[u]; open.push(v); }
+      }
+    }
+    near.set(pid, owner);
+  }
+  for (const b of world.buildings.values()) {
+    if (b.kind !== 'village') continue;
+    const o = b.node !== undefined ? near.get(b.owner)?.[b.node] ?? -1 : -1;
+    b.seat = o >= 0 ? o : undefined;
+  }
+}

@@ -218,3 +218,38 @@ export function inkVille(g: Graphics, x: number, y: number, r: number, color: nu
   g.roundRect(x - r * 0.12, y + r * 0.78, r * 0.24, r * 0.2, r * 0.08).fill({ color: INK, alpha });
   if (rich) for (const [dx, dy] of [[0.55, 0.85], [0.75, 0.72]]) g.circle(x + dx * r, y + dy * r, r * 0.13).fill({ color: 0xe8c04a, alpha }).stroke(p.thin);
 }
+
+/** Fort (rework « routes ») : enceinte carrée basse, palissade de pierre crénelée, deux tours de porte, petit donjon
+ *  carré au fond ; toits et bannière à la couleur du maître. Plus trapu que le château, sans blason. */
+export function inkFort(g: Graphics, x: number, y: number, r: number, color: number, alpha: number, z: number) {
+  const p = pen(alpha, z);
+  shadow(g, x, y + r * 0.3, r * 1.1, r * 0.85, alpha);
+  const h = r * 0.7;
+  // donjon carré au fond
+  const kx = x - h * 0.38, ky = y - h * 1.25, kw = h * 0.76, kh = h * 1.1;
+  g.rect(kx, ky, kw, kh).fill({ color: STONE, alpha });
+  g.rect(kx + kw * 0.66, ky, kw * 0.34, kh).fill({ color: STONE_SHADE, alpha });
+  courses(g, kx, ky, kw, kh, h * 0.18, p);
+  g.rect(kx, ky, kw, kh).stroke(p.line);
+  crenels(g, kx - h * 0.05, ky, kw + h * 0.1, h * 0.13, STONE, p);
+  g.rect(x - h * 0.04, ky + kh * 0.2, h * 0.08, h * 0.2).fill({ color: INK, alpha });
+  // enceinte de façade, plus basse et large
+  const wx = x - h * 1.05, wy = y - h * 0.35, ww = h * 2.1, wh = h * 1.15;
+  g.rect(wx, wy, ww, wh).fill({ color: STONE_DARK, alpha });
+  g.rect(wx + ww * 0.72, wy, ww * 0.28, wh).fill({ color: shade(STONE_DARK, 0.85), alpha });
+  courses(g, wx, wy, ww, wh, h * 0.2, p);
+  g.rect(wx, wy, ww, wh).stroke(p.line);
+  crenels(g, wx, wy, ww, h * 0.14, STONE_DARK, p);
+  // porte entre deux tours carrées
+  const gw = h * 0.4, gy = wy + wh, gx = x - gw / 2;
+  g.moveTo(gx, gy).lineTo(gx, gy - h * 0.32).arc(x, gy - h * 0.32, gw / 2, Math.PI, 0).lineTo(gx + gw, gy).closePath().fill({ color: INK, alpha });
+  for (const dx of [-1, 1]) {
+    const tx = x + dx * h * 0.42, tw = h * 0.3, tt = wy - h * 0.3;
+    g.rect(tx - tw / 2, tt, tw, gy - tt).fill({ color: STONE, alpha }).stroke(p.thin);
+    crenels(g, tx - tw / 2 - h * 0.03, tt, tw + h * 0.06, h * 0.1, STONE, p);
+  }
+  // meurtrières de la courtine
+  if (p.fine) for (const dx of [-0.82, 0.82]) g.rect(x + dx * h - h * 0.03, wy + wh * 0.35, h * 0.06, h * 0.22).fill({ color: INK, alpha });
+  roof(g, kx - h * 0.08, kx + kw + h * 0.08, ky - h * 0.1, ky - h * 0.6, color, p);
+  banner(g, x, ky - h * 0.6, r * 0.5, color, p);
+}

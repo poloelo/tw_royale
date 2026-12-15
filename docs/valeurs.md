@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (331 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (303 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (330 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Modèle** (306 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (391 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (355 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -82,8 +82,7 @@ Limites humaines, par difficulté (le bot ne voit et n'agit que comme un joueur 
 | `castle.radius` | 44 |  |
 | `village.radius` | 28 |  |
 | `village.vision` | 320 |  |
-| `ville.radius` | 36 |  |
-| `ville.vision` | 380 |  |
+| `fort.radius` | 34 |  |
 
 ### `castle`
 
@@ -147,7 +146,6 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 | `startGarrison` | 30 | Hommes du château de départ. |
 | `fertilityFactor` | [0.8, 1.25] | Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. |
 | `defenseCap` | 2 | Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`, `battle.fordMult`), la garnison non. |
-| `perPlayer` | 9 | Lieux neutres : N par joueur, à `spacing` u au moins les uns des autres et des châteaux, à `edge` u du bord, sur la terre reliée aux départs ; répartition des tailles. `start.villages` villages près de chaque départ (entre `start.distance` u, plus près de lui que de tout autre départ de `start.margin` u) : le début est le même pour tous. Les villes vont de préférence entre deux royaumes et près des passages (gués, cols), à `passageReach` u au plus. |
 | `spacing` | 250 |  |
 | `edge` | 150 |  |
 | `passageReach` | 220 |  |
@@ -164,11 +162,7 @@ Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve),
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
-| `every` | 240 |  |
-| `men` | 100 |  |
-| `afterArrival` | 90 |  |
-| `lifeMax` | 150 |  |
+| `enabled` | false |  |
 
 ### `lieux.betrayal`
 
@@ -179,14 +173,6 @@ Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pac
 | `seconds` | 240 |  |
 | `recruitMult` | 0.5 |  |
 | `loss` | 0 |  |
-
-### `lieux.botBan`
-
-Ban des bots (jouabilité 2b) : dès qu'il est prêt, depuis leur château libre le plus proche, vers le lieu le plus prenable à leur portée que le ban suffit à prendre (estimation comme une attaque, colonnes en route déduites) ; un lieu déjà attaqué sans succès compte × `triedBias`.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `triedBias` | 0.5 |  |
 
 ### `lieux.botCoalition`
 
@@ -217,8 +203,6 @@ Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `di
 | `betrayAbove` | 1.5 |  |
 | `tries` | 3 |  |
 | `triesReset` | 180 |  |
-| `engineDefense` | 1.25 |  |
-| `engineGain` | 0.25 |  |
 | `trust` | 2 |  |
 | `napReach` | 1000 |  |
 | `maxNaps` | 1 |  |
@@ -231,7 +215,6 @@ Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` roy
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `alive` | 3 |  |
-| `reachMult` | 3 |  |
 
 ### `lieux.botGather`
 
@@ -278,19 +261,6 @@ Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils
 | `every` | 30 |  |
 | `mark` | 150 |  |
 
-### `lieux.botWall`
-
-Murs des bots, après la trêve (P2, décision de Paul du 2026-12-14 : murer avant de tomber, pas pendant) : quand ils n'ont perdu aucun lieu depuis `calmSeconds` s, face à un voisin qui a au moins `threat` fois leurs lieux et dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux. Ils murent ce tronçon seulement, `maxCells` cases au plus, `perLieu` cases murées par lieu tenu en tout, et seulement s'ils ont `keep` fois le prix en hommes dans les lieux qui paient.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `threat` | 1.2 |  |
-| `calmSeconds` | 60 |  |
-| `guard` | 400 |  |
-| `maxCells` | 12 |  |
-| `perLieu` | 1 |  |
-| `keep` | 2 |  |
-
 ### `lieux.botWorks`
 
 Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne.
@@ -300,7 +270,6 @@ Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par d
 | `front` | 700 |  |
 | `fordNear` | 180 |  |
 | `back` | 1000 |  |
-| `spare` | 0.3 |  |
 
 ### `lieux.bots`
 
@@ -360,14 +329,6 @@ Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de
 | `base` | 300 |  |
 | `perLieu` | 20 |  |
 
-### `lieux.castleTaken`
-
-Château pris (Paul, 2026-12-11, piste a) : il devient un lieu de sorte `becomes` et ne garde que son meilleur aménagement (après la perte d'un niveau). Pour tenir plusieurs châteaux, il faut les élever (`raise`).
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `becomes` | 'ville' |  |
-
 ### `lieux.desertion`
 
 Désertion (Paul, 2026-12-11, changement 2) : hors bataille, un lieu possédé au-dessus de son plafond perd chaque seconde `perSecond` des hommes en trop (un renfort peut toujours dépasser le plafond, mais n'y reste pas).
@@ -393,8 +354,7 @@ Interrupteurs `enabled` (rallye des villages, encerclement, désertion, remparts
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
-| `lossEvery` | 3 |  |
+| `enabled` | false |  |
 
 ### `lieux.engine`
 
@@ -402,20 +362,7 @@ Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
-| `from` | 600 |  |
-| `cost` | 80 |  |
-| `buildSeconds` | 45 |  |
-| `slow` | 0.6 |  |
-| `kill` | 0.3 |  |
-
-### `lieux.fall`
-
-Un royaume tombé (dernier château pris) se partage (proposition 1 de Paul, 2026-12-14, qui remplace « celui qui prend le dernier château reçoit tous ses lieux ») : `split`, chaque ville ou château du perdant va au royaume dont une ville ou un château a l'influence la plus forte sur lui, puis chaque village à qui le tient ; sans influence, il redevient neutre (garnison d'un neutre de sa sorte). Sans `split` : tout à celui qui l'a pris.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `split` | true |  |
+| `enabled` | false |  |
 
 ### `lieux.kinds`
 
@@ -429,24 +376,16 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 | `village.defense` | 1 |  |
 | `village.influence` | 250 |  |
 | `village.slots` | 0 |  |
-| `ville.production` | 1.2 |  |
-| `ville.cap` | 160 |  |
-| `ville.neutral` | 40 |  |
-| `ville.defense` | 1.25 |  |
-| `ville.influence` | 400 |  |
-| `ville.slots` | 1 |  |
+| `fort.cap` | 300 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
+| `fort.neutral` | 40 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
+| `fort.defense` | 1.25 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
+| `fort.influence` | 400 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
+| `fort.slots` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `castle.production` | 1.5 |  |
 | `castle.cap` | 250 |  |
 | `castle.defense` | 1.5 |  |
 | `castle.influence` | 520 |  |
 | `castle.slots` | 2 |  |
-
-### `lieux.mix`
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `village` | 0.6 |  |
-| `bourg` | 0 |  |
 
 ### `lieux.placement`
 
@@ -473,8 +412,6 @@ Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une 
 | `cost` | 120 |  |
 | `perCastle` | 80 |  |
 | `perLost` | 20 |  |
-| `lostWait` | 90 |  |
-| `buildSeconds` | 60 |  |
 | `kinds` | ['ville'] |  |
 
 ### `lieux.rally`
@@ -483,9 +420,7 @@ Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds`
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
-| `kinds` | ['village'] |  |
-| `delay` | 10 |  |
+| `enabled` | false |  |
 
 ### `lieux.replay`
 
@@ -510,13 +445,8 @@ Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `buildSeconds` | 20 |  |
-| `remparts.enabled` | true |  |
-| `remparts.cost` | [30, 60] |  |
-| `remparts.defense` | [1.3, 1.6] |  |
-| `caserne.enabled` | true |  |
-| `caserne.cost` | 40 |  |
-| `caserne.production` | 1.5 |  |
+| `remparts.enabled` | false |  |
+| `caserne.enabled` | false |  |
 
 ### `lieux.wall`
 
@@ -524,19 +454,7 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
-| `menPerCell` | 5 |  |
-| `minCells` | 2 |  |
-| `maxCells` | 24 |  |
-| `payReach` | 900 |  |
-| `buildSeconds` | 30 |  |
-| `solidity` | 4 |  |
-| `breachRate` | 3 |  |
-| `breachRadius` | 1 |  |
-| `enemyPathSeconds` | 60 |  |
-| `navPad` | 10 |  |
-| `smallAvoid` | true |  |
-| `stopRepath` | 5 |  |
+| `enabled` | false |  |
 
 ### `mapSize`
 
@@ -613,12 +531,43 @@ Routes émergentes : chaque passage (armée, convoi, caravane) laisse une trace 
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `on` | 6 |  |
-| `off` | 2.5 |  |
-| `halfLife` | 300 |  |
-| `speed` | 1.4 |  |
 | `refresh` | 1 | Mise à jour des routes toutes les N s. |
-| `smoothSlack` | 1.02 | Lissage des trajets : une ligne droite remplace un bout de trajet si elle ne coûte pas plus de ce facteur × son coût (temps de marche). Une route n'est donc coupée que si c'est plus court en temps. |
+
+### `routes`
+
+Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le réseau de routes est généré avec la carte ; au-dessus de `offroadMax` hommes, une armée suit les routes (plus court chemin, en temps de marche) ; en dessous, elle peut aller hors route. Vitesses : `speed.base` × la taille (`army.speedBySize`) × le facteur de ce qu'elle foule (`speed` ci-dessous ; hors route, aussi × le terrain). Armées en marche ou postées au plus : forts tenus + `armyLimitBase` (les hommes dans un fort ou un château ne comptent pas).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `enabled` | true |  |
+| `offroadMax` | 80 |  |
+| `speed.road` | 1 |  |
+| `speed.bridge` | 1 |  |
+| `speed.ford` | 0.45 |  |
+| `speed.off` | 0.55 |  |
+| `armyLimitBase` | 2 |  |
+| `indexCell` | 200 | Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y raccroche au point de route le plus proche, à `snap` u au plus. |
+| `snap` | 800 |  |
+| `gen.cost.plain` | 1 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.cost.forest` | 1.4 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.cost.mountain` | 2.6 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.cost.ford` | 1.6 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.cost.bridge` | 2.2 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.reuse` | 0.35 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.loops` | 0.3 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.maxEdge` | 900 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.bridgeEvery` | 650 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.bridgeGap` | 300 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.bridgeRadius` | 30 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.smooth` | 2 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u ; `smooth` passes de lissage du tracé. |
+| `gen.mergeBelow` | 70 | Un carrefour à moins de `mergeBelow` u (par la route) d'un autre nœud s'y fond. |
+| `forts.perPlayer` | 2.5 | (forts) Forts (à la place des villes) : `perPlayer` par joueur, chacun avec `villages` villages (au plus, entre `villageDistance` u de lui). |
+| `forts.villages` | [2, 3] | (forts) Forts (à la place des villes) : `perPlayer` par joueur, chacun avec `villages` villages (au plus, entre `villageDistance` u de lui). |
+| `forts.villageDistance` | [130, 260] | (forts) Forts (à la place des villes) : `perPlayer` par joueur, chacun avec `villages` villages (au plus, entre `villageDistance` u de lui). |
+| `body.width` | [2, 6] | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `body.widthDiv` | 2.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `body.rowGap` | 6.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `body.maxRows` | 40 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
 
 ### `siege`
 
@@ -728,6 +677,7 @@ Batailles : les armées au contact s'accrochent et perdent des soldats en contin
 | `tower.radius` | 17 |  |
 | `town.radius` | 30 |  |
 | `bourg.radius` | 31 |  |
+| `ville.radius` | 36 |  |
 
 ### `camera`
 
@@ -823,8 +773,6 @@ Armées en « nuée de chevaliers » (rendu, `client/src/render/crowd.ts`). Une 
 
 ### `crowd.look`
 
-Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion (hauteur au-dessus de la gélule, pixels).
-
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `shades` | 8 |  |
@@ -837,6 +785,32 @@ Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` 
 | `lancePx` | 6 |  |
 | `pennantPx` | 7 |  |
 | `pennantEvery` | 37 |  |
+
+### `crowd.regiment`
+
+Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion (hauteur au-dessus de la gélule, pixels). Régiment sur la route (rework « routes », docs/prototypes/regiments.html) : écart entre files et entre rangs (pixels à l'écran ; les rangs s'écartent assez pour couvrir la longueur du corps, `routes.body`), ressort vers la place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche, agitation en bataille, bannière (pixels).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `maxPills` | 150 |  |
+| `colPx` | 5 |  |
+| `rowPx` | 6 |  |
+| `spring` | 0.22 |  |
+| `cadence` | 8 |  |
+| `rowPhase` | 0.55 |  |
+| `bobPx` | 1 |  |
+| `lean` | 0.05 |  |
+| `fightHz` | 14 |  |
+| `fightBobPx` | 0.8 |  |
+| `fightLeanHz` | 11 |  |
+| `fightLean` | 0.15 |  |
+| `flag.offsetPx` | 2 |  |
+| `flag.footPx` | 8 |  |
+| `flag.polePx` | 24 |  |
+| `flag.widthPx` | 10 |  |
+| `flag.heightPx` | 7 |  |
+| `flag.waveHz` | 6 |  |
+| `flag.wavePx` | 1.5 |  |
 
 ### `crowd.shadow`
 
@@ -864,6 +838,37 @@ Lisibilité : le macro visible, le micro caché.
 | `shade` | 0.24 | Opacité du voile hors vision (le terrain reste lisible). |
 | `washRgb` | [226, 214, 188] | Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte) et variation de cette couleur par taches (0 à 255). |
 | `washVary` | 18 |  |
+
+### `lieux.ban`
+
+Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses survivants y restent en garnison. Vue de tous et annoncée.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `every` | 240 |  |
+| `men` | 100 |  |
+| `afterArrival` | 90 |  |
+| `lifeMax` | 150 |  |
+
+### `lieux.encircle`
+
+Interrupteurs `enabled` (rallye des villages, encerclement, désertion, remparts, caserne, mur, ban, engin, diplomatie) : toujours vrais dans la partie normale ; une partie personnalisée peut couper un système. Encerclement (jouabilité 2a) : un lieu dont la zone ne touche que des terres ennemies ne recrute plus et perd un homme toutes les `lossEvery` s ; les colonnes de son maître n'y entrent plus ; vide, il passe au royaume autour.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `lossEvery` | 3 |  |
+
+### `lieux.engine`
+
+Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison, `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande, et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `from` | 600 |  |
+| `cost` | 80 |  |
+| `buildSeconds` | 45 |  |
+| `slow` | 0.6 |  |
+| `kill` | 0.3 |  |
 
 ### `lieux.guide`
 
@@ -899,6 +904,13 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 | `bourg.defense` | 1.1 |  |
 | `bourg.influence` | 320 |  |
 | `bourg.slots` | 1 |  |
+| `ville.production` | 1.2 |  |
+| `ville.cap` | 160 |  |
+| `ville.neutral` | 40 |  |
+| `ville.defense` | 1.25 |  |
+| `ville.influence` | 400 |  |
+| `ville.slots` | 1 |  |
+| `fort.production` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `castle.neutral` | 0 |  |
 
 ### `lieux.observe`
@@ -924,6 +936,23 @@ Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadi
 | `tolerance` | 8 |  |
 | `labelHalfWidth` | 24 |  |
 | `labelBelow` | 32 |  |
+
+### `lieux.raise`
+
+Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une ville depuis le 2026-12-14) devient un château. Coût pris dans sa garnison : `cost` + `perCastle` par château déjà tenu en plus du premier ; `buildSeconds` s de chantier (le lieu reste ce qu'il est ; pris avant la fin, le chantier est perdu). Un royaume qui n'a plus de château est éliminé : protéger ses arrières a un prix. D2 (Paul, 2026-12-11 ; adouci à 20 et 90 s le même jour) : + `perLost` par château perdu depuis le début de la partie, et aucun nouveau château pendant `lostWait` s après en avoir perdu un.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `lostWait` | 90 |  |
+| `buildSeconds` | 60 |  |
+
+### `lieux.rally`
+
+Villages qui suivent leur seigneur (Paul, 2026-12-12) : un lieu de sorte `kinds` qui appartient à un royaume ne se prend plus en bataille (levée, ban et colonne refusés). Il suit le royaume dont un bourg, une ville ou un château (pas un autre village) a l'influence la plus forte sur lui, par le terrain : quand un royaume qui n'est ni son allié ni en paix avec lui le dépasse pendant `delay` s, le village passe à lui, vide, et sa garnison rentre en colonne au plus proche des lieux de son ancien maître. Un village neutre se prend encore par bataille. Pas pendant la trêve. Recalculé une fois par seconde.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `delay` | 10 |  |
 
 ### `lieux.replay`
 
@@ -984,6 +1013,18 @@ Envoi (client) : pas de Maj + molette, en points de pourcentage ; choix de tous 
 | `haloDrop` | 0.02 |  |
 | `haloAlpha` | 0.55 |  |
 
+### `lieux.structures`
+
+Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste plafonnée à `defenseCap`). Caserne : production × `production` (la tour de guet a été retirée, Paul 2026-12-12). Un lieu pris perd un niveau de chaque aménagement (un chantier en cours est perdu).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `buildSeconds` | 20 |  |
+| `remparts.cost` | [30, 60] |  |
+| `remparts.defense` | [1.3, 1.6] |  |
+| `caserne.cost` | 40 |  |
+| `caserne.production` | 1.5 |  |
+
 ### `lieux.threat`
 
 Interface seulement (passage UI, aucune règle) : un royaume est marqué « En guerre » avec moi si l'un de nous a attaqué l'autre depuis moins de `warSeconds` s ; liseré de relation sur la carte (pixels à l'écran : épaisseur, tiret, vide) ; annonce d'une proposition reçue affichée `offerToastSeconds` s au plus. Menaces sur mes lieux (client, affichage seulement : rien que ce qu'on voit). Une colonne ennemie vue menace un de mes lieux si elle l'attaque, ou si elle marche vers lui (cap mesuré sur `headingSeconds` s, à `coneDeg` degrés près ou en le frôlant) et l'atteint en `seconds` s au plus à son allure, ou si, arrêtée, elle est à moins de `near` u. Allure en dessous de `minSpeed` u/s : arrêtée.
@@ -1015,7 +1056,19 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `menPerCell` | 5 |  |
+| `minCells` | 2 |  |
+| `maxCells` | 24 |  |
+| `payReach` | 900 |  |
+| `buildSeconds` | 30 |  |
+| `solidity` | 4 |  |
+| `breachRate` | 3 |  |
+| `breachRadius` | 1 |  |
+| `enemyPathSeconds` | 60 |  |
+| `navPad` | 10 |  |
 | `brush` | 70 |  |
+| `smallAvoid` | true |  |
+| `stopRepath` | 5 |  |
 
 ### `mapSize`
 
@@ -1139,6 +1192,44 @@ Ressources spéciales : points uniques, visibles dès le départ, exploités en 
 | `gold.yield` | 3.5 | (gold) Filon d'or (près des montagnes) : grain fixe (or/s), indépendant de la fertilité, charrettes de N × la charge. |
 | `gold.cartLoad` | 3 | (gold) Filon d'or (près des montagnes) : grain fixe (or/s), indépendant de la fertilité, charrettes de N × la charge. |
 | `fish.income` | 2 | (fish) Pêcherie (rive d'un lac) : revenu continu, sans charrette, ne brûle pas. |
+
+### `routes`
+
+Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le réseau de routes est généré avec la carte ; au-dessus de `offroadMax` hommes, une armée suit les routes (plus court chemin, en temps de marche) ; en dessous, elle peut aller hors route. Vitesses : `speed.base` × la taille (`army.speedBySize`) × le facteur de ce qu'elle foule (`speed` ci-dessous ; hors route, aussi × le terrain). Armées en marche ou postées au plus : forts tenus + `armyLimitBase` (les hommes dans un fort ou un château ne comptent pas).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `body.colGap` | 5.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `look.width` | 14 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.fill` | 14075036 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.edgeWidth` | 19 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.edge` | 9071172 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.edgeAlpha` | 0.55 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.centerWidth` | 1.5 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.center` | 11901546 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.dash` | 6 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.gap` | 8 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.bridgeWidth` | 24 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.bridgeOver` | 12 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.plank` | 6 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.deck` | 9071172 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.plankLine` | 7164466 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.rail` | 5126692 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.fordWidth` | 16 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.fordBed` | 13154710 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.stoneEvery` | 11 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.stone` | [5, 3.2] | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.stoneColor` | 11115647 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeWidthPx` | 2.5 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeDashPx` | 4 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeGapPx` | 8 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeDotPx` | 4 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeAlpha` | 0.55 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.routeAlphaChosen` | 0.85 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.previewWidthPx` | 3.5 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.previewDashPx` | 9 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.previewGapPx` | 6 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
+| `look.nodePickPx` | 14 | Un clic droit à moins de ce rayon (pixels à l'écran) d'un carrefour le vise ; plus loin, le point du terrain. |
 
 ### `siege`
 
@@ -1322,7 +1413,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `bots.diplo` : `firstAt`, `firstSpread`, `cooldown`, `minInterest`, `tooStrong`
 - `bots.human` : `easy.strengthError`, `easy.timingError`, `normal.strengthError`, `normal.timingError`, `hard.strengthError`, `hard.timingError`
 - `bots.profiles` : `seigneur.fieldsEarly`, `seigneur.fieldsLate`, `seigneur.villages`, `seigneur.towers`, `seigneur.upgradeFrom`, `seigneur.attackFrom`, `seigneur.attackRatio`, `seigneur.neutralsFrom`, `seigneur.raidSize`, `seigneur.wantsCenter`, `seigneur.opportunist`, `seigneur.risk`, `seigneur.reserveBase`, `seigneur.reservePerMin`, `seigneur.reserveMax`, `seigneur.routes`, `seigneur.farTrade`, `seigneur.caravanHunter`, `seigneur.pacts`, `tortue.fieldsEarly`, `tortue.fieldsLate`, `tortue.villages`, `tortue.towers`, `tortue.upgradeFrom`, `tortue.attackFrom`, `tortue.attackRatio`, `tortue.neutralsFrom`, `tortue.raidSize`, `tortue.wantsCenter`, `tortue.opportunist`, `tortue.risk`, `tortue.reserveBase`, `tortue.reservePerMin`, `tortue.reserveMax`, `tortue.routes`, `tortue.farTrade`, `tortue.caravanHunter`, `tortue.pacts`, `pillard.fieldsEarly`, `pillard.fieldsLate`, `pillard.villages`, `pillard.towers`, `pillard.upgradeFrom`, `pillard.attackFrom`, `pillard.attackRatio`, `pillard.neutralsFrom`, `pillard.raidSize`, `pillard.wantsCenter`, `pillard.opportunist`, `pillard.risk`, `pillard.reserveBase`, `pillard.reservePerMin`, `pillard.reserveMax`, `pillard.routes`, `pillard.farTrade`, `pillard.caravanHunter`, `pillard.pacts`, `rusher.fieldsEarly`, `rusher.fieldsLate`, `rusher.villages`, `rusher.towers`, `rusher.upgradeFrom`, `rusher.attackFrom`, `rusher.attackRatio`, `rusher.neutralsFrom`, `rusher.raidSize`, `rusher.wantsCenter`, `rusher.opportunist`, `rusher.risk`, `rusher.reserveBase`, `rusher.reservePerMin`, `rusher.reserveMax`, `rusher.routes`, `rusher.farTrade`, `rusher.caravanHunter`, `rusher.pacts`, `avide.fieldsEarly`, `avide.fieldsLate`, `avide.villages`, `avide.towers`, `avide.upgradeFrom`, `avide.attackFrom`, `avide.attackRatio`, `avide.neutralsFrom`, `avide.raidSize`, `avide.wantsCenter`, `avide.opportunist`, `avide.risk`, `avide.reserveBase`, `avide.reservePerMin`, `avide.reserveMax`, `avide.routes`, `avide.farTrade`, `avide.caravanHunter`, `avide.pacts`, `opportuniste.fieldsEarly`, `opportuniste.fieldsLate`, `opportuniste.villages`, `opportuniste.towers`, `opportuniste.upgradeFrom`, `opportuniste.attackFrom`, `opportuniste.attackRatio`, `opportuniste.neutralsFrom`, `opportuniste.raidSize`, `opportuniste.wantsCenter`, `opportuniste.opportunist`, `opportuniste.risk`, `opportuniste.reserveBase`, `opportuniste.reservePerMin`, `opportuniste.reserveMax`, `opportuniste.routes`, `opportuniste.farTrade`, `opportuniste.caravanHunter`, `opportuniste.pacts`, `diplomate.fieldsEarly`, `diplomate.fieldsLate`, `diplomate.villages`, `diplomate.towers`, `diplomate.upgradeFrom`, `diplomate.attackFrom`, `diplomate.attackRatio`, `diplomate.neutralsFrom`, `diplomate.raidSize`, `diplomate.wantsCenter`, `diplomate.opportunist`, `diplomate.risk`, `diplomate.reserveBase`, `diplomate.reservePerMin`, `diplomate.reserveMax`, `diplomate.routes`, `diplomate.farTrade`, `diplomate.caravanHunter`, `diplomate.pacts`, `marchand.fieldsEarly`, `marchand.fieldsLate`, `marchand.villages`, `marchand.towers`, `marchand.upgradeFrom`, `marchand.attackFrom`, `marchand.attackRatio`, `marchand.neutralsFrom`, `marchand.raidSize`, `marchand.wantsCenter`, `marchand.opportunist`, `marchand.risk`, `marchand.reserveBase`, `marchand.reservePerMin`, `marchand.reserveMax`, `marchand.routes`, `marchand.farTrade`, `marchand.caravanHunter`, `marchand.pacts`
-- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `tower.vision`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`
+- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `tower.vision`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`, `ville.vision`, `fort.cost`, `fort.vision`
 - `carts` : `storage`, `speed`, `respawn`, `repath`
 - `castle` : `upgradeCost`
 - `castles` : `extraCost`, `growth`, `minDistance`, `rebuildBan.seconds`
@@ -1330,13 +1421,22 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `convoys` : `lootRadius`
 - `diplomacy` : `offerSeconds`, `trespassEvery`
 - `economy` : `startGold`, `castleIncome`, `fieldCost`, `fieldCostGrowth`, `fieldIncome`, `fieldGrowTime`, `demolishRefund`, `recruitCost`, `upkeep`, `armyUpkeepMult`, `desertPerSecond`, `treasuryPerCastle`
-- `lieux` : `interceptStep`, `safetyMinutes`, `leaderAbove`
-- `lieux.mix` : `ville`
+- `lieux` : `perPlayer`, `interceptStep`, `safetyMinutes`, `leaderAbove`
+- `lieux.botBan` : `triedBias`
+- `lieux.botDiplo` : `engineDefense`, `engineGain`
+- `lieux.botFinish` : `reachMult`
+- `lieux.botWall` : `threat`, `calmSeconds`, `guard`, `maxCells`, `perLieu`, `keep`
+- `lieux.botWorks` : `spare`
+- `lieux.castleTaken` : `becomes`
+- `lieux.fall` : `split`
+- `lieux.mix` : `village`, `bourg`, `ville`
+- `lieux.rally` : `kinds`
 - `loot` : `share.village`, `share.other`, `perKill`
 - `pacts` : `traitorSeconds`
 - `placement` : `duration`
 - `power` : `perSoldier`, `perIncome`, `perCastleLevel`, `digits`
 - `reserve` : `start`, `castleProduction`, `castleCap`
+- `roads` : `on`, `off`, `halfLife`, `speed`, `smoothSlack`
 - `score` : `at`, `announceFrom`
 - `siege` : `seconds.other`, `fullArmy.castle`, `fullArmy.other`, `sizeExponent`, `decayPerSecond`, `decayGrace`, `alertEvery`
 - `territory` : `castleLevelGrowth`, `fieldCache`

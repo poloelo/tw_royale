@@ -1,7 +1,7 @@
-import type { Command, PlayerId, Replay, Terrain, ViewObserve, WorldView } from '@tdr/shared';
+import type { Command, PlayerId, Replay, RoadNet, Terrain, ViewObserve, WorldView } from '@tdr/shared';
 import type { ObserveSource } from '../render/observeLayer';
 
-export interface HostInfo { seed: number; playerId: PlayerId; terrain: Terrain }
+export interface HostInfo { seed: number; playerId: PlayerId; terrain: Terrain; /** Réseau de routes (rework « routes »), fixe pour la partie. */ roadNet?: RoadNet | null }
 
 /** Source des états : simulation locale (phase 1) ou serveur (phase 2). */
 export interface GameHost {

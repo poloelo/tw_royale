@@ -5,7 +5,9 @@ import {
   CONFIG, Match, addLieu, lieuDefense, productionRate, type Building, type PlayerId, type StructureKind,
   type TargetRef,
 } from '../src';
-import { fixedCastleInfluence, flatTerrain, run } from './helpers';
+import { fixedCastleInfluence, flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 // ces scénarios gardent l'influence fixe du château (posés avant le point 1b de la jouabilité)
 fixedCastleInfluence();

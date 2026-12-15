@@ -1,7 +1,9 @@
 // Jouabilité, point 2b : le ban (lieux.ban).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, buildView, type Army } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 /** p0 et p1 loin l'un de l'autre, trêve finie ; un village de p1 à 400 u du château de p0. */
 function banMatch() {

@@ -1,4 +1,5 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
+import { onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
 import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
@@ -74,6 +75,11 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
     // emplacement d'un fortin (refonte) : cible `site`
     if (a.target) v.target = a.target.t === 'point' ? { t: 'site', x: Math.round(a.target.x), y: Math.round(a.target.y) } : { t: a.target.t, id: a.target.id };
     if (a.source !== null) v.source = a.source;
+  }
+  // rework « routes » : le trajet restant de toute armée vue (pointillés, point sur la cible) et le corps du régiment
+  if (world.roadNet) {
+    if (!mine) v.path = a.path.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+    if (a.trail) v.trail = a.trail.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   }
   if (a.battle !== null) v.battle = a.battle;
   if (a.engine) v.engine = engineAim(world, a);
@@ -187,7 +193,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     if (friend || !vision || armyVisible(world, vision, a.x, a.y, a.r, a.count)) armies.push(armyView(world, a, a.owner === pid));
     else if (a.engine || a.ban) {
       // colonne avec un engin, ou du ban, hors de vue : vue de tous, à travers le brouillard, effectif arrondi
-      armies.push({ ...armyView(world, a, false), count: bucketCount(a.count), approx: true });
+      armies.push({ ...armyView(world, a, false), path: undefined, count: bucketCount(a.count), approx: true });
     }
     else if (typeAt(world.terrain, a.x, a.y) !== T.forest && vision.sees(a.x, a.y, a.r + CONFIG.fog.farExtra)) {
       // de loin : position et effectif arrondi seulement
@@ -214,7 +220,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       id: pid, gold: 0, goldCap: 0, goldLost: 0, castleBans: [], income: 0, breakdown: zero, fieldCost: 0, alive: p.alive,
       castleId: p.castleId, home: p.home ?? undefined, soldiers: Math.floor(men), inArmies,
       lieux: lieux.get(pid) ?? 0, men: Math.floor(men),
-      reserve: 0, reserveCap: 0, production: 0, campaign: 0, maxArmies: 0,
+      reserve: 0, reserveCap: 0, production: 0,
+      campaign: onRoads(world) && !spectator ? roadArmyCount(world, pid) : 0, maxArmies: onRoads(world) && !spectator ? roadArmyLimit(world, pid) : 0,
       castles: spectator ? 0 : castles, nextCastle: spectator ? 0 : raiseCost(world, pid), raiseIn: spectator ? 0 : raiseWait(world, pid),
       castlesLost: p.castlesLost ?? 0,
       rank: p.rank, cause: p.cause,

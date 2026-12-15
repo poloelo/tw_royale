@@ -4,7 +4,9 @@
 // une case qui n'est plus à lui s'écroule.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, T, addLieu, breachAt, buildView, columnPath, frontierCell, markTerritoryDirty, terrainBlocked, territory, wallCellHp, wallCost, type PlayerId } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 /** Un lac de x = 700 à 900, coupé par un passage de y = 2300 à 2500 ; p0 à l'ouest, p1 à l'est, tout près. */
 function match(second = false) {

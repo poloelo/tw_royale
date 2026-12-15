@@ -1,7 +1,9 @@
 // Jouabilité, point 2a : encerclement (lieux.encircle).
 import { describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, detectEncirclements, markTerritoryDirty, type Building } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacySystems } from './helpers';
+
+legacySystems();
 
 /** p0 et p1 loin l'un de l'autre ; un village de p0 au milieu, entouré par `ring` villages de p1 (le n° `own` à p0). */
 function ringMatch(ring = 8, own = -1) {

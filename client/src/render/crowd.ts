@@ -9,7 +9,7 @@
 // profondeur, mêlé pour les colonnes d'une même bataille). Très dézoomé, un disque plein. Les morts laissent un trait
 // d'encre. Tout est dans un seul ParticleContainer et un seul atlas dessiné une fois (une rangée par couleur).
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type TextureSource } from 'pixi.js';
-import { CONFIG } from '@tdr/shared';
+import { CONFIG, bodyLength } from '@tdr/shared';
 import type { ArmyDisplay } from './shapes';
 
 interface Pill {
@@ -177,16 +177,18 @@ export class Crowds {
   readonly container = new Container();
   private particles = new ParticleContainer({ dynamicProperties: { position: true, rotation: true, vertex: true, color: true } });
   private fallsG = new Graphics();
+  private flagsG = new Graphics();
   private atlas: Atlas | null = null;
   private hosts = new Map<number, Host>();
   private disks = new Map<number, Particle>();
   private falls: Fall[] = [];
+  private flags: { x: number; y: number; color: number; u: number; alpha: number }[] = [];
   private frame = 0;
   /** Durée du dernier tri en profondeur (ms), pour la mesure. */
   sortMs = 0;
 
   constructor() {
-    this.container.addChild(this.fallsG, this.particles);
+    this.container.addChild(this.fallsG, this.particles, this.flagsG);
   }
 
   /** Demi-largeur, haut et bas de la nuée d'une colonne (unités du monde, depuis son centre), si elle est dessinée. */
@@ -238,6 +240,67 @@ export class Crowds {
     }
   }
 
+  /** Régiment (rework « routes », docs/prototypes/regiments.html) : les gélules en rangs de `width` le long du
+   *  chemin parcouru (tête, puis `a.trail` à rebours), chacune rejoint sa place par un ressort ; pas cadencé (chaque
+   *  rang un peu après le précédent), penchées dans le sens de la marche, agitées en bataille ; bannière au milieu du
+   *  premier rang. */
+  private regiment(h: Host, a: ArmyDisplay, n: number, row: Texture[], scale: number, u: number, alpha: number, tint: number,
+    now: number, frames: number, shadowsOut: Particle[]) {
+    const C = CONFIG.crowd, G = C.regiment, B = CONFIG.routes.body;
+    const width = Math.min(n, Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(a.count) / B.widthDiv))));
+    const rows = Math.ceil(n / width);
+    // écarts du prototype (unités du monde), élargis quand on dézoome pour que les gélules ne se recouvrent pas
+    const colGap = Math.max(B.colGap, G.colPx * u), rowGap = Math.max(G.rowPx * u, bodyLength(a.count) / Math.max(1, rows));
+    // polyligne du corps, de la tête vers l'arrière
+    const pts: { x: number; y: number }[] = [{ x: a.x, y: a.y }];
+    for (let i = a.trail!.length - 1; i >= 0; i--) {
+      const q = a.trail![i], l = pts[pts.length - 1];
+      if (Math.hypot(q.x - l.x, q.y - l.y) > 0.5) pts.push(q);
+    }
+    const fighting = a.battle !== undefined || a.sieging !== null;
+    const marching = a.moving > 0.3 && !fighting;
+    // point à la distance d derrière la tête, et la direction de la marche (de l'arrière vers l'avant)
+    let seg = 0, segStart = 0;
+    const at = (d: number) => {
+      while (seg < pts.length - 2 && segStart + Math.hypot(pts[seg + 1].x - pts[seg].x, pts[seg + 1].y - pts[seg].y) < d) {
+        segStart += Math.hypot(pts[seg + 1].x - pts[seg].x, pts[seg + 1].y - pts[seg].y); seg++;
+      }
+      if (pts.length < 2) return { x: a.x - Math.cos(a.heading) * d, y: a.y - Math.sin(a.heading) * d, tx: Math.cos(a.heading), ty: Math.sin(a.heading) };
+      const p = pts[seg], q = pts[seg + 1], L = Math.hypot(q.x - p.x, q.y - p.y) || 1, t = (d - segStart) / L;
+      return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, tx: (p.x - q.x) / L, ty: (p.y - q.y) / L };
+    };
+    const snap = h.stale || Math.hypot(h.pills[0].x - a.x, h.pills[0].y - a.y) > (rows * rowGap + 40 * u) * 3;
+    h.stale = false;
+    const kf = 1 - Math.pow(1 - G.spring, frames);
+    let minX = a.x, maxX = a.x, minY = a.y, maxY = a.y;
+    for (let i = 0; i < h.pills.length; i++) {
+      const q = h.pills[i], r = Math.floor(i / width), c = i % width;
+      const p = at(r * rowGap), off = (c - (width - 1) / 2) * colGap;
+      const tx = p.x - p.ty * off, ty = p.y + p.tx * off;
+      if (snap) { q.x = tx; q.y = ty; }
+      else { const k = kf * (0.75 + 0.5 * q.lag); q.x += (tx - q.x) * k; q.y += (ty - q.y) * k; }
+      const ph = q.seed * TAU;
+      const bob = marching ? Math.abs(Math.sin(now * G.cadence - r * G.rowPhase)) * G.bobPx
+        : fighting ? Math.abs(Math.sin(now * G.fightHz + ph)) * G.fightBobPx : 0;
+      const lean = marching ? p.tx * G.lean : fighting ? Math.sin(now * G.fightLeanHz + ph) * G.fightLean : 0;
+      const sp = q.p, sh = q.shadow;
+      sp.texture = row[q.variant] ?? row[0];
+      sp.x = q.x; sp.y = q.y - bob * u;
+      sp.rotation = lean;
+      sp.scaleX = sp.scaleY = scale;
+      sp.alpha = alpha;
+      sh.x = q.x; sh.y = q.y;
+      sh.scaleX = sh.scaleY = scale;
+      sh.alpha = C.shadow.alpha * alpha;
+      shadowsOut.push(sh);
+      if (r === 0 && c === Math.floor(width / 2)) this.flags.push({ x: sp.x, y: sp.y, color: tint, u, alpha });
+      if (q.x < minX) minX = q.x; if (q.x > maxX) maxX = q.x; if (q.y < minY) minY = q.y; if (q.y > maxY) maxY = q.y;
+    }
+    h.rx = Math.max(a.x - minX, maxX - a.x) + C.widthPx * u;
+    h.top = a.y - minY + (C.heightPx + G.bobPx) * u;
+    h.bottom = maxY - a.y;
+  }
+
   update(armies: ArmyDisplay[], colorOf: (a: ArmyDisplay) => number, zoom: number, dtMs: number) {
     const C = CONFIG.crowd, now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, dtMs / 1000));
     const atlas = this.atlasFor(zoom);
@@ -255,7 +318,9 @@ export class Crowds {
         this.hosts.set(a.id, h);
       }
       h.seen = this.frame;
-      const n = Math.max(1, Math.min(C.maxPills, Math.ceil(a.count / C.menPerPill)));
+      // régiment (rework « routes ») : une gélule par homme jusqu'à `regiment.maxPills`, puis chacune en vaut plusieurs
+      const n = a.trail?.length ? Math.max(1, Math.min(C.regiment.maxPills, a.count))
+        : Math.max(1, Math.min(C.maxPills, Math.ceil(a.count / C.menPerPill)));
       const grow = Math.sqrt(Math.max(1, a.count / (n * C.menPerPill)));
       const tint = colorOf(a), alpha = a.approx ? C.fogAlpha : 1;
       if (asDisk) {
@@ -295,6 +360,14 @@ export class Crowds {
       h.top = (R * C.flatY * grow + C.heightPx + C.bounce.px) * u;
       h.bottom = R * C.flatY * grow * u;
       const row = atlas.row(tint), gu = grow * u, scale = u / RES;
+      if (a.trail && a.trail.length > 0) {
+        this.regiment(h, a, n, row, scale, u, alpha, tint, now, frames, shadowsOut);
+        const key = a.battle !== undefined ? `b${a.battle}` : `a${a.id}`;
+        const gr = groups.get(key);
+        if (gr) { gr.hosts.push(h); gr.y = Math.min(gr.y, a.y); }
+        else groups.set(key, { y: a.y, hosts: [h] });
+        continue;
+      }
       const snap = h.stale || Math.hypot(h.pills[0].x - a.x, h.pills[0].y - a.y) > 6 * (R * grow + 10) * u;
       h.stale = false;
       for (const q of h.pills) {
@@ -350,6 +423,9 @@ export class Crowds {
     this.particles.particleChildren = out;
     this.particles.update();
     // morts : de petits traits d'encre qui s'effacent
+    this.flagsG.clear();
+    for (const f of this.flags) drawFlag(this.flagsG, f.x, f.y, f.color, f.u, now, f.alpha);
+    this.flags.length = 0;
     const fg = this.fallsG.clear();
     this.falls = this.falls.filter((f) => now - f.t < C.fallSeconds);
     for (const f of this.falls) {
@@ -382,4 +458,13 @@ function mergeSorted(lists: Pill[][]): Pill[] {
     acc = out;
   }
   return acc;
+}
+
+/** Bannière d'un régiment : hampe d'encre et fanion à la couleur du seigneur, qui flotte (pixels d'écran × `u`). */
+function drawFlag(g: Graphics, x: number, y: number, color: number, u: number, now: number, alpha: number) {
+  const F = CONFIG.crowd.regiment.flag, wave = Math.sin(now * F.waveHz) * F.wavePx * u;
+  const px = x + F.offsetPx * u, top = y - F.polePx * u;
+  g.moveTo(px, y - F.footPx * u).lineTo(px, top).stroke({ width: Math.max(0.5, u), color: 0x4a3a26, alpha });
+  g.poly([px, top, px + F.widthPx * u, top + F.heightPx * 0.3 * u + wave, px, top + F.heightPx * u])
+    .fill({ color, alpha }).stroke({ width: 0.6 * u, color: 0x3b2d20, alpha: 0.7 * alpha });
 }

@@ -1,9 +1,9 @@
-export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'town', 'bourg', 'ville'] as const;
+export const BUILDING_KINDS = ['castle', 'field', 'market', 'tower', 'village', 'town', 'bourg', 'ville', 'fort'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
 
 /** Lieux (refonte « Lieux, colonnes et châteaux », docs/rework.md) : chacun garde ses hommes et en produit. Semés sur
  *  la carte, un château de départ par joueur (le fortin, bâti à l'étape 3, a été retiré : Paul, 2026-12-12). */
-export const LIEU_KINDS = ['village', 'bourg', 'ville', 'castle'] as const;
+export const LIEU_KINDS = ['village', 'bourg', 'ville', 'fort', 'castle'] as const;
 export type LieuKind = (typeof LIEU_KINDS)[number];
 
 /** Aménagements d'un lieu (refonte, étape 3) : remparts (niveaux 1 et 2), caserne (la tour de guet a été retirée : Paul, 2026-12-12, remplacée par le mur de frontière). */

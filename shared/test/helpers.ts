@@ -9,6 +9,23 @@ export function fixedCastleInfluence() {
   afterEach(() => { Object.assign(C, saved); });
 }
 
+/** Branche `routes` : les systèmes débranchés (villages qui suivent, encerclement, mur, ban, remparts, caserne, engin)
+ *  restent dans le code ; leurs tests les rebranchent, sans le réseau de routes (ancien modèle). À appeler en tête de
+ *  fichier ; rétablis après chaque test. */
+export function legacySystems() {
+  const L = CONFIG.lieux, saved = {
+    routes: CONFIG.routes.enabled, rally: L.rally.enabled, encircle: L.encircle.enabled, wall: L.wall.enabled, ban: L.ban.enabled,
+    engine: L.engine.enabled, remparts: L.structures.remparts.enabled, caserne: L.structures.caserne.enabled,
+  };
+  const set = (on: boolean, v = saved) => {
+    CONFIG.routes.enabled = on ? false : v.routes;
+    L.rally.enabled = on || v.rally; L.encircle.enabled = on || v.encircle; L.wall.enabled = on || v.wall; L.ban.enabled = on || v.ban;
+    L.engine.enabled = on || v.engine; L.structures.remparts.enabled = on || v.remparts; L.structures.caserne.enabled = on || v.caserne;
+  };
+  beforeEach(() => set(true));
+  afterEach(() => set(false));
+}
+
 /** Partie montée par `createGame` : joue le placement (bots compris) jusqu'au début de la partie. */
 export function playPlacement(g: Game) {
   while (g.match.world.phase === 'placement') { g.runner.tick(); g.match.step(); }

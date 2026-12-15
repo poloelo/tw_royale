@@ -3,7 +3,7 @@
 import type { Graphics } from 'pixi.js';
 import { CONFIG, INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
 import { drawBlason } from './blason';
-import { inkBourg, inkCastle, inkVillage, inkVille } from './lieuInk';
+import { inkBourg, inkCastle, inkFort, inkVillage, inkVille } from './lieuInk';
 
 export const INK = INK_COLOR;
 const STONE = 0xcfc4ae;
@@ -38,6 +38,7 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
   if (shape === 'castle') return inkCastle(g, x, y, r, color, pattern, b.level, alpha, z);
   if (shape === 'village') return inkVillage(g, x, y, r, color, alpha, z);
   if (shape === 'bourg') return inkBourg(g, x, y, r, color, alpha, z);
+  if (shape === 'fort') return inkFort(g, x, y, r, color, alpha, z);
   if (shape === 'ville' || shape === 'riche') return inkVille(g, x, y, r, color, alpha, z, shape === 'riche');
   switch (shape) {
     case 'field': {

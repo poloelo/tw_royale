@@ -216,8 +216,10 @@ export interface ArmyView {
   r: number;
   holding: boolean;
   sieging: EntityId | null;
-  /** Trajet restant (armées du joueur uniquement). */
+  /** Trajet restant (armées du joueur ; rework « routes » : toute armée vue de près). */
   path?: Vec[];
+  /** Rework « routes » : sommets du trajet derrière la tête (corps du régiment), du plus ancien au plus récent. */
+  trail?: Vec[];
   /** Vue de loin : effectif arrondi par tranches, position seulement. */
   approx?: boolean;
   /** Engagée dans une bataille (immobilisée). */

@@ -8,6 +8,8 @@ import { PLAYER_COLORS } from '../defs';
 import type { Command, GameEvent, WorldView } from '../messages';
 import { NEUTRAL, type Personality, type PlayerId } from '../types';
 import { lieuSites } from '../world/lieux';
+import { buildRoadNet } from '../world/roadNet';
+import { stepSeats } from './roadMove';
 import { startSpots, type Spot } from '../world/spots';
 import type { Terrain } from '../world/terrain';
 import { stepBattles } from './battles';
@@ -49,6 +51,7 @@ export class Match {
     const placing = opts.placement === true && opts.spots === undefined && spotPhaseTicks() > 0;
     if (placing) {
       const L = placementLayout(w.terrain, players.length, seed);
+      if (opts.neutrals !== false && CONFIG.routes.enabled) w.roadNet = buildRoadNet(w.terrain, [...L.offered, ...L.sites], seed);
       if (opts.neutrals !== false) for (const s of L.sites) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
       this.replay = new ReplayRecorder(w);
       w.spots = startSpotsInfo(w, L.offered);
@@ -57,8 +60,11 @@ export class Match {
       return;
     }
     const spots = opts.spots === false ? [] : opts.spots ?? startSpots(w.terrain, players.length, seed);
+    const sites = opts.neutrals !== false ? lieuSites(w.terrain, spots, seed) : [];
+    // le réseau de routes relie les châteaux et les lieux neutres (pas de réseau sans lieux neutres : mondes de test)
+    if (opts.neutrals !== false && CONFIG.routes.enabled) w.roadNet = buildRoadNet(w.terrain, [...spots, ...sites], seed);
     players.forEach((p, i) => { if (spots[i]) placeStartCastle(w, p.id, spots[i].x, spots[i].y); });
-    if (opts.neutrals !== false) for (const s of lieuSites(w.terrain, spots, seed)) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
+    for (const s of sites) addLieu(w, NEUTRAL, s.kind, s.x, s.y);
     this.replay = new ReplayRecorder(w);
     assignColors(w);
     w.phase = 'play';
@@ -112,6 +118,7 @@ export class Match {
     const t = this.timed;
     t('colonnes', () => { moveColumns(w, dt); resolveColumns(w); });
     t('batailles', () => stepBattles(w, dt));
+    t('fiefs', () => stepSeats(w));
     t('lieux', () => stepLieux(w, dt));
     t('encerclement', () => stepEncirclement(w, dt));
     t('ralliement', () => stepRally(w));
@@ -120,7 +127,7 @@ export class Match {
     t('murs', () => stepWalls(w, dt));
     t('engins', () => stepEngines(w, dt));
     t('traités', () => stepTreaties(w));
-    t('routes', () => stepRoads(w));
+    t('routes', () => { if (!w.roadNet) stepRoads(w); });
     for (const [id, a] of w.armies) if (a.dead || a.count <= 0) w.armies.delete(id);
     t('fin', () => { checkEliminations(w); checkLastStanding(w); });
     t('accéléré', () => this.replay.record(w));

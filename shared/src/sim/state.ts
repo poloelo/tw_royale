@@ -3,6 +3,7 @@ import type { GameEvent, SpotView, VictoryKind } from '../messages';
 import { Rng } from '../rng';
 import type { BuildingKind, EntityId, GamePhase, Personality, PlayerId, ResourceKind, StructureKind, TownKind, Vec } from '../types';
 import { NavGrid } from '../world/nav';
+import type { RoadNet } from '../world/roadNet';
 import { generateTerrain, type Terrain } from '../world/terrain';
 import type { PositionModKind } from './combat';
 
@@ -98,6 +99,10 @@ export interface Building {
   /** Tour : temps écoulé depuis le dernier tir (s), tick de la dernière alerte de passage. */
   shotAcc: number;
   alertAt: number;
+  /** Nœud du réseau de routes où se trouve le lieu (rework « routes »). */
+  node?: number;
+  /** Village (rework « routes ») : le fort ou le château de son seigneur le plus proche par la route, où vont ses recrues. */
+  seat?: EntityId;
   /** Champ : tick de construction (pousse), grain stocké (en or, pillable), prochaine charrette possible (tick). */
   builtTick: number;
   grain: number;
@@ -181,6 +186,8 @@ export interface Army {
   /** Colonne arrêtée au pied d'un mur ennemi trop solide pour elle (P1) : le mur, où elle allait, les points de la
    *  brèche, le tick où elle cherche de nouveau un chemin. */
   wallStop?: { wall: EntityId; to: Vec; need: number; at: number } | null;
+  /** Rework « routes » : les sommets du trajet derrière la tête (corps du régiment), du plus ancien au plus récent. */
+  trail?: Vec[];
 }
 
 /** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa
@@ -214,6 +221,10 @@ export interface World {
   rng: Rng;
   terrain: Terrain;
   nav: NavGrid;
+  /** Réseau de routes (rework « routes et régiments ») ; null : pas de réseau (anciens tests, monde fait à la main). */
+  roadNet: RoadNet | null;
+  /** Ponts brûlés : arête → tick où il se rouvre (étape 3). */
+  burnt: Map<number, number>;
   players: Map<PlayerId, Player>;
   buildings: Map<EntityId, Building>;
   armies: Map<EntityId, Army>;
@@ -338,6 +349,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     rng: new Rng(seed ^ 0xabcdef),
     terrain,
     nav,
+    roadNet: null,
+    burnt: new Map(),
     players: new Map(),
     buildings: new Map(),
     armies: new Map(),

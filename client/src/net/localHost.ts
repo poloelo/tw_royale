@@ -53,7 +53,7 @@ export class LocalHost implements GameHost {
   }
 
   async init(): Promise<HostInfo> {
-    return { seed: this.seed, playerId: this.me, terrain: this.terrain };
+    return { seed: this.seed, playerId: this.me, terrain: this.terrain, roadNet: this.match.world.roadNet };
   }
 
   /** Change ce que montre la vue (vision totale, garnisons exactes) ; renvoie tout de suite une vue, même en pause. */
