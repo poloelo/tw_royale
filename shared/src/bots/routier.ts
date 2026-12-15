@@ -130,7 +130,9 @@ export class RoutierBot extends SeigneurBot {
   /** Réglages du bot des routes pour sa difficulté (`routes.bots`). */
   readonly R: RouteBotLimits;
   /** Rassemblement en cours avant l'assaut d'un fort ou d'un château : lieu de rassemblement, heure limite (s). */
-  muster: { target: EntityId; rally: EntityId; until: number; need: number } | null = null;
+  muster: { target: EntityId; rally: EntityId; until: number; need: number; waves: { at: number; n: number }[] } | null = null;
+  /** Dernière armée rappelée pour libérer une place à l'assaut (s). */
+  private freedAt = -1e9;
   /** Première fois qu'on a vu chacune de ses armées postée sans ordre (s). */
   private idleSince = new Map<EntityId, number>();
   /** Pour `explain` : menaces et options de la dernière décision. */
@@ -537,6 +539,8 @@ export class RoutierBot extends SeigneurBot {
         .sort((p, q) => (o.b.kind === 'village' ? p.a.count - q.a.count : p.u - q.u))[0];
       if (arm) return this.go(o, `son armée ${arm.a.id} (${arm.a.count} h.)`, { t: 'redirect', armies: [arm.a.id], target: { t: 'building', id: o.b.id } });
       if (slots <= 0) { o.verdict = 'limite d’armées'; continue; }
+      // une petite mission (village, pillage) laisse des places pour les assauts, et aucune pendant un rassemblement
+      if (!hold(o.b) && (slots <= CONFIG.routes.bot.reserveSlots || this.muster)) { o.verdict = 'places gardées pour un assaut'; continue; }
       // levée : les sources les plus proches, un pourcentage commun
       const near = sources.map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach)
         .sort((p, q) => p.u - q.u).slice(0, slots);
@@ -560,7 +564,7 @@ export class RoutierBot extends SeigneurBot {
         if (rally) {
           const total = sources.reduce((n, b) => n + Math.floor(b.garrison * this.pctOf(b) / 100), 0);
           if (total >= need) {
-            this.muster = { target: o.b.id, rally: rally.id, until: this.now + CONFIG.routes.bot.gatherSeconds, need: o.need };
+            this.muster = { target: o.b.id, rally: rally.id, until: this.now + CONFIG.routes.bot.gatherSeconds, need: o.need, waves: [] };
             this.note('rassemblement');
             this.log(`rassemble dans ${rally.kind} ${rally.id} contre ${o.b.kind} ${o.b.id} (besoin ${o.need}, réunissables ${total})`);
             const m = this.musterStep(view, mine);
@@ -597,7 +601,7 @@ export class RoutierBot extends SeigneurBot {
     const slots = this.slots(view, myArmies);
     const pct = this.pctOf(rally);
     if (rally.battle === undefined && Math.floor(rally.garrison * pct / 100) >= need) {
-      if (slots <= 0) return null;
+      if (slots <= 0) return this.freeSlot(view, mine, myArmies, M);
       this.muster = null;
       this.sentTo.set(target.id, this.now);
       if (target.owner !== NEUTRAL) { this.focusOn = { pid: target.owner, until: this.now + this.R.focus }; this.focusWhy = `assaut de ${target.kind} ${target.id}`; }
@@ -605,17 +609,36 @@ export class RoutierBot extends SeigneurBot {
       this.log(`lance l'assaut de ${target.kind} ${target.id} depuis ${rally.kind} ${rally.id} (${Math.floor(rally.garrison * pct / 100)} h., besoin ${need})`);
       return this.levy([rally.id], pct, target.id);
     }
-    if (slots <= 0) return null;
-    const inbound = this.inboundTo(rally, myArmies);
+    // hommes en route : les armées vues qui y vont, ou les vagues décidées depuis peu (pas encore parties)
+    const recent = M.waves.filter((v) => this.now - v.at < CONFIG.routes.bot.waveSeconds).reduce((n, v) => n + v.n, 0);
+    const inbound = Math.max(this.inboundTo(rally, myArmies), recent);
     if (Math.floor((rally.garrison + inbound) * pct / 100) >= need) return null; // assez en route : on attend
+    if (slots <= 0) return null;
     const src = mine.filter((b) => hold(b) && b.id !== rally.id && b.battle === undefined && this.now - (this.sentTo.get(b.id) ?? -1e9) > 20)
       .map((b) => ({ b, n: Math.floor(b.garrison * this.pctOf(b) / 100), u: this.road(b, false, rally) }))
       .filter((h) => h.n >= 10 && Number.isFinite(h.u) && secs(h.u, h.n) <= CONFIG.routes.bot.gatherSeconds).sort((p, q) => q.n - p.n)[0];
     if (!src) return null;
     this.sentTo.set(src.b.id, this.now);
+    M.waves.push({ at: this.now, n: src.n });
     this.note('vague de rassemblement');
     this.log(`envoie ${src.n} h. de ${src.b.kind} ${src.b.id} au rassemblement dans ${rally.kind} ${rally.id}`);
     return { t: 'levy', from: [src.b.id], pct: this.pctOf(src.b), target: { t: 'building', id: rally.id } };
+  }
+
+  /** L'assaut est prêt mais la limite d'armées est atteinte : la plus petite de ses armées qui ne se bat pas rentre au
+   *  plus proche de ses forts (elle ne comptera plus une fois entrée). Au plus une toutes les `freeEvery` s. */
+  private freeSlot(view: WorldView, mine: Lieu[], myArmies: ArmyView[], M: NonNullable<RoutierBot['muster']>): Command | null {
+    if (this.now - this.freedAt < CONFIG.routes.bot.freeEvery) return null;
+    const homes = mine.filter(hold);
+    const busy = (a: ArmyView) => a.target?.t === 'building' && (homes.some((h) => h.id === (a.target as { id: EntityId }).id) || a.target.id === M.target);
+    const a = myArmies.filter((x) => x.battle === undefined && !busy(x)).sort((p, q) => p.count - q.count)[0];
+    if (!a) return null;
+    const h = homes.map((b) => ({ b, u: this.road(a, true, b) })).filter((x) => Number.isFinite(x.u)).sort((p, q) => p.u - q.u)[0];
+    if (!h) return null;
+    this.freedAt = this.now;
+    this.note('libère une place');
+    this.log(`rappelle son armée ${a.id} (${a.count} h.) dans ${h.b.kind} ${h.b.id} : place pour l'assaut de ${M.target}`);
+    return { t: 'redirect', armies: [a.id], target: { t: 'building', id: h.b.id } };
   }
 
   /** Un fort au-dessus de son plafond envoie son surplus vers son lieu le plus proche des rivaux (il déserterait). */

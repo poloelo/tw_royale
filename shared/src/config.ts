@@ -818,11 +818,14 @@ export const CONFIG = {
      *  attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein
      *  envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus
      *  `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de
-     *  faisable, il n'en refait pas avant `searchEvery` s. */
+     *  faisable, il n'en refait pas avant `searchEvery` s. Une petite mission (village, pillage) ne part pas en levée s'il
+     *  ne reste que `reserveSlots` places d'armées, ni pendant un rassemblement ; une vague décidée compte comme en
+     *  route pendant `waveSeconds` s ; l'assaut prêt sans place libre rappelle sa plus petite armée (une toutes les
+     *  `freeEvery` s). */
     bot: {
       burnAhead: 40, burnMin: 40, idleWait: 6, pillageSquad: 20,
       value: { village: 1, pillage: 0.4, fort: 2.5, fortVillage: 0.6, castle: 4, castleLieu: 0.6, blocker: 0.5 },
-      survivors: 0.25, minSurvivors: 15, overflow: 30, gatherSeconds: 90, searchEvery: 2,
+      survivors: 0.25, minSurvivors: 15, overflow: 30, gatherSeconds: 90, searchEvery: 2, reserveSlots: 1, waveSeconds: 20, freeEvery: 10,
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
