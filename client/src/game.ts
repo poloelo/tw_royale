@@ -81,6 +81,8 @@ export class GameClient {
   private lastSendPanel = 0;
   /** Touche F maintenue (rework « routes » : F + clic droit brûle un pont). */
   private fHeld = false;
+  /** Rework « routes » (embuscade, `routes.ambush`) : G tenue, le clic droit sur un carrefour y tend une embuscade. */
+  private gHeld = false;
   /** Trajets prévus, avec l'index de leur cible dans le dernier plan montré. */
   private legPaths: { to: number; path: Vec[] }[] = [];
   private pathTargets: TargetRef[] = [];
@@ -210,8 +212,8 @@ export class GameClient {
       onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
     });
     host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
-    window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; if (e.code === 'KeyF') this.fHeld = false; });
-    window.addEventListener('blur', () => { this.renderer.labels.showAll = false; this.fHeld = false; });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; if (e.code === 'KeyF') this.fHeld = false; if (e.code === 'KeyG') this.gHeld = false; });
+    window.addEventListener('blur', () => { this.renderer.labels.showAll = false; this.fHeld = false; this.gHeld = false; });
     app.renderer.on('resize', () => this.layout());
     this.layout();
     app.ticker.add((t) => { frameDone(t.deltaMS); timed('image : total (JS)', () => this.frame(t.deltaMS)); });
@@ -461,6 +463,13 @@ export class GameClient {
           // rework « routes » : fort pris, ses villages redeviennent neutres
           if (ev.by === this.me) this.toasts.show(`Fort pris : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}, à reprendre`, '', 3000);
           else if (ev.from === this.me) this.toasts.show(`Fort perdu : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'ambush':
+          // embuscade (`routes.ambush`) : la charge depuis le bord de la route
+          fx.ring(ev.x, ev.y, 6, 60, 0x6b8f4e, 700);
+          fx.text(ev.x, ev.y, 'Embuscade !', this.colorOf(ev.by), 16, 1800);
+          if (ev.by === this.me) this.toasts.show(`Embuscade : vos ${ev.count} hommes chargent ${ev.cut ? 'et coupent la colonne' : 'la colonne'} (${ev.target} en face)`, '', 3000, () => this.goTo(ev.x, ev.y));
+          else if (ev.owner === this.me) this.toasts.show(`⚠ Embuscade de ${this.nameOf(ev.by)} sur une de vos colonnes${ev.cut ? ' : elle est coupée' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y));
           break;
         case 'cut':
           // rework « routes » (étape 3) : colonne coupée sur sa longueur
@@ -996,6 +1005,7 @@ export class GameClient {
     if (pick?.t === 'army') {
       const a = pick.a;
       let html = this.tooltip.column(a, this.me) + this.battleLine(view, a);
+      if (a.ambush !== undefined) html += `<hr>${a.ambush ? 'En embuscade au bord de la route' : 'Va se poster en embuscade'} : elle laisse passer la tête d’une colonne ennemie et charge quand la moitié a passé le carrefour, en la coupant. Une colonne qui la vise la combat normalement.`;
       if (a.owner === this.me && this.nav.net && !this.spectate && (this.ui.picked.length || this.ui.columns.some((c) => c !== a.id))) {
         html += `<hr>Clic droit : la rejoindre, les armées fusionnent (la plus grosse garde sa bannière, l’autre rentre à son fort ou château).`;
       }
@@ -1193,6 +1203,7 @@ export class GameClient {
     const bridge = this.bridgeAt(w);
     if (bridge >= 0 && (this.fHeld || (!this.ui.picked.length && !this.ui.columns.length))) { this.burnBridge(view, bridge); return; }
     if (this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
+    if (this.gHeld) { this.sendAmbush(view, w); return; }
     const t = this.targetAt(view, w);
     const site = t ? null : this.siteAt(w);
     if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre), une colonne ennemie ou une de vos armées (fusion)', 'quiet', 2500); return; }
@@ -1216,6 +1227,23 @@ export class GameClient {
       sfx.play('ui_error'); this.toasts.show(`Déjà ${CONFIG.lieux.send.maxTargets} cibles notées : Entrée pour envoyer vers elles, Échap pour les effacer`, 'quiet', 2500); return;
     }
     this.sendToTargets(ref);
+  }
+
+  /** G + clic droit sur un carrefour : les armées et forts choisis y vont et s'y postent en embuscade au bord de la
+   *  route (`routes.ambush`) ; elles chargent quand une colonne ennemie l'a passé à moitié, et la coupent. */
+  private sendAmbush(view: WorldView, w: Vec) {
+    const site = this.siteAt(w);
+    if (!site || !this.nav.net || nodeNear(this.nav.net, site.x, site.y) < 0) { sfx.play('ui_error'); this.toasts.show('G + clic droit : visez un carrefour pour y tendre une embuscade', 'quiet', 2500); return; }
+    if (!this.ui.picked.length && !this.ui.columns.length) { sfx.play('ui_error'); this.toasts.show('Choisissez d’abord une armée, un fort ou votre château', 'quiet', 2500); return; }
+    const keep = this.ui.targets, shares = this.ui.shares;
+    this.ui.targets = []; this.ui.shares = [];
+    const { plan } = this.planFor(view, site);
+    this.ui.targets = keep; this.ui.shares = shares;
+    if (!plan.commands.length) { sfx.play('ui_error'); this.toasts.show('Personne ne part : parts trop faibles ou lieux en bataille', 'quiet', 2500); return; }
+    for (const c of plan.commands) if (c.t === 'levy' || c.t === 'redirect') this.host.send({ ...c, ambush: true });
+    sfx.play('ui_confirm');
+    this.renderer.effects.ring(site.x, site.y, 6, 40, 0x6b8f4e, 600);
+    this.toasts.show('Embuscade : vos hommes se postent au bord de la route et chargeront le milieu de la prochaine colonne ennemie', 'quiet', 3000);
   }
 
   /** Part d'un lieu selon sa sorte (panneau « Envoi ») ; 0 : sorte écartée. */
@@ -1400,6 +1428,7 @@ export class GameClient {
     }
     // rework « routes » : F maintenue + clic droit brûle un pont ; sans réseau, F montre la fertilité
     else if (code === 'KeyF') { if (this.nav.net) this.fHeld = true; else this.ui.showFertility = !this.ui.showFertility; }
+    else if (code === 'KeyG' && this.nav.net) this.gHeld = true;
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
     else if (code === 'Pause' && this.obs) this.hud.togglePause();

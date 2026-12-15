@@ -257,11 +257,15 @@ export class RoutierBot extends SeigneurBot {
     if (defend) return [defend];
     const burn = this.burnAhead(view, mine, myArmies, threats);
     if (burn) return [burn];
-    const retargeted = this.retarget(view, mine, myArmies);
+    const guard = this.ambushGuard(view, mine, myArmies);
+    if (guard) return [guard];
+    // une armée en embuscade reste à son poste (elle rentre d'elle-même après `ambush.keep` s : `sendHome`)
+    const free = myArmies.filter((a) => a.ambush === undefined);
+    const retargeted = this.retarget(view, mine, free);
     if (retargeted) return [retargeted];
     const mustered = this.musterStep(view, mine);
     if (mustered) return [mustered];
-    const attack = this.attackBest(view, mine, myArmies);
+    const attack = this.attackBest(view, mine, free);
     if (attack) return [attack];
     const overflow = this.overflowRoutes(view, mine);
     if (overflow) return [overflow];
@@ -326,7 +330,9 @@ export class RoutierBot extends SeigneurBot {
       const deficit = holdNeed(att, true, L.kind) - have;
       // 1. un pont sur sa route
       if (this.R.burn) for (const t of ts) { const c = this.bridgeOnPath(view, mine, myArmies, t.army); if (c) { this.note('pont brûlé (défense)'); this.log(`brûle le pont ${c.edge} devant l'armée ${t.army.id} (${t.army.count} h.) qui vise ${L.kind} ${L.id}`); return c; } }
-      // 2. intercepter la plus grosse avec une armée assez grosse qui arrive avant elle
+      // 2. château : une embuscade au premier carrefour de la route d'une grosse colonne (`routes.bot.ambush`)
+      if (L.kind === 'castle') { const c = this.ambushOn(mine, myArmies, ts, L); if (c) return c; }
+      // 3. intercepter la plus grosse avec une armée assez grosse qui arrive avant elle
       for (const t of [...ts].sort((p, q) => q.army.count - p.army.count)) {
         if (t.eta <= 0 || t.army.battle !== undefined) continue;
         const hunter = myArmies.filter((a) => a.battle === undefined && a.count >= this.R.intercept * t.army.count && !(a.target?.t === 'army' && a.target.id === t.army.id))
@@ -337,7 +343,7 @@ export class RoutierBot extends SeigneurBot {
           return { t: 'redirect', armies: [hunter.a.id], target: { t: 'army', id: t.army.id } };
         }
       }
-      // 3. renfort : une armée à soi qui arrive à temps, sinon une levée d'un autre fort (ou du château)
+      // 4. renfort : une armée à soi qui arrive à temps, sinon une levée d'un autre fort (ou du château)
       const arm = myArmies.filter((a) => a.battle === undefined && !(a.target?.t === 'building' && a.target.id === L.id))
         .map((a) => ({ a, s: secs(this.road(a, true, L), a.count) })).filter((h) => h.s <= eta + this.R.defendSlack).sort((p, q) => q.a.count - p.a.count)[0];
       if (arm) {
@@ -356,6 +362,92 @@ export class RoutierBot extends SeigneurBot {
             this.log(`renforce ${L.kind} ${L.id} (${att} h. ennemis, manque ${deficit}) depuis ${src.b.kind} ${src.b.id} (${pct} %)`);
             return this.levy([src.b.id], pct, L.id);
           }
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Embuscade contre la plus grosse colonne qui marche sur le château `L` : le premier carrefour de son trajet qu'une
+   *  de ses armées dehors (ou une levée d'un autre fort) assez grosse atteint `lead` s avant la tête ennemie. */
+  private ambushOn(mine: Lieu[], myArmies: ArmyView[], ts: Threat[], L: Lieu): Command | null {
+    const A = CONFIG.routes.bot.ambush, net = this.net!;
+    if (!A.enabled || myArmies.some((a) => a.ambush !== undefined)) return null;
+    for (const t of [...ts].sort((p, q) => q.army.count - p.army.count)) {
+      const foe = t.army, path = foe.path ?? [];
+      if (foe.count < A.minFoe || foe.battle !== undefined || !path.length) continue;
+      const need = Math.max(CONFIG.routes.minArmy, Math.ceil(A.share * foe.count));
+      let q: Vec = foe, run = 0;
+      for (const p of path) {
+        run += dist(q, p); q = p;
+        const n = nodeNear(net, p.x, p.y, 3);
+        if (n < 0 || this.blk.has(n) || mine.some((b) => hold(b) && dist(b, net.nodes[n]) < 3)) continue;
+        const tFoe = secs(run, foe.count);
+        if (tFoe < A.lead) continue;
+        const site = { t: 'site' as const, x: net.nodes[n].x, y: net.nodes[n].y };
+        const arm = myArmies.filter((a) => a.battle === undefined && a.count >= need)
+          .map((a) => ({ a, s: secs(this.fieldOf(a, true)[n], a.count) })).filter((h) => h.s + A.lead <= tFoe).sort((x, y) => x.s - y.s)[0];
+        if (arm) {
+          this.note('embuscade');
+          this.log(`tend une embuscade au carrefour ${n} avec son armée ${arm.a.id} (${arm.a.count} h.) contre l'armée ${foe.id} (${foe.count} h.) qui marche sur ${L.kind} ${L.id}`);
+          return { t: 'redirect', armies: [arm.a.id], target: site, ambush: true };
+        }
+        const src = this.freeHolds(mine).filter((b) => b.id !== L.id && b.battle === undefined)
+          .map((b) => { const pct = this.pctOf(b, true); const men = Math.floor(b.garrison * pct / 100); return { b, pct, men, s: secs(this.fieldOf(b, false)[n], men) }; })
+          .filter((h) => h.men >= need && h.s + A.lead <= tFoe).sort((x, y) => x.s - y.s)[0];
+        if (src) {
+          this.note('embuscade');
+          this.log(`tend une embuscade au carrefour ${n} avec ${src.men} h. de ${src.b.kind} ${src.b.id} contre l'armée ${foe.id} (${foe.count} h.) qui marche sur ${L.kind} ${L.id}`);
+          return { t: 'levy', from: [src.b.id], pct: src.pct, target: site, ambush: true };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Embuscade de garde (`routes.bot.ambush`) : une armée ennemie d'au moins `minFoe` hommes à moins de `watch` u de
+   *  son château (postée ou en marche) ; sur sa route la plus courte vers le château, le carrefour le plus proche du
+   *  château où une de ses armées (ou une levée) arrive `lead` s avant elle. */
+  private guardAt = -1e9;
+  private ambushGuard(view: WorldView, mine: Lieu[], myArmies: ArmyView[]): Command | null {
+    const A = CONFIG.routes.bot.ambush, net = this.net!;
+    if (!A.enabled || view.truce > 0 || this.now - this.guardAt < A.guardEvery || myArmies.some((a) => a.ambush !== undefined)) return null;
+    this.guardAt = this.now;
+    const castle = mine.find((b) => b.kind === 'castle');
+    const cn = castle ? this.node(castle) : -1;
+    if (!castle || cn < 0) return null;
+    const foes = view.armies.filter((a) => a.owner !== this.id && a.owner !== NEUTRAL && !this.peace.has(a.owner) && a.battle === undefined && a.count >= A.minFoe && dist(a, castle) <= A.watch)
+      .sort((p, q) => q.count - p.count);
+    if (!foes.length) return null;
+    const { prev } = this.dijkstraPrev([{ n: cn, d: 0 }]);
+    for (const foe of foes) {
+      const fe = this.fieldOf(foe, true);
+      const starts = this.startsAt(foe);
+      if (!starts.length) continue;
+      let v = starts.sort((p, q) => p.d - q.d)[0].n;
+      const route: number[] = [];
+      for (let k = 0; k < net.nodes.length && v >= 0 && v !== cn; k++) { route.push(v); v = prev[v]; }
+      if (v !== cn) continue;
+      const need = Math.max(CONFIG.routes.minArmy, Math.ceil(A.share * foe.count));
+      // du château vers l'ennemi : le premier carrefour tenable
+      for (const n of route.reverse()) {
+        if (this.blk.has(n) || mine.some((b) => hold(b) && dist(b, net.nodes[n]) < 3)) continue;
+        const tFoe = secs(fe[n], foe.count);
+        const site = { t: 'site' as const, x: net.nodes[n].x, y: net.nodes[n].y };
+        const arm = myArmies.filter((a) => a.battle === undefined && a.count >= need && !this.atRally(a))
+          .map((a) => ({ a, s: secs(this.fieldOf(a, true)[n], a.count) })).filter((h) => h.s + A.lead <= tFoe).sort((x, y) => x.s - y.s)[0];
+        if (arm) {
+          this.note('embuscade');
+          this.log(`tend une embuscade au carrefour ${n} avec son armée ${arm.a.id} (${arm.a.count} h.) sur la route de l'armée ${foe.id} (${foe.count} h.) vers son château`);
+          return { t: 'redirect', armies: [arm.a.id], target: site, ambush: true };
+        }
+        const src = this.freeHolds(mine).filter((b) => b.id !== castle.id && b.battle === undefined)
+          .map((b) => { const pct = this.pctOf(b, true); const men = Math.floor(b.garrison * pct / 100); return { b, pct, men, s: secs(this.fieldOf(b, false)[n], men) }; })
+          .filter((h) => h.men >= need && h.s + A.lead <= tFoe).sort((x, y) => x.s - y.s)[0];
+        if (src) {
+          this.note('embuscade');
+          this.log(`tend une embuscade au carrefour ${n} avec ${src.men} h. de ${src.b.kind} ${src.b.id} sur la route de l'armée ${foe.id} (${foe.count} h.) vers son château`);
+          return { t: 'levy', from: [src.b.id], pct: src.pct, target: site, ambush: true };
         }
       }
     }
@@ -678,7 +770,7 @@ export class RoutierBot extends SeigneurBot {
       if (t.owner === this.id) return this.lastThreats.some((x) => x.to.id === id);
       return hold(t);
     };
-    const armies = myArmies.filter((a) => a.battle === undefined && !busy(a));
+    const armies = myArmies.filter((a) => a.battle === undefined && !busy(a) && a.ambush === undefined);
     return { holds, armies };
   }
 
@@ -814,7 +906,7 @@ export class RoutierBot extends SeigneurBot {
     for (const a of myArmies) {
       if (this.atRally(a)) continue;
       const since = this.idleSince.get(a.id);
-      if (since === undefined || this.now - since < CONFIG.routes.bot.idleWait) continue;
+      if (since === undefined || this.now - since < (a.ambush ? CONFIG.routes.bot.ambush.keep : CONFIG.routes.bot.idleWait)) continue;
       const h = homes.map((b) => ({ b, u: this.road(a, true, b) })).filter((x) => Number.isFinite(x.u)).sort((p, q) => p.u - q.u)[0];
       if (!h) continue;
       this.idleSince.set(a.id, this.now); // pas deux fois de suite si l'ordre échoue

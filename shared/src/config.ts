@@ -668,6 +668,9 @@ export const CONFIG = {
        *  se range au pied des murs (à `siegeRing` u du centre du lieu) sur un arc de `siegeArc` radians face à l'armée (les rangs suivants derrière lui),
        *  les autres attendent en file, en rangs serrés (écarts × `siegeSqueeze`). */
       melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7, siegeRing: 32, siegeArc: 1.4, siegeSqueeze: 0.75 },
+      /** Embuscade (`routes.ambush`) : les hommes, accroupis (hauteur × `squash`), plus sombres (couleur × `shade`), en
+       *  rangs serrés (× `squeeze`) le long de la route, à côté d'elle ; une icône au-dessus (`iconPx` à l'écran). */
+      ambush: { squash: 0.72, shade: 0.62, squeeze: 0.75, iconPx: 9, iconColor: 0x4e6b3a },
     },
     look: { shades: 8, tintJitter: 0.08, outline: '#3b2d20', outlinePx: 0.75, highlight: 0.28, helmet: 0.55, visor: 0.6, lancePx: 6, pennantPx: 7, pennantEvery: 37 },
   },
@@ -764,6 +767,11 @@ export const CONFIG = {
      *  qu'une : la plus grosse garde sa bannière et sa maison ; le fort ou le château de l'autre récupère sa place.
      *  Une armée dehors ne déserte pas et n'a pas de plafond, sauf `max` hommes (sécurité : au-delà, pas de fusion). */
     merge: { at: 24, max: 2000 },
+    /** Embuscade (Paul 2026-12-15) : une armée envoyée « en embuscade » à un carrefour s'y poste au bord de la route, à
+     *  `offset` u du carrefour, du côté le plus libre. Les colonnes ennemies qui passent l'ignorent (sauf celle qui la
+     *  vise) ; quand une colonne ennemie qui marche a passé le carrefour sur `frac` de sa longueur, elle charge et la
+     *  coupe là (`combat.cutRows`, `cutMinMen` ; sinon elle l'attaque entière). Elle n'est plus embusquée ensuite. */
+    ambush: { offset: 18, frac: 0.5 },
     /** Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y
      *  raccroche au point de route le plus proche, à `snap` u au plus. */
     indexCell: 200,
@@ -861,6 +869,12 @@ export const CONFIG = {
        *  jusqu'à la cible) dépasse le meilleur de `slack` au plus ; le plus proche de la cible. Postées à `at` u du
        *  carrefour au plus, elles comptent comme arrivées. Sans tel carrefour : rassemblement dans un fort, comme avant. */
       field: { enabled: true, gap: 0, maxFrom: 900, arrowMargin: 40, slack: 1.25, at: 30 },
+      /** Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château
+       *  (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre
+       *  fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus
+       *  proche du château qu'elle atteint `lead` s avant l'ennemie ; une seule à la fois. Elle coupe l'arrière, et
+       *  l'avant arrive seul au pied des murs. Postée sans charger, elle rentre après `keep` s. */
+      ambush: { enabled: true, minFoe: 30, share: 0.3, lead: 2, keep: 90, watch: 900, guardEvery: 10 },
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
@@ -879,10 +893,10 @@ export const CONFIG = {
       /** Étape 3 : un clic droit à moins de `bridgePickPx` pixels d'un pont le vise ; pont brûlé (tablier `burnt`,
        *  flammes) ; charrette (`cart` u de long, bois `cartWood`, roues `cartWheel`, cheval `cartHorse`). */
       bridgePickPx: 16, burnt: 0x3d3026, cart: 14, cartWood: 0x7a5a36, cartWheel: 0x3a2f22, cartHorse: 0x6b4a2e,
-      /** Une armée par fort ou château (Paul, 2026-12-15) : mât au-dessus du lieu (décalé de `mastX`, `mastY` × son
-       *  rayon), bannière × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent
-       *  en `seconds` s). */
-      army: { mastX: 0.55, mastY: 0.9, flagScale: 1.4, desert: { max: 300, speed: 26, seconds: 3.5, color: 0x9a9184 } },
+      /** Une armée par fort ou château (Paul, 2026-12-15) : sa bannière flotte au faîte du donjon, à la place du fanion
+       *  du dessin, × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent en
+       *  `seconds` s). */
+      army: { flagScale: 1.4, desert: { max: 300, speed: 26, seconds: 3.5, color: 0x9a9184 } },
       fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },

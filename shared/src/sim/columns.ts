@@ -22,6 +22,7 @@ import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall
 import { noteMove } from './roads';
 import { armyOut, isHold, bodyLength, bodyHalfWidth, bodyLine, bodyRows, distToLine, projectOnLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
+import { nodeNear } from '../world/roadNet';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
 import { atPeace, napMessage } from './treaties';
@@ -90,12 +91,14 @@ function badArrival(world: World, a: Army, why: string) {
  * Levée : chaque lieu de `from` (à soi, hors bataille) envoie `pct` % de ses hommes (arrondi en dessous) vers `target`,
  * en une colonne. Renvoie un message si rien n'est parti.
  */
-export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number, target: TargetRef, engine = false): string | null {
+export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number, target: TargetRef, engine = false, ambush = false): string | null {
   if (!Array.isArray(from) || from.length === 0) return 'Choisissez au moins un de vos lieux';
   if (!Number.isFinite(pct)) return 'Part invalide';
   const share = Math.max(1, Math.min(100, pct)) / 100;
   const dest = levyTarget(world, pid, target);
   if (typeof dest === 'string') return dest;
+  const spot = ambush ? ambushSpot(world, target) : null;
+  if (typeof spot === 'string') return spot;
   let sent = 0, err: string | null = null, engines = 0;
   for (const id of new Set(from)) {
     const b = world.buildings.get(id);
@@ -122,6 +125,7 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     a.target = { ...dest.to };
     a.aim = aimOf(world, pid, a.target);
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
+    if (spot) setAmbush(world, a, spot);
     world.events.push({ e: 'levied', owner: pid, x: Math.round(b.x), y: Math.round(b.y), army: a.id, count: n });
     // l'engin de siège part avec la colonne de son château, si on le demande (vers un lieu seulement)
     if (engine && target.t === 'building' && launchEngine(world, a, b, dest.x, dest.y, target.id)) engines++;
@@ -135,10 +139,12 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
  * Nouvel ordre : chacune de ses colonnes de `armies` qui ne se bat pas part vers `target` depuis là où elle est (une
  * colonne qui attendait devant un lieu en bataille le quitte). Renvoie un message si aucune n'a changé de route.
  */
-export function redirect(world: World, pid: PlayerId, armies: EntityId[], target: TargetRef): string | null {
+export function redirect(world: World, pid: PlayerId, armies: EntityId[], target: TargetRef, ambush = false): string | null {
   if (!Array.isArray(armies) || armies.length === 0) return 'Choisissez au moins une de vos colonnes';
   const dest = levyTarget(world, pid, target);
   if (typeof dest === 'string') return dest;
+  const spot = ambush ? ambushSpot(world, target) : null;
+  if (typeof spot === 'string') return spot;
   let moved = 0, err: string | null = null;
   for (const id of new Set(armies)) {
     const a = world.armies.get(id);
@@ -156,6 +162,8 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     a.target = { ...dest.to };
     a.aim = aimOf(world, pid, a.target);
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
+    a.ambush = null;
+    if (spot) setAmbush(world, a, spot);
     moved++;
   }
   return moved > 0 ? null : err ?? 'Rien à envoyer';
@@ -307,7 +315,7 @@ export function resolveColumns(world: World) {
       world.events.push({ e: 'intercept', x: Math.round(prey.x), y: Math.round(prey.y), by: hunter.owner, owner: prey.owner, count: hunter.count, target: prey.count });
     }
   }
-  if (onRoads(world)) { roadMerges(world); roadContacts(world); }
+  if (onRoads(world)) { roadMerges(world); ambushes(world); roadContacts(world); }
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.target?.t !== 'building') continue;
     const L = world.buildings.get(a.target.id);
@@ -360,6 +368,84 @@ function roadMerge(world: World, into: Army, from: Army) {
   world.events.push({ e: 'merged', owner: into.owner, x: Math.round(into.x), y: Math.round(into.y), count: into.count, army: from.id, into: into.id, ...(fromHome !== undefined && fromHome !== into.home ? { home: fromHome } : {}) });
 }
 
+/** Embuscade (`routes.ambush`) : le carrefour visé et la place au bord de la route, du côté le plus libre (au milieu
+ *  du plus grand angle entre ses routes), ou un message si ce n'est pas un carrefour. */
+function ambushSpot(world: World, target: TargetRef): { at: Vec; x: number; y: number } | string {
+  const net = world.roadNet;
+  if (!net || target.t !== 'site') return 'L’embuscade se tend à un carrefour';
+  const id = nodeNear(net, target.x, target.y, 3);
+  if (id < 0) return 'L’embuscade se tend à un carrefour';
+  const nd = net.nodes[id];
+  if ([...world.buildings.values()].some((b) => isHold(b) && Math.hypot(b.x - nd.x, b.y - nd.y) < 3)) return 'Pas d’embuscade dans un fort ou un château';
+  const dirs = net.adj[id].map((ei) => {
+    const e = net.edges[ei], p = e.a === id ? e.pts[1] : e.pts[e.pts.length - 2];
+    return p ? Math.atan2(p.y - nd.y, p.x - nd.x) : 0;
+  }).sort((p, q) => p - q);
+  let ang = Math.PI / 2;
+  if (dirs.length === 1) ang = dirs[0] + Math.PI;
+  else if (dirs.length > 1) {
+    let gap = -1;
+    for (let i = 0; i < dirs.length; i++) {
+      const a0 = dirs[i], a1 = i + 1 < dirs.length ? dirs[i + 1] : dirs[0] + 2 * Math.PI;
+      if (a1 - a0 > gap) { gap = a1 - a0; ang = (a0 + a1) / 2; }
+    }
+  }
+  const off = CONFIG.routes.ambush.offset;
+  return { at: { x: nd.x, y: nd.y }, x: nd.x + Math.cos(ang) * off, y: nd.y + Math.sin(ang) * off };
+}
+
+function setAmbush(world: World, a: Army, spot: { at: Vec; x: number; y: number }) {
+  a.path.push({ x: spot.x, y: spot.y, k: 'off' } as Leg);
+  a.ambush = { x: spot.x, y: spot.y, at: { ...spot.at }, ready: false };
+  world.stats.ambushes = (world.stats.ambushes ?? 0) + 1;
+}
+
+/** Une armée embusquée et à sa place (pas en bataille) ; ignorée des colonnes qui passent, sauf celle qui la vise. */
+const lurking = (a: Army) => !!a.ambush?.ready && a.battle === null && !a.dead;
+
+/**
+ * Embuscades (`routes.ambush`) : une armée arrivée à sa place guette ; quand une colonne ennemie qui marche a passé
+ * son carrefour sur `frac` de sa longueur, elle charge depuis le bord de la route et la coupe à cet endroit (règle de
+ * la coupe ; si la colonne est trop courte pour être coupée, elle l'attaque entière). Pas pendant la trêve, ni contre
+ * un royaume en paix.
+ */
+function ambushes(world: World) {
+  const C = CONFIG.routes.combat, A = CONFIG.routes.ambush;
+  const lurkers: Army[] = [];
+  for (const a of world.armies.values()) {
+    if (!a.ambush || a.dead) continue;
+    if (a.battle !== null || (a.path.length > 0 && a.ambush.ready)) { a.ambush = null; continue; }
+    if (!a.ambush.ready && a.path.length === 0) a.ambush.ready = true;
+    if (a.ambush.ready) lurkers.push(a);
+  }
+  if (!lurkers.length || truceLeft(world) > 0) return;
+  const hash = new SpatialHash<Army>(200);
+  for (const b of world.armies.values()) if (!b.dead && b.count >= 1 && b.battle === null && b.path.length > 0) hash.insert(b, b.x, b.y, bodyLength(b.count) + bodyHalfWidth(b.count) + C.contact);
+  for (const a of lurkers) {
+    const at = a.ambush!.at;
+    for (const b of hash.query(at.x, at.y, C.contact)) {
+      if (b.dead || b.battle !== null || b.path.length === 0 || allied(world, a.owner, b.owner) || atPeace(world, a.owner, b.owner)) continue;
+      const line = bodyLine(b);
+      if (line.length < 2 || distToLine(at.x, at.y, line) > C.contact + bodyHalfWidth(b.count)) continue;
+      const hit = projectOnLine(at.x, at.y, line);
+      let len = 0;
+      for (let i = 1; i < line.length; i++) len += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+      if (hit.along < A.frac * Math.min(len, bodyLength(b.count))) continue;
+      // la charge : depuis le bord de la route jusqu'au point de passage
+      a.x = hit.x; a.y = hit.y;
+      a.trail = [{ x: hit.x, y: hit.y }];
+      a.ambush = null;
+      world.stats.ambushCharges = (world.stats.ambushCharges ?? 0) + 1;
+      const rear = cutColumn(world, a, b, line);
+      if (rear) world.stats.ambushCuts = (world.stats.ambushCuts ?? 0) + 1;
+      const foe = rear ?? b;
+      world.events.push({ e: 'ambush', x: Math.round(hit.x), y: Math.round(hit.y), by: a.owner, owner: b.owner, count: a.count, target: foe.count, cut: !!rear });
+      engage(world, a, foe);
+      break;
+    }
+  }
+}
+
 /**
  * Rework « routes » (étape 2, docs/rework-routes.md §4) : la tête d'une armée qui marche (ou qui en chasse une autre)
  * touche le corps d'une armée ennemie, à `combat.contact` u plus la demi-largeur de celle-ci : elles se battent (une
@@ -386,6 +472,7 @@ function roadContacts(world: World) {
     if (a.dead || a.battle !== null || a.count < 1) continue;
     const posted = a.path.length === 0 && a.target?.t !== 'army';
     // postée (elle ne charge pas, elle peut être chargée) : elle rejoint une bataille de son camp qu'elle touche
+    if (lurking(a)) continue; // embusquée : elle guette (`ambushes`)
     if (posted || (a.waitUntil !== undefined && world.tick <= a.waitUntil + 1)) {
       for (const b of hash.query(a.x, a.y, C.contact)) {
         if (b === a || b.dead || b.battle === null) continue;
@@ -399,6 +486,7 @@ function roadContacts(world: World) {
     }
     for (const b of hash.query(a.x, a.y, C.contact)) {
       if (b === a || b.dead || allied(world, a.owner, b.owner) || atPeace(world, a.owner, b.owner)) continue;
+      if (lurking(b) && !aims(a, b)) continue; // on passe à côté d'une embuscade sans la voir venir
       const line = touches(a, b);
       if (!line) continue;
       // une bataille où aucun camp n'est le sien : le tiers s'arrête et attend qu'elle finisse

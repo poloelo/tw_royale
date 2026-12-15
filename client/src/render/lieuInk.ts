@@ -113,7 +113,7 @@ function tower(g: Graphics, x: number, y: number, r: number, color: number, p: P
   g.circle(x, y - r * 2.35, Math.max(1, r * 0.12)).fill({ color: 0xe8c04a, alpha: p.alpha }).stroke(p.hair);
 }
 
-export function inkCastle(g: Graphics, x: number, y: number, r: number, color: number, pattern: number, level: number, alpha: number, z: number) {
+export function inkCastle(g: Graphics, x: number, y: number, r: number, color: number, pattern: number, level: number, alpha: number, z: number, mast = true) {
   const p = pen(alpha, z);
   shadow(g, x, y + r * 0.35, r * 1.2, r * 0.95, alpha);
   const h = r * 0.72;
@@ -142,7 +142,7 @@ export function inkCastle(g: Graphics, x: number, y: number, r: number, color: n
   roof(g, x - h * 0.5, x + h * 0.5, ky - h * 0.12, y - h * 1.95, color, p);
   // quatre tours d'angle
   for (const [dx, dy] of [[-1, -0.75], [1, -0.75], [-1, 0.92], [1, 0.92]]) tower(g, x + dx * h, y + dy * h * 0.9, r * 0.2, color, p);
-  banner(g, x, y - h * 1.95, r * 0.6, color, p);
+  if (mast) banner(g, x, y - h * 1.95, r * 0.6, color, p);
   if (pattern >= 0) drawBlason(g, x, y - h * 0.48, h * 0.62, color, pattern, alpha);
   for (let l = 0; l <= level; l++) g.star(x - level * 7 + l * 14, y + h * 0.62, 5, 4.5, 2).fill({ color: 0xf6e6a8, alpha }).stroke({ width: 1, color: INK, alpha });
 }
@@ -221,7 +221,7 @@ export function inkVille(g: Graphics, x: number, y: number, r: number, color: nu
 
 /** Fort (rework « routes ») : enceinte carrée basse, palissade de pierre crénelée, deux tours de porte, petit donjon
  *  carré au fond ; toits et bannière à la couleur du maître. Plus trapu que le château, sans blason. */
-export function inkFort(g: Graphics, x: number, y: number, r: number, color: number, alpha: number, z: number) {
+export function inkFort(g: Graphics, x: number, y: number, r: number, color: number, alpha: number, z: number, mast = true) {
   const p = pen(alpha, z);
   shadow(g, x, y + r * 0.3, r * 1.1, r * 0.85, alpha);
   const h = r * 0.7;
@@ -251,5 +251,12 @@ export function inkFort(g: Graphics, x: number, y: number, r: number, color: num
   // meurtrières de la courtine
   if (p.fine) for (const dx of [-0.82, 0.82]) g.rect(x + dx * h - h * 0.03, wy + wh * 0.35, h * 0.06, h * 0.22).fill({ color: INK, alpha });
   roof(g, kx - h * 0.08, kx + kw + h * 0.08, ky - h * 0.1, ky - h * 0.6, color, p);
-  banner(g, x, ky - h * 0.6, r * 0.5, color, p);
+  if (mast) banner(g, x, ky - h * 0.6, r * 0.5, color, p);
+}
+
+/** Pied du fanion d'un fort ou d'un château (au faîte de son donjon) : là où flotte la bannière de son armée quand elle
+ *  est à la maison (rework « routes », une armée par fort ou château), à la place du fanion dessiné. */
+export function holdMastFoot(kind: string, x: number, y: number, r: number): { x: number; y: number; h: number } {
+  if (kind === 'castle') return { x, y: y - r * 0.72 * 1.95, h: r * 0.6 };
+  return { x, y: y - r * 0.7 * 1.85, h: r * 0.5 };
 }

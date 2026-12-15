@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 4, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (4 en vie) — classement par lieux :
+  Perrine 84, Cedric 45, Amaury 15, Pépin 4
+Éliminations (10) : 8,6 · 10,2 · 11,1 · 14,0 · 14,6 · 17,6 · 18,4 · 22,2 · 25,8 · 26,0 min
+Survivants : 25 min 6, 35 min 4, 45 min 4 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 69, le plus long 9,6 min, médiane 0,8 min, plus de 3 min 3
+Lieux pris 3 fois ou plus : 82 (le plus pris : 33 fois)
+Plus grand royaume à 3 min : 8,6 % de la terre (Cedric)
+Lieux au bord de l'eau (< 150 u) : 34 sur 138 au départ ; pris à un royaume 5 (15 %), ailleurs 14 sur 104 (13 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 8,6 min (Brunhild)
+Agonie (moitié du max de lieux → élimination) : médiane 2,8 min, max 9,3 min
+Prises de lieux : 619 (13,8/min), minutes sans prise : 0 sur 45
+  par minute : 32 47 28 24 26 19 26 18 15 17 30 16 9 24 17 20 12 16 16 12 18 15 16 17 11 5 5 6 8 6 9 4 8 7 5 9 8 8 9 2 2 1 4 5 7
+Assauts reçus par royaume : max 54 (Amaury), moyenne 22,6
+  cibles : leader du moment 17 %, moitié faible 43 % (316 assauts sur des royaumes)
+  le plus attaqué (Amaury) : 30 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 588, taille médiane 33 hommes ; interceptions : 374
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 10
+Châteaux pris : 10 (8,6 · 10,2 · 11,1 · 14,0 · 14,6 · 17,6 · 18,4 · 22,2 · 25,8 · 26,0 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3366 (tués 843), colonnes coupées 23, ponts brûlés 41 ; charrettes 9314 parties, 8829 arrivées, 422 pillées (511 recrues), 56 perdues
+Diplomatie : pactes de non-agression 30 (expirés 9), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 148 (rien)
+Lieux neutres restants : 3 min 46, 6 min 42, 10 min 35
+Calcul : 1,38 ms par tick

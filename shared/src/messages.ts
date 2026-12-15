@@ -11,7 +11,7 @@ export type TargetRef = { t: 'building' | 'army'; id: EntityId } | { t: 'site'; 
 export type Command =
   /** Levée (refonte) : chaque lieu de `from` envoie `pct` % de ses hommes, en une colonne, vers `target` (un lieu : le
    *  prendre, ou le renforcer s'il est à soi ; une colonne ennemie : l'intercepter). */
-  | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef; engine?: boolean }
+  | { t: 'levy'; from: EntityId[]; pct: number; target: TargetRef; engine?: boolean; /** Rework « routes » : se poster en embuscade au carrefour visé. */ ambush?: boolean }
   /** Aménagement (refonte, étape 3) : `kind` dans l'emplacement `slot` de son lieu `at` (remplace ce qui s'y trouve ;
    *  les mêmes remparts y passent au niveau 2). Le coût est pris dans la garnison. */
   | { t: 'structure'; at: EntityId; slot: number; kind: StructureKind }
@@ -25,7 +25,7 @@ export type Command =
   /** Ban (jouabilité 2b) : une colonne de `lieux.ban.men` hommes part du château `from` vers un lieu. */
   | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
-  | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
+  | { t: 'redirect'; armies: EntityId[]; target: TargetRef; /** Rework « routes » : se poster en embuscade au carrefour visé. */ ambush?: boolean }
   /** Rework « routes » (étape 3) : brûler un pont (arête du réseau) dans sa vision. */
   | { t: 'burnBridge'; edge: number }
   /** Placement (jouabilité) : choisir l'emplacement de départ n° `spot` (on peut en changer jusqu'à la fin). */
@@ -81,6 +81,7 @@ export type GameEvent =
   /** Une armée sort d'un château (effet visuel de sortie en file). */
   | { e: 'levied'; owner: PlayerId; x: number; y: number; army: EntityId; count: number }
   /** Deux armées d'un joueur fusionnent. */
+  | { e: 'ambush'; x: number; y: number; by: PlayerId; owner: PlayerId; count: number; target: number; /** La colonne a été coupée. */ cut: boolean }
   | { e: 'merged'; owner: PlayerId; x: number; y: number; count: number; /** Rework « routes » : l'armée absorbée et le bâtiment qui récupère sa place (sa bannière y retourne). */ army?: EntityId; home?: EntityId; into?: EntityId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
@@ -258,6 +259,8 @@ export interface ArmyView {
   home?: EntityId;
   standard?: boolean;
   torn?: boolean;
+  /** Rework « routes » : en embuscade (`false` : en route vers sa place, `true` : elle guette au bord de la route). */
+  ambush?: boolean;
   /** Arrêtée au pied d'un mur ennemi trop solide pour elle : les hommes qu'il faudrait pour la brèche. */
   wallStop?: number;
 }

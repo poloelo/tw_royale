@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 2, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (7 en vie) — classement par lieux :
+  Lancelot 56, Helga 44, Fiona 21, Viviane 11, Déodat 5, Gauvain 4, Hildegarde 2
+Éliminations (7) : 14,2 · 18,0 · 25,5 · 28,8 · 31,0 · 38,4 · 43,6 min
+Survivants : 25 min 12, 35 min 9, 45 min 7 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 99, le plus long 7,1 min, médiane 0,8 min, plus de 3 min 4
+Lieux pris 3 fois ou plus : 99 (le plus pris : 30 fois)
+Plus grand royaume à 3 min : 8,0 % de la terre (Magnus)
+Lieux au bord de l'eau (< 150 u) : 71 sur 138 au départ ; pris à un royaume 12 (17 %), ailleurs 9 sur 67 (13 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 14,2 min (Pépin)
+Agonie (moitié du max de lieux → élimination) : médiane 4,6 min, max 10,1 min
+Prises de lieux : 789 (17,5/min), minutes sans prise : 0 sur 45
+  par minute : 22 70 16 14 25 30 19 18 22 25 19 20 19 18 18 14 22 19 17 15 23 14 23 14 18 17 9 13 16 23 23 26 6 9 7 11 7 5 19 15 5 10 8 16 10
+Assauts reçus par royaume : max 58 (Fiona), moyenne 29,4
+  cibles : leader du moment 18 %, moitié faible 28 % (411 assauts sur des royaumes)
+  le plus attaqué (Fiona) : 27 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 808, taille médiane 30 hommes ; interceptions : 500
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 7
+Châteaux pris : 7 (14,2 · 18,0 · 25,5 · 28,8 · 31,0 · 38,4 · 43,6 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3456 (tués 837), colonnes coupées 30, ponts brûlés 11 ; charrettes 9600 parties, 8806 arrivées, 678 pillées (786 recrues), 85 perdues
+Diplomatie : pactes de non-agression 61 (expirés 21), alliances 0, trahisons 11
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 143 (rien)
+Lieux neutres restants : 3 min 30, 6 min 23, 10 min 19
+Calcul : 1,91 ms par tick

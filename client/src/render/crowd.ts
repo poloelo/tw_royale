@@ -10,7 +10,7 @@
 // d'encre. Tout est dans un seul ParticleContainer et un seul atlas dessiné une fois (une rangée par couleur).
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type TextureSource } from 'pixi.js';
 import { CONFIG, bodyHalfWidth, bodyLength, contactMen, type BattleView } from '@tdr/shared';
-import type { ArmyDisplay } from './shapes';
+import { darken, type ArmyDisplay } from './shapes';
 
 interface Pill {
   /** Place dans la nuée, en pixels d'écran (avant `grow`). */
@@ -265,7 +265,8 @@ export class Crowds {
     const C = CONFIG.crowd, G = C.regiment, B = CONFIG.routes.body;
     const width = Math.min(n, Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(a.count) / B.widthDiv))));
     // mêlée : les `contact` premières gélules entourent l'ennemi, les autres gardent le rang derrière
-    const inRing = melee ? Math.min(n, melee.contact) : 0, squeeze = melee?.squeeze ?? 1;
+    const inRing = melee ? Math.min(n, melee.contact) : 0, lurk = a.ambush === true && !melee;
+    const squeeze = melee?.squeeze ?? (lurk ? G.ambush.squeeze : 1);
     const rows = Math.max(1, Math.ceil((n - inRing) / width));
     // écarts du prototype (unités du monde), élargis quand on dézoome pour que les gélules ne se recouvrent pas
     const colGap = Math.max(B.colGap, G.colPx * u) * squeeze;
@@ -287,7 +288,9 @@ export class Crowds {
     };
     // polyligne du corps, de la tête vers l'arrière
     const pts: { x: number; y: number }[] = [{ x: a.x, y: a.y }];
-    for (let i = a.trail!.length - 1; i >= 0; i--) {
+    // embuscade : en rangs le long de la route, à côté d'elle (perpendiculaires au pas qui l'en a écartée)
+    if (lurk) { const hd = a.heading + Math.PI / 2, L = bodyLength(a.count) / 2; pts[0] = { x: a.x + Math.cos(hd) * L, y: a.y + Math.sin(hd) * L }; pts.push({ x: a.x - Math.cos(hd) * L, y: a.y - Math.sin(hd) * L }); }
+    else for (let i = a.trail!.length - 1; i >= 0; i--) {
       const q = a.trail![i], l = pts[pts.length - 1];
       if (Math.hypot(q.x - l.x, q.y - l.y) > 0.5) pts.push(q);
     }
@@ -322,7 +325,7 @@ export class Crowds {
       sp.texture = row[q.variant] ?? row[0];
       sp.x = q.x; sp.y = q.y - bob * u;
       sp.rotation = lean;
-      sp.scaleX = sp.scaleY = scale;
+      sp.scaleX = scale; sp.scaleY = lurk ? scale * G.ambush.squash : scale;
       sp.alpha = alpha;
       sh.x = q.x; sh.y = q.y;
       sh.scaleX = sh.scaleY = scale;
@@ -390,7 +393,8 @@ export class Crowds {
       const n = a.trail?.length ? Math.max(1, Math.min(C.regiment.maxPills, a.count))
         : Math.max(1, Math.min(C.maxPills, Math.ceil(a.count / C.menPerPill)));
       const grow = Math.sqrt(Math.max(1, a.count / (n * C.menPerPill)));
-      const tint = colorOf(a), alpha = a.approx ? C.fogAlpha : 1;
+      // embuscade : plus sombres (`regiment.ambush.shade`)
+      const tint = a.ambush ? darken(colorOf(a), C.regiment.ambush.shade) : colorOf(a), alpha = a.approx ? C.fogAlpha : 1;
       if (asDisk) {
         let d = this.disks.get(a.id);
         if (!d) { d = new Particle({ texture: atlas.disk, anchorX: 0.5, anchorY: 0.5 }); this.disks.set(a.id, d); }

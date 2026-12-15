@@ -109,6 +109,8 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
     if (a.standard) v.standard = true;
     if (a.home === null) v.torn = true;
   }
+  // embuscade : visible (pas de règle cachée), postée au bord de la route ; `true` une fois à sa place
+  if (a.ambush) v.ambush = !!a.ambush.ready;
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
   if (a.breach) v.breach = true;
@@ -154,7 +156,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
     case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': case 'fiefFreed': return true;
     case 'pillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
-    case 'cut': case 'cartPillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'cut': case 'cartPillaged': case 'ambush': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'bridgeBurnt': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);

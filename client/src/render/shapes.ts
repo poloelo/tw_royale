@@ -1,7 +1,7 @@
 // Formes (coordonnées monde), style « carte dessinée » : ombre portée, trait d'encre, couleur du propriétaire
 // bien visible (toits, bannières, liserés). Les villes libres ont une teinte sépia.
 import type { Graphics } from 'pixi.js';
-import { CONFIG, INK_COLOR, type ArmyView, type BuildingView } from '@tdr/shared';
+import { CONFIG, INK_COLOR, NEUTRAL, type ArmyView, type BuildingView } from '@tdr/shared';
 import { drawBlason } from './blason';
 import { inkBourg, inkCastle, inkFort, inkVillage, inkVille } from './lieuInk';
 
@@ -26,6 +26,11 @@ function banner(g: Graphics, x: number, y: number, h: number, color: number, alp
   g.poly([x, y - h, x + h * 0.62, y - h * 0.82, x, y - h * 0.62]).fill({ color, alpha }).stroke({ width: 1.2, color: INK, alpha });
 }
 
+/** Rework « routes » : le fanion d'un fort ou d'un château tenu est la bannière de son armée, dessinée à part (mât
+ *  vide quand elle est dehors) ; le dessin du lieu n'en met donc pas. */
+let holdMasts = false;
+export function setHoldMasts(on: boolean) { holdMasts = on; }
+
 /** `pattern` : motif du blason du propriétaire (−1 : pas de blason), peint sur le donjon d'un château ; `z` : zoom
  *  (détail fin des lieux à l'encre seulement de près). */
 export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha = 1, tick = 0, pattern = -1, z = 1) {
@@ -35,10 +40,11 @@ export function drawBuilding(g: Graphics, b: BuildingView, color: number, alpha 
   // ville libre (et ville prise, sauf la riche devenue château) : dessin selon sa sorte
   const shape = b.town && b.kind !== 'castle' ? b.town : b.kind;
   // lieux de la refonte : dessin à l'encre détaillé (`lieuInk.ts`)
-  if (shape === 'castle') return inkCastle(g, x, y, r, color, pattern, b.level, alpha, z);
+  const mast = !(holdMasts && b.owner !== NEUTRAL && (shape === 'castle' || shape === 'fort'));
+  if (shape === 'castle') return inkCastle(g, x, y, r, color, pattern, b.level, alpha, z, mast);
   if (shape === 'village') return inkVillage(g, x, y, r, color, alpha, z);
   if (shape === 'bourg') return inkBourg(g, x, y, r, color, alpha, z);
-  if (shape === 'fort') return inkFort(g, x, y, r, color, alpha, z);
+  if (shape === 'fort') return inkFort(g, x, y, r, color, alpha, z, mast);
   if (shape === 'ville' || shape === 'riche') return inkVille(g, x, y, r, color, alpha, z, shape === 'riche');
   switch (shape) {
     case 'field': {

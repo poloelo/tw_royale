@@ -14,7 +14,8 @@ import { InkFlow } from './inkFlow';
 import { Crowds, drawFlag } from './crowd';
 import { LieuSprites } from './lieuSprites';
 import { Labels, type Box } from './labels';
-import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
+import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, setHoldMasts, type ArmyDisplay } from './shapes';
+import { holdMastFoot } from './lieuInk';
 import { TerrainMesh } from './terrainShader';
 import { drawWallLines, wallLines, type WallLine } from './walls';
 import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
@@ -158,6 +159,7 @@ export class WorldRenderer {
   private navH: number;
 
   constructor(terrain: Terrain, private cam: Camera, private readonly net: RoadNet | null = null) {
+    setHoldMasts(!!net);
     this.costs = territoryCosts(terrain);
     this.navW = terrain.w;
     this.navCell = terrain.cell;
@@ -663,7 +665,8 @@ export class WorldRenderer {
     for (const a of s.armies) if (chosen(a) && a.home !== undefined) homes.add(a.home);
     for (const b of v.buildings) {
       if ((b.kind !== 'fort' && b.kind !== 'castle') || b.owner === NEUTRAL) continue;
-      const mx = b.x + b.r * A.mastX, foot = b.y - b.r * A.mastY, k = u * A.flagScale;
+      // au faîte du donjon, à la place du fanion du dessin (`holdMastFoot`)
+      const m = holdMastFoot(b.kind, b.x, b.y, b.r), mx = m.x, foot = m.y, k = u * A.flagScale;
       if (b.out === undefined) drawFlag(g, mx - F.offsetPx * k, foot + F.footPx * k, s.colorOf(b.owner), k, tt, 1);
       else {
         g.moveTo(mx, foot).lineTo(mx, foot - F.polePx * k).stroke({ width: Math.max(0.5, k), color: 0x4a3a26, alpha: 0.9 });
@@ -685,6 +688,17 @@ export class WorldRenderer {
     }
     // désertion : des hommes quittent le fort ou le château au-dessus de son plafond, et s'éloignent en s'effaçant
     this.stepDeserters(g, v.buildings, now, u);
+    // embuscade (`routes.ambush`) : une petite icône au-dessus de l'armée qui guette au bord de la route (un œil dans
+    // un buisson), en pointillés tant qu'elle va à sa place
+    const AM = CONFIG.crowd.regiment.ambush;
+    for (const a of s.armies) {
+      if (a.ambush === undefined) continue;
+      const top = Math.max(a.r, this.crowds.extent(a.id)?.top ?? 0), R = AM.iconPx * u, x = a.x, y = a.y - top - R * 1.6;
+      for (const [dx, dy, rr] of [[-0.55, 0.15, 0.62], [0.55, 0.15, 0.62], [0, -0.25, 0.75]] as const) g.circle(x + dx * R, y + dy * R, rr * R);
+      g.fill({ color: AM.iconColor, alpha: a.ambush ? 0.95 : 0.5 }).stroke({ width: px(1.2), color: INK, alpha: 0.85 });
+      g.ellipse(x, y, R * 0.55, R * 0.3).fill({ color: 0xf2e6c4, alpha: a.ambush ? 1 : 0.5 });
+      g.circle(x, y, R * 0.18).fill({ color: INK });
+    }
     // réticule : mes lieux qu'une armée ennemie vue a pour cible
     const targeted = new Set<number>();
     for (const a of v.armies) if (a.owner !== s.me && a.target?.t === 'building') targeted.add(a.target.id);

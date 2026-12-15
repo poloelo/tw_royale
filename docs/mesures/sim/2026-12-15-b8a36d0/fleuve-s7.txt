@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (4 en vie) — classement par lieux :
+  Pépin 71, Sancha 25, Radegonde 23, Helga 20
+Éliminations (10) : 9,1 · 9,2 · 9,7 · 10,6 · 11,8 · 20,2 · 20,5 · 25,5 · 39,6 · 40,8 min
+Survivants : 25 min 7, 35 min 6, 45 min 4 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 76, le plus long 6,5 min, médiane 0,8 min, plus de 3 min 6
+Lieux pris 3 fois ou plus : 91 (le plus pris : 25 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 32 sur 141 au départ ; pris à un royaume 6 (19 %), ailleurs 18 sur 109 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,1 min (Godric)
+Agonie (moitié du max de lieux → élimination) : médiane 1,4 min, max 14,1 min
+Prises de lieux : 631 (14,0/min), minutes sans prise : 0 sur 45
+  par minute : 32 61 23 22 29 27 13 15 10 16 21 15 24 21 6 4 7 6 6 3 5 7 10 18 17 10 8 11 15 7 16 12 13 15 8 13 10 10 12 12 8 10 12 5 6
+Assauts reçus par royaume : max 54 (Pépin), moyenne 24,6
+  cibles : leader du moment 20 %, moitié faible 46 % (344 assauts sur des royaumes)
+  le plus attaqué (Pépin) : 71 lieux au plus, 1e sur 14 — le leader
+Batailles : 655, taille médiane 33 hommes ; interceptions : 384
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 10
+Châteaux pris : 10 (9,1 · 9,2 · 9,7 · 10,6 · 11,8 · 20,2 · 20,5 · 25,5 · 39,6 · 40,8 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3413 (tués 853), colonnes coupées 24, ponts brûlés 20 ; charrettes 10211 parties, 9432 arrivées, 682 pillées (810 recrues), 79 perdues
+Diplomatie : pactes de non-agression 31 (expirés 13), alliances 0, trahisons 4
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 139 (rien)
+Lieux neutres restants : 3 min 30, 6 min 19, 10 min 32
+Calcul : 1,33 ms par tick

@@ -25,10 +25,10 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   const p = world.players.get(pid);
   if (!p || !p.alive) return 'Éliminé';
   if (world.phase !== 'play') return 'La partie est finie';
-  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target, cmd.engine === true);
+  if (cmd.t === 'levy') return levy(world, pid, cmd.from, cmd.pct, cmd.target, cmd.engine === true, cmd.ambush === true);
   if (cmd.t === 'engine') return buildEngine(world, pid, cmd.at);
   if (cmd.t === 'ban') return callBan(world, pid, cmd.from, cmd.target);
-  if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
+  if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target, cmd.ambush === true);
   if (cmd.t === 'burnBridge') return burnBridge(world, pid, cmd.edge);
   if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
