@@ -5,6 +5,8 @@ import { Rng } from '../rng';
 import type { PlayerSpec } from '../sim/match';
 import { PERSONALITIES, type Personality } from '../types';
 import type { Terrain } from '../world/terrain';
+import { CONFIG } from '../config';
+import { RoutierBot } from './routier';
 import { SeigneurBot } from './seigneur';
 
 /** `n` joueurs bots, chaque personnalité représentée à tour de rôle dans un ordre mélangé. */
@@ -30,5 +32,11 @@ export function makeBots(specs: (PlayerSpec & { personality: Personality })[], t
   each?: (Difficulty | null)[]): SeigneurBot[] {
   // refonte « Lieux » : le bot minimal remplace l'ancien bot (`strategic.ts`, débranché) ; `each` : difficulté de chaque
   // bot (partie personnalisée), sinon `difficulty`
-  return specs.map((s, i) => new SeigneurBot(s.id, terrain, seed * 31 + i * 977, s.personality, each?.[i] ?? difficulty));
+  return specs.map((s, i) => makeBot(s.id, terrain, seed * 31 + i * 977, s.personality, each?.[i] ?? difficulty));
+}
+
+/** Un bot : celui des routes (`RoutierBot`, étape 4 du rework) quand le réseau de routes est en service, sinon celui
+ *  des lieux. */
+export function makeBot(id: string, terrain: Terrain, seed: number, personality: Personality, difficulty: Difficulty): SeigneurBot {
+  return CONFIG.routes.enabled ? new RoutierBot(id, terrain, seed, personality, difficulty) : new SeigneurBot(id, terrain, seed, personality, difficulty);
 }

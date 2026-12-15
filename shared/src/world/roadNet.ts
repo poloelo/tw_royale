@@ -494,10 +494,10 @@ function indexNet(net: RoadNet) {
 export function nearestOnNet(net: RoadNet, x: number, y: number, max = 400): { edge: number; along: number; x: number; y: number; d: number } | null {
   const C = net.cell, r = Math.ceil(max / C), ci = Math.floor(x / C), cj = Math.floor(y / C);
   let best: { edge: number; along: number; x: number; y: number; d: number } | null = null;
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     for (const [eid, s] of net.index.get(j * 100000 + i) ?? []) {
-      const key = `${eid}:${s}`;
+      const key = eid * 1048576 + s;
       if (seen.has(key)) continue;
       seen.add(key);
       const e = net.edges[eid], a = e.pts[s - 1], b = e.pts[s];

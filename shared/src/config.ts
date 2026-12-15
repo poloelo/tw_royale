@@ -8,6 +8,9 @@ import type { BuildingKind, LieuKind, Personality, TownKind } from './types';
 /** `slots` : emplacements d'aménagement (remparts, caserne). */
 export interface LieuStats { production: number; cap: number; neutral: number; defense: number; influence: number; slots: number }
 /** Réglages des bots selon la difficulté (voir `lieux.bots`). */
+/** Bot du rework « routes » (`routes.bots`, par difficulté). */
+export interface RouteBotLimits { margin: number; castleKeep: number; fortKeep: number; reach: number; squad: number; intercept: number; burn: boolean; pillage: boolean; focus: number; defendSlack: number }
+
 export interface LieuBotLimits { margin: number; keep: number; castleKeep: number; reach: number; leaderBias: number; worksEvery: number; sources: number; focus: number; engines: boolean; diploEvery: number; betray: number; gatherSeconds: number; grandKeep: number; grandEvery: number }
 
 export interface BuildingStats {
@@ -795,6 +798,32 @@ export const CONFIG = {
      *  (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont
      *  la route y passait la recalculent ; sans route, elles s'arrêtent. */
     bridges: { burn: 35, cooldown: 60, playerCooldown: 45 },
+    /** Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour
+     *  prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde
+     *  `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la
+     *  route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une
+     *  armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les
+     *  ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il
+     *  envoie ce qui arrive au plus `defendSlack` s après l'ennemi. */
+    bots: {
+      easy: { margin: 1.5, castleKeep: 0.5, fortKeep: 0.3, reach: 1400, squad: 15, intercept: 0.9, burn: false, pillage: false, focus: 90, defendSlack: 0 },
+      normal: { margin: 1.25, castleKeep: 0.4, fortKeep: 0.25, reach: 1900, squad: 15, intercept: 0.6, burn: true, pillage: true, focus: 150, defendSlack: 10 },
+      hard: { margin: 1.12, castleKeep: 0.35, fortKeep: 0.2, reach: 2400, squad: 12, intercept: 0.5, burn: true, pillage: true, focus: 240, defendSlack: 20 },
+    } as Record<Difficulty, RouteBotLimits>,
+    /** Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie
+     *  d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de
+     *  `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de
+     *  `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château :
+     *  plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une
+     *  attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein
+     *  envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus
+     *  `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de
+     *  faisable, il n'en refait pas avant `searchEvery` s. */
+    bot: {
+      burnAhead: 40, burnMin: 40, idleWait: 6, pillageSquad: 20,
+      value: { village: 1, pillage: 0.4, fort: 2.5, fortVillage: 0.6, castle: 4, castleLieu: 0.6, blocker: 0.5 },
+      survivors: 0.25, minSurvivors: 15, overflow: 30, gatherSeconds: 90, searchEvery: 2,
+    },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
      *  (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. */

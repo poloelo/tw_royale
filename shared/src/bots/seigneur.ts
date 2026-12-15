@@ -30,7 +30,7 @@ import { followsInfluence } from '../sim/rally';
 import { cellCenter, frontierCell, terrainBlocked, wallPayers, wallShapeError } from '../sim/wall';
 
 type Lieu = BuildingView & { kind: LieuKind };
-const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'castle']);
+const LIEUX = new Set<string>(['village', 'bourg', 'ville', 'fort', 'castle']);
 const isLieu = (b: BuildingView): b is Lieu => LIEUX.has(b.kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
@@ -45,53 +45,53 @@ export class SeigneurBot implements Bot {
   readonly journal: { t: number; text: string }[] = [];
   readonly decisions: Record<string, number> = {};
   readonly human: HumanLayer;
-  private limits: LieuBotLimits;
-  private rng: Rng;
-  private started = false;
+  protected limits: LieuBotLimits;
+  protected rng: Rng;
+  protected started = false;
   /** Dernière garnison vue de chaque lieu d'un royaume (et quand). */
-  private seen = new Map<EntityId, { g: number; t: number }>();
+  protected seen = new Map<EntityId, { g: number; t: number }>();
   /** Dernière levée vers chaque cible (s) : on ne la redécide pas aussitôt. */
-  private sentTo = new Map<EntityId, number>();
-  private now = 0;
+  protected sentTo = new Map<EntityId, number>();
+  protected now = 0;
   /** Dernier ordre de chantier (s). */
-  private lastWorks = -1e9;
+  protected lastWorks = -1e9;
   /** Dernière décision diplomatique (s). */
-  private lastDiplo = -1e9;
+  protected lastDiplo = -1e9;
   /** Royaume cible et jusqu'à quand (s). */
-  private focusOn: { pid: PlayerId; until: number } | null = null;
+  protected focusOn: { pid: PlayerId; until: number } | null = null;
   /** Levées vers chaque lieu qui n'est pas à nous (nombre, première). */
-  private tries = new Map<EntityId, { n: number; t: number }>();
+  protected tries = new Map<EntityId, { n: number; t: number }>();
   /** Dernière grande levée contre un château (`grandEvery`), depuis le début de son rassemblement. */
-  private lastGrand = -1e9;
+  protected lastGrand = -1e9;
   /** Portée contre un château (grande levée, rassemblement) : `reach`, × `botFinish.reachMult` quand il ne reste que
    *  `botFinish.alive` royaumes ou moins (on achève le dernier rival, même loin). Recalculée à chaque décision. */
-  private castleReach = 0;
+  protected castleReach = 0;
   /** Rassemblement en cours contre un château : lieu de rassemblement, vagues à faire partir (s, lieux, part), début et
    *  heure limite (s). Ses lieux ne servent à rien d'autre en attendant. */
-  private gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[]; coalition?: boolean } | null = null;
+  protected gather: { target: EntityId; rally: EntityId; start: number; until: number; waves: { at: number; from: EntityId[]; pct: number }[]; coalition?: boolean } | null = null;
   /** Royaumes en paix avec nous (alliés ou pacte de non-agression), et le leader, recalculés à chaque décision. */
-  private peace = new Set<PlayerId>();
-  private leader: PlayerId | null = null;
+  protected peace = new Set<PlayerId>();
+  protected leader: PlayerId | null = null;
   /** Colonnes des autres royaumes vues récemment (dernier effectif, quand) : hommes estimés de chacun (`botThreat`). */
-  private cols = new Map<EntityId, { owner: PlayerId; count: number; x: number; y: number; t: number; px: number; py: number; pt: number }>();
+  protected cols = new Map<EntityId, { owner: PlayerId; count: number; x: number; y: number; t: number; px: number; py: number; pt: number }>();
   /** Coalition (proposition 3) : dernière levée lancée avec chaque château du leader (s). */
-  private joinedAt = new Map<EntityId, number>();
+  protected joinedAt = new Map<EntityId, number>();
   /** Royaume qui masse des hommes près d'un de nos châteaux, et jusqu'à quand (s) ; dernière réaction par château. */
-  private threat: { pid: PlayerId; until: number; why: string } | null = null;
-  private threatAt = new Map<EntityId, number>();
-  private get threatPid(): PlayerId | null { return this.threat?.pid ?? null; }
+  protected threat: { pid: PlayerId; until: number; why: string } | null = null;
+  protected threatAt = new Map<EntityId, number>();
+  protected get threatPid(): PlayerId | null { return this.threat?.pid ?? null; }
   /** Propositions déjà répondues (genre:royaume → quand). */
-  private answered = new Map<string, number>();
+  protected answered = new Map<string, number>();
   /** Plus grand nombre de lieux vu pour chaque royaume. */
-  private peak = new Map<PlayerId, number>();
+  protected peak = new Map<PlayerId, number>();
 
   /** Placement : moment du choix (s depuis le début du placement), goût pour chaque emplacement, tirage à part (le
    *  reste de la partie garde ses tirages). */
-  private pickAt: number | null = null;
-  private taste: number[] = [];
-  private placeRng: Rng;
+  protected pickAt: number | null = null;
+  protected taste: number[] = [];
+  protected placeRng: Rng;
 
-  constructor(readonly id: PlayerId, private terrain: Terrain, seed: number, readonly personality: Personality, readonly difficulty: Difficulty = 'normal') {
+  constructor(readonly id: PlayerId, protected terrain: Terrain, seed: number, readonly personality: Personality, readonly difficulty: Difficulty = 'normal') {
     this.rng = new Rng(seed);
     this.placeRng = new Rng((seed * 31) ^ 0x9a1ace);
     this.limits = CONFIG.lieux.bots[difficulty];
@@ -102,14 +102,14 @@ export class SeigneurBot implements Bot {
   net: RoadNet | null = null;
   /** Rework « routes » : composante de chaque nœud du réseau privé des forts et châteaux des autres (-1 : un de ceux-là),
    *  recalculée à chaque décision. En attendant le nouveau bot (étape 4), le bot ne vise que ce qu'il peut atteindre. */
-  private comp: Int32Array | null = null;
-  private blocked = new Set<number>();
+  protected comp: Int32Array | null = null;
+  protected blocked = new Set<number>();
   /** Composantes de départ de chacun de ses lieux (pour une décision). */
-  private compsOf = new Map<EntityId, number[]>();
-  private compsTo = new Map<EntityId, number[]>();
-  private nodeOf = new Map<EntityId, number>();
+  protected compsOf = new Map<EntityId, number[]>();
+  protected compsTo = new Map<EntityId, number[]>();
+  protected nodeOf = new Map<EntityId, number>();
 
-  private computeReach(view: WorldView) {
+  protected computeReach(view: WorldView) {
     const net = this.net;
     if (!net) { this.comp = null; return; }
     this.blocked = new Set();
@@ -131,14 +131,14 @@ export class SeigneurBot implements Bot {
     this.compsTo.clear();
   }
 
-  private node(b: { id: EntityId; x: number; y: number }): number {
+  protected node(b: { id: EntityId; x: number; y: number }): number {
     let n = this.nodeOf.get(b.id);
     if (n === undefined) { n = this.net ? nodeNear(this.net, b.x, b.y, 3) : -1; this.nodeOf.set(b.id, n); }
     return n;
   }
 
   /** Composantes d'où part une armée ou un lieu à soi. */
-  private compsAt(p: { x: number; y: number; id?: EntityId }): number[] {
+  protected compsAt(p: { x: number; y: number; id?: EntityId }): number[] {
     const net = this.net!, comp = this.comp!;
     // un id négatif : une armée (elle bouge, son nœud ne se garde pas d'une décision à l'autre)
     const n = p.id !== undefined && p.id >= 0 ? this.node({ id: p.id, x: p.x, y: p.y }) : nodeNear(net, p.x, p.y, 3);
@@ -150,7 +150,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Peut-on aller de `from` (un de ses lieux, ou une armée) à `to` par la route ? (Toujours, sans réseau.) */
-  private reaches(from: { x: number; y: number; id?: EntityId }, to: { id: EntityId; x: number; y: number }): boolean {
+  protected reaches(from: { x: number; y: number; id?: EntityId }, to: { id: EntityId; x: number; y: number }): boolean {
     if (!this.net || !this.comp) return true;
     const net = this.net, comp = this.comp;
     let targets = this.compsTo.get(to.id);
@@ -167,16 +167,16 @@ export class SeigneurBot implements Bot {
 
   /** Journal des mesures : raison de chaque commande décidée (la dernière phrase de `log` pendant la décision). */
   readonly why = new WeakMap<Command, string>();
-  private lastWhy = '';
+  protected lastWhy = '';
   /** Dernière vue perçue (pour `explain`) et pourquoi le royaume cible a été choisi. */
-  private lastView: WorldView | null = null;
+  protected lastView: WorldView | null = null;
   /** Dernière prise d'un de nos lieux par chaque royaume (s de partie) : murs quand on se sent menacé. */
   /** Dernière perte d'un de leurs lieux (s). */
-  private lostAt = -Infinity;
-  private focusWhy = '';
+  protected lostAt = -Infinity;
+  protected focusWhy = '';
 
-  private note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
-  private log(text: string) {
+  protected note(k: string) { this.decisions[k] = (this.decisions[k] ?? 0) + 1; }
+  protected log(text: string) {
     this.lastWhy = text;
     if (this.journal.length < 400) this.journal.push({ t: Math.round(this.now), text });
   }
@@ -204,7 +204,7 @@ export class SeigneurBot implements Bot {
 
   /** Placement : à un moment tiré dans `placement.botDelay` s, le meilleur emplacement restant (score commun plus un
    *  goût personnel tiré pour chaque emplacement) ; une fois choisi, il n'en change plus. */
-  private place(view: WorldView): Command[] {
+  protected place(view: WorldView): Command[] {
     const P = CONFIG.lieux.placement;
     if (!view.spots.length || view.spots.some((s) => s.by === this.id)) return [];
     if (this.pickAt === null) {
@@ -227,19 +227,19 @@ export class SeigneurBot implements Bot {
   // ------------------------------------------------------------------ estimations
 
   /** Engins de siège : selon la difficulté, et s'ils existent dans cette partie (`engine.enabled`). */
-  private get useEngines(): boolean {
+  protected get useEngines(): boolean {
     return this.limits.engines && CONFIG.lieux.engine.enabled;
   }
 
   /** Plus grand pourcentage d'envoi qui garde la part voulue des hommes dans le lieu. */
-  private maxPct(b: Lieu, keepOther = this.limits.keep): number {
+  protected maxPct(b: Lieu, keepOther = this.limits.keep): number {
     const keep = b.kind === 'castle' ? this.limits.castleKeep : keepOther;
     const ok = CONFIG.lieux.sendPercents.filter((p) => p <= (1 - keep) * 100 + 1e-9);
     return ok.length ? ok[ok.length - 1] : 0;
   }
 
   /** Garnison estimée d'un lieu : vue, ou dernière vue plus sa production depuis (au plus son plafond). */
-  private garrisonOf(b: Lieu): number {
+  protected garrisonOf(b: Lieu): number {
     if (b.garrison >= 0) return b.garrison;
     const s = this.seen.get(b.id), stats = CONFIG.lieux.kinds[b.kind];
     if (!s) return stats.cap * 0.6;
@@ -247,7 +247,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Hommes à envoyer pour prendre un lieu à `d` u : défense estimée à l'arrivée × marge. */
-  private need(b: Lieu, d: number): number {
+  protected need(b: Lieu, d: number): number {
     const stats = CONFIG.lieux.kinds[b.kind];
     const travel = d / CONFIG.speed.base;
     const g = b.owner === NEUTRAL ? b.garrison : Math.min(stats.cap, this.garrisonOf(b) + stats.production * travel);
@@ -256,7 +256,7 @@ export class SeigneurBot implements Bot {
 
   // ------------------------------------------------------------------ décision
 
-  private decide(view: WorldView): Command[] {
+  protected decide(view: WorldView): Command[] {
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
     this.computeReach(view);
     if (!mine.length) return this.idleColumns(view);
@@ -305,7 +305,7 @@ export class SeigneurBot implements Bot {
   /** Une colonne sans ordre (sans cible ni trajet : plus aucun lieu, ou aucun où rentrer) va au lieu le plus prenable,
    *  le plus proche si aucun ne l'est. Sans cela, elle resterait plantée, et un royaume sans lieu ne serait jamais
    *  éliminé. */
-  private idleColumns(view: WorldView): Command[] {
+  protected idleColumns(view: WorldView): Command[] {
     const self = view.players.find((p) => p.id === this.id);
     const peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
     const a = view.armies.find((o) => o.owner === this.id && o.battle === undefined && !o.target && (o.path?.length ?? 0) === 0);
@@ -325,7 +325,7 @@ export class SeigneurBot implements Bot {
 
   /** Une colonne arrêtée au pied d'un mur trop solide pour elle (P1) rentre au plus proche de ses lieux (une fois par
    *  colonne : si elle ne peut pas, elle attend). */
-  private walledColumns(view: WorldView, mine: Lieu[]): Command[] {
+  protected walledColumns(view: WorldView, mine: Lieu[]): Command[] {
     const a = view.armies.find((o) => o.owner === this.id && o.wallStop !== undefined && o.battle === undefined && !this.wallRecalled.has(o.id));
     if (!a) return [];
     this.wallRecalled.add(a.id);
@@ -335,10 +335,10 @@ export class SeigneurBot implements Bot {
     this.log(`colonne arrêtée par un mur : sa colonne ${a.id} (${a.count} h., brèche de ${a.wallStop}) rentre à ${home.kind} ${home.id}`);
     return [{ t: 'redirect', armies: [a.id], target: { t: 'building', id: home.id } }];
   }
-  private wallRecalled = new Set<EntityId>();
+  protected wallRecalled = new Set<EntityId>();
 
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
-  private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu,
+  protected plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu,
     sources = this.limits.sources, keep = this.limits.keep): { from: EntityId[]; pct: number } | null {
     let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0 && this.reaches(b, target))
       .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, sources);
@@ -360,7 +360,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Hommes qu'une levée vers `target` pourrait réunir au plus (mêmes sources et même part gardée que `plan`). */
-  private available(target: { x: number; y: number; id: EntityId }, free: Lieu[], sources = this.limits.sources, keep = this.limits.keep): number {
+  protected available(target: { x: number; y: number; id: EntityId }, free: Lieu[], sources = this.limits.sources, keep = this.limits.keep): number {
     return free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0 && this.reaches(b, target))
       .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, sources)
       .reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
@@ -382,12 +382,12 @@ export class SeigneurBot implements Bot {
    * sur la dernière vue perçue, sans rien changer à ses décisions.
    */
   /** Portée contre un château : voir `castleReach`. */
-  private castleReachOf(view: WorldView): number {
+  protected castleReachOf(view: WorldView): number {
     const F = CONFIG.lieux.botFinish, alive = view.players.filter((p) => p.alive).length;
     return this.limits.reach * (alive <= F.alive ? F.reachMult : 1);
   }
 
-  explain() {
+  explain(): Record<string, unknown> | null {
     const view = this.lastView;
     if (!view || !view.me.alive || view.phase !== 'play') return null;
     this.castleReach = this.castleReachOf(view);
@@ -483,7 +483,7 @@ export class SeigneurBot implements Bot {
 
   /** D'où viennent les hommes réunissables sur un château (journal) : tous nos lieux libres, la part gardée, puis
    *  l'ancienne règle (`reach`, distance de la source à la cible) et le rassemblement (`gatherSeconds`). */
-  private gatherDetail(c: Lieu, free: Lieu[]) {
+  protected gatherDetail(c: Lieu, free: Lieu[]) {
     const L = this.limits;
     const send = (bs: Lieu[], keep: number) => bs.reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
     const others = free.filter((b) => b.id !== c.id);
@@ -501,12 +501,12 @@ export class SeigneurBot implements Bot {
   }
 
   /** Lieu retenu par le rassemblement en cours (lieu de rassemblement ou source d'une vague à venir). */
-  private reserved(id: EntityId): boolean {
+  protected reserved(id: EntityId): boolean {
     const g = this.gather;
     return !!g && (g.rally === id || g.waves.some((w) => w.from.includes(id)));
   }
 
-  private levy(from: EntityId[], pct: number, target: EntityId, engine = false): Command {
+  protected levy(from: EntityId[], pct: number, target: EntityId, engine = false): Command {
     this.sentTo.set(target, this.now);
     return { t: 'levy', from, pct, target: { t: 'building', id: target }, ...(engine ? { engine: true } : {}) };
   }
@@ -514,7 +514,7 @@ export class SeigneurBot implements Bot {
   /** Colonnes des autres vues (`menOf`) : une colonne qui disparaît à l'intérieur de notre vue (entrée dans un lieu,
    *  morte) est oubliée tout de suite, sinon ses hommes compteraient deux fois ; sortie de notre vue, on la garde
    *  `botThreat.columnMemory` s. */
-  private rememberColumns(raw: WorldView) {
+  protected rememberColumns(raw: WorldView) {
     const here = new Set<EntityId>();
     for (const a of raw.armies) {
       if (a.owner === this.id) continue;
@@ -531,7 +531,7 @@ export class SeigneurBot implements Bot {
 
   /** Hommes estimés de chaque royaume, d'après ce que le bot a vu : garnisons (vues, ou dernière vue plus la
    *  production, ou, jamais vu, ce qu'il a pu recruter depuis le début de la partie, au plus son plafond) et colonnes vues depuis moins de `botThreat.columnMemory` s. */
-  private menOf(view: WorldView): Map<PlayerId, number> {
+  protected menOf(view: WorldView): Map<PlayerId, number> {
     const men = new Map<PlayerId, number>();
     const add = (pid: PlayerId, n: number) => men.set(pid, (men.get(pid) ?? 0) + n);
     for (const b of view.buildings) {
@@ -551,7 +551,7 @@ export class SeigneurBot implements Bot {
   /** Le royaume qui a nettement plus d'hommes estimés que la moyenne des royaumes en vie (`botThreat.leaderAbove`,
    *  proposition 2)
    *  ou, sans `botThreat.byMen`, qui tient nettement plus de lieux, s'il y en a un. */
-  private leaderOf(view: WorldView): PlayerId | null {
+  protected leaderOf(view: WorldView): PlayerId | null {
     const alive = view.players.filter((p) => p.alive);
     if (CONFIG.lieux.botThreat.byMen) {
       const men = this.menOf(view);
@@ -567,7 +567,7 @@ export class SeigneurBot implements Bot {
   /** Un royaume masse des hommes près d'un de nos châteaux (proposition 2) : colonnes et garnisons vues à moins de
    *  `botThreat.radius` u, au moins `minMen` et plus de `ratio` × sa garnison × sa défense. Le bot y envoie des renforts (jusqu'à égaler
    *  ces hommes), marque ce royaume comme menace (`mark` s) et cherchera la paix ailleurs (`diplomacy`). */
-  private threatened(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected threatened(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const T = CONFIG.lieux.botThreat;
     if (!T.enabled || view.truce > 0) return null;
     for (const c of mine) {
@@ -598,7 +598,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Un de nos lieux se bat et perd : renforts des voisins. */
-  private defend(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected defend(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     for (const b of mine) {
       // un lieu encerclé ne reçoit plus de renfort (jouabilité 2a)
       if (b.battle === undefined || b.encircled || this.now - (this.sentTo.get(b.id) ?? -1e9) < 15) continue;
@@ -621,7 +621,7 @@ export class SeigneurBot implements Bot {
    *  `horizon` s : nous y envoyons aussi des hommes, depuis tous nos lieux qui arrivent à `window` s près en même temps
    *  qu'elle (part gardée `grandKeep`), assez pour prendre le château après elle (au moins `minShare` du besoin). Une fois par château toutes les
    *  `every` s. */
-  private joinAttack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected joinAttack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const C = CONFIG.lieux.botCoalition;
     const leader = this.leader !== this.id ? this.leader : null;
     if (!C.enabled || !leader || this.peace.has(leader) || view.truce > 0 || (view.castleTruce ?? 0) > 0) return null;
@@ -654,7 +654,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Le lieu le plus prenable : besoin × distance, les lieux du leader devant. */
-  private attack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected attack(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const D = CONFIG.lieux.botDiplo;
     const leader = this.leader !== this.id ? this.leader : null;
     // engins prêts dans nos châteaux libres
@@ -740,7 +740,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Part d'envoi du lieu de rassemblement : il ne garde que `keep` × son plafond (`castleKeep` pour un château). */
-  private rallyPct(r: Lieu): number {
+  protected rallyPct(r: Lieu): number {
     const keepMen = (r.kind === 'castle' ? this.limits.castleKeep : this.limits.keep) * CONFIG.lieux.kinds[r.kind].cap;
     const ok = CONFIG.lieux.sendPercents.filter((p) => r.garrison * (1 - p / 100) >= keepMen - 1e-9);
     return ok.length ? ok[ok.length - 1] : 0;
@@ -753,7 +753,7 @@ export class SeigneurBot implements Bot {
    * les hommes qu'il pourrait lancer : les siens au-delà de sa garde, plus ceux des sources. Avec `want`, seulement les
    * sources les plus proches de lui qui suffisent à l'atteindre.
    */
-  private gatherPlan(c: Lieu, free: Lieu[], want = Infinity): { rally: Lieu; sources: { b: Lieu; pct: number; s: number }[]; total: number } | null {
+  protected gatherPlan(c: Lieu, free: Lieu[], want = Infinity): { rally: Lieu; sources: { b: Lieu; pct: number; s: number }[]; total: number } | null {
     const L = this.limits;
     const spots = free.filter((b) => b.id !== c.id && !b.encircled && dist(b, c) <= (this.castleReach || L.reach));
     if (!spots.length) return null;
@@ -776,7 +776,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Hommes à lancer contre `c` depuis le lieu de rassemblement, et s'il emmène son engin (château avec un engin prêt). */
-  private gatherNeed(c: Lieu, rally: Lieu, inbound: Map<EntityId, number>): { need: number; engine: boolean } {
+  protected gatherNeed(c: Lieu, rally: Lieu, inbound: Map<EntityId, number>): { need: number; engine: boolean } {
     const d = dist(rally, c);
     const need = this.need(c, d) - (inbound.get(c.id) ?? 0);
     if (this.useEngines && rally.kind === 'castle' && rally.engine === 0) {
@@ -793,7 +793,7 @@ export class SeigneurBot implements Bot {
    * château). Les sources partent vers lui en vagues (`botGather.step`), les plus loin d'abord, pour arriver ensemble ;
    * puis `launch` lance tout d'un coup.
    */
-  private grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected grand(view: WorldView, mine: Lieu[], free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const L = this.limits, D = CONFIG.lieux.botDiplo, G = CONFIG.lieux.botGather;
     if (this.gather || view.truce > 0 || (view.castleTruce ?? 0) > 0 || this.now - this.lastGrand < L.grandEvery) return null;
     const leader = this.leader !== this.id ? this.leader : null;
@@ -852,7 +852,7 @@ export class SeigneurBot implements Bot {
 
   /** Rassemblement en cours : prochaine vague due, puis, quand toutes sont arrivées (ou au plus tard `until`), la levée
    *  depuis le lieu de rassemblement ; abandonné si le château n'est plus une cible ou le lieu plus à nous. */
-  private gathering(view: WorldView, free: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected gathering(view: WorldView, free: Lieu[], inbound: Map<EntityId, number>): Command | null {
     const g = this.gather;
     if (!g) return null;
     const t = view.buildings.find((b) => b.id === g.target), r = view.buildings.find((b) => b.id === g.rally);
@@ -898,7 +898,7 @@ export class SeigneurBot implements Bot {
 
   /** Ban (jouabilité 2b) : dès qu'il est prêt, vers le lieu le plus prenable qu'il suffit à prendre, un lieu déjà
    *  attaqué sans succès devant. */
-  private ban(view: WorldView, mine: Lieu[], inbound: Map<EntityId, number>): Command | null {
+  protected ban(view: WorldView, mine: Lieu[], inbound: Map<EntityId, number>): Command | null {
     if (!CONFIG.lieux.ban.enabled || (view.me.banIn ?? 1) > 0 || view.truce > 0) return null;
     const castles = mine.filter((b) => b.kind === 'castle' && b.battle === undefined && !b.encircled);
     if (!castles.length) return null;
@@ -927,7 +927,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Hommes à envoyer avec un engin : défense de la sorte (sans remparts), garnison à l'arrivée moins `engine.kill`. */
-  private needWithEngine(b: Lieu, d: number): number {
+  protected needWithEngine(b: Lieu, d: number): number {
     const stats = CONFIG.lieux.kinds[b.kind];
     const travel = d / (CONFIG.speed.base * CONFIG.lieux.engine.slow);
     const g = b.owner === NEUTRAL ? b.garrison : Math.min(stats.cap, this.garrisonOf(b) + stats.production * travel);
@@ -936,7 +936,7 @@ export class SeigneurBot implements Bot {
 
   /** Un lieu plein sans cible envoie la moitié de ses hommes vers notre lieu le plus proche de l'ennemi qui a encore de
    *  la place sous son plafond. */
-  private regroup(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+  protected regroup(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     const others = view.buildings.filter((b) => isLieu(b) && b.owner !== this.id);
     if (!others.length || mine.length < 2) return null;
     const front = (m: Lieu) => { let d = Infinity; for (const o of others) d = Math.min(d, dist(m, o)); return d; };
@@ -953,7 +953,7 @@ export class SeigneurBot implements Bot {
   /** Débordement (`lieux.botOverflow`) : un lieu qui dépasse son plafond d'au moins `minExcess` hommes envoie ce surplus
    *  (sinon il déserterait) vers le lieu de rassemblement en cours, ou vers notre lieu le plus proche d'un rival s'il
    *  est plus près de lui d'au moins `frontGain` u. Les attaques et les grandes levées y puisent ensuite. */
-  private overflow(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+  protected overflow(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     const O = CONFIG.lieux.botOverflow;
     if (!O.enabled || mine.length < 2) return null;
     const rivals = view.buildings.filter((b) => isLieu(b) && b.owner !== this.id && b.owner !== NEUTRAL && !this.peace.has(b.owner));
@@ -979,18 +979,18 @@ export class SeigneurBot implements Bot {
   // ------------------------------------------------------------------ chantiers
 
   /** Distance au lieu le plus proche d'un autre royaume (neutres exclus). */
-  private frontDist(view: WorldView, p: Vec): number {
+  protected frontDist(view: WorldView, p: Vec): number {
     let d = Infinity;
     for (const o of view.buildings) if (isLieu(o) && o.owner !== this.id && o.owner !== NEUTRAL && !this.peace.has(o.owner)) d = Math.min(d, dist(o, p));
     return d;
   }
 
-  private nearFord(p: Vec, r: number): boolean {
+  protected nearFord(p: Vec, r: number): boolean {
     return this.terrain.fords.some((f) => dist(f, p) < r);
   }
 
   /** Un château, un engin ou un aménagement, au plus un ordre toutes les `worksEvery` s, après la trêve. */
-  private works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+  protected works(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     if (view.truce > 0 || this.now - this.lastWorks < this.limits.worksEvery) return null;
     const order = this.raiseOrder(view, mine, free) ?? this.engineOrder(view, free) ?? this.wallOrder(view, mine) ?? this.structureOrder(view, free);
     if (order) this.lastWorks = this.now;
@@ -998,7 +998,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Un second château (puis d'autres) quand le royaume grandit : le bourg ou la ville la plus loin du front. */
-  private raiseOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
+  protected raiseOrder(view: WorldView, mine: Lieu[], free: Lieu[]): Command | null {
     const R = CONFIG.lieux.raise, B = CONFIG.lieux.botRaise;
     const castles = mine.filter((b) => b.kind === 'castle').length;
     if (mine.some((b) => b.raise !== undefined)) return null;
@@ -1018,7 +1018,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Remparts au front (et près des gués), caserne à l'arrière ; dans un emplacement vide, ou remparts au niveau 2. */
-  private structureOrder(view: WorldView, free: Lieu[]): Command | null {
+  protected structureOrder(view: WorldView, free: Lieu[]): Command | null {
     const W = CONFIG.lieux.botWorks;
     let best: { b: Lieu; slot: number; kind: StructureKind; score: number } | null = null;
     for (const b of free) {
@@ -1058,7 +1058,7 @@ export class SeigneurBot implements Bot {
    *  et dont les terres touchent leur frontière à moins de `guard` u d'une de leurs villes ou d'un de leurs châteaux :
    *  ils murent ce tronçon seulement, à partir de la case la plus proche du lieu, de proche en proche le long de la
    *  frontière. Le lieu le plus exposé d'abord (château, puis le plus proche de l'ennemi). */
-  private wallOrder(view: WorldView, mine: Lieu[]): Command | null {
+  protected wallOrder(view: WorldView, mine: Lieu[]): Command | null {
     const B = CONFIG.lieux.botWall, P = CONFIG.lieux.wall;
     const t = view.territory;
     if (!P.enabled || !t || view.truce > 0 || !mine.length || this.now - this.lostAt < B.calmSeconds) return null;
@@ -1130,7 +1130,7 @@ export class SeigneurBot implements Bot {
   }
 
   /** Engin de siège dans un château libre, s'il garde assez d'hommes et qu'un lieu bien défendu est à sa portée. */
-  private engineOrder(view: WorldView, free: Lieu[]): Command | null {
+  protected engineOrder(view: WorldView, free: Lieu[]): Command | null {
     if (!this.useEngines) return null;
     const wait = engineWaitView(view);
     if (wait > 0) return null;
@@ -1155,7 +1155,7 @@ export class SeigneurBot implements Bot {
   // ------------------------------------------------------------------ diplomatie
 
   /** Répond aux propositions reçues, puis, de temps en temps, trahit un partenaire devenu leader ou propose un traité. */
-  private diplomacy(view: WorldView, mine: Lieu[]): Command | null {
+  protected diplomacy(view: WorldView, mine: Lieu[]): Command | null {
     if (!CONFIG.lieux.diplomacy.enabled) return null; // diplomatie coupée (partie personnalisée)
     const D = CONFIG.lieux.botDiplo;
     const players = new Map(view.players.map((p) => [p.id, p]));

@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (323 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (408 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (359 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Modèle** (308 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (410 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (418 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -18,6 +18,7 @@ Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une 
 | `radiusBase` | 9 |  |
 | `radiusPerSqrt` | 2 |  |
 | `speedBySize[]` | [400, 0.45] |  |
+| `mergeDistance` | 100 | Deux destinations (points) plus proches que N comptent comme la même (fusion). |
 | `vision` | 220 |  |
 | `forestRevealRange` | 110 |  |
 | `visibilityPerSoldier` | 0.8 | Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. |
@@ -150,20 +151,11 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 | `spacing` | 250 |  |
 | `edge` | 150 |  |
 | `passageReach` | 220 |  |
+| `interceptStep` | 40 | Interception : pas (u) entre les points essayés le long de la route de la colonne visée. |
 | `candidates` | 60 | Candidats tirés pour chaque lieu posé (le mieux placé l'emporte). |
 | `truce` | 150 | Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. |
 | `castleTruce` | 360 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. |
 | `sendPercents` | [25, 50, 75, 100] | Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). |
-| `regroupAt` | 0.9 | Regroupement : un lieu plein à `regroupAt` × son plafond, sans cible à portée, envoie `regroupPct` % vers le lieu des siens le plus proche de l'ennemi. |
-| `regroupPct` | 50 |  |
-
-### `lieux.ban`
-
-Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve), un château libre lève une colonne de `men` hommes qui ne sortent d'aucune garnison. Elle ne vise qu'un lieu neutre ou ennemi et se disperse `afterArrival` s après son arrivée devant lui, ou `lifeMax` s après son départ ; si elle prend le lieu, ses survivants y restent en garnison. Vue de tous et annoncée.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `enabled` | false |  |
 
 ### `lieux.betrayal`
 
@@ -175,34 +167,13 @@ Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pac
 | `recruitMult` | 0.5 |  |
 | `loss` | 0 |  |
 
-### `lieux.botCoalition`
-
-Menace mesurée en hommes (proposition 2 de Paul, 2026-12-14 ; bots seulement). `byMen` : le leader des bots est le royaume qui a le plus d'hommes estimés (garnisons vues, ou dernière vue plus la production, ou ce qu'un lieu jamais vu a pu recruter depuis le début, au plus son plafond ; colonnes vues depuis moins de `columnMemory` s), s'il en a `leaderAbove` × la moyenne des royaumes en vie (les hommes sont moins inégaux que les lieux ; sans `byMen` : le plus de lieux, au moins `lieux.leaderAbove` × la moyenne, comme avant). Un château non protégé par la trêve est menacé quand les hommes vus d'un royaume ni allié ni en paix à moins de `radius` u (colonnes et garnisons) sont au moins `minMen` et dépassent `ratio` × sa garnison × sa défense : au plus une fois toutes les `every` s par château, le bot y envoie des renforts (jusqu'à égaler ces hommes), marque ce royaume comme menace pendant `mark` s (ses lieux visés comme ceux du leader) et cherche la paix ailleurs. Coalition qui agit (proposition 3 de Paul, 2026-12-14 ; bots seulement). Tant qu'un bot cible le leader : ses grandes levées vont d'abord contre les châteaux du leader à portée ; une attaque ordinaire prend le lieu du leader le moins cher tant qu'il coûte au plus `costMult` × les hommes de la meilleure autre cible. Coordination, d'après ce que l'on voit seulement : la colonne d'un tiers d'au moins `minColumn` hommes dont le cap (à `heading` près, cosinus) mène sur un château du leader, qu'elle atteint en moins de `horizon` s, entraîne une levée depuis tous nos lieux (part gardée `grandKeep`) qui arrivent à `window` s près en même temps qu'elle, assez pour prendre le château après elle (au moins `minShare` du besoin), une fois par château toutes les `every` s.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `enabled` | true |  |
-| `costMult` | 2 |  |
-| `minColumn` | 100 |  |
-| `heading` | 0.95 |  |
-| `horizon` | 180 |  |
-| `window` | 60 |  |
-| `minShare` | 0.3 |  |
-| `every` | 60 |  |
-
 ### `lieux.botDiplo`
 
 Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `diploEvery`, `betray`). - Une levée part des `sources` lieux libres les plus proches de la cible au plus. - Cible : le leader s'il est à portée, sinon le royaume de leur première attaque contre un royaume, devient leur cible pendant `focus` s (ses lieux : score × `focusBias`, son château × `castleBias` en plus) ; un lieu manqué `tries` fois est laissé `triesReset` s. Un royaume tombé à `finishAt` lieux ou moins après en avoir tenu le double : ses lieux × `finishBias` (on achève). - Engins (si `engines`) : bâtis dans un château à l'arrière du front quand il garde `botWorks.spare` × son plafond ; emmenés contre un lieu de défense `engineDefense` ou plus (remparts, château) quand l'engin fait gagner au moins `engineGain` × les hommes nécessaires. - Diplomatie, une décision au plus toutes les `diploEvery` s : ils refusent tout du leader et des royaumes à `trust` trahisons ou plus ; acceptent un pacte de non-agression d'un royaume qui n'est pas leur cible, et une alliance s'il y a un leader qui n'est ni eux ni l'autre ; proposent un pacte de non-agression à un voisin (lieu à moins de `napReach` u) qui n'est pas leur cible, `maxNaps` à la fois, et l'alliance au plus fort voisin du leader quand il y en a un. Plus de pacte de non-agression (ni proposé ni accepté) quand il ne reste plus que `napAlive` royaumes ou moins après des éliminations : la fin se joue. Trahison : un allié ou un partenaire devenu leader, avec `betrayAbove` × nos lieux ou plus, est trahi avec la probabilité `betray` à chaque décision.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `focusBias` | 0.6 |  |
-| `castleBias` | 0.5 |  |
-| `lastCastleBias` | 0.4 |  |
-| `finishAt` | 3 |  |
 | `betrayAbove` | 1.5 |  |
-| `tries` | 3 |  |
-| `triesReset` | 180 |  |
 | `trust` | 2 |  |
 | `napReach` | 1000 |  |
 | `maxNaps` | 1 |  |
@@ -215,60 +186,15 @@ Fin de partie des bots (audit du 2026-12-12) : quand il ne reste que `alive` roy
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `alive` | 3 |  |
-
-### `lieux.botGather`
-
-Grande levée des bots contre un château ennemi (par difficulté dans `bots`) : au plus une toutes les `grandEvery` s, essayée avant les chantiers et l'attaque ordinaire, qui ne choisit presque jamais un château plein. Changement A (Paul, 2026-12-11) : rassemblement d'abord. Tous les lieux libres à moins de `gatherSeconds` s de marche (ligne droite à `speed.base`) du lieu de rassemblement (notre lieu le plus proche du château, à `reach`) y envoient leurs hommes (part gardée `grandKeep`, `castleKeep` aux châteaux), en vagues toutes les `step` s, les plus loin d'abord, pour arriver ensemble ; puis le lieu de rassemblement lance tout (il garde `keep` × son plafond), avec son engin si c'est un château qui en a un de prêt. On ne rassemble et ne lance que le besoin × `surplus` (les sources les plus proches d'abord) : le reste déserterait dans le lieu pris. Abandon si tout n'est pas arrivé `wait` s après l'arrivée prévue de la dernière vague, ou s'il manque plus que (1 − `launch`) du besoin (qui compte déjà la marge `margin`). Lieu de rassemblement (2026-12-14, demande de Paul) : la ville ou le château le plus proche du château visé, s'il en est à `cityExtra` u au plus de plus que notre lieu le plus proche (un village déserte au-delà de 60 hommes, une ville de 160, un château de 250) ; sinon ce lieu.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `wait` | 30 |  |
-| `surplus` | 1.25 |  |
-| `launch` | 0.85 |  |
-| `cityExtra` | 600 |  |
-
-### `lieux.botOverflow`
-
-Débordement des bots (audit du 2026-12-12) : un lieu au-dessus de son plafond d'au moins `minExcess` hommes envoie ce surplus (qui déserterait) vers leur rassemblement en cours, sinon vers leur lieu le plus proche d'un rival s'il en est plus près d'au moins `frontGain` u.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `enabled` | true |  |
-| `minExcess` | 30 |  |
-| `frontGain` | 100 |  |
-
-### `lieux.botRaise`
-
-Nouveau château des bots (Paul, 2026-12-11) : à partir de `minLieux` lieux ils veulent un second château, puis un de plus tous les `perLieux` lieux ; ils élèvent le bourg ou la ville la plus loin du front qui a les hommes (ordre de chantier, même rythme que les autres). Le dernier château d'un rival compte × `botDiplo.lastCastleBias` dans le choix de leurs cibles (il vaut tout son royaume).
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `minLieux` | 8 |  |
-| `perLieux` | 10 |  |
+| `reachMult` | 3 |  |
 
 ### `lieux.botThreat`
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `enabled` | true |  |
 | `byMen` | true |  |
 | `leaderAbove` | 1.3 |  |
 | `columnMemory` | 60 |  |
-| `radius` | 700 |  |
-| `minMen` | 200 |  |
-| `ratio` | 1.5 |  |
-| `every` | 30 |  |
-| `mark` | 150 |  |
-
-### `lieux.botWorks`
-
-Chantiers des bots (étape 3), un ordre au plus toutes les `worksEvery` s (par difficulté), après la trêve, et seulement si le lieu garde ensuite `spare` × son plafond. Un lieu est « au front » si un lieu d'un autre royaume est à moins de `front` u, ou un gué à moins de `fordNear` u : remparts (niveau 2 au château). Un lieu « à l'arrière » (aucun lieu d'un autre royaume à moins de `back` u), château, ville ou bourg : caserne.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `front` | 700 |  |
-| `fordNear` | 180 |  |
-| `back` | 1000 |  |
 
 ### `lieux.bots`
 
@@ -276,45 +202,15 @@ Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × d�
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `easy.margin` | 1.6 |  |
-| `easy.keep` | 0.4 |  |
-| `easy.castleKeep` | 0.5 |  |
-| `easy.reach` | 900 |  |
 | `easy.leaderBias` | 0.85 |  |
-| `easy.worksEvery` | 60 |  |
-| `easy.sources` | 3 |  |
-| `easy.focus` | 60 |  |
-| `easy.engines` | false |  |
 | `easy.diploEvery` | 60 |  |
 | `easy.betray` | 0 |  |
-| `easy.grandKeep` | 0.4 |  |
-| `easy.grandEvery` | 180 |  |
-| `normal.margin` | 1.3 |  |
-| `normal.keep` | 0.3 |  |
-| `normal.castleKeep` | 0.4 |  |
-| `normal.reach` | 1100 |  |
 | `normal.leaderBias` | 0.7 |  |
-| `normal.worksEvery` | 30 |  |
-| `normal.sources` | 5 |  |
-| `normal.focus` | 150 |  |
-| `normal.engines` | true |  |
 | `normal.diploEvery` | 30 |  |
 | `normal.betray` | 0.15 |  |
-| `normal.grandKeep` | 0.25 |  |
-| `normal.grandEvery` | 90 |  |
-| `hard.margin` | 1.15 |  |
-| `hard.keep` | 0.25 |  |
-| `hard.castleKeep` | 0.35 |  |
-| `hard.reach` | 1300 |  |
 | `hard.leaderBias` | 0.6 |  |
-| `hard.worksEvery` | 20 |  |
-| `hard.sources` | 6 |  |
-| `hard.focus` | 240 |  |
-| `hard.engines` | true |  |
 | `hard.diploEvery` | 20 |  |
 | `hard.betray` | 0.3 |  |
-| `hard.grandKeep` | 0.2 |  |
-| `hard.grandEvery` | 60 |  |
 
 ### `lieux.castleInfluence`
 
@@ -352,14 +248,6 @@ Interrupteurs `enabled` (rallye des villages, encerclement, désertion, remparts
 |---|---|---|
 | `enabled` | false |  |
 
-### `lieux.engine`
-
-Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu (`cost` hommes de la garnison, `buildSeconds` s), un par château à la fois. Il part avec une colonne levée depuis ce château, si on le demande, et la ralentit (× `slow`). Visible de tous. À l'arrivée sur un lieu ennemi ou neutre, il abat tous ses remparts et tue `kill` de sa garnison avant la bataille, puis il est consommé ; détruit si sa colonne périt.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `enabled` | false |  |
-
 ### `lieux.kinds`
 
 Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produit pas), plafond (la production s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base de la garnison, rayon d'influence (territoire).
@@ -374,6 +262,7 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 | `fort.production` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.cap` | 300 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.neutral` | 40 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
+| `fort.defense` | 1.25 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.influence` | 400 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.slots` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `castle.production` | 1.5 |  |
@@ -408,7 +297,6 @@ Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une 
 | `perCastle` | 80 |  |
 | `perLost` | 20 |  |
 | `lostWait` | 90 |  |
-| `kinds` | ['ville'] |  |
 
 ### `lieux.rally`
 
@@ -434,23 +322,6 @@ L'accéléré de fin de partie (étape 5) : une image toutes les `every` s de je
 | `villages` | 3 |  |
 | `distance` | [300, 480] |  |
 | `margin` | 120 |  |
-
-### `lieux.structures`
-
-Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs après `buildSeconds` s de chantier. Un par emplacement (`kinds.*.slots`), une seule fois chaque sorte par lieu ; un nouvel aménagement remplace l'ancien. Remparts : niveaux 1 puis 2 (coût et défense de chaque niveau ; la défense du lieu reste plafonnée à `defenseCap`). Caserne : production × `production` (la tour de guet a été retirée, Paul 2026-12-12). Un lieu pris perd un niveau de chaque aménagement (un chantier en cours est perdu).
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `remparts.enabled` | false |  |
-| `caserne.enabled` | false |  |
-
-### `lieux.wall`
-
-Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la tour de guet). On le peint le long de sa frontière d'influence : des cases du territoire (50 u) à soi qui touchent par un côté une terre qui n'est pas à soi, d'un seul tenant, de `minCells` à `maxCells` cases, pas déjà murées. Prix : `menPerCell` hommes par case, pris dans ses lieux hors bataille à moins de `payReach` u du mur, du plus proche au plus lointain. `buildSeconds` s de chantier sans effet. Achevé : personne ne le franchit, ni son maître ni ses alliés (leurs chemins le contournent, une colonne sans autre chemin rentre au plus proche des siens), et l'influence des autres royaumes ne passe pas ses cases (ce qui est derrière reste à son maître). Une colonne d'un autre royaume qui l'atteint ouvre une brèche : la case touchée et ses voisines murées (`breachRadius`), chacune de solidité `solidity` × son prix ; `breachRate` points par seconde, un homme perdu par point. Les chemins des autres le comptent comme `enemyPathSeconds` s de marche (ils le contournent si c'est plus court). Son maître le rase quand il veut, gratuitement. Une case qui n'est plus à son maître s'écroule. Les cellules de navigation bloquées : celles qui touchent une case murée agrandie de `navPad` u (pas de fente en diagonale). `brush` : rayon du pinceau (u). `smallAvoid` (P1, décision de Paul du 2026-12-14) : une colonne trop petite pour percer le mur là où elle le toucherait (ses hommes ne dépassent pas les points de la brèche) le compte comme infranchissable : elle le contourne, sinon elle s'arrête à son pied et cherche de nouveau un chemin toutes les `stopRepath` s.
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `enabled` | false |  |
 
 ### `mapSize`
 
@@ -527,7 +398,9 @@ Routes émergentes : chaque passage (armée, convoi, caravane) laisse une trace 
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `speed` | 1.4 |  |
 | `refresh` | 1 | Mise à jour des routes toutes les N s. |
+| `smoothSlack` | 1.02 | Lissage des trajets : une ligne droite remplace un bout de trajet si elle ne coûte pas plus de ce facteur × son coût (temps de marche). Une route n'est donc coupée que si c'est plus court en temps. |
 
 ### `routes`
 
@@ -585,6 +458,55 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `carts.every` | 10 | (carts) Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie dont le corps passe à moins de `pillage` u (plus sa demi-largeur) la pille et garde ses recrues. |
 | `carts.speed` | 66 | (carts) Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie dont le corps passe à moins de `pillage` u (plus sa demi-largeur) la pille et garde ses recrues. |
 | `carts.pillage` | 12 | (carts) Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie dont le corps passe à moins de `pillage` u (plus sa demi-largeur) la pille et garde ses recrues. |
+| `bridges.burn` | 35 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
+| `bridges.cooldown` | 60 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
+| `bridges.playerCooldown` | 45 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
+| `bots.easy.margin` | 1.5 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.castleKeep` | 0.5 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.fortKeep` | 0.3 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.reach` | 1400 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.squad` | 15 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.intercept` | 0.9 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.burn` | false | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.pillage` | false | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.focus` | 90 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.easy.defendSlack` | 0 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.margin` | 1.25 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.castleKeep` | 0.4 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.fortKeep` | 0.25 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.reach` | 1900 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.squad` | 15 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.intercept` | 0.6 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.burn` | true | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.pillage` | true | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.focus` | 150 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.normal.defendSlack` | 10 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.margin` | 1.12 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.castleKeep` | 0.35 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.fortKeep` | 0.2 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.reach` | 2400 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.squad` | 12 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.intercept` | 0.5 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.burn` | true | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.pillage` | true | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.focus` | 240 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bots.hard.defendSlack` | 20 | (bots) Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la route (un gué compte pour 1 / `speed.ford`) ; `squad` hommes pour prendre un village neutre ; il intercepte une armée qui vise un de ses forts ou son château avec une armée d'au moins `intercept` × ses hommes ; il brûle les ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il envoie ce qui arrive au plus `defendSlack` s après l'ennemi. |
+| `bot.burnAhead` | 40 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.burnMin` | 40 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.idleWait` | 6 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.pillageSquad` | 20 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.village` | 1 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.pillage` | 0.4 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.fort` | 2.5 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.fortVillage` | 0.6 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.castle` | 4 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.castleLieu` | 0.6 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.value.blocker` | 0.5 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.survivors` | 0.25 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.minSurvivors` | 15 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.overflow` | 30 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.gatherSeconds` | 90 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
+| `bot.searchEvery` | 2 | (bot) Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de `idleWait` s (elle rentre au plus proche de ses forts ou à son château) ; il pille un village avec une troupe de `pillageSquad` hommes au plus ; un lieu vaut `value` (fort : plus `fortVillage` par village de son fief, château : plus `castleLieu` par lieu de son maître ; `blocker` de plus par lieu qu'un fort lui cache sur la route) ; une attaque laisse au moins `survivors` de la garnison en survivants (au moins `minSurvivors`) ; un fort plein envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de faisable, il n'en refait pas avant `searchEvery` s. |
 
 ### `siege`
 
@@ -862,6 +784,7 @@ Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve),
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `enabled` | false |  |
 | `every` | 240 |  |
 | `men` | 100 |  |
 | `afterArrival` | 90 |  |
@@ -881,6 +804,7 @@ Engin de siège (étape 4) : bâti dans un château à partir de `from` s de jeu
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `enabled` | false |  |
 | `from` | 600 |  |
 | `cost` | 80 |  |
 | `buildSeconds` | 45 |  |
@@ -928,7 +852,6 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 | `ville.defense` | 1.25 |  |
 | `ville.influence` | 400 |  |
 | `ville.slots` | 1 |  |
-| `fort.defense` | 1.25 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `castle.neutral` | 0 |  |
 
 ### `lieux.observe`
@@ -962,6 +885,7 @@ Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une 
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `buildSeconds` | 60 |  |
+| `kinds` | ['ville'] |  |
 
 ### `lieux.rally`
 
@@ -1037,8 +961,10 @@ Aménagements (étape 3), payés en hommes pris dans la garnison du lieu, actifs
 | Clé | Valeur | Commentaire |
 |---|---|---|
 | `buildSeconds` | 20 |  |
+| `remparts.enabled` | false |  |
 | `remparts.cost` | [30, 60] |  |
 | `remparts.defense` | [1.3, 1.6] |  |
+| `caserne.enabled` | false |  |
 | `caserne.cost` | 40 |  |
 | `caserne.production` | 1.5 |  |
 
@@ -1073,6 +999,7 @@ Mur de frontière (décision de Paul, 2026-12-12 ; remplace la palissade et la t
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `enabled` | false |  |
 | `menPerCell` | 5 |  |
 | `minCells` | 2 |  |
 | `maxCells` | 24 |  |
@@ -1216,9 +1143,6 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `bridges.burn` | 35 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
-| `bridges.cooldown` | 60 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
-| `bridges.playerCooldown` | 45 | (bridges) Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont la route y passait la recalculent ; sans route, elles s'arrêtent. |
 | `look.width` | 14 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.fill` | 14075036 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.edgeWidth` | 19 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
@@ -1440,7 +1364,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 
 ## Non lues
 
-- `army` : `perCastle`, `maxCampaign`, `mergeDistance`, `marchAnnounce`, `marchAnnounceEvery`
+- `army` : `perCastle`, `maxCampaign`, `marchAnnounce`, `marchAnnounceEvery`
 - `battle` : `retreatGrace`, `retreatLoss`
 - `bots` : `thinkInterval`, `quality`, `graveCount`, `graveRange`, `graveAlert`, `attackRange`, `attackRangePerMinute`, `minContingent`, `gatherDistance`, `gatherRadius`, `gatherWait`, `gatherAbort`, `pactRange`, `offerRetry`, `tradeEvery`, `caravanHuntRange`, `placeTownWeight`, `placeMoveGain`, `placeThink`, `resourceRange`, `villageMinValue`, `siegeMinShare`, `castleMargin`, `expandRange`, `expandDistCost`, `richCastleValue`, `passageValue`, `townYield`, `townCampaign`, `expandGrace`, `retryWindow`, `retryMax`, `retryNeedStep`, `neighborMin`, `neighborFactor`, `targetDistCost`, `neighborBonus`, `crossCost`, `crossNeed`, `crossWidth`, `farWeakShare`, `farWeakMin`, `exposedShare`
 - `bots.difficulty` : `easy.quality`, `easy.attackRatio`, `easy.attackDelay`, `normal.quality`, `normal.attackRatio`, `normal.attackDelay`, `hard.quality`, `hard.attackRatio`, `hard.attackDelay`
@@ -1455,14 +1379,17 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `convoys` : `lootRadius`
 - `diplomacy` : `offerSeconds`, `trespassEvery`
 - `economy` : `startGold`, `castleIncome`, `fieldCost`, `fieldCostGrowth`, `fieldIncome`, `fieldGrowTime`, `demolishRefund`, `recruitCost`, `upkeep`, `armyUpkeepMult`, `desertPerSecond`, `treasuryPerCastle`
-- `lieux` : `perPlayer`, `interceptStep`, `safetyMinutes`, `leaderAbove`
+- `lieux` : `perPlayer`, `safetyMinutes`, `leaderAbove`, `regroupAt`, `regroupPct`
 - `lieux.botBan` : `triedBias`
-- `lieux.botDiplo` : `finishBias`, `engineDefense`, `engineGain`
-- `lieux.botFinish` : `reachMult`
-- `lieux.botGather` : `step`
+- `lieux.botCoalition` : `enabled`, `costMult`, `minColumn`, `heading`, `horizon`, `window`, `minShare`, `every`
+- `lieux.botDiplo` : `focusBias`, `castleBias`, `lastCastleBias`, `finishAt`, `finishBias`, `tries`, `triesReset`, `engineDefense`, `engineGain`
+- `lieux.botGather` : `step`, `wait`, `surplus`, `launch`, `cityExtra`
+- `lieux.botOverflow` : `enabled`, `minExcess`, `frontGain`
+- `lieux.botRaise` : `minLieux`, `perLieux`
+- `lieux.botThreat` : `enabled`, `radius`, `minMen`, `ratio`, `every`, `mark`
 - `lieux.botWall` : `threat`, `calmSeconds`, `guard`, `maxCells`, `perLieu`, `keep`
-- `lieux.botWorks` : `spare`
-- `lieux.bots` : `easy.gatherSeconds`, `normal.gatherSeconds`, `hard.gatherSeconds`
+- `lieux.botWorks` : `front`, `fordNear`, `back`, `spare`
+- `lieux.bots` : `easy.margin`, `easy.keep`, `easy.castleKeep`, `easy.reach`, `easy.worksEvery`, `easy.sources`, `easy.focus`, `easy.engines`, `easy.gatherSeconds`, `easy.grandKeep`, `easy.grandEvery`, `normal.margin`, `normal.keep`, `normal.castleKeep`, `normal.reach`, `normal.worksEvery`, `normal.sources`, `normal.focus`, `normal.engines`, `normal.gatherSeconds`, `normal.grandKeep`, `normal.grandEvery`, `hard.margin`, `hard.keep`, `hard.castleKeep`, `hard.reach`, `hard.worksEvery`, `hard.sources`, `hard.focus`, `hard.engines`, `hard.gatherSeconds`, `hard.grandKeep`, `hard.grandEvery`
 - `lieux.castleTaken` : `becomes`
 - `lieux.fall` : `split`
 - `lieux.mix` : `village`, `bourg`, `ville`
@@ -1472,7 +1399,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `placement` : `duration`
 - `power` : `perSoldier`, `perIncome`, `perCastleLevel`, `digits`
 - `reserve` : `start`, `castleProduction`, `castleCap`
-- `roads` : `on`, `off`, `halfLife`, `speed`, `smoothSlack`
+- `roads` : `on`, `off`, `halfLife`
 - `score` : `at`, `announceFrom`
 - `siege` : `seconds.other`, `fullArmy.castle`, `fullArmy.other`, `sizeExponent`, `decayPerSecond`, `decayGrace`, `alertEvery`
 - `territory` : `castleLevelGrowth`, `fieldCache`

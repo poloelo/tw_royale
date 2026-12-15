@@ -50,6 +50,7 @@ export * from './bots/passive';
 export * from './bots/runner';
 export * from './bots/strategic';
 export * from './bots/seigneur';
+export * from './bots/routier';
 export * from './bots/setup';
 export * from './game';
 export * from './sim/engines';

@@ -124,3 +124,27 @@ Ce qui suit note ce qui est codé ; le cadrage ci-dessus fait foi. Décisions de
 - Recharge par joueur : 45 s, valeur que j'ai choisie (le document ne la chiffre pas).
 - Pillage des charrettes fréquent (un quart à un tiers des recrues des villages) avec les anciens bots, qui laissent beaucoup d'armées sur les routes. Si c'est trop, pistes : seules les armées qui marchent pillent, une charrette attend qu'une armée ennemie s'écarte de sa route, ou une charrette plus rapide.
 - Touche F : sur cette branche, F + clic droit brûle un pont ; le calque de fertilité n'a plus de touche quand il y a des routes.
+
+### Étape 4 : bot des routes (2026-12-15)
+
+- **Nouveau bot** (`bots/routier.ts`, `RoutierBot`) : il prend la suite de `SeigneurBot` dont il garde les limites humaines (attention, découverte, réaction, un ordre à la fois : `HumanLayer`), le placement, la diplomatie et le journal ; il remplace la décision. Même vue filtrée et mêmes commandes qu'un humain (levée, nouvel ordre, pont brûlé, pactes). Il joue partout où le réseau de routes est en service (`makeBot`) ; sans routes, c'est l'ancien bot.
+- **Trajets** : il calcule ses temps de marche comme les armées les suivent (forts et châteaux des autres visés mais pas traversés, ponts brûlés fermés, gué × 1 / 0,45) : un détour compte, un lieu sans route n'est pas visé.
+- **Coût d'un assaut** (`assault`, `assaultNeed`, `holdNeed`) : simulation du front limité, de la garnison × 1,3 et des flèches (approche comprise) ; il envoie `margin` × les hommes qui prennent le lieu en gardant `survivors` de sa garnison (`routes.bots`, `routes.bot`).
+- **Décision**, un ordre à la fois, dans cet ordre :
+  1. **défendre** un fort ou le château qui tomberait devant les armées ennemies qui le visent (d'après leur trajet, vu de tous à cette étape) : brûler un pont qu'elles franchiront, sinon **intercepter** la plus grosse avec une de ses armées d'au moins `intercept` × ses hommes qui arrive avant elle (la coupe si elle la touche sur sa longueur), sinon y rappeler une armée ou y lever des renforts depuis un autre fort, s'ils arrivent au plus `defendSlack` s après l'ennemi ;
+  2. **brûler un pont** que franchira dans moins de `burnAhead` (40) s une armée ennemie d'au moins `burnMin` (40) hommes qui marche vers un de ses lieux, s'il le voit et qu'aucune de ses armées ne l'emprunte ;
+  3. **rassemblement** en cours : les autres forts envoient leurs hommes dans son lieu le plus proche de la cible, puis l'assaut part de là ;
+  4. **attaquer** le meilleur rapport valeur / (hommes × marche) à portée (`reach` u de route) : village neutre (une troupe de `squad` hommes ; il vaut plus dans le fief d'un de ses forts), fort (plus chaque village de son fief, plus chaque lieu qu'il lui cache sur la route : « fort qui bloque »), **pillage** d'un village dont le fort tient (seulement chez son royaume cible ou le leader), château après la trêve des châteaux (plus chaque lieu de son maître). Avec une armée postée qui suffit, sinon une levée (limite d'armées : forts + 2), sinon un rassemblement si tout ce qu'il a suffit ;
+  5. un fort au-dessus de son plafond envoie son surplus vers son lieu le plus proche des rivaux ;
+  6. une armée postée sans ordre depuis `idleWait` (6) s rentre au plus proche de ses forts ou à son château.
+- **Difficultés** (`routes.bots`) : facile (marge 1,5, portée 1 400 u, n'intercepte qu'avec 0,9 × l'ennemi, ne brûle pas de pont, ne pille pas), normal (1,25 ; 1 900 u ; 0,6), difficile (1,12 ; 2 400 u ; 0,5).
+- **Journal** : `explain` donne la cible, les menaces (armée, hommes, lieu visé, temps d'arrivée), les trois meilleures attaques (besoin, valeur, marche, verdict) et le rassemblement. Phrases des décisions : « intercepte… », « brûle le pont… », « renforce… », « rassemble… », « lance l'assaut… », « pille… », « rentre… ».
+- **Mesures** (graine 1, 14 bots, Normal ; avant : anciens bots) : fleuve 5 éliminations (2), 9 en vie à 45 min (12), 64 coupes, 74 ponts brûlés, plus long combat sur un lieu 4,1 min ; archipel 5 éliminations (0), 9 en vie à 45 min (14), 58 coupes, 0 pont (pas de rivière), plus long combat 3,0 min. Sur 30 min de fleuve, décisions de tous les bots : 1 042 pillages, 497 attaques de forts, 327 de villages, 319 renforts par une armée et 47 par une levée, 96 interceptions, 50 ponts brûlés, 91 rassemblements, 37 assauts de forts et 5 de châteaux après rassemblement. Calcul : 1,5 ms par tick (0,95 avec les anciens bots, parties plus calmes).
+- Test : `routes-bot.test.ts` (simulation de l'assaut ; villages neutres pris au début ; défense du château ; pont brûlé devant une armée ennemie).
+
+**Écarts et points à trancher** :
+- Toujours pas de survivant unique à 45 min (9 en vie sur les deux cartes) : réglage pour l'étape 5 (mesures).
+- Le bot se fie aux trajets ennemis qu'il voit : quand l'étape 2 du document (brouillard des trajets) sera faite, sa défense devra s'appuyer sur la position et le cap.
+- Pillage très fréquent (un quart des décisions) : il gêne les charrettes et les recrues du rival, mais occupe beaucoup d'armées ; à régler (`value.pillage`) selon les mesures.
+- Un rassemblement envoie parfois plus de vagues qu'il ne faut (une vague est décidée avant que la précédente parte) ; le surplus déserte au-dessus du plafond du fort.
+- Interception : c'est la simulation qui choisit le point de rencontre (devant la colonne) ; une coupe n'arrive que si la rencontre se fait sur sa longueur. Le bot ne cherche pas exprès le flanc.

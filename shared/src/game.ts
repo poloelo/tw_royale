@@ -3,7 +3,7 @@
 import { CONFIG, resolveMapType, scaleWorld, type Difficulty, type MapType } from './config';
 import { applyCustomConfig, customChanges, type CustomChange, type CustomSettings } from './custom';
 import { BotRunner } from './bots/runner';
-import { botSpecs, makeBots } from './bots/setup';
+import { botSpecs, makeBot, makeBots } from './bots/setup';
 import { SeigneurBot } from './bots/seigneur';
 import { Match } from './sim/match';
 import type { Personality } from './types';
@@ -56,7 +56,7 @@ export function createGame(o: GameOptions): Game {
   const placement = (o.placement ?? true) && o.custom?.placement !== false;
   const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain, { placement });
   const bots = makeBots(specs, terrain, o.seed, o.difficulty ?? 'normal', o.custom?.difficulties);
-  if (h?.auto) bots.push(new SeigneurBot(h.id, terrain, o.seed * 7 + 1, h.auto));
+  if (h?.auto) bots.push(makeBot(h.id, terrain, o.seed * 7 + 1, h.auto, 'normal'));
   for (const b of bots) if (b instanceof SeigneurBot) b.net = match.world.roadNet;
   return { match, runner: new BotRunner(match, bots), bots, terrain, specs, map, players, changes, ignored };
 }
