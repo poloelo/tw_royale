@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 1, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (3 en vie) — classement par lieux :
+  Isolde 73, Jorund 66, Odile 5
+Éliminations (11) : 10,2 · 10,7 · 11,9 · 14,2 · 15,0 · 15,8 · 16,1 · 19,8 · 26,6 · 37,3 · 41,9 min
+Survivants : 25 min 6, 35 min 5, 45 min 3 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 67, le plus long 5,3 min, médiane 0,7 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 79 (le plus pris : 24 fois)
+Plus grand royaume à 3 min : 8,8 % de la terre (Ingrid)
+Lieux au bord de l'eau (< 150 u) : 22 sur 140 au départ ; pris à un royaume 3 (14 %), ailleurs 20 sur 118 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 10,2 min (Sancha)
+Agonie (moitié du max de lieux → élimination) : médiane 1,3 min, max 6,1 min
+Prises de lieux : 587 (13,0/min), minutes sans prise : 0 sur 45
+  par minute : 35 61 22 19 21 26 12 24 14 16 20 7 16 24 22 9 12 9 9 10 9 2 6 6 8 9 8 8 7 6 8 12 15 9 13 12 9 12 12 5 2 7 4 5 5
+Assauts reçus par royaume : max 79 (Isolde), moyenne 22,1
+  cibles : leader du moment 24 %, moitié faible 37 % (309 assauts sur des royaumes)
+  le plus attaqué (Isolde) : 77 lieux au plus, 1e sur 14 — le leader
+Batailles : 586, taille médiane 33 hommes ; interceptions : 322
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 11
+Châteaux pris : 11 (10,2 · 10,7 · 11,9 · 14,2 · 15,0 · 15,8 · 16,1 · 19,8 · 26,6 · 37,3 · 41,9 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3360 (tués 855), colonnes coupées 30, ponts brûlés 47 ; charrettes 9424 parties, 8744 arrivées, 598 pillées (704 recrues), 66 perdues
+Diplomatie : pactes de non-agression 25 (expirés 10), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 144 (rien)
+Lieux neutres restants : 3 min 31, 6 min 16, 10 min 14
+Calcul : 1,50 ms par tick
