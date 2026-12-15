@@ -882,7 +882,7 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view) return;
     const now = performance.now();
-    const armies = timed('image : colonnes animées', () => this.animator.update(this.buffer.armies(now), dtMs));
+    const armies = timed('image : colonnes animées', () => this.animator.update(this.buffer.armies(now), dtMs, now));
     this.displayed = armies;
     if (now - this.lastFog > 120) {
       this.lastFog = now;

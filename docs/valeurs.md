@@ -6,8 +6,12 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (349 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (437 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (441 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (420 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+
+**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
+
+`interp.delayTicks`, `interp.rateWindow`, `interp.correctSeconds`, `interp.snapTicks`
 
 ## Modèle
 
@@ -831,6 +835,17 @@ Lisibilité : le macro visible, le micro caché.
 | `shade` | 0.24 | Opacité du voile hors vision (le terrain reste lisible). |
 | `washRgb` | [226, 214, 188] | Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte) et variation de cette couleur par taches (0 à 255). |
 | `washVary` | 18 |  |
+
+### `interp`
+
+Affichage des armées entre deux vues (client seulement, 2026-12-15, bug des à-coups signalé par Paul) : on interpole sur une horloge de ticks lissée, pas sur l'heure d'arrivée des vues (qui arrivent par 1 ou 2 ticks, de façon irrégulière : une armée semblait buter toutes les 2 à 3 s). L'horloge avance au rythme mesuré des ticks (sur les `rateWindow` dernières vues), affichée `delayTicks` derrière la dernière vue, rattrape doucement son écart (`correctSeconds`) et saute si elle a plus de `snapTicks` de retard ou d'avance.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `delayTicks` | 1.5 |  |
+| `rateWindow` | 16 |  |
+| `correctSeconds` | 3 |  |
+| `snapTicks` | 6 |  |
 
 ### `lieux.ban`
 

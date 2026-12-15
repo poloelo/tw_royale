@@ -675,6 +675,12 @@ export const CONFIG = {
     look: { shades: 8, tintJitter: 0.08, outline: '#3b2d20', outlinePx: 0.75, highlight: 0.28, helmet: 0.55, visor: 0.6, lancePx: 6, pennantPx: 7, pennantEvery: 37 },
   },
 
+  /** Affichage des armées entre deux vues (client seulement, 2026-12-15, bug des à-coups signalé par Paul) : on
+   *  interpole sur une horloge de ticks lissée, pas sur l'heure d'arrivée des vues (qui arrivent par 1 ou 2 ticks, de
+   *  façon irrégulière : une armée semblait buter toutes les 2 à 3 s). L'horloge avance au rythme mesuré des ticks
+   *  (sur les `rateWindow` dernières vues), affichée `delayTicks` derrière la dernière vue, rattrape doucement son
+   *  écart (`correctSeconds`) et saute si elle a plus de `snapTicks` de retard ou d'avance. */
+  interp: { delayTicks: 1.5, rateWindow: 16, correctSeconds: 3, snapTicks: 6 },
   camera: {
     /** Dézoom maximal : la carte entière occupe cette part du plus petit côté de l'écran (le reste : hors-carte). */
     minFit: 0.6,
