@@ -461,7 +461,7 @@ export class WorldRenderer {
     ag.clear();
     // armées en nuée de chevaliers (`render/crowd.ts`) ; la bannière du royaume à côté
     lap('rendu : murs');
-    this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16);
+    this.crowds.update(s.armies, (a) => s.colorOf(a.owner), z, this.lastFrame ? now - this.lastFrame : 16, s.view.battles);
     this.lastFrame = now;
     lap('rendu : armées (nuée)');
     for (const a of s.armies) {

@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Helga) à 26,9 min
+Éliminations (13) : 6,9 · 7,9 · 8,7 · 8,9 · 10,9 · 11,5 · 11,5 · 14,7 · 15,9 · 19,1 · 21,3 · 23,9 · 26,9 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 26,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 54, le plus long 4,4 min, médiane 0,7 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 66 (le plus pris : 14 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 32 sur 141 au départ ; pris à un royaume 5 (16 %), ailleurs 14 sur 109 (13 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,9 min (Déodat)
+Agonie (moitié du max de lieux → élimination) : médiane 0,6 min, max 9,1 min
+Prises de lieux : 473 (17,6/min), minutes sans prise : 1 sur 26
+  par minute : 32 62 22 20 18 36 25 27 21 21 24 21 20 15 12 9 6 12 10 14 8 9 1 14 13 0 1
+Assauts reçus par royaume : max 37 (Josselin), moyenne 14,3
+  cibles : leader du moment 22 %, moitié faible 47 % (200 assauts sur des royaumes)
+  le plus attaqué (Josselin) : 89 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 369, taille médiane 31 hommes ; interceptions : 169
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (6,9 · 7,9 · 8,7 · 8,9 · 10,9 · 11,5 · 11,5 · 14,7 · 15,9 · 19,1 · 21,3 · 23,9 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1003 (tués 238), colonnes coupées 12, ponts brûlés 10 ; charrettes 5045 parties, 4815 arrivées, 177 pillées (208 recrues), 48 perdues
+Diplomatie : pactes de non-agression 21 (expirés 4), alliances 0, trahisons 3
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 155 (rien)
+Lieux neutres restants : 3 min 27, 6 min 27, 10 min 29
+Calcul : 1,65 ms par tick

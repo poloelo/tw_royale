@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Mathilde) à 20,5 min
+Éliminations (13) : 6,8 · 9,3 · 9,7 · 10,1 · 11,9 · 12,3 · 12,4 · 12,9 · 14,4 · 15,3 · 16,1 · 19,5 · 20,5 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 20,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 34, le plus long 3,8 min, médiane 0,9 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 68 (le plus pris : 20 fois)
+Plus grand royaume à 3 min : 10,4 % de la terre (Odile)
+Lieux au bord de l'eau (< 150 u) : 37 sur 143 au départ ; pris à un royaume 4 (11 %), ailleurs 17 sur 106 (16 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,8 min (Ulric)
+Agonie (moitié du max de lieux → élimination) : médiane 1,0 min, max 16,0 min
+Prises de lieux : 456 (22,2/min), minutes sans prise : 0 sur 20
+  par minute : 30 68 21 38 23 34 26 23 14 19 35 22 24 14 18 10 9 12 9 6 1
+Assauts reçus par royaume : max 28 (Ximena), moyenne 12,0
+  cibles : leader du moment 12 %, moitié faible 43 % (168 assauts sur des royaumes)
+  le plus attaqué (Ximena) : 17 lieux au plus, 6e sur 14 — au milieu
+Batailles : 305, taille médiane 27 hommes ; interceptions : 120
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (6,8 · 9,3 · 9,7 · 10,1 · 11,9 · 12,3 · 12,4 · 12,9 · 14,4 · 15,3 · 16,1 · 19,5 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 580 (tués 140), colonnes coupées 9, ponts brûlés 14 ; charrettes 3555 parties, 3376 arrivées, 112 pillées (147 recrues), 54 perdues
+Diplomatie : pactes de non-agression 23 (expirés 4), alliances 0, trahisons 5
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 157 (rien)
+Lieux neutres restants : 3 min 28, 6 min 38, 10 min 54
+Calcul : 1,84 ms par tick

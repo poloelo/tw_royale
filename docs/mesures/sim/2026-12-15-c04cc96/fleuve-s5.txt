@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 5, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (3 en vie) — classement par lieux :
+  Perrine 95, Zénobie 43, Cedric 5
+Éliminations (11) : 7,3 · 7,9 · 8,8 · 10,8 · 11,6 · 13,8 · 14,8 · 21,0 · 22,6 · 35,2 · 40,7 min
+Survivants : 25 min 5, 35 min 5, 45 min 3 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 87, le plus long 5,2 min, médiane 0,8 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 92 (le plus pris : 32 fois)
+Plus grand royaume à 3 min : 8,1 % de la terre (Perrine)
+Lieux au bord de l'eau (< 150 u) : 32 sur 142 au départ ; pris à un royaume 5 (16 %), ailleurs 18 sur 110 (16 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,3 min (Mathilde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,6 min, max 17,9 min
+Prises de lieux : 682 (15,2/min), minutes sans prise : 0 sur 45
+  par minute : 31 68 22 16 24 31 33 26 13 17 17 10 11 17 15 13 13 21 26 5 11 21 16 5 7 9 9 5 5 8 7 5 11 8 12 17 8 14 17 7 14 13 10 4 10
+Assauts reçus par royaume : max 79 (Zoran), moyenne 25,4
+  cibles : leader du moment 25 %, moitié faible 37 % (355 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 58 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 731, taille médiane 35 hommes ; interceptions : 399
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 11
+Châteaux pris : 11 (7,3 · 7,9 · 8,8 · 10,8 · 11,6 · 13,8 · 14,8 · 21,0 · 22,6 · 35,2 · 40,7 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1729 (tués 408), colonnes coupées 35, ponts brûlés 40 ; charrettes 9651 parties, 9126 arrivées, 426 pillées (515 recrues), 90 perdues
+Diplomatie : pactes de non-agression 28 (expirés 14), alliances 0, trahisons 3
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 143 (rien)
+Lieux neutres restants : 3 min 22, 6 min 32, 10 min 13
+Calcul : 1,71 ms par tick

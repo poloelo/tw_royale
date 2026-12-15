@@ -9,7 +9,7 @@
 // profondeur, mêlé pour les colonnes d'une même bataille). Très dézoomé, un disque plein. Les morts laissent un trait
 // d'encre. Tout est dans un seul ParticleContainer et un seul atlas dessiné une fois (une rangée par couleur).
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type TextureSource } from 'pixi.js';
-import { CONFIG, bodyLength } from '@tdr/shared';
+import { CONFIG, bodyHalfWidth, bodyLength, contactMen, type BattleView } from '@tdr/shared';
 import type { ArmyDisplay } from './shapes';
 
 interface Pill {
@@ -28,6 +28,9 @@ interface Host {
   rx: number; top: number; bottom: number;
 }
 interface Fall { x: number; y: number; t: number }
+/** Mêlée d'une armée en bataille (`crowd.regiment.melee`) : gélules au contact, centre et rayon de l'arc autour de
+ *  l'ennemi, écarts resserrés (camp le moins nombreux). */
+interface Melee { contact: number; fx: number; fy: number; r: number; squeeze: number }
 
 /** Atlas : texels par pixel d'écran, marge autour d'une case, rangées de couleurs au plus, côté du disque. */
 const RES = 2, PAD = 3, MAX_ROWS = 48, DISK = 64;
@@ -245,12 +248,29 @@ export class Crowds {
    *  rang un peu après le précédent), penchées dans le sens de la marche, agitées en bataille ; bannière au milieu du
    *  premier rang. */
   private regiment(h: Host, a: ArmyDisplay, n: number, row: Texture[], scale: number, u: number, alpha: number, tint: number,
-    now: number, frames: number, shadowsOut: Particle[]) {
+    now: number, frames: number, shadowsOut: Particle[], melee: Melee | null = null) {
     const C = CONFIG.crowd, G = C.regiment, B = CONFIG.routes.body;
     const width = Math.min(n, Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(a.count) / B.widthDiv))));
-    const rows = Math.ceil(n / width);
+    // mêlée : les `contact` premières gélules entourent l'ennemi, les autres gardent le rang derrière
+    const inRing = melee ? Math.min(n, melee.contact) : 0, squeeze = melee?.squeeze ?? 1;
+    const rows = Math.max(1, Math.ceil((n - inRing) / width));
     // écarts du prototype (unités du monde), élargis quand on dézoome pour que les gélules ne se recouvrent pas
-    const colGap = Math.max(B.colGap, G.colPx * u), rowGap = Math.max(G.rowPx * u, bodyLength(a.count) / Math.max(1, rows));
+    const colGap = Math.max(B.colGap, G.colPx * u) * squeeze;
+    const rowGap = Math.max(G.rowPx * u, bodyLength(a.count) / Math.max(1, Math.ceil(n / width))) * squeeze;
+    // arc autour de l'ennemi : de face (côté de l'armée) d'abord, puis de part et d'autre, en cercles successifs
+    const ring = (j: number) => {
+      const sp = Math.max(G.melee.spacing, G.colPx * u) * squeeze, face = Math.atan2(a.y - melee!.fy, a.x - melee!.fx);
+      let R = melee!.r, k = j;
+      for (;;) {
+        const cap = Math.max(1, Math.floor((TAU * R) / sp));
+        if (k < cap) {
+          const off = k === 0 ? 0 : Math.ceil(k / 2) * (k % 2 ? 1 : -1);
+          const ang = face + (off * sp) / R;
+          return { x: melee!.fx + Math.cos(ang) * R, y: melee!.fy + Math.sin(ang) * R };
+        }
+        k -= cap; R += Math.max(G.rowPx * u, sp) * 0.9;
+      }
+    };
     // polyligne du corps, de la tête vers l'arrière
     const pts: { x: number; y: number }[] = [{ x: a.x, y: a.y }];
     for (let i = a.trail!.length - 1; i >= 0; i--) {
@@ -274,9 +294,10 @@ export class Crowds {
     const kf = 1 - Math.pow(1 - G.spring, frames);
     let minX = a.x, maxX = a.x, minY = a.y, maxY = a.y;
     for (let i = 0; i < h.pills.length; i++) {
-      const q = h.pills[i], r = Math.floor(i / width), c = i % width;
+      const q = h.pills[i], f = i < inRing ? -1 : i - inRing, r = f < 0 ? 0 : Math.floor(f / width), c = f < 0 ? 0 : f % width;
       const p = at(r * rowGap), off = (c - (width - 1) / 2) * colGap;
-      const tx = p.x - p.ty * off, ty = p.y + p.tx * off;
+      let tx = p.x - p.ty * off, ty = p.y + p.tx * off;
+      if (f < 0) ({ x: tx, y: ty } = ring(i));
       if (snap) { q.x = tx; q.y = ty; }
       else { const k = kf * (0.75 + 0.5 * q.lag); q.x += (tx - q.x) * k; q.y += (ty - q.y) * k; }
       const ph = q.seed * TAU;
@@ -303,7 +324,7 @@ export class Crowds {
     h.bottom = maxY - a.y;
   }
 
-  update(armies: ArmyDisplay[], colorOf: (a: ArmyDisplay) => number, zoom: number, dtMs: number) {
+  update(armies: ArmyDisplay[], colorOf: (a: ArmyDisplay) => number, zoom: number, dtMs: number, battles: BattleView[] = []) {
     const C = CONFIG.crowd, now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, dtMs / 1000));
     const atlas = this.atlasFor(zoom);
     const u = 1 / Math.max(zoom, C.minZoom); // unités du monde par pixel d'écran
@@ -313,6 +334,29 @@ export class Crowds {
     const shadowsOut: Particle[] = [], disksOut: Particle[] = [];
     // nuées triées ensemble : une par colonne, sauf les colonnes d'une même bataille, mêlées
     const groups = new Map<string, { y: number; hosts: Host[] }>();
+    // mêlée : les batailles et les armées de chacune (le nombre compte, `routes.combat`)
+    const byId = new Map(battles.map((b) => [b.id, b]));
+    const inBattle = new Map<number, ArmyDisplay[]>();
+    for (const a of armies) if (a.battle !== undefined) { const l = inBattle.get(a.battle); if (l) l.push(a); else inBattle.set(a.battle, [a]); }
+    const meleeOf = (a: ArmyDisplay, n: number): Melee | null => {
+      const b = a.battle !== undefined ? byId.get(a.battle) : undefined;
+      if (!b) return null;
+      const [me, foe] = b.b.owner === a.owner ? [b.b, b.a] : [b.a, b.b];
+      const M = C.regiment.melee, contact = contactMen(me.count, foe.count);
+      // l'ennemi au contact le plus proche, sinon le lieu défendu (centre de la bataille)
+      let best: ArmyDisplay | null = null, bd = Infinity;
+      for (const o of inBattle.get(b.id) ?? []) {
+        if (o.owner === a.owner) continue;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d < bd) { bd = d; best = o; }
+      }
+      return {
+        contact: Math.round(n * Math.min(1, contact / Math.max(1, me.count))),
+        fx: best ? best.x : b.x, fy: best ? best.y : b.y,
+        r: best ? bodyHalfWidth(best.count) + M.ringGap : M.lieuRing,
+        squeeze: me.count < foe.count ? M.squeeze : 1,
+      };
+    };
     for (const a of armies) {
       let h = this.hosts.get(a.id);
       if (!h) {
@@ -363,7 +407,7 @@ export class Crowds {
       h.bottom = R * C.flatY * grow * u;
       const row = atlas.row(tint), gu = grow * u, scale = u / RES;
       if (a.trail && a.trail.length > 0) {
-        this.regiment(h, a, n, row, scale, u, alpha, tint, now, frames, shadowsOut);
+        this.regiment(h, a, n, row, scale, u, alpha, tint, now, frames, shadowsOut, meleeOf(a, n));
         const key = a.battle !== undefined ? `b${a.battle}` : `a${a.id}`;
         const gr = groups.get(key);
         if (gr) { gr.hosts.push(h); gr.y = Math.min(gr.y, a.y); }
