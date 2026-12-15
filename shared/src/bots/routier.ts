@@ -142,6 +142,8 @@ export class RoutierBot extends SeigneurBot {
   muster: { target: EntityId; rally: EntityId; started: number; until: number; need: number; waves: { at: number; n: number }[];
     /** Rassemblement sur un carrefour (`routes.bot.field`) : le nœud et sa position ; `rally` vaut alors -1. */
     at?: { n: number; x: number; y: number };
+    /** Pince (`routes.bot.pincer`, Paul 2026-12-15) : second carrefour, qui aborde la cible par une autre route. */
+    at2?: { n: number; x: number; y: number };
     /** Pourquoi cette cible (journal). */
     motif?: string } | null = null;
   /** Décapitation : château visé à la dernière recherche ; forts pris à décider (garder ou continuer), gardés, laissés ;
@@ -952,10 +954,10 @@ export class RoutierBot extends SeigneurBot {
 
   /** Armée à soi postée (ou qui marche) au carrefour du rassemblement en cours. */
   private atRally(a: ArmyView): boolean {
-    const at = this.muster?.at;
-    if (!at) return false;
-    if (a.target?.t === 'site' && dist(a.target, at) <= CONFIG.routes.bot.field.at) return true;
-    return (a.path?.length ?? 0) === 0 && dist(a, at) <= CONFIG.routes.bot.field.at;
+    const M = this.muster;
+    if (!M?.at) return false;
+    const r = CONFIG.routes.bot.field.at;
+    return [M.at, M.at2].some((at) => !!at && ((a.target?.t === 'site' && dist(a.target, at) <= r) || ((a.path?.length ?? 0) === 0 && dist(a, at) <= r)));
   }
 
   /** Ce qu'il peut amener au carrefour : ses forts et son château sans armée dehors (part envoyable), et ses armées
@@ -1002,6 +1004,35 @@ export class RoutierBot extends SeigneurBot {
     const best = Math.min(...cand.map((c) => c.via));
     const c = cand.filter((x) => x.via <= best * F.slack).sort((p, q) => p.ft - q.ft)[0];
     const node = net.nodes[c.n];
+    this.fieldCands = cand.map((x) => ({ ...x, best }));
+    return { n: c.n, x: node.x, y: node.y };
+  }
+
+  /** Assauts lancés en pince (mesures). */
+  pincers = 0;
+  /** Candidats du dernier `fieldNode` (pour la pince). */
+  private fieldCands: { n: number; via: number; ft: number; best: number }[] = [];
+
+  /**
+   * Pince (`routes.bot.pincer`, Paul 2026-12-15) : un second carrefour de rassemblement contre `t`, dont la route vers
+   * la cible y entre par une autre route que celle du premier (`at`), au plus `slack` × le meilleur détour ; null s'il
+   * n'y en a pas. Les deux groupes arrivent par deux directions : la bataille a deux fronts (encerclement).
+   */
+  private pincerNode(t: Lieu, at: { n: number }): { n: number; x: number; y: number } | null {
+    const P = CONFIG.routes.bot.pincer, net = this.net!, tn = this.node(t);
+    if (tn < 0 || !this.fieldCands.length) return null;
+    const { prev } = this.dijkstraPrev([{ n: tn, d: 0 }]);
+    // voisin de la cible par lequel arrive le trajet depuis `n` (prev : vers la cible)
+    const entry = (n: number) => { let u = n; for (let i = 0; i < net.nodes.length && u >= 0; i++) { const p = prev[u]; if (p === tn) return u; u = p; } return -1; };
+    const e1 = entry(at.n);
+    if (e1 < 0) return null;
+    const c = this.fieldCands
+      .filter((x) => x.n !== at.n && x.via <= x.best * P.slack && dist(net.nodes[x.n], net.nodes[at.n]) >= P.apart)
+      .map((x) => ({ ...x, e: entry(x.n) }))
+      .filter((x) => x.e >= 0 && x.e !== e1)
+      .sort((p, q) => p.via - q.via)[0];
+    if (!c) return null;
+    const node = net.nodes[c.n];
     return { n: c.n, x: node.x, y: node.y };
   }
 
@@ -1016,9 +1047,11 @@ export class RoutierBot extends SeigneurBot {
     const { holds, armies } = this.fieldSources(mine, myArmies);
     const total = holds.reduce((n, h) => n + h.n, 0) + armies.reduce((n, a) => n + a.count, 0);
     if (total < o.need) return 'short';
-    this.muster = { target: o.b.id, rally: -1, at, started: this.now, until: this.now + CONFIG.routes.bot.gatherSeconds, need: o.need, waves: [], motif: o.motif };
-    this.note('rassemblement au carrefour');
-    this.log(`rassemble au carrefour ${at.n} contre ${o.b.kind} ${o.b.id} (besoin ${o.need}, réunissables ${total})`);
+    const P = CONFIG.routes.bot.pincer;
+    const at2 = P.enabled && o.need >= P.minNeed ? this.pincerNode(o.b, at) ?? undefined : undefined;
+    this.muster = { target: o.b.id, rally: -1, at, ...(at2 ? { at2 } : {}), started: this.now, until: this.now + CONFIG.routes.bot.gatherSeconds, need: o.need, waves: [], motif: o.motif };
+    this.note(at2 ? 'rassemblement en pince' : 'rassemblement au carrefour');
+    this.log(`rassemble au carrefour ${at.n}${at2 ? ` et au carrefour ${at2.n} (pince)` : ''} contre ${o.b.kind} ${o.b.id} (besoin ${o.need}, réunissables ${total})`);
     return this.fieldStep(view, mine, this.muster as FieldMuster);
   }
 
@@ -1032,9 +1065,13 @@ export class RoutierBot extends SeigneurBot {
     if (!target || !isLieu(target) || this.peace.has(target.owner)) { this.muster = null; return null; }
     const need = this.needFor(target);
     const myArmies = view.armies.filter((a) => a.owner === this.id);
-    const here = myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) === 0 && dist(a, M.at) <= B.field.at);
+    const rallies = M.at2 ? [M.at, M.at2] : [M.at];
+    const near = (p: Vec, at: Vec) => dist(p, at) <= B.field.at;
+    const hereAt = (at: Vec) => myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) === 0 && near(a, at));
+    const comingTo = (at: Vec) => myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) > 0 && a.target?.t === 'site' && near(a.target, at));
+    const here = rallies.flatMap(hereAt);
     const ready = here.reduce((n, a) => n + a.count, 0);
-    const coming = myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) > 0 && a.target?.t === 'site' && dist(a.target, M.at) <= B.field.at);
+    const coming = rallies.flatMap(comingTo);
     const recent = M.waves.filter((v) => this.now - v.at < B.waveSeconds).reduce((n, v) => n + v.n, 0);
     const inbound = Math.max(coming.reduce((n, a) => n + a.count, 0), recent);
     if (inbound > 0) M.until = Math.min(M.started + B.gatherMax, Math.max(M.until, this.now + B.waveSeconds));
@@ -1044,13 +1081,17 @@ export class RoutierBot extends SeigneurBot {
       this.aims.set(target.id, 'take');
       if (target.owner !== NEUTRAL) { this.focusOn = { pid: target.owner, until: this.now + this.R.focus }; this.focusWhy = `assaut de ${target.kind} ${target.id}`; }
       this.note(`assaut ${target.kind}`);
-      this.log(`lance l'assaut de ${target.kind} ${target.id} depuis le carrefour ${M.at.n} (${ready} h. en ${here.length} armées, besoin ${need})`);
+      this.log(`lance l'assaut de ${target.kind} ${target.id} depuis le carrefour ${M.at.n}${M.at2 ? ` et le carrefour ${M.at2.n} (pince)` : ''} (${ready} h. en ${here.length} armées, besoin ${need})`);
+      if (M.at2 && hereAt(M.at).length && hereAt(M.at2).length) this.pincers++;
       return { t: 'redirect', armies: here.map((a) => a.id), target: { t: 'building', id: target.id } };
     }
     if (ready + inbound >= need) return null; // assez en route : on attend
-    const site = { t: 'site' as const, x: M.at.x, y: M.at.y };
+    // pince : la vague va au carrefour le moins garni (postés et en route)
+    const load = (at: Vec) => [...hereAt(at), ...comingTo(at)].reduce((n, a) => n + a.count, 0);
+    const to = M.at2 && load(M.at2) < load(M.at) ? M.at2 : M.at;
+    const site = { t: 'site' as const, x: to.x, y: to.y };
     const { holds, armies } = this.fieldSources(mine, myArmies);
-    const atNode = (f: Float64Array) => f[M.at.n];
+    const atNode = (f: Float64Array) => f[to.n];
     const wave = [
       ...holds.filter((h) => this.now - (this.sentTo.get(h.b.id) ?? -1e9) > B.waveSeconds).map((h) => ({ n: h.n, u: atNode(this.fieldOf(h.b, false)), hold: h.b, army: null as ArmyView | null })),
       ...armies.filter((a) => !this.atRally(a)).map((a) => ({ n: a.count, u: atNode(this.fieldOf(a, true)), hold: null as Lieu | null, army: a })),
@@ -1060,10 +1101,10 @@ export class RoutierBot extends SeigneurBot {
     this.note('vague de rassemblement');
     if (wave.hold) {
       this.sentTo.set(wave.hold.id, this.now);
-      this.log(`envoie ${wave.n} h. de ${wave.hold.kind} ${wave.hold.id} au rassemblement au carrefour ${M.at.n}`);
+      this.log(`envoie ${wave.n} h. de ${wave.hold.kind} ${wave.hold.id} au rassemblement au carrefour ${to.n}`);
       return { t: 'levy', from: [wave.hold.id], pct: this.pctOf(wave.hold), target: site };
     }
-    this.log(`envoie son armée ${wave.army!.id} (${wave.n} h.) au rassemblement au carrefour ${M.at.n}`);
+    this.log(`envoie son armée ${wave.army!.id} (${wave.n} h.) au rassemblement au carrefour ${to.n}`);
     return { t: 'redirect', armies: [wave.army!.id], target: site };
   }
 

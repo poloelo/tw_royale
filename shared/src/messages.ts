@@ -66,7 +66,7 @@ export interface Side { owner: PlayerId; count: number }
 
 export type GameEvent =
   /** Fin d'une bataille : bilan (soldats engagés de chaque camp, survivants). */
-  | { e: 'combat'; x: number; y: number; a: Side; b: Side; winner: PlayerId | null; left: number }
+  | { e: 'combat'; x: number; y: number; a: Side; b: Side; winner: PlayerId | null; left: number; fronts?: number; seconds?: number }
   | { e: 'destroyed'; x: number; y: number; kind: BuildingKind; owner: PlayerId; by: PlayerId | null }
   | { e: 'captured'; x: number; y: number; id: EntityId; from: PlayerId; by: PlayerId }
   | { e: 'shot'; x: number; y: number; tx: number; ty: number; owner: PlayerId }
@@ -307,6 +307,11 @@ export interface BattleView {
   b: BattleSideView;
   /** Secondes écoulées. */
   since: number;
+  /** Rework « routes », bataille à plusieurs fronts (Paul, 2026-12-15) : direction de chaque front du camp qui attaque
+   *  (radians, vers d'où il vient), quel camp est attaqué (`core`), et s'il est encerclé. Absent : un seul front. */
+  fronts?: number[];
+  core?: 'a' | 'b';
+  encircled?: boolean;
 }
 
 /** Ressource spéciale (visible de tous dès le départ). */

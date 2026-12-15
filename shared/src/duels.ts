@@ -5,7 +5,7 @@ import { createGame, type Game } from './game';
 import type { PlayerId } from './types';
 import { spawnArmy } from './sim/armies';
 import { bodyLine, roadPath } from './sim/roadMove';
-import { frontMen } from './sim/battles';
+import { battleFronts, frontMen } from './sim/battles';
 import type { Army, Building, World } from './sim/state';
 
 export type DuelKind = 'plaine' | 'route' | 'marche' | 'coupee' | 'fort' | 'chateau';
@@ -164,3 +164,60 @@ export function runDuel(kind: DuelKind, nA: number, nB: number, limit = 180, see
   };
 }
 
+
+/** Résultat d'une convergence (bataille à plusieurs fronts, Paul 2026-12-15). */
+export interface ConvergeResult {
+  /** Secondes du premier contact à la fin de la dernière bataille (null : pas de contact). */
+  duration: number | null; ended: boolean;
+  lostA: number; leftA: number; leftB: number; winner: 'A' | 'B' | null;
+  /** Plus grand nombre de fronts vus dans une bataille, et si le camp de B a été encerclé. */
+  fronts: number; encircled: boolean;
+}
+
+/**
+ * Convergence : B (`nB` hommes) posté sur un carrefour à 3 routes loin de tout fort ; trois armées de A (`nA` hommes
+ * chacune) arrivent par trois routes différentes (`same` : toutes par la même), et visent B (`aim` 'army'), marchent
+ * sur le carrefour ('point'), ou visent le village où B est posté ('village' : un carrefour qui est un village).
+ */
+export function runConverge(nA: number, nB: number, opts: { same?: boolean; aim?: 'army' | 'point' | 'village'; limit?: number; seed?: number } = {}): ConvergeResult {
+  const aim = opts.aim ?? 'army', limit = opts.limit ?? 120;
+  const g = duelGame(opts.seed ?? 3), w = g.match.world, net = w.roadNet!, [a, b] = players(w);
+  for (const x of w.armies.values()) x.dead = true;
+  w.armies.clear();
+  const holds = [...w.buildings.values()].filter((x) => x.kind === 'fort' || x.kind === 'castle');
+  const far = (x: number, y: number) => holds.every((h) => Math.hypot(h.x - x, h.y - y) > 400);
+  const villageAt = (n: { x: number; y: number }) => [...w.buildings.values()].find((v) => v.kind === 'village' && Math.hypot(v.x - n.x, v.y - n.y) < 3);
+  const node = net.nodes.findIndex((n, i) => net.adj[i].length >= 3 && far(n.x, n.y)
+    && (aim === 'village' ? !!villageAt(n) : !n.site && net.adj[i].every((e) => net.edges[e].len > 150 && net.edges[e].kind === 'road')));
+  const nd = net.nodes[node];
+  const V = aim === 'village' ? villageAt(nd)! : null;
+  if (V) V.owner = b;
+  const B = spawnArmy(w, b, nB, nd.x, nd.y);
+  const starts = net.adj[node].slice(0, 3).map((ei) => {
+    const e = net.edges[ei];
+    return e.a === node ? e.pts[Math.min(e.pts.length - 1, 6)] : e.pts[Math.max(0, e.pts.length - 7)];
+  });
+  for (let i = 0; i < 3; i++) {
+    const s = opts.same ? starts[0] : starts[i];
+    const A = spawnArmy(w, a, nA, s.x + (opts.same ? i * 0.1 : 0), s.y);
+    if (aim === 'army') A.target = { t: 'army', id: B.id };
+    else { A.path = roadPath(w, s, nd, a)!.slice(1); A.target = aim === 'village' ? { t: 'building', id: V!.id } : { t: 'point', x: nd.x, y: nd.y }; }
+  }
+  const ours = () => [...w.battles.values()].filter((bt) => bt.sides.some((sd) => sd.owner === a || sd.owner === b));
+  let first: number | null = null, last = 0, fronts = 0, encircled = false;
+  const per = CONFIG.tickRate;
+  for (let i = 0; i < (limit + 60) * per; i++) {
+    g.match.step();
+    const bts = ours();
+    if (bts.length && first === null) first = w.tick;
+    if (bts.length) last = w.tick;
+    for (const bt of bts) { const f = battleFronts(w, bt); if (f) { fronts = Math.max(fronts, f.angles.length); encircled ||= f.encircled; } }
+    if (first !== null && !bts.length && w.tick - last > per) break;
+    if (first !== null && w.tick - first > limit * per) break;
+  }
+  const leftA = menOf(w, a), leftB = menOf(w, b);
+  return {
+    duration: first === null ? null : (last - first) / per, ended: first !== null && !ours().length,
+    lostA: 3 * nA - leftA, leftA, leftB, winner: leftA > 0 && leftB <= 0 ? 'A' : leftB > 0 && leftA <= 0 ? 'B' : null, fronts, encircled,
+  };
+}

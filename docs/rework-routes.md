@@ -264,3 +264,29 @@ Ce qui suit note ce qui est codé ; le cadrage ci-dessus fait foi. Décisions de
 ### Plus de gués ni de ponts brûlés (2026-12-15, décision de Paul)
 
 Chaque passage à gué du réseau devient un pont sur toute la largeur de l'eau (`routes.fordsAsBridges`) : le tracé et les liaisons ne changent pas, seule la vitesse (route au lieu de gué × 0,45) et le dessin (tablier au lieu de pierres ; l'eau des gués est dessinée comme de l'eau). Les ponts ne brûlent plus (`routes.bridges.enabled: false`) : ordre refusé, bot et client ne le proposent plus. Connexité vérifiée (archipel 1 à 5, fleuve, continent, montagnes, graine 1) : mêmes composantes qu'avant ; les ponts en mer vont jusqu'à 340 u et sont droits. Reste à décider : les petites troupes hors route traversent encore l'eau sur les anciennes cases de gué.
+
+### Bataille à plusieurs fronts (2026-12-15, retour de partie de Paul, A1)
+
+**Diagnostic du bouchon.** Trois armées par trois routes contre une armée postée sur un carrefour ou un village : chacune « arrive » à environ 45 u du lieu visé (rayon du lieu + rayon de l'armée), le prend ou le pille et s'y poste. Une armée postée ne charge jamais, l'ennemi posté au centre non plus : personne ne se bat, et deux de mes armées postées au même endroit fusionnent. Reproduit : 90 s sans combat. Deuxième cause : le front de contact était compté une fois par camp, donc l'encerclement ne rapportait rien (3 × 30 contre 60 : 36 s par trois routes comme par une seule).
+
+**Règle.**
+- Une armée qui arrive sur un lieu où une armée ennemie (ni pacte ni alliance) est postée l'attaque au lieu de se poster ; si cette armée se bat déjà contre un tiers, elle attend.
+- Sur route, chaque attaquant venu par une direction écartée de plus de `fronts.sameAngle` (50°) ouvre son front ; venus du même côté, ils se cumulent.
+- Le défenseur répartit ses hommes entre les fronts au prorata des attaquants ; sur chaque front, contact = même formule qu'avant (8 × rapport ^ 0,4, ou 8 contre 8 devant les murs).
+- Dès `minFronts` (2) fronts, le défenseur est encerclé : ses coups × `encircled` (0,6). Valeur proposée ; vaut aussi devant un fort ou un château (`sieges: true`, à valider).
+- Pas de fusion pendant une bataille (déjà le cas, vérifié).
+
+**Malus mesuré** (A par trois routes contre A par une seule route, survivants de A) :
+
+| Malus | 15×3 contre 35 | 30×3 contre 60 |
+|---|---|---|
+| × 1 | 23 contre 20 | 52 contre 50 (15 s contre 36 s) |
+| × 0,8 | 27 contre 20 | 59 contre 50 |
+| **× 0,6** | 32 contre 20 | 67 contre 50 |
+| × 0,5 | 34 contre 20 | 70 contre 50 |
+
+**Bots.** Contre une cible qui demande au moins `bot.pincer.minNeed` (30) hommes, le rassemblement se fait sur deux carrefours qui abordent la cible par des routes différentes (au plus `slack` × le meilleur temps, à `apart` u l'un de l'autre) ; les vagues vont au moins chargé, l'assaut part des deux.
+
+**Rendu.** Chaque attaquant se range en arc de son côté, le défenseur se serre en cercle, une flèche discrète par front à la couleur de l'attaquant (`look.fronts`), poussière plus légère. Capture : `docs/captures/fronts-1.jpg`.
+
+**Contrôle** (graine 1, 14 bots) : fleuve 354 batailles sur route dont 5 à plusieurs fronts (9,5 s en moyenne), 4 pinces, survivant unique à 29,4 min ; archipel 380 dont 9, 6 pinces, 4 en vie à 29,7 min.

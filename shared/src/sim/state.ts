@@ -289,7 +289,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; cuts?: number; merges?: number; maxArmy?: number; ambushes?: number; ambushCharges?: number; ambushCuts?: number; bridgesBurnt?: number; cartsSent?: number; cartsArrived?: number; cartsPillaged?: number; cartMenPillaged?: number; cartsLost?: number; badArrivals?: Record<string, number>; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; cuts?: number; merges?: number; multiFront?: number; multiFrontTicks?: number; encircledBattles?: number; frontBattles?: number; maxArmy?: number; ambushes?: number; ambushCharges?: number; ambushCuts?: number; bridgesBurnt?: number; cartsSent?: number; cartsArrived?: number; cartsPillaged?: number; cartMenPillaged?: number; cartsLost?: number; badArrivals?: Record<string, number>; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -338,6 +338,9 @@ export interface BattleSide {
   engaged: number;
   /** Soldats ennemis tués par ce camp (butin de bataille). */
   killed: number;
+  /** Rework « routes », bataille à plusieurs fronts (Paul, 2026-12-15, `routes.combat.fronts`) : les armées de ce camp
+   *  groupées par direction d'arrivée (angle en radians, vers d'où elles viennent). Seulement pour le camp qui attaque. */
+  fronts?: { angle: number; armies: EntityId[] }[];
 }
 
 /** Bataille : chaque camp perd `rate` de force effective par seconde jusqu'à ce que l'un disparaisse. */
@@ -348,6 +351,10 @@ export interface Battle {
   sides: [BattleSide, BattleSide];
   rate: number;
   start: number;
+  /** Rework « routes » : camp attaqué (au centre de la bataille, réparti entre les fronts de l'autre camp ; 1 par défaut). */
+  core?: 0 | 1;
+  /** Plus grand nombre de fronts qu'a eus la bataille (mesures). */
+  maxFronts?: number;
 }
 
 /** Lien commercial entre deux marchés (automatique), parcouru par des caravanes. */

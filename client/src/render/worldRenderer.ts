@@ -857,9 +857,11 @@ export class WorldRenderer {
     g.clear();
     for (const b of s.view.battles) {
       const total = Math.max(1, b.a.count + b.b.count), R = 26 + Math.sqrt(total) * 2.2;
+      // plusieurs fronts : poussière plus légère, qu'on voie le camp encerclé se serrer
+      const dust = b.fronts && b.fronts.length > 1 ? CONFIG.routes.look.fronts.dust : 0.5;
       for (let q = 0; q < 7; q++) {
         const ph = (t * 0.6 + q / 7) % 1, ang = q * 2.4 + t * 0.7;
-        g.circle(b.x + Math.cos(ang) * R * 0.6 * ph, b.y + Math.sin(ang) * R * 0.45 * ph - ph * 12, 14 + ph * R * 0.7).fill({ color: 0xd8c49a, alpha: 0.5 * (1 - ph) });
+        g.circle(b.x + Math.cos(ang) * R * 0.6 * ph, b.y + Math.sin(ang) * R * 0.45 * ph - ph * 12, 14 + ph * R * 0.7).fill({ color: 0xd8c49a, alpha: dust * (1 - ph) });
       }
       // soldats qui tombent : petites croix qui apparaissent et s'effacent
       for (let q = 0; q < 6; q++) {
@@ -867,6 +869,20 @@ export class WorldRenderer {
         const x = b.x + ((h % 100) / 100 - 0.5) * R * 1.4, y = b.y + (Math.floor(h / 100) / 10 - 0.5) * R;
         const k = 3.5 / Math.max(z, 0.4);
         g.moveTo(x - k, y - k).lineTo(x + k, y + k).moveTo(x + k, y - k).lineTo(x - k, y + k).stroke({ width: 1.6 / z, color: q % 2 ? s.colorOf(b.a.owner) : s.colorOf(b.b.owner), alpha: 1 - ph });
+      }
+      // bataille à plusieurs fronts (Paul, 2026-12-15) : flèches discrètes qui convergent vers le camp attaqué, une
+      // par front, à la couleur de l'attaquant ; elles battent doucement si le camp attaqué est encerclé
+      if (b.fronts && b.fronts.length > 1) {
+        const F = CONFIG.routes.look.fronts, col = s.colorOf(b.core === 'a' ? b.b.owner : b.a.owner);
+        const pulse = b.encircled ? 1 + F.pulse * Math.sin(t * 4) : 1;
+        for (const ang of b.fronts) {
+          const ux = Math.cos(ang), uy = Math.sin(ang), r0 = (R + F.out / z) * pulse, r1 = R * F.in;
+          const tx = b.x + ux * r1, ty = b.y + uy * r1, hl = F.head / z, hw = F.head * 0.55 / z;
+          const bx = tx + ux * hl, by = ty + uy * hl;
+          g.moveTo(b.x + ux * r0, b.y + uy * r0).lineTo(bx, by).stroke({ width: (F.width + 2) / z, color: INK, alpha: F.alpha * 0.8, cap: 'round' });
+          g.moveTo(b.x + ux * r0, b.y + uy * r0).lineTo(bx, by).stroke({ width: F.width / z, color: col, alpha: F.alpha, cap: 'round' });
+          g.poly([tx, ty, bx - uy * hw, by + ux * hw, bx + uy * hw, by - ux * hw]).fill({ color: col, alpha: F.alpha }).stroke({ width: 1 / z, color: INK, alpha: F.alpha * 0.7 });
+        }
       }
       // barre d'équilibre : part de chaque camp
       const W = Math.max(70, 60 / z), H = Math.max(7, 6 / z), x0 = b.x - W / 2, y0 = b.y - R - 26 / Math.max(z, 0.4);

@@ -321,8 +321,30 @@ export function resolveColumns(world: World) {
     const L = world.buildings.get(a.target.id);
     if (!L) { homeward(world, a); continue; }
     if (Math.hypot(a.x - L.x, a.y - L.y) > a.r + L.r + 2) continue;
+    // rework « routes » (bouchon signalé par Paul, 2026-12-15) : une armée ennemie tient le lieu (postée dessus, ou
+    // déjà en bataille dessus) : on se bat d'abord contre elle, au lieu de prendre le lieu à côté d'elle et de s'y poster
+    if (onRoads(world) && truceLeft(world) <= 0) {
+      const foe = occupant(world, a, L);
+      if (foe) {
+        const bt = foe.battle !== null ? world.battles.get(foe.battle) : undefined;
+        if (bt && !bt.sides.some((sd) => allied(world, sd.owner, a.owner))) { a.waitUntil = world.tick + 1; continue; }
+        engage(world, a, foe);
+        if (a.battle !== null) continue;
+      }
+    }
     arrive(world, a, L);
   }
+}
+
+/** Armée ennemie (ni alliée ni en paix) sur le lieu `L`, à moins de son rayon : la plus proche de son centre. */
+function occupant(world: World, a: Army, L: Building): Army | null {
+  let best: Army | null = null, bd = Infinity;
+  for (const b of world.armies.values()) {
+    if (b.dead || b.count < 1 || allied(world, a.owner, b.owner) || atPeace(world, a.owner, b.owner)) continue;
+    const d = Math.hypot(b.x - L.x, b.y - L.y);
+    if (d <= L.r + b.r && d < bd) { bd = d; best = b; }
+  }
+  return best;
 }
 
 /** Armée postée (rework « routes ») : arrivée, sans chemin ni cible, hors bataille. */

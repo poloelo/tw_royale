@@ -667,7 +667,10 @@ export const CONFIG = {
        *  régiment. Assaut d'un fort ou d'un château (`routes.combat.siegeFront`) : pas d'encerclement, le premier rang
        *  se range au pied des murs (à `siegeRing` u du centre du lieu) sur un arc de `siegeArc` radians face à l'armée (les rangs suivants derrière lui),
        *  les autres attendent en file, en rangs serrés (écarts × `siegeSqueeze`). */
-      melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7, siegeRing: 32, siegeArc: 1.4, siegeSqueeze: 0.75 },
+      /** Bataille à plusieurs fronts (`routes.combat.fronts`) : le camp attaqué se serre en disque sur lui-même (premier
+       *  cercle de `circleR` u, écarts × `circleSqueeze` s'il est encerclé) ; chaque attaquant forme un arc de
+       *  `frontArc` radians face à lui, à √(hommes du défenseur) × `circleStep` + `circleR` + `ringGap` u de son centre. */
+      melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7, siegeRing: 32, siegeArc: 1.4, siegeSqueeze: 0.75, circleR: 4, circleSqueeze: 0.8, circleStep: 2.2, frontArc: 1.6 },
       /** Embuscade (`routes.ambush`) : les hommes, accroupis (hauteur × `squash`), plus sombres (couleur × `shade`), en
        *  rangs serrés (× `squeeze`) le long de la route, à côté d'elle ; une icône au-dessus (`iconPx` à l'écran). */
       ambush: { squash: 0.72, shade: 0.62, squeeze: 0.75, iconPx: 9, iconColor: 0x4e6b3a },
@@ -829,6 +832,14 @@ export const CONFIG = {
        *  plus de `cutRows` rangs de sa tête et de sa queue (chaque morceau garde au moins `cutMinMen` hommes) : l'avant
        *  continue vers sa cible, l'arrière s'arrête et se bat ; s'il gagne, il reprend la même route. */
       cutRows: 1, cutMinMen: 4,
+      /** Bataille à plusieurs fronts (Paul, 2026-12-15) : chaque armée du camp qui attaque arrivée d'une autre direction
+       *  (écart de plus de `sameAngle` degrés avec les fronts déjà ouverts) ouvre son front ; les armées venues du même
+       *  côté se cumulent sur le même front. Le camp attaqué répartit ses hommes entre les fronts, au prorata des
+       *  attaquants de chacun ; sur chaque front, hommes au contact comme d'habitude (`front`, `flank`). Attaqué par
+       *  `minFronts` fronts ou plus, il est encerclé : sa force au contact × `encircled`. Devant un fort ou un château
+       *  (`sieges`), chaque front a son front fixe au pied des murs (`siegeFront` de chaque côté) et la garnison se
+       *  répartit de même. */
+      fronts: { sameAngle: 50, minFronts: 2, encircled: 0.6, sieges: true },
     },
     /** Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort
      *  ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie
@@ -880,6 +891,11 @@ export const CONFIG = {
        *  jusqu'à la cible) dépasse le meilleur de `slack` au plus ; le plus proche de la cible. Postées à `at` u du
        *  carrefour au plus, elles comptent comme arrivées. Sans tel carrefour : rassemblement dans un fort, comme avant. */
       field: { enabled: true, gap: 0, maxFrom: 900, arrowMargin: 40, slack: 1.25, at: 30 },
+      /** Pince (Paul, 2026-12-15, bataille à plusieurs fronts) : contre une cible qui demande au moins `minNeed` hommes,
+       *  le rassemblement sur un carrefour se fait sur deux carrefours dont les routes entrent dans la cible par deux
+       *  routes différentes (le second au plus `slack` × le meilleur détour, à au moins `apart` u du premier) ; chaque
+       *  vague va au moins garni ; l'assaut part des deux à la fois. */
+      pincer: { enabled: true, minNeed: 30, slack: 1.6, apart: 120 },
       /** Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château
        *  (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre
        *  fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus
@@ -913,6 +929,10 @@ export const CONFIG = {
       fordWidth: 16, fordBed: 0xc8b996, stoneEvery: 11, stone: [5, 3.2] as [number, number], stoneColor: 0xa99c7f,
       routeWidthPx: 2.5, routeDashPx: 4, routeGapPx: 8, routeDotPx: 4, routeAlpha: 0.55, routeAlphaChosen: 0.85,
       previewWidthPx: 3.5, previewDashPx: 9, previewGapPx: 6,
+      /** Bataille à plusieurs fronts : une flèche par front, de `out` px au-delà du nuage de bataille jusqu'à `in` × son
+       *  rayon, trait de `width` px cerné d'encre, pointe de `head` px, opacité `alpha` ; elle bat de ± `pulse` si l'ennemi
+       *  est encerclé ; la poussière de la bataille y est plus légère (`dust`, 0,5 d'ordinaire). */
+      fronts: { out: 34, in: 1.05, width: 2.5, head: 11, alpha: 0.85, pulse: 0.06, dust: 0.22 },
       /** Un clic droit à moins de ce rayon (pixels à l'écran) d'un carrefour le vise ; plus loin, le point du terrain. */
       nodePickPx: 14,
       /** Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u),

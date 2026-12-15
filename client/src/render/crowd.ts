@@ -371,6 +371,24 @@ export class Crowds {
           fx: b.x, fy: b.y, r: M.siegeRing, squeeze: M.siegeSqueeze, arc: M.siegeArc,
         };
       }
+      // bataille à plusieurs fronts (Paul, 2026-12-15) : le camp attaqué se resserre en cercle sur lui-même ; chaque
+      // attaquant engage depuis son côté, contre la part du camp attaqué qui lui fait face
+      if (b.fronts && b.fronts.length > 1) {
+        const core = b.core === 'a' ? b.a : b.b;
+        if (core === me) return { contact: n, fx: a.x, fy: a.y, r: M.circleR, squeeze: b.encircled ? M.circleSqueeze : 1 };
+        const share = (foe.count * a.count) / Math.max(1, me.count);
+        const c = contactMen(a.count, share, siege);
+        let best: ArmyDisplay | null = null, bd = Infinity;
+        for (const o of inBattle.get(b.id) ?? []) {
+          if (o.owner === a.owner) continue;
+          const d = Math.hypot(o.x - a.x, o.y - a.y);
+          if (d < bd) { bd = d; best = o; }
+        }
+        return {
+          contact: Math.round(n * Math.min(1, c / Math.max(1, a.count))), fx: best ? best.x : b.x, fy: best ? best.y : b.y,
+          r: (best ? Math.sqrt(best.count) * M.circleStep : 0) + M.circleR + M.ringGap, squeeze: 1, arc: M.frontArc,
+        };
+      }
       // l'ennemi au contact le plus proche, sinon le lieu défendu (centre de la bataille)
       let best: ArmyDisplay | null = null, bd = Infinity;
       for (const o of inBattle.get(b.id) ?? []) {

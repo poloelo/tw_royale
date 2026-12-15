@@ -11,7 +11,8 @@ import { roadsView } from './roads';
 import { siegeKind, siegeLeft, siegeSeconds } from './siege';
 import { homeCastles, territory } from './territory';
 import { maturity } from './trade';
-import type { Army, Building, Player, World } from './state';
+import type { Army, Battle, Building, Player, World } from './state';
+import { battleFronts } from './battles';
 import { allied, campOf } from './state';
 import { castleTruceLeft, truceLeft } from './endgame';
 import { banLeft, banLeftOf } from './ban';
@@ -368,6 +369,13 @@ function cartsView(world: World, vision: Vision | null, pid: PlayerId): CartView
   return out;
 }
 
+/** Fronts d'une bataille (rework « routes ») pour la vue : seulement s'il y en a plusieurs. */
+function frontsView(world: World, bt: Battle): Pick<BattleView, 'fronts' | 'core' | 'encircled'> {
+  const f = battleFronts(world, bt);
+  if (!f) return {};
+  return { fronts: f.angles.map((x) => Math.round(x * 100) / 100), core: (bt.core ?? 1) === 1 ? 'b' : 'a', ...(f.encircled ? { encircled: true } : {}) };
+}
+
 function battlesView(world: World, vision: Vision | null, pid: PlayerId): BattleView[] {
   const out: BattleView[] = [];
   for (const bt of world.battles.values()) {
@@ -405,6 +413,7 @@ function battlesView(world: World, vision: Vision | null, pid: PlayerId): Battle
       id: bt.id, x: Math.round(bt.x), y: Math.round(bt.y), since: Math.round((world.tick - bt.start) / CONFIG.tickRate * 10) / 10,
       a: { owner: s0.owner, count: count(0), engaged: s0.engaged, mods: mods(0), ...lieu(0) },
       b: { owner: s1.owner, count: count(1), engaged: s1.engaged, mods: mods(1), ...lieu(1) },
+      ...frontsView(world, bt),
     });
   }
   return out;
