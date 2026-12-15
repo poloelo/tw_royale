@@ -219,6 +219,10 @@ export interface BuildingView {
   burning?: number;
   /** Rework « routes » : village, le fort ou le château où vont ses recrues (son fief). */
   seat?: EntityId;
+  /** Rework « routes » (une armée par bâtiment militaire) : fort ou château dont l'armée est dehors (son id ; mât vide). */
+  out?: EntityId;
+  /** Rework « routes » : fort ou château au-dessus de son plafond, hommes qui le quittent par seconde. */
+  deserting?: number;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }
@@ -249,6 +253,11 @@ export interface ArmyView {
   ban?: { tx: number; ty: number; left: number };
   /** Ronge un mur ennemi. */
   breach?: boolean;
+  /** Rework « routes » : fort ou château d'où elle est partie (visible de tous) ; elle a le porte-drapeau ; sa maison
+   *  est tombée (bannière déchirée). */
+  home?: EntityId;
+  standard?: boolean;
+  torn?: boolean;
   /** Arrêtée au pied d'un mur ennemi trop solide pour elle : les hommes qu'il faudrait pour la brèche. */
   wallStop?: number;
 }

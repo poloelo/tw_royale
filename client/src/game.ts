@@ -1261,8 +1261,17 @@ export class GameClient {
     const live = targets.filter((t): t is NonNullable<typeof t> => t !== null);
     const sh = normalize(shares.filter((_, i) => keep[i])).map((x) => x * 100);
     if (index >= 0) index = keep[index] ? keep.slice(0, index).filter(Boolean).length : -1;
-    const lieux = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && isLieuView(b) && b.battle === undefined);
+    const picked = view.buildings.filter((b) => this.ui.picked.includes(b.id) && b.owner === this.me && isLieuView(b) && b.battle === undefined);
+    // une armée par fort ou château (Paul, 2026-12-15) : un lieu dont l'armée est dehors ne lève pas, son ordre va à
+    // son armée ; sur les routes, seuls un fort ou le château lèvent
+    const roads = !!this.nav.net && CONFIG.routes.enabled;
+    const lieux = picked.filter((b) => !roads || ((b.kind === 'fort' || b.kind === 'castle') && b.out === undefined));
     const cols = this.colSources(view);
+    for (const b of picked) {
+      if (!roads || b.out === undefined || cols.some((c) => c.id === b.out)) continue;
+      const a = view.armies.find((o) => o.id === b.out && o.battle === undefined);
+      if (a) cols.push(a);
+    }
     const engine = this.ui.withEngine && view.buildings.some((b) => this.ui.picked.includes(b.id) && b.kind === 'castle' && b.engine === 0);
     const plan = planSend(lieux, cols, (k) => this.pctOf(k), live, sh, this.ui.split, engine);
     return { plan, targets: live, shares: sh, index };

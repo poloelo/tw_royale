@@ -409,7 +409,7 @@ export const CONFIG = {
     /** Au-delà de la vision, dans ce rayon supplémentaire, une armée est vue avec un effectif arrondi (hors forêt). */
     farExtra: 650,
     /** Tranches d'effectif affichées de loin (~20, ~50…). */
-    buckets: [20, 50, 100, 200, 500, 1000, 2000],
+    buckets: [5, 10, 20, 50, 100, 200, 500],
     /** Opacité du voile hors vision (le terrain reste lisible). */
     shade: 0.24,
     /** Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte)
@@ -638,7 +638,7 @@ export const CONFIG = {
    *  `diskPxPer100` × √(hommes / 100) pixels de rayon à l'écran, au moins `diskMinPx`. Traits d'encre des morts :
    *  `fallSeconds` s. */
   crowd: {
-    menPerPill: 4, maxPills: 150,
+    menPerPill: 1, maxPills: 400,
     style: 'chevalier' as 'gelule' | 'chevalier' | 'lancier' | 'banniere',
     widthPx: 7, heightPx: 12, nearScale: 1.4, bigZoom: 0.8, minZoom: 0.12,
     spacingPx: 4.8, flatX: 1.15, flatY: 0.62,
@@ -647,7 +647,7 @@ export const CONFIG = {
     bounce: { px: 1.1, speed: 9 }, tilt: 0.12, ease: 6,
     shadow: { alpha: 0.22, widthPx: 7, heightPx: 2.6 },
     sortEvery: 1, fogAlpha: 0.6,
-    diskZoom: 0.16, diskPxPer100: 4, diskMinPx: 2.5, fallSeconds: 6,
+    diskZoom: 0.16, diskPxPer100: 9, diskMinPx: 2.5, fallSeconds: 6,
     /** Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`,
      *  `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion
      *  (hauteur au-dessus de la gélule, pixels). */
@@ -656,7 +656,7 @@ export const CONFIG = {
      *  place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche,
      *  agitation en bataille, bannière (pixels). */
     regiment: {
-      maxPills: 150, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05,
+      maxPills: 1000, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05,
       fightHz: 14, fightBobPx: 0.8, fightLeanHz: 11, fightLean: 0.15,
       flag: { offsetPx: 2, footPx: 8, polePx: 24, widthPx: 10, heightPx: 7, waveHz: 6, wavePx: 1.5 },
     },
@@ -736,13 +736,20 @@ export const CONFIG = {
   /** Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le réseau de routes est généré avec la
    *  carte ; au-dessus de `offroadMax` hommes, une armée suit les routes (plus court chemin, en temps de marche) ; en
    *  dessous, elle peut aller hors route. Vitesses : `speed.base` × la taille (`army.speedBySize`) × le facteur de ce
-   *  qu'elle foule (`speed` ci-dessous ; hors route, aussi × le terrain). Armées en marche ou postées au plus : forts
-   *  tenus + `armyLimitBase` (les hommes dans un fort ou un château ne comptent pas). */
+   *  qu'elle foule (`speed` ci-dessous ; hors route, aussi × le terrain). Une armée par bâtiment militaire (Paul,
+   *  2026-12-15) : chaque fort et le château ont au plus une armée dehors (limite : forts + 1) ; elle porte sa bannière
+   *  et libère sa place en mourant ou en entrant dans un de ses forts ou son château. Une levée envoie au moins `minArmy`
+   *  hommes. Échelle des effectifs (Paul, 2026-12-15) : 1 homme vaut 5 hommes d'avant. */
   routes: {
     enabled: true,
-    offroadMax: 80,
+    offroadMax: 16,
+    minArmy: 10,
     speed: { road: 1, bridge: 1, ford: 0.45, off: 0.55 },
-    armyLimitBase: 2,
+    /** Vitesse selon l'effectif : [effectif, multiplicateur], interpolé (`army.speedBySize` à l'échelle du rework). */
+    speedBySize: [[1, 1.7], [2, 1.5], [5, 1.2], [10, 1.0], [20, 0.72], [40, 0.55], [80, 0.45]] as [number, number][],
+    /** Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque
+     *  seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. */
+    desertion: { perSecond: 0.1, min: 0.5 },
     /** Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y
      *  raccroche au point de route le plus proche, à `snap` u au plus. */
     indexCell: 200,
@@ -769,31 +776,32 @@ export const CONFIG = {
     },
     /** Forts (à la place des villes) : `perPlayer` par joueur, chacun avec `villages` villages (au plus, entre
      *  `villageDistance` u de lui). */
-    forts: { perPlayer: 2.5, villages: [2, 3] as [number, number], villageDistance: [130, 260] as [number, number] },
+    forts: { perPlayer: 1.75, villages: [2, 3] as [number, number], villageDistance: [130, 260] as [number, number] },
     /** Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre
      *  `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus
      *  d'hommes). */
-    body: { width: [2, 6] as [number, number], widthDiv: 2.2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
+    body: { width: [2, 5] as [number, number], widthDiv: 2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
     /** Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la
      *  fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
-     *  garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à
+     *  garnison d'un fort ou d'un château jusqu'à son plafond : au-dessus, le bonus se dilue, × 1 + (`garrisonMult` − 1)
+     *  × plafond / garnison ; × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à
      *  `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient :
      *  pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. */
     combat: {
-      front: 40, kill: 0.06, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
+      front: 8, kill: 0.06, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
       /** Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range`
        *  u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort
        *  parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). */
-      arrows: { range: { fort: 145, castle: 165 } as Partial<Record<LieuKind, number>>, base: 1, perMen: 50, max: 4, hit: 0.65, flight: 0.7 },
+      arrows: { range: { fort: 145, castle: 165 } as Partial<Record<LieuKind, number>>, base: 0.3, perMen: 25, max: 1.5, hit: 0.26, flight: 0.7 },
       /** Coupe (étape 3, docs/prototypes/regiments.html) : la tête d'une armée touche une colonne ennemie qui marche à
        *  plus de `cutRows` rangs de sa tête et de sa queue (chaque morceau garde au moins `cutMinMen` hommes) : l'avant
        *  continue vers sa cible, l'arrière s'arrête et se bat ; s'il gagne, il reprend la même route. */
-      cutRows: 1, cutMinMen: 10,
+      cutRows: 1, cutMinMen: 4,
     },
     /** Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort
      *  ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie
      *  dont le corps passe à moins de `pillage` u (plus sa demi-largeur) la pille et garde ses recrues. */
-    carts: { every: 10, speed: 66, pillage: 12 },
+    carts: { every: 20, speed: 66, pillage: 12 },
     /** Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s
      *  (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont
      *  la route y passait la recalculent ; sans route, elles s'arrêtent. */
@@ -806,9 +814,9 @@ export const CONFIG = {
      *  ponts (`burn`) et pille les villages ennemis (`pillage`) ; il suit un royaume cible `focus` s ; pour défendre, il
      *  envoie ce qui arrive au plus `defendSlack` s après l'ennemi. */
     bots: {
-      easy: { margin: 1.5, castleKeep: 0.5, fortKeep: 0.3, reach: 1400, squad: 15, intercept: 0.9, burn: false, pillage: false, focus: 90, defendSlack: 0 },
-      normal: { margin: 1.25, castleKeep: 0.4, fortKeep: 0.25, reach: 1900, squad: 15, intercept: 0.6, burn: true, pillage: true, focus: 150, defendSlack: 10 },
-      hard: { margin: 1.12, castleKeep: 0.35, fortKeep: 0.2, reach: 2400, squad: 12, intercept: 0.5, burn: true, pillage: true, focus: 240, defendSlack: 20 },
+      easy: { margin: 1.5, castleKeep: 0.5, fortKeep: 0.3, reach: 1400, squad: 10, intercept: 0.9, burn: false, pillage: false, focus: 90, defendSlack: 0 },
+      normal: { margin: 1.25, castleKeep: 0.4, fortKeep: 0.25, reach: 1900, squad: 10, intercept: 0.6, burn: true, pillage: true, focus: 150, defendSlack: 10 },
+      hard: { margin: 1.12, castleKeep: 0.35, fortKeep: 0.2, reach: 2400, squad: 10, intercept: 0.5, burn: true, pillage: true, focus: 240, defendSlack: 20 },
     } as Record<Difficulty, RouteBotLimits>,
     /** Bot du rework, réglages communs : il brûle un pont que franchira dans moins de `burnAhead` s une armée ennemie
      *  d'au moins `burnMin` hommes qui marche vers un de ses lieux ; il ne garde pas une armée postée sans ordre plus de
@@ -819,13 +827,16 @@ export const CONFIG = {
      *  envoie son surplus (au moins `overflow` hommes) vers son lieu le plus proche des rivaux ; il rassemble au plus
      *  `gatherSeconds` s avant de lancer l'assaut d'un fort ou d'un château ; après une recherche d'attaque sans rien de
      *  faisable, il n'en refait pas avant `searchEvery` s. Une petite mission (village, pillage) ne part pas en levée s'il
-     *  ne reste que `reserveSlots` places d'armées, ni pendant un rassemblement ; une vague décidée compte comme en
-     *  route pendant `waveSeconds` s ; l'assaut prêt sans place libre rappelle sa plus petite armée (une toutes les
-     *  `freeEvery` s). */
+     *  ne reste que `reserveSlots` bâtiments militaires sans armée dehors (dès qu'il en a deux), ni pendant un
+     *  rassemblement ; une vague décidée compte comme en route pendant `waveSeconds` s ; un rassemblement se prolonge
+     *  tant que des vagues arrivent, `gatherMax` s au plus, et son lieu n'envoie pas de vague à un autre pendant
+     *  `rallyMemory` s ; l'assaut prêt dont le lieu de rassemblement a son armée dehors la rappelle (une fois toutes les
+     *  `freeEvery` s). Toutes les `retargetEvery` s, il revérifie la cible de chacune de ses armées (déjà prise, plus
+     *  prenable, en feu, en paix, plus de route, déjà visée par une autre de ses armées plus proche) et la réaffecte. */
     bot: {
-      burnAhead: 40, burnMin: 40, idleWait: 6, pillageSquad: 20,
+      burnAhead: 40, burnMin: 8, idleWait: 6, pillageSquad: 10,
       value: { village: 1, pillage: 0.4, fort: 2.5, fortVillage: 0.6, castle: 4, castleLieu: 0.6, blocker: 0.5 },
-      survivors: 0.25, minSurvivors: 15, overflow: 30, gatherSeconds: 90, searchEvery: 2, reserveSlots: 1, waveSeconds: 20, freeEvery: 10,
+      survivors: 0.25, minSurvivors: 3, overflow: 6, gatherSeconds: 90, searchEvery: 2, reserveSlots: 1, waveSeconds: 20, freeEvery: 10, gatherMax: 180, rallyMemory: 120, retargetEvery: 2,
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
@@ -844,6 +855,10 @@ export const CONFIG = {
       /** Étape 3 : un clic droit à moins de `bridgePickPx` pixels d'un pont le vise ; pont brûlé (tablier `burnt`,
        *  flammes) ; charrette (`cart` u de long, bois `cartWood`, roues `cartWheel`, cheval `cartHorse`). */
       bridgePickPx: 16, burnt: 0x3d3026, cart: 14, cartWood: 0x7a5a36, cartWheel: 0x3a2f22, cartHorse: 0x6b4a2e,
+      /** Une armée par fort ou château (Paul, 2026-12-15) : mât au-dessus du lieu (décalé de `mastX`, `mastY` × son
+       *  rayon), bannière × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent
+       *  en `seconds` s). */
+      army: { mastX: 0.55, mastY: 0.9, flagScale: 1.4, desert: { max: 300, speed: 26, seconds: 3.5, color: 0x9a9184 } },
       fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },
@@ -857,15 +872,15 @@ export const CONFIG = {
      *  s'arrête au-delà ; un renfort peut le dépasser), garnison d'un lieu neutre (fixe, ne grossit pas), défense de base
      *  de la garnison, rayon d'influence (territoire). */
     kinds: {
-      village: { production: 0.5, cap: 60, neutral: 10, defense: 1, influence: 250, slots: 0 },
+      village: { production: 0.065, cap: 12, neutral: 2, defense: 1, influence: 250, slots: 0 },
       bourg: { production: 0.8, cap: 100, neutral: 25, defense: 1.1, influence: 320, slots: 1 },
       ville: { production: 1.2, cap: 160, neutral: 40, defense: 1.25, influence: 400, slots: 1 },
       /** Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. */
-      fort: { production: 0, cap: 300, neutral: 40, defense: 1.25, influence: 400, slots: 0 },
-      castle: { production: 1.5, cap: 250, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
+      fort: { production: 0, cap: 60, neutral: 8, defense: 1.25, influence: 400, slots: 0 },
+      castle: { production: 0.3, cap: 50, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
-    startGarrison: 30,
+    startGarrison: 6,
     /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
@@ -993,7 +1008,7 @@ export const CONFIG = {
      *  moins `markFrom` hommes, une tache de sa couleur qui dépasse le lieu de `markPer` u par racine d'homme (au plus
      *  `markMax` u, opacité `markAlpha`) ; chiffre de garnison agrandi d'un point par `labelStep` hommes (au plus
      *  `labelMax` points de plus) ; liste « Mes réservoirs » (touche R) de `listMax` lieux au plus. */
-    reservoir: { markFrom: 20, markPer: 1.6, markMax: 44, markAlpha: 0.3, labelStep: 100, labelMax: 6, listMax: 40 },
+    reservoir: { markFrom: 4, markPer: 3.6, markMax: 44, markAlpha: 0.3, labelStep: 20, labelMax: 6, listMax: 40 },
     ui: { warSeconds: 180, relationPx: 4, relationDash: 10, relationGap: 7, warTickLen: 11, warTickGap: 9, warTickPx: 2.2, offerToastSeconds: 20 },
     /** Zone de clic d'un lieu (client, pixels d'écran) : son disque, au moins `minRadius` px, plus `tolerance` px autour ;
      *  et sa pastille de garnison, dessinée dessous (± `labelHalfWidth` px, jusqu'à `labelBelow` px sous le lieu). */
@@ -1319,9 +1334,10 @@ export function secToTicks(seconds: number): number {
 
 export const armyRadius = (count: number) => CONFIG.army.radiusBase + Math.sqrt(Math.max(0, count)) * CONFIG.army.radiusPerSqrt;
 
-/** Multiplicateur de vitesse selon l'effectif (courbe interpolée). */
+/** Multiplicateur de vitesse selon l'effectif (courbe interpolée ; rework « routes » : `routes.speedBySize`, à son
+ *  échelle d'effectifs). */
 export function sizeSpeed(count: number): number {
-  const c = CONFIG.army.speedBySize;
+  const c = CONFIG.routes.enabled ? CONFIG.routes.speedBySize : CONFIG.army.speedBySize;
   if (count <= c[0][0]) return c[0][1];
   for (let i = 1; i < c.length; i++) {
     if (count <= c[i][0]) {

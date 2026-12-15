@@ -12,7 +12,32 @@ export function fixedCastleInfluence() {
 /** Branche `routes` : les systèmes débranchés (villages qui suivent, encerclement, mur, ban, remparts, caserne, engin)
  *  restent dans le code ; leurs tests les rebranchent, sans le réseau de routes (ancien modèle). À appeler en tête de
  *  fichier ; rétablis après chaque test. */
+/** Ancienne échelle des effectifs (avant le changement d'échelle des routes, Paul 2026-12-15 : 1 homme d'aujourd'hui
+ *  en vaut 5 d'avant), pour les tests de l'ancien modèle (lieux, colonnes, bot des lieux). */
+export function legacyScale() {
+  const K = CONFIG.lieux.kinds;
+  const old = {
+    village: { production: 0.5, cap: 60, neutral: 10 }, fort: { cap: 300, neutral: 40 }, castle: { production: 1.5, cap: 250 },
+    startGarrison: 30, speedBySize: CONFIG.army.speedBySize, buckets: [20, 50, 100, 200, 500, 1000, 2000],
+  };
+  let saved: typeof old | null = null;
+  beforeEach(() => {
+    saved = {
+      village: { production: K.village.production, cap: K.village.cap, neutral: K.village.neutral }, fort: { cap: K.fort.cap, neutral: K.fort.neutral },
+      castle: { production: K.castle.production, cap: K.castle.cap }, startGarrison: CONFIG.lieux.startGarrison,
+      speedBySize: CONFIG.routes.speedBySize, buckets: CONFIG.fog.buckets,
+    };
+    apply(old);
+  });
+  afterEach(() => { if (saved) apply(saved); });
+  function apply(v: typeof old) {
+    Object.assign(K.village, v.village); Object.assign(K.fort, v.fort); Object.assign(K.castle, v.castle);
+    CONFIG.lieux.startGarrison = v.startGarrison; CONFIG.routes.speedBySize = v.speedBySize; CONFIG.fog.buckets = v.buckets;
+  }
+}
+
 export function legacySystems() {
+  legacyScale();
   const L = CONFIG.lieux, saved = {
     routes: CONFIG.routes.enabled, rally: L.rally.enabled, encircle: L.encircle.enabled, wall: L.wall.enabled, ban: L.ban.enabled,
     engine: L.engine.enabled, remparts: L.structures.remparts.enabled, caserne: L.structures.caserne.enabled,

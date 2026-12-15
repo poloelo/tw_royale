@@ -11,7 +11,7 @@ import type { Camera } from './camera';
 import { Effects } from './effects';
 import { Fog } from './fog';
 import { InkFlow } from './inkFlow';
-import { Crowds } from './crowd';
+import { Crowds, drawFlag } from './crowd';
 import { LieuSprites } from './lieuSprites';
 import { Labels, type Box } from './labels';
 import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, type ArmyDisplay } from './shapes';
@@ -652,6 +652,37 @@ export class WorldRenderer {
       g.stroke({ width: px(1.5), color: L.range, alpha: 0.55 });
       for (const b of v.buildings) if (b.seat === sel.id) g.circle(b.x, b.y, b.r + 7).stroke({ width: px(2), color: L.fief, alpha: 0.9 });
     }
+    // une armée par fort ou château (Paul, 2026-12-15) : la bannière flotte sur son mât quand son armée est à la
+    // maison, le mât est vide quand elle est dehors ; une armée choisie montre sa maison, une maison choisie son armée
+    const A = CONFIG.routes.look.army, u = 1 / Math.max(z, L.minZoom), tt = now / 1000, F = CONFIG.crowd.regiment.flag;
+    const armyAt = new Map(s.armies.map((a) => [a.id, a] as const));
+    const chosen = (a: { id: number }) => ui.columns.includes(a.id) || (ui.selected?.t === 'army' && ui.selected.id === a.id);
+    const homes = new Set<number>();
+    for (const a of s.armies) if (chosen(a) && a.home !== undefined) homes.add(a.home);
+    for (const b of v.buildings) {
+      if ((b.kind !== 'fort' && b.kind !== 'castle') || b.owner === NEUTRAL) continue;
+      const mx = b.x + b.r * A.mastX, foot = b.y - b.r * A.mastY, k = u * A.flagScale;
+      if (b.out === undefined) drawFlag(g, mx - F.offsetPx * k, foot + F.footPx * k, s.colorOf(b.owner), k, tt, 1);
+      else {
+        g.moveTo(mx, foot).lineTo(mx, foot - F.polePx * k).stroke({ width: Math.max(0.5, k), color: 0x4a3a26, alpha: 0.9 });
+        g.circle(mx, foot - F.polePx * k, 1.4 * k).fill({ color: 0x4a3a26 });
+      }
+      if (homes.has(b.id)) g.circle(b.x, b.y, b.r * (b.kind === 'castle' ? 1.5 : 1) + 10 * u).stroke({ width: px(3), color: L.fief, alpha: 0.95 });
+    }
+    // le lien entre une maison choisie et son armée (ou une armée choisie et sa maison) : pointillés dorés
+    const link = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      dashedLine(g, [a.x, a.y, b.x, b.y], 6 * u, 6 * u);
+      g.stroke({ width: px(1.8), color: L.fief, alpha: 0.8 });
+    };
+    const out = sel?.out !== undefined ? armyAt.get(sel.out) : undefined;
+    if (sel && out) { g.circle(out.x, out.y, 16 * u).stroke({ width: px(3), color: L.fief, alpha: 0.95 }); link(sel, out); }
+    for (const a of s.armies) {
+      if (a.home === undefined || !chosen(a)) continue;
+      const h = v.buildings.find((b) => b.id === a.home);
+      if (h) link(a, h);
+    }
+    // désertion : des hommes quittent le fort ou le château au-dessus de son plafond, et s'éloignent en s'effaçant
+    this.stepDeserters(g, v.buildings, now, u);
     // réticule : mes lieux qu'une armée ennemie vue a pour cible
     const targeted = new Set<number>();
     for (const a of v.armies) if (a.owner !== s.me && a.target?.t === 'building') targeted.add(a.target.id);
@@ -687,6 +718,32 @@ export class WorldRenderer {
       g.moveTo(x, y).lineTo(x - (dx / l) * L.arrowLen, y - (dy / l) * L.arrowLen);
     }
     g.stroke({ width: px(1.8), color: INK, alpha: 0.95 });
+  }
+
+  /** Déserteurs (`routes.desertion`) : autant de petites gélules grises par seconde que d'hommes qui partent ; chacune
+   *  s'éloigne du lieu à pied et s'efface (`routes.look.army.desert`). */
+  private deserters: { x: number; y: number; dx: number; dy: number; t: number }[] = [];
+  private desertAcc = new Map<number, number>();
+  private lastDesert = 0;
+  private stepDeserters(g: Graphics, buildings: BuildingView[], now: number, u: number) {
+    const D = CONFIG.routes.look.army.desert, dt = Math.min(0.2, Math.max(0, (now - (this.lastDesert || now)) / 1000));
+    this.lastDesert = now;
+    for (const b of buildings) {
+      if (!b.deserting) { this.desertAcc.delete(b.id); continue; }
+      let acc = (this.desertAcc.get(b.id) ?? 0) + b.deserting * dt;
+      while (acc >= 1 && this.deserters.length < D.max) {
+        acc -= 1;
+        const ang = Math.random() * Math.PI * 2;
+        this.deserters.push({ x: b.x + Math.cos(ang) * b.r, y: b.y + Math.sin(ang) * b.r * 0.6, dx: Math.cos(ang), dy: Math.sin(ang) * 0.6, t: now });
+      }
+      this.desertAcc.set(b.id, Math.min(acc, 3));
+    }
+    this.deserters = this.deserters.filter((d) => now - d.t < D.seconds * 1000);
+    for (const d of this.deserters) {
+      const age = (now - d.t) / 1000, k = 1 - age / D.seconds, x = d.x + d.dx * D.speed * age, y = d.y + d.dy * D.speed * age;
+      const hop = Math.abs(Math.sin(age * 9 + d.t)) * 1.2 * u;
+      g.roundRect(x - 2.2 * u, y - 7 * u - hop, 4.4 * u, 7 * u, 2.2 * u).fill({ color: D.color, alpha: 0.85 * k }).stroke({ width: 0.6 * u, color: INK, alpha: 0.6 * k });
+    }
   }
 
   /** Rework « routes » (étape 3) : ponts brûlés (tablier noirci, flammes, secondes restantes) et charrettes de recrues
@@ -1180,7 +1237,9 @@ export class WorldRenderer {
         const RV = CONFIG.lieux.reservoir, grow = b.garrison >= 0 ? Math.min(RV.labelMax, Math.floor(b.garrison / RV.labelStep)) : 0;
         L.add(txt, p.x, p.y + b.r * z + (big ? 14 : 11) + grow, b.garrison >= 0 ? 0xffffff : 0xd8ccb0, (big ? 17 : 14) + grow, prio + (mine ? 5 + grow : 0), badge, neutral ? 'shield' : traitors.has(b.owner) ? 'traitor' : 'pill');
         // plein : garnison au plafond, il ne recrute plus (réglage de « Mes réservoirs »)
-        if (mine && ui.showFull && b.cap && b.garrison >= b.cap) L.add('plein', p.x, p.y - b.r * z * (castle ? 1.5 : 1) - 9, 0xfff1c8, 11, prio + 4, 0x7a5a1a, 'pill');
+        // désertion (rework « routes », Paul, 2026-12-15) : au-dessus du plafond, les hommes en trop s'en vont
+        if (b.deserting) L.add(`désertion −${b.deserting < 1 ? b.deserting.toFixed(1).replace('.', ',') : Math.round(b.deserting)}/s`, p.x, p.y - b.r * z * (castle ? 1.5 : 1) - 9, 0xffe1d6, 11, prio + 5, 0x8a2a1a, 'pill');
+        else if (mine && ui.showFull && b.cap && b.garrison >= b.cap) L.add('plein', p.x, p.y - b.r * z * (castle ? 1.5 : 1) - 9, 0xfff1c8, 11, prio + 4, 0x7a5a1a, 'pill');
       } else if (shield) L.add(focus && armed ? String(b.garrison) : `~${approxGarrison(b.garrison)}`, p.x, p.y + b.r * z + (small ? 9 : 11), 0xffffff, small ? 11 : 13, prio, badge, 'shield');
       // encerclement (jouabilité 2a) : chaîne et temps avant qu'il passe à celui qui l'encercle
       if (b.encircled && (!far || mine || b.encircled.by === s.me)) {

@@ -2,10 +2,11 @@
 // (grosse armée sur les routes, petite troupe hors route plus lente), limite d'armées, armée postée à l'arrivée,
 // production des villages vers le fort ou le château de leur seigneur le plus proche par la route.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, createGame, isLieu, levy, netRoute, nodeNear, roadPath, type Game } from '../src';
+import { CONFIG, NEUTRAL, createGame, isLieu, levy, netRoute, nodeNear, redirect, roadPath, type Game } from '../src';
 import { playPlacement } from './helpers';
 
 const game = (seed = 1, map: 'fleuve' | 'archipel' = 'fleuve'): Game => { const g = createGame({ seed, bots: 6, map }); playPlacement(g); return g; };
+const redirectHome = (g: Game, pid: string, army: number, home: number) => expect(redirect(g.match.world, pid, [army], { t: 'building', id: home })).toBeNull();
 const step = (g: Game, seconds: number) => { for (let i = 0; i < seconds * CONFIG.tickRate; i++) g.match.step(); };
 
 describe('réseau de routes', () => {
@@ -66,7 +67,7 @@ describe('marche sur le réseau', () => {
     expect(nodeNear(w.roadNet!, off.x, off.y)).toBe(-1);
     castle.garrison = 200;
     expect(levy(w, pid, [castle.id], 100, off)).toMatch(/suit les routes/);
-    castle.garrison = 60;
+    castle.garrison = CONFIG.routes.offroadMax;
     expect(levy(w, pid, [castle.id], 100, off)).toBeNull();
     const a = [...w.armies.values()].find((x) => x.owner === pid && !x.dead)!;
     expect(a.count).toBeLessThanOrEqual(CONFIG.routes.offroadMax);
@@ -90,13 +91,24 @@ describe('marche sur le réseau', () => {
     expect(a.target).toBeNull();
   });
 
-  it('limite d’armées : forts + 2', () => {
+  it('une armée par bâtiment militaire : le château n’en lève pas une deuxième tant que la sienne est dehors', () => {
     const g = game(3), { w, pid, castle } = mine(g), net = w.roadNet!;
     // carrefours que l'on peut atteindre (les forts des autres bloquent la route)
     const nodes = net.nodes.filter((n) => !n.site && net.adj[n.id].length && roadPath(w, castle, n, pid)).slice(0, 4);
-    castle.garrison = 250;
-    for (let i = 0; i < CONFIG.routes.armyLimitBase; i++) expect(levy(w, pid, [castle.id], 10, { t: 'site', x: nodes[i].x, y: nodes[i].y })).toBeNull();
-    expect(levy(w, pid, [castle.id], 10, { t: 'site', x: nodes[2].x, y: nodes[2].y })).toMatch(/Limite d’armées/);
+    castle.garrison = 50;
+    expect(levy(w, pid, [castle.id], 10, { t: 'site', x: nodes[0].x, y: nodes[0].y })).toMatch(/au moins/); // 5 hommes
+    expect(levy(w, pid, [castle.id], 40, { t: 'site', x: nodes[0].x, y: nodes[0].y })).toBeNull();
+    const a = [...w.armies.values()].find((x) => x.owner === pid && !x.dead)!;
+    expect(a.home).toBe(castle.id);
+    expect(a.standard).toBe(true);
+    expect(levy(w, pid, [castle.id], 40, { t: 'site', x: nodes[1].x, y: nodes[1].y })).toMatch(/déjà son armée dehors/);
+    expect(g.match.viewFor(pid).buildings.find((b) => b.id === castle.id)!.out).toBe(a.id);
+    // elle rentre : elle se fond dans la garnison, la place se libère
+    step(g, 1);
+    redirectHome(g, pid, a.id, castle.id);
+    step(g, 60);
+    expect(a.dead).toBe(true);
+    expect(levy(w, pid, [castle.id], 40, { t: 'site', x: nodes[1].x, y: nodes[1].y })).toBeNull();
   });
 
   it('un village possédé envoie ses recrues au fort ou au château de son seigneur le plus proche par la route', () => {

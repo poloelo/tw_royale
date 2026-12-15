@@ -2,7 +2,9 @@
 // sa cible mourait, souvent loin du front. Désormais, elle entre dans le plus proche de ses lieux.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, Match, addLieu, isLieu, type Army, type Building, type PlayerId, type TargetRef } from '../src';
-import { flatTerrain, run } from './helpers';
+import { flatTerrain, run, legacyScale } from './helpers';
+
+legacyScale();
 
 function lieuxMatch(castles: [number, number][]) {
   const m = new Match(7, castles.map((_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: false })), flatTerrain(), {

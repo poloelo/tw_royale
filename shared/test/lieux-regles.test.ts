@@ -4,7 +4,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONFIG, Match, NEUTRAL, addLieu, applyCommand, takeLieu, castleReach, createGame, isLieu, lieuSites, markTerritoryDirty, productionRate, startSpots, territory, territoryAt, type Building, type PlayerId, type TargetRef,
 } from '../src';
-import { flatTerrain, playPlacement, run } from './helpers';
+import { flatTerrain, playPlacement, run, legacyScale } from './helpers';
+
+legacyScale();
 
 /** Partie à deux (ou plus) sur terrain plat : un château par joueur, sans neutres, sans trêve. */
 function lieuxMatch(castles: [number, number][] = [[600, 600], [3600, 3600]]) {

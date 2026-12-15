@@ -108,8 +108,8 @@ describe('bot des routes', () => {
         const from = net.nodes.find((n) => { const p = roadPath(w, n, lieu, foe); return !!p && crosses(p) && len(p) > 1800 && len(p) < 2600; });
         if (!from) continue;
         lieu.owner = me;
-        if (lieu.kind === 'fort') lieu.garrison = 300;
-        const a = spawnArmy(w, foe, 120, from.x, from.y);
+        if (lieu.kind === 'fort') lieu.garrison = CONFIG.lieux.kinds.fort.cap;
+        const a = spawnArmy(w, foe, 24, from.x, from.y);
         if (applyCommand(w, foe, { t: 'redirect', armies: [a.id], target: { t: 'building', id: lieu.id } }) !== null) { lieu.owner = NEUTRAL; continue; }
         const cmds = run(g, bot, 45, (c) => c.t === 'burnBridge');
         const burn = cmds.find((c) => c.t === 'burnBridge');

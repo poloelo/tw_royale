@@ -81,8 +81,9 @@ export function stepLieux(world: World, dt: number) {
     if (!isLieu(b) || fighting.has(b.id)) continue;
     const cap = lieuCap(b);
     if (CONFIG.lieux.desertion.enabled && b.owner !== NEUTRAL && b.garrison > cap) {
-      // au-dessus du plafond, les hommes en trop désertent peu à peu (`lieux.desertion`)
-      const lost = (b.garrison - cap) * CONFIG.lieux.desertion.perSecond * dt;
+      // au-dessus du plafond, les hommes en trop désertent (`lieux.desertion` ; sur le réseau, vite : `routes.desertion`)
+      const D = CONFIG.routes.desertion, excess = b.garrison - cap;
+      const lost = routesVillages(world) ? Math.min(excess, Math.max(D.min, excess * D.perSecond) * dt) : excess * CONFIG.lieux.desertion.perSecond * dt;
       b.garrison -= lost;
       world.stats.deserted = (world.stats.deserted ?? 0) + lost;
       const by = (world.stats.desertedAt ??= {}); // par lieu, pour le journal des mesures
@@ -147,7 +148,11 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
     else if (b.kind === 'castle') winner.stats.castlesTaken++;
   }
   world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
-  if (b.kind === 'fort' || b.kind === 'castle') world.blockVersion++; // les routes bloquées changent
+  if (b.kind === 'fort' || b.kind === 'castle') {
+    world.blockVersion++; // les routes bloquées changent
+    // une armée par bâtiment militaire : les armées de ce bâtiment perdent leur maison (bannière déchirée)
+    for (const a of world.armies.values()) if (a.home === b.id && a.owner !== by) a.home = null;
+  }
   b.burnUntil = undefined;
   b.cartLoad = 0; // les recrues qui attendaient la charrette sont perdues
   // rework « routes » : fort pris, les villages de son fief redeviennent neutres (sans garnison ; docs/rework-routes.md §4)

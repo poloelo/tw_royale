@@ -205,6 +205,11 @@ export interface Army {
   /** Mesure seulement : ce que l'ordre voulait faire du lieu visé quand il a été donné (prendre ou piller), pour compter
    *  les arrivées sur une cible devenue invalide (`stats.badArrivals`). */
   aim?: 'take' | 'pillage';
+  /** Rework « routes » (une armée par bâtiment militaire, Paul 2026-12-15) : le fort ou le château d'où elle est partie
+   *  (null : il est tombé, sa bannière est déchirée, elle n'a plus de maison) ; `standard` : elle a le porte-drapeau
+   *  (l'arrière d'une colonne coupée n'en a pas, mais compte comme l'armée du même bâtiment). */
+  home?: EntityId | null;
+  standard?: boolean;
 }
 
 /** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa

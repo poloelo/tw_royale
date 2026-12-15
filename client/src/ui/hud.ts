@@ -195,7 +195,7 @@ export class Hud {
     if (me.maxArmies > 0) {
       setText(this.armies, `Armées ${me.campaign} / ${me.maxArmies}`);
       this.armies.classList.toggle('neg', me.campaign >= me.maxArmies);
-      this.armies.title = `Vos armées en campagne, et leur limite : vos forts + ${CONFIG.routes.armyLimitBase}. Au-dessus de ${CONFIG.routes.offroadMax} hommes, une armée suit les routes ; en dessous, elle peut couper à travers champs, plus lentement.`;
+      this.armies.title = `Vos armées dehors, et leur limite : une par fort et une pour le château (la bannière quitte son mât). Une armée compte au moins ${CONFIG.routes.minArmy} hommes ; au-dessus de ${CONFIG.routes.offroadMax}, elle suit les routes ; en dessous, elle peut couper à travers champs, plus lentement.`;
     } else setText(this.armies, '');
     setText(this.where, `dans vos lieux ${st.inLieux} · en colonnes ${st.inArmies}${st.full ? ` · ${st.full} plein${st.full > 1 ? 's' : ''}` : ''}`);
     this.where.title = 'Où sont vos hommes. Un lieu plein (à son plafond) ne recrute plus : levez-en des hommes.';

@@ -1,5 +1,5 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
-import { onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
+import { armyOut, garrisonBonus, isHold, onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
 import type { ArmyView, BattleView, BridgeView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
@@ -41,7 +41,16 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
   if (isLieu(b)) {
     v.cap = lieuCap(b);
     // rework « routes » : la garnison d'un fort ou d'un château vaut × `combat.garrisonMult` au front
-    v.defense = r2(onRoads(world) && (b.kind === 'fort' || b.kind === 'castle') ? CONFIG.routes.combat.garrisonMult : lieuDefense(b));
+    const holdOnRoads = onRoads(world) && isHold(b);
+    v.defense = r2(holdOnRoads ? garrisonBonus(b.garrison, lieuCap(b)) : lieuDefense(b));
+    if (holdOnRoads && b.owner !== NEUTRAL) {
+      // une armée par bâtiment militaire : son armée dehors (mât vide), visible de tous
+      const out = armyOut(world, b);
+      if (out) v.out = out.id;
+      // désertion au-dessus du plafond (`routes.desertion`) : hommes par seconde
+      const excess = b.garrison - lieuCap(b);
+      if (excess > 0.5 && !battleAt?.has(b.id)) v.deserting = r2(Math.min(excess, Math.max(CONFIG.routes.desertion.min, excess * CONFIG.routes.desertion.perSecond)));
+    }
     v.prodMult = r2(b.prodMult);
     if (b.owner !== NEUTRAL) v.production = r2(productionRate(b) * betrayalMult(world, b.owner));
     const bt = battleAt?.get(b.id);
@@ -62,6 +71,14 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (mine) { v.grain = Math.floor(b.grain); v.supplied = fieldSupplied(world, b); }
   }
   return v;
+}
+
+/** Lieu hors de vue : garnison inconnue (et ce qui la trahirait : défense diluée au-dessus du plafond, désertion). */
+function hideGarrison(bv: BuildingView, roads: boolean): BuildingView {
+  const out: BuildingView = { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) };
+  delete out.deserting;
+  if (roads && out.defense !== undefined && (out.kind === 'fort' || out.kind === 'castle')) out.defense = CONFIG.routes.combat.garrisonMult;
+  return out;
 }
 
 /** Effectif arrondi à la tranche la plus proche (échelle logarithmique) : ~20, ~50, ~100… */
@@ -85,6 +102,13 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
     if (a.trail) v.trail = a.trail.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   }
   if (a.battle !== null) v.battle = a.battle;
+  // une armée par bâtiment militaire : sa maison (visible de tous, comme sa bannière), le porte-drapeau ; sans maison
+  // (bâtiment tombé), bannière déchirée
+  if (a.home != null) v.home = a.home;
+  if (a.home !== undefined && world.roadNet) {
+    if (a.standard) v.standard = true;
+    if (a.home === null) v.torn = true;
+  }
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
   if (a.breach) v.breach = true;
@@ -177,7 +201,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
       // royaume seulement en vue
       const bv = buildingView(world, b, false, world.tick);
       // hors de vue : l'encerclement se voit, pas le temps qu'il lui reste (il dirait la garnison)
-      buildings.push(b.owner === NEUTRAL || observe.exact ? bv : { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) });
+      buildings.push(b.owner === NEUTRAL || observe.exact ? bv : hideGarrison(bv, onRoads(world)));
     } else if (b.kind === 'town') {
       // ville libre : toujours visible, avec sa garnison (connue de tous)
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);
@@ -185,7 +209,7 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     } else if (b.kind === 'castle') {
       // les châteaux de tous les joueurs restent visibles (couleur, niveau), sans leur état
       const { siege: _s, ...bv } = buildingView(world, b, false, world.tick);
-      buildings.push({ ...bv, garrison: -1, stale: true });
+      buildings.push(hideGarrison(bv, onRoads(world)));
     }
   }
   const armies: ArmyView[] = [];

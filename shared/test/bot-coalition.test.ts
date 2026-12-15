@@ -3,7 +3,9 @@
 // marche sur un château du leader.
 import { afterEach, describe, expect, it } from 'vitest';
 import { BotRunner, CONFIG, Match, NEUTRAL, SeigneurBot, addLieu, type Command, type WorldView } from '../src';
-import { flatTerrain } from './helpers';
+import { flatTerrain, legacyScale } from './helpers';
+
+legacyScale();
 
 const N = CONFIG.lieux.bots.normal, keep = { leaderBias: N.leaderBias, focus: CONFIG.lieux.botDiplo.focusBias, on: CONFIG.lieux.botCoalition.enabled };
 afterEach(() => { N.leaderBias = keep.leaderBias; CONFIG.lieux.botDiplo.focusBias = keep.focus; CONFIG.lieux.botCoalition.enabled = keep.on; });

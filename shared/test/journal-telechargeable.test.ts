@@ -16,6 +16,7 @@ describe('journal téléchargeable', () => {
     const castle = w.buildings.get(w.players.get('me')!.castleId!)!;
     const target = [...w.buildings.values()].filter((b) => isLieu(b) && b.owner === NEUTRAL)
       .sort((a, b) => Math.hypot(a.x - castle.x, a.y - castle.y) - Math.hypot(b.x - castle.x, b.y - castle.y))[0];
+    castle.garrison = Math.max(castle.garrison, 2 * CONFIG.routes.minArmy); // une armée compte au moins `minArmy` hommes
     const cmd: Command = { t: 'levy', from: [castle.id], pct: 50, target: { t: 'building', id: target.id } };
     g.match.queueCommand('me', cmd);
     journal.onCommand('me', cmd);

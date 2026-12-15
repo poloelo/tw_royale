@@ -20,7 +20,7 @@ import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, routesVillages, seatHolds, takeLieu } from './lieux';
 import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall';
 import { noteMove } from './roads';
-import { roadArmyCount, roadArmyLimit, bodyLength, bodyHalfWidth, bodyLine, bodyRows, distToLine, projectOnLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
+import { armyOut, isHold, bodyLength, bodyHalfWidth, bodyLine, bodyRows, distToLine, projectOnLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
@@ -103,8 +103,11 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     const n = Math.floor(b.garrison * share + 1e-9);
     if (n < 1) { err ??= 'Pas assez d’hommes'; continue; }
     if (onRoads(world)) {
-      // limite d'armées (forts + 2) ; hors route : petites troupes seulement
-      if (roadArmyCount(world, pid) >= roadArmyLimit(world, pid)) { err ??= `Limite d’armées atteinte (${roadArmyLimit(world, pid)} : vos forts + ${CONFIG.routes.armyLimitBase})`; continue; }
+      // une armée par bâtiment militaire (Paul, 2026-12-15) : un fort ou le château, sans son armée dehors, envoie au
+      // moins `minArmy` hommes ; hors route : petites troupes seulement
+      if (!isHold(b)) { err ??= 'Seuls un fort ou le château lèvent une armée'; continue; }
+      if (armyOut(world, b)) { err ??= `${b.kind === 'castle' ? 'Le château' : 'Ce fort'} a déjà son armée dehors : donnez-lui un ordre, ou attendez qu’elle rentre`; continue; }
+      if (n < CONFIG.routes.minArmy) { err ??= `Une armée compte au moins ${CONFIG.routes.minArmy} hommes`; continue; }
       if (target.t === 'site' && !mayLeaveRoad(n) && !isNodeAt(world, dest)) { err ??= offroadMessage; continue; }
     }
     const path = columnPath(world, pid, b, dest, n);
@@ -112,6 +115,7 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     b.garrison -= n;
     const a = spawnArmy(world, pid, n, b.x, b.y);
     a.source = b.id;
+    if (onRoads(world)) { a.home = b.id; a.standard = true; }
     a.path = path.slice(1);
     a.target = { ...dest.to };
     a.aim = aimOf(world, pid, a.target);
@@ -252,6 +256,8 @@ const aims = (a: Army, b: Army) => a.target?.t === 'army' && a.target.id === b.i
 
 function merge(into: Army, from: Army) {
   setCount(into, into.count + from.count);
+  // rework « routes » : la fusion garde la maison de la plus grosse ; le porte-drapeau d'une même maison passe
+  if (from.standard && into.home === from.home) into.standard = true;
   if (from.engine) { into.engine = true; from.engine = false; }
   from.dead = true;
 }
@@ -358,6 +364,8 @@ function cutColumn(world: World, a: Army, b: Army, line: Vec[]): Army | null {
   rear.source = b.source;
   rear.target = b.target ? { ...b.target } : null;
   rear.aim = b.aim;
+  // le porte-drapeau est en tête : l'arrière est un groupe sans bannière, mais reste l'armée du même bâtiment
+  if (b.home !== undefined) { rear.home = b.home; rear.standard = false; }
   // jusqu'à la tête de la colonne (là où l'avant est passé), puis la même route
   const ahead: Leg[] = [];
   for (let i = hit.seg - 1; i >= 0; i--) ahead.push({ x: line[i].x, y: line[i].y, k: 'road' });

@@ -161,16 +161,42 @@ export function offroadPath(world: World, from: Vec, to: Vec): Leg[] | null {
 /** Le point visé est-il sur le réseau (un nœud) ? */
 export const isNodeAt = (world: World, p: Vec) => onRoads(world) && nodeNear(world.roadNet, p.x, p.y, 3) >= 0;
 
-/** Armées d'un royaume en marche ou postées (le ban ne compte pas), et sa limite : forts tenus + `armyLimitBase`. */
+/** Multiplicateur d'une garnison de `garrison` hommes dans un lieu de plafond `cap` (`routes.combat.garrisonMult`
+ *  jusqu'au plafond ; au-dessus, les hommes en trop se battent sans le bonus des murs : il se dilue). */
+export function garrisonBonus(garrison: number, cap: number): number {
+  const m = CONFIG.routes.combat.garrisonMult;
+  return garrison <= cap || garrison <= 0 ? m : 1 + (m - 1) * (cap / garrison);
+}
+
+/** Bâtiment militaire (rework « routes », Paul 2026-12-15) : un fort ou un château. Chacun a au plus une armée dehors. */
+export const isHold = (b: { kind: string }) => b.kind === 'fort' || b.kind === 'castle';
+
+/** Armée dehors d'un fort ou d'un château de son maître (une armée coupée en deux en compte deux morceaux) : la première
+ *  trouvée, ou null s'il peut en envoyer une. */
+export function armyOut(world: World, b: { id: number; owner: PlayerId }): Army | null {
+  let found: Army | null = null;
+  for (const a of world.armies.values()) {
+    if (a.dead || a.home !== b.id || a.owner !== b.owner) continue;
+    if (a.standard) return a;
+    found ??= a;
+  }
+  return found;
+}
+
+/** Forts et châteaux d'un royaume dont l'armée est dehors, et leur nombre (sa limite d'armées : forts + château). */
 export function roadArmyCount(world: World, pid: PlayerId): number {
-  let n = 0;
-  for (const a of world.armies.values()) if (!a.dead && a.owner === pid && !a.ban) n++;
-  return n;
+  const homes = new Set<number>();
+  for (const a of world.armies.values()) {
+    if (a.dead || a.owner !== pid || a.home == null) continue;
+    const h = world.buildings.get(a.home);
+    if (h && h.owner === pid) homes.add(a.home);
+  }
+  return homes.size;
 }
 export function roadArmyLimit(world: World, pid: PlayerId): number {
-  let forts = 0;
-  for (const b of world.buildings.values()) if (b.owner === pid && b.kind === 'fort') forts++;
-  return forts + CONFIG.routes.armyLimitBase;
+  let n = 0;
+  for (const b of world.buildings.values()) if (b.owner === pid && isHold(b)) n++;
+  return n;
 }
 
 /** Hommes de front d'un régiment de `count` hommes. */

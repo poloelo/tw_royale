@@ -182,7 +182,7 @@ export class Crowds {
   private hosts = new Map<number, Host>();
   private disks = new Map<number, Particle>();
   private falls: Fall[] = [];
-  private flags: { x: number; y: number; color: number; u: number; alpha: number }[] = [];
+  private flags: { x: number; y: number; color: number; u: number; alpha: number; torn?: boolean }[] = [];
   private frame = 0;
   /** Durée du dernier tri en profondeur (ms), pour la mesure. */
   sortMs = 0;
@@ -293,7 +293,9 @@ export class Crowds {
       sh.scaleX = sh.scaleY = scale;
       sh.alpha = C.shadow.alpha * alpha;
       shadowsOut.push(sh);
-      if (r === 0 && c === Math.floor(width / 2)) this.flags.push({ x: sp.x, y: sp.y, color: tint, u, alpha });
+      // bannière de sa maison (une armée par fort ou château) : seulement le porte-drapeau ; déchirée et grise si sa
+      // maison est tombée (sans bannière : l'arrière d'une colonne coupée)
+      if (r === 0 && c === Math.floor(width / 2) && (a.standard || a.home === undefined)) this.flags.push({ x: sp.x, y: sp.y, color: a.torn ? 0x8d877c : tint, u, alpha, torn: !!a.torn });
       if (q.x < minX) minX = q.x; if (q.x > maxX) maxX = q.x; if (q.y < minY) minY = q.y; if (q.y > maxY) maxY = q.y;
     }
     h.rx = Math.max(a.x - minX, maxX - a.x) + C.widthPx * u;
@@ -424,7 +426,7 @@ export class Crowds {
     this.particles.update();
     // morts : de petits traits d'encre qui s'effacent
     this.flagsG.clear();
-    for (const f of this.flags) drawFlag(this.flagsG, f.x, f.y, f.color, f.u, now, f.alpha);
+    for (const f of this.flags) drawFlag(this.flagsG, f.x, f.y, f.color, f.u, now, f.alpha, f.torn);
     this.flags.length = 0;
     const fg = this.fallsG.clear();
     this.falls = this.falls.filter((f) => now - f.t < C.fallSeconds);
@@ -460,11 +462,15 @@ function mergeSorted(lists: Pill[][]): Pill[] {
   return acc;
 }
 
-/** Bannière d'un régiment : hampe d'encre et fanion à la couleur du seigneur, qui flotte (pixels d'écran × `u`). */
-function drawFlag(g: Graphics, x: number, y: number, color: number, u: number, now: number, alpha: number) {
-  const F = CONFIG.crowd.regiment.flag, wave = Math.sin(now * F.waveHz) * F.wavePx * u;
+/** Bannière d'un régiment : hampe d'encre et fanion à la couleur du seigneur, qui flotte (pixels d'écran × `u`) ;
+ *  déchirée (bord en dents, grise) quand sa maison est tombée. La même que sur le mât de son fort ou de son château. */
+export function drawFlag(g: Graphics, x: number, y: number, color: number, u: number, now: number, alpha: number, torn = false) {
+  const F = CONFIG.crowd.regiment.flag, wave = Math.sin(now * F.waveHz + x * 0.01) * F.wavePx * u;
   const px = x + F.offsetPx * u, top = y - F.polePx * u;
   g.moveTo(px, y - F.footPx * u).lineTo(px, top).stroke({ width: Math.max(0.5, u), color: 0x4a3a26, alpha });
-  g.poly([px, top, px + F.widthPx * u, top + F.heightPx * 0.3 * u + wave, px, top + F.heightPx * u])
-    .fill({ color, alpha }).stroke({ width: 0.6 * u, color: 0x3b2d20, alpha: 0.7 * alpha });
+  const w = F.widthPx * u, h = F.heightPx * u;
+  const pts = torn
+    ? [px, top, px + w * 0.8, top + h * 0.2 + wave, px + w * 0.45, top + h * 0.38, px + w * 0.7, top + h * 0.55 + wave, px + w * 0.3, top + h * 0.7, px, top + h * 0.85]
+    : [px, top, px + w, top + h * 0.3 + wave, px, top + h];
+  g.poly(pts).fill({ color, alpha }).stroke({ width: 0.6 * u, color: 0x3b2d20, alpha: 0.7 * alpha });
 }

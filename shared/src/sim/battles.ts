@@ -11,8 +11,8 @@ import type { PlayerId } from '../types';
 import { creditKills, setCount } from './armies';
 import { positionMods, positionMult } from './combat';
 import { garrisonMult } from './endgame';
-import { isLieu, lieuDefense, settleLieuBattle } from './lieux';
-import { onRoads } from './roadMove';
+import { isLieu, lieuCap, lieuDefense, settleLieuBattle } from './lieux';
+import { garrisonBonus, onRoads } from './roadMove';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
 
 /** Multiplicateur de force d'une garnison : défense du lieu (refonte), ou celle d'une ville libre (ancien jeu). */
@@ -179,7 +179,7 @@ function frontPower(world: World, b: Battle, k: 0 | 1): number {
   const C = CONFIG.routes.combat, s = b.sides[k];
   let room = C.front, p = 0;
   const g = garrisonOf(world, s);
-  if (g && g.garrison >= 1) { const n = Math.min(room, g.garrison); p += n * C.garrisonMult; room -= n; }
+  if (g && g.garrison >= 1) { const n = Math.min(room, g.garrison); p += n * garrisonBonus(g.garrison, lieuCap(g)); room -= n; }
   for (const a of armiesOf(world, s)) {
     if (room <= 0) break;
     const n = Math.min(room, a.count);

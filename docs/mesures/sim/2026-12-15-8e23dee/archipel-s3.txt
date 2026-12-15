@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (7 en vie) — classement par lieux :
+  Valdemar 53, Sancha 33, Edmond 22, Ulric 22, Sigurd 18, Zénobie 11, Urraca 5
+Éliminations (7) : 8,4 · 11,7 · 12,5 · 19,2 · 21,0 · 27,8 · 32,8 min
+Survivants : 25 min 9, 35 min 7, 45 min 7 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 39, le plus long 3,4 min, médiane 0,9 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 35 (le plus pris : 7 fois)
+Plus grand royaume à 3 min : 10,6 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 94 sur 154 au départ ; pris à un royaume 10 (11 %), ailleurs 10 sur 60 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 8,4 min (Brunhild)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 1,5 min
+Prises de lieux : 307 (6,8/min), minutes sans prise : 10 sur 45
+  par minute : 91 41 19 13 17 5 10 16 6 6 2 2 2 1 0 1 0 3 6 1 0 1 0 0 1 2 2 2 4 5 2 0 8 0 0 0 1 4 3 0 5 14 6 4 1
+Assauts reçus par royaume : max 28 (Ulric), moyenne 12,7
+  cibles : leader du moment 6 %, moitié faible 39 % (178 assauts sur des royaumes)
+  le plus attaqué (Ulric) : 26 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 378, taille médiane 229 hommes ; interceptions : 651
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 7
+Châteaux pris : 7 (8,4 · 11,7 · 12,5 · 19,2 · 21,0 · 27,8 · 32,8 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 20924 (tués 13492), colonnes coupées 37, ponts brûlés 7 ; charrettes 19844 parties, 16903 arrivées, 2887 pillées (12212 recrues), 26 perdues
+Diplomatie : pactes de non-agression 47 (expirés 17), alliances 0, trahisons 3
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 164 (rien)
+Lieux neutres restants : 3 min 4, 6 min 4, 10 min 1
+Calcul : 1,66 ms par tick
