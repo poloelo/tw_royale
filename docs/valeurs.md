@@ -9,10 +9,6 @@ Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une 
 - **Interface** (441 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (420 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
-**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
-
-`interp.delayTicks`, `interp.rateWindow`, `interp.correctSeconds`, `interp.snapTicks`
-
 ## Modèle
 
 ### `army`
@@ -147,7 +143,7 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `startGarrison` | 6 | Hommes du château de départ. |
+| `startGarrison` | 20 | Hommes du château de départ. |
 | `fertilityFactor` | [0.8, 1.25] | Facteur de production selon la fertilité du sol, en ligne droite : `fertility.min` → [0], `fertility.max` → [1]. |
 | `defenseCap` | 2 | Défense d'une garnison : base × remparts, au plus N. Les colonnes gardent les effets de position (`defense`, `battle.fordMult`), la garnison non. |
 | `spacing` | 250 |  |

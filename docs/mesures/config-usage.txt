@@ -114,6 +114,9 @@ non lues : domination.powerShare, domination.powerFrom
 ## economy : 0 lues, 12 non lues
 non lues : economy.startGold, economy.castleIncome, economy.fieldCost, economy.fieldCostGrowth, economy.fieldIncome, economy.fieldGrowTime, economy.demolishRefund, economy.recruitCost, economy.upkeep, economy.armyUpkeepMult, economy.desertPerSecond, economy.treasuryPerCastle
 
+## interp : 0 lues, 4 non lues
+non lues : interp.delayTicks, interp.rateWindow, interp.correctSeconds, interp.snapTicks
+
 ## loot : 0 lues, 3 non lues
 non lues : loot.share.village, loot.share.other, loot.perKill
 

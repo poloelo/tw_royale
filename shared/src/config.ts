@@ -949,7 +949,7 @@ export const CONFIG = {
       castle: { production: 0.3, cap: 50, neutral: 0, defense: 1.5, influence: 520, slots: 2 },
     } as Record<LieuKind, LieuStats>,
     /** Hommes du château de départ. */
-    startGarrison: 6,
+    startGarrison: 20,
     /** Influence d'un château (jouabilité, point 1b) : `base` + `perLieu` par lieu de son maître (châteaux
      *  compris), au plus `kinds.castle.influence`. Un royaume qui s'étend voit ses châteaux couvrir plus loin. */
     castleInfluence: { base: 300, perLieu: 20 },
