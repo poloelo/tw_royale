@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 2, 14 joueurs, normal)
+Fin : un seul survivant (Fiona) à 35,7 min
+Éliminations (13) : 8,5 · 9,5 · 9,8 · 10,2 · 11,6 · 14,1 · 14,8 · 16,4 · 16,5 · 17,2 · 20,8 · 31,7 · 35,7 min
+Survivants : 25 min 3, 35 min 2, 45 min 1 ; survivant unique à 35,7 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 33, le plus long 3,8 min, médiane 0,5 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 59 (le plus pris : 13 fois)
+Plus grand royaume à 3 min : 8,0 % de la terre (Magnus)
+Lieux au bord de l'eau (< 150 u) : 71 sur 138 au départ ; pris à un royaume 12 (17 %), ailleurs 8 sur 67 (12 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 8,5 min (Clovis)
+Agonie (moitié du max de lieux → élimination) : médiane 1,4 min, max 6,1 min
+Prises de lieux : 378 (10,6/min), minutes sans prise : 5 sur 35
+  par minute : 22 70 16 14 14 15 25 18 16 19 21 15 4 17 10 14 22 7 9 4 1 0 0 1 1 3 2 0 4 4 4 4 1 0 0 1
+Assauts reçus par royaume : max 25 (Frédégonde), moyenne 10,0
+  cibles : leader du moment 16 %, moitié faible 41 % (140 assauts sur des royaumes)
+  le plus attaqué (Frédégonde) : 96 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 397, taille médiane 34 hommes ; interceptions : 337
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (8,5 · 9,5 · 9,8 · 10,2 · 11,6 · 14,1 · 14,8 · 16,4 · 16,5 · 17,2 · 20,8 · 31,7 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1969 (tués 493), colonnes coupées 24, ponts brûlés 12 ; charrettes 7296 parties, 6651 arrivées, 583 pillées (683 recrues), 57 perdues ; fusions 103 (plus grosse armée 143) ; embuscades 46 (charges 5, coupes 4)
+Diplomatie : pactes de non-agression 5 (expirés 0), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 149 (rien)
+Lieux neutres restants : 3 min 30, 6 min 22, 10 min 45
+Calcul : 1,77 ms par tick

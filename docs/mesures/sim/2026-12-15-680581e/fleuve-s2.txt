@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 2, 14 joueurs, normal)
+Fin : un seul survivant (Hildegarde) à 29,0 min
+Éliminations (13) : 7,6 · 10,7 · 14,2 · 15,0 · 15,2 · 17,4 · 18,3 · 18,9 · 19,6 · 20,1 · 22,8 · 27,0 · 29,0 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 29,0 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 27, le plus long 5,7 min, médiane 0,8 min, plus de 3 min 4
+Lieux pris 3 fois ou plus : 52 (le plus pris : 20 fois)
+Plus grand royaume à 3 min : 10,2 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 36 sur 137 au départ ; pris à un royaume 6 (17 %), ailleurs 14 sur 101 (14 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,6 min (Déodat)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 9,7 min
+Prises de lieux : 391 (13,5/min), minutes sans prise : 2 sur 29
+  par minute : 28 52 20 24 25 30 16 20 26 23 10 19 13 8 14 16 7 6 9 8 3 1 3 0 5 1 2 0 1 1
+Assauts reçus par royaume : max 22 (Radegonde), moyenne 10,3
+  cibles : leader du moment 13 %, moitié faible 43 % (144 assauts sur des royaumes)
+  le plus attaqué (Radegonde) : 13 lieux au plus, 8e sur 14 — un faible
+Batailles : 316, taille médiane 28 hommes ; interceptions : 194
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,6 · 10,7 · 14,2 · 15,0 · 15,2 · 17,4 · 18,3 · 18,9 · 19,6 · 20,1 · 22,8 · 27,0 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1478 (tués 395), colonnes coupées 20, ponts brûlés 27 ; charrettes 4738 parties, 4357 arrivées, 328 pillées (396 recrues), 44 perdues ; fusions 100 (plus grosse armée 129) ; embuscades 35 (charges 6, coupes 6)
+Diplomatie : pactes de non-agression 9 (expirés 1), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 151 (rien)
+Lieux neutres restants : 3 min 38, 6 min 46, 10 min 38
+Calcul : 2,04 ms par tick

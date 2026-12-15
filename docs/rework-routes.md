@@ -243,3 +243,20 @@ Ce qui suit note ce qui est codé ; le cadrage ci-dessus fait foi. Décisions de
 - **Journal** : `motif` sur chaque levée et `ordre_armee` (château visé, fort sur la route, fort qui menace notre château, défense nécessaire, opportunité, débordement, retour, continue après une prise…), `statut` (leader, 2e, 3e) ; dans les décisions, `statut` et `chateau_vise` (besoin, forts sur la route, réunissables, faisable).
 - **Résumé de série** : assauts de château du leader (le plus de lieux à cet instant) lancés après 20 min, forts pris qui tiennent 5 min, interceptions, rappels et renforts, forts gardés ou laissés.
 - Test : `bot-decapitation.test.ts`.
+- **Série** archipel et fleuve 1-8 (`docs/mesures/sim/2026-12-15-680581e`, contre `cb017ac`) :
+
+  | | avant `cb017ac` | décapitation `680581e` |
+  |---|---|---|
+  | survivant unique entre 25 et 35 min | 0 / 16 | 9 / 16 (archipel 6, fleuve 3) |
+  | victoires (médiane) | 2 / 16 (41,7) | 15 / 16 (33,4 ; de 28,6 à 41,4) |
+  | en vie à 10 / 20 / 30 / 45 min | 13 / 11 / 9 / 7 | 12 / 5 / 2,5 / 1 |
+  | aucun combat de plus de 5 min | 9 / 16 | 13 / 16 |
+  | première élimination | 8,5 min | 7,9 min |
+  | assauts de château (réussis) | 10,9 (67 %) | 16,9 (76 %) |
+  | assauts de château du leader après 20 min | — | 3,8 |
+  | prises entre royaumes, part nette | 234,2 ; 22 % | 107,3 ; 41 % |
+  | forts pris, qui tiennent 5 min | — | 118,8 ; 31 % |
+  | interceptions ; rappels et renforts | 143 (leader d'archipel 1) | 17,3 ; 90,7 |
+  | forts pris gardés ; laissés | — | 90,1 ; 6,5 |
+
+- **Ce que fait le leader dans les parties trop longues** (fleuve 1, 3, 5, 6 à 37-41 min ; archipel 7, 4 en vie à 45 min) : il vise bien les châteaux (la moitié de ses ordres après 20 min : « château visé » ; le reste surtout des villages « opportunité »), mais (1) il hésite entre deux châteaux : le château visé est recalculé à chaque recherche et bascule quand une garnison bouge (fleuve 1, Sigurd : Ingrid ↔ Odile toutes les 30 à 60 s de 24 à 38 min, le rassemblement changeant de cible à chaque fois) ; (2) il lance au besoin estimé (~100 hommes) alors qu'il pourrait en réunir 430 à 690 ; (3) il arrive en vagues : sur 169 assauts de château après 20 min, 57 engagent moins d'hommes que la garnison (7 à 16 contre 50), et le défenseur renforce son château au-dessus du plafond (102, 136, 171 hommes), si bien que des assauts de 115 à 349 hommes échouent. Archipel 7, Daria : 8 assauts sur Godric de 74, 59, 54, 13, 16, 14, 12 puis 123 hommes avant de le prendre.

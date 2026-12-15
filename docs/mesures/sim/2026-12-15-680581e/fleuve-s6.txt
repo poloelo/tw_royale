@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Rowena) à 38,2 min
+Éliminations (13) : 9,9 · 11,2 · 13,2 · 19,3 · 19,5 · 22,5 · 22,5 · 22,9 · 23,6 · 26,5 · 27,6 · 33,3 · 38,2 min
+Survivants : 25 min 5, 35 min 2, 45 min 1 ; survivant unique à 38,2 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 36, le plus long 3,6 min, médiane 0,9 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 62 (le plus pris : 18 fois)
+Plus grand royaume à 3 min : 11,0 % de la terre (Perrine)
+Lieux au bord de l'eau (< 150 u) : 34 sur 142 au départ ; pris à un royaume 8 (24 %), ailleurs 15 sur 108 (14 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,9 min (Aldric)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 7,6 min
+Prises de lieux : 462 (12,1/min), minutes sans prise : 6 sur 38
+  par minute : 36 53 32 20 20 19 20 28 20 19 23 5 19 18 9 21 25 18 9 5 2 2 5 3 4 0 6 1 0 5 5 0 0 1 0 0 2 6 1
+Assauts reçus par royaume : max 18 (Rowena), moyenne 11,4
+  cibles : leader du moment 6 %, moitié faible 47 % (160 assauts sur des royaumes)
+  le plus attaqué (Rowena) : 154 lieux au plus, 1e sur 14 — le leader
+Batailles : 405, taille médiane 33 hommes ; interceptions : 319
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (9,9 · 11,2 · 13,2 · 19,3 · 19,5 · 22,5 · 22,5 · 22,9 · 23,6 · 26,5 · 27,6 · 33,3 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 2369 (tués 643), colonnes coupées 20, ponts brûlés 32 ; charrettes 7034 parties, 6416 arrivées, 537 pillées (648 recrues), 73 perdues ; fusions 138 (plus grosse armée 159) ; embuscades 49 (charges 4, coupes 4)
+Diplomatie : pactes de non-agression 9 (expirés 3), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 154 (rien)
+Lieux neutres restants : 3 min 23, 6 min 41, 10 min 48
+Calcul : 1,61 ms par tick

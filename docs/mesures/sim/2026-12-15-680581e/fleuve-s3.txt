@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Mathilde) à 40,8 min
+Éliminations (13) : 6,9 · 8,1 · 8,4 · 14,5 · 15,4 · 15,9 · 17,9 · 20,2 · 21,2 · 21,2 · 27,5 · 32,8 · 40,8 min
+Survivants : 25 min 4, 35 min 2, 45 min 1 ; survivant unique à 40,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 38, le plus long 4,4 min, médiane 0,7 min, plus de 3 min 5
+Lieux pris 3 fois ou plus : 60 (le plus pris : 14 fois)
+Plus grand royaume à 3 min : 9,7 % de la terre (Odile)
+Lieux au bord de l'eau (< 150 u) : 37 sur 143 au départ ; pris à un royaume 4 (11 %), ailleurs 18 sur 106 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,9 min (Déodat)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 10,7 min
+Prises de lieux : 433 (10,6/min), minutes sans prise : 6 sur 40
+  par minute : 30 60 26 19 19 20 25 19 17 12 25 12 13 17 15 19 15 19 7 2 1 4 0 0 3 5 0 1 0 5 2 0 1 0 3 2 5 2 1 5 2
+Assauts reçus par royaume : max 18 (Odile), moyenne 12,4
+  cibles : leader du moment 12 %, moitié faible 50 % (173 assauts sur des royaumes)
+  le plus attaqué (Odile) : 26 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 353, taille médiane 33 hommes ; interceptions : 229
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (6,9 · 8,1 · 8,4 · 14,5 · 15,4 · 15,9 · 17,9 · 20,2 · 21,2 · 21,2 · 27,5 · 32,8 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 2507 (tués 617), colonnes coupées 19, ponts brûlés 39 ; charrettes 7074 parties, 6555 arrivées, 457 pillées (605 recrues), 60 perdues ; fusions 124 (plus grosse armée 148) ; embuscades 47 (charges 3, coupes 3)
+Diplomatie : pactes de non-agression 6 (expirés 2), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 156 (rien)
+Lieux neutres restants : 3 min 37, 6 min 57, 10 min 64
+Calcul : 1,83 ms par tick

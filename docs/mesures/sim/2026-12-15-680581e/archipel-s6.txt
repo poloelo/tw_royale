@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Quentin) à 32,4 min
+Éliminations (13) : 7,0 · 7,5 · 7,6 · 9,3 · 9,8 · 10,2 · 12,9 · 13,5 · 15,3 · 15,4 · 22,2 · 24,2 · 32,4 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 32,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 21, le plus long 3,6 min, médiane 0,8 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 39 (le plus pris : 13 fois)
+Plus grand royaume à 3 min : 9,5 % de la terre (Zénobie)
+Lieux au bord de l'eau (< 150 u) : 88 sur 135 au départ ; pris à un royaume 14 (16 %), ailleurs 4 sur 47 (9 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,0 min (Zoran)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 10,3 min
+Prises de lieux : 306 (9,4/min), minutes sans prise : 2 sur 32
+  par minute : 24 64 24 13 26 15 20 18 11 18 9 13 3 1 3 10 4 1 2 1 3 1 4 2 2 0 4 2 2 2 3 0 1
+Assauts reçus par royaume : max 12 (Aldric), moyenne 7,1
+  cibles : leader du moment 12 %, moitié faible 63 % (99 assauts sur des royaumes)
+  le plus attaqué (Aldric) : 15 lieux au plus, 7e sur 14 — au milieu
+Batailles : 254, taille médiane 35 hommes ; interceptions : 189
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,0 · 7,5 · 7,6 · 9,3 · 9,8 · 10,2 · 12,9 · 13,5 · 15,3 · 15,4 · 22,2 · 24,2 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1688 (tués 435), colonnes coupées 15, ponts brûlés 0 ; charrettes 5574 parties, 5265 arrivées, 254 pillées (295 recrues), 44 perdues ; fusions 105 (plus grosse armée 153) ; embuscades 15 (charges 2, coupes 2)
+Diplomatie : pactes de non-agression 4 (expirés 1), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 148 (rien)
+Lieux neutres restants : 3 min 30, 6 min 26, 10 min 22
+Calcul : 1,51 ms par tick
