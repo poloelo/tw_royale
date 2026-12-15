@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 8, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (3 en vie) — classement par lieux :
+  Josselin 87, Ulric 62, Mathilde 27
+Éliminations (11) : 9,5 · 11,9 · 15,5 · 19,3 · 22,6 · 23,5 · 26,7 · 29,8 · 30,7 · 33,0 · 40,3 min
+Survivants : 25 min 8, 35 min 4, 45 min 3 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 26, le plus long 4,0 min, médiane 0,8 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 26 (le plus pris : 11 fois)
+Plus grand royaume à 3 min : 11,5 % de la terre (Josselin)
+Lieux au bord de l'eau (< 150 u) : 94 sur 162 au départ ; pris à un royaume 11 (12 %), ailleurs 8 sur 68 (12 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,5 min (Bérengère)
+Agonie (moitié du max de lieux → élimination) : médiane 2,6 min, max 29,1 min
+Prises de lieux : 316 (7,0/min), minutes sans prise : 8 sur 45
+  par minute : 69 47 31 10 18 5 5 0 5 2 7 13 4 12 4 6 4 0 5 3 2 6 1 1 3 6 4 0 8 3 2 3 0 1 3 0 0 2 4 2 1 0 0 2 12
+Assauts reçus par royaume : max 24 (Ulric), moyenne 11,3
+  cibles : leader du moment 15 %, moitié faible 51 % (158 assauts sur des royaumes)
+  le plus attaqué (Ulric) : 77 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 392, taille médiane 262 hommes ; interceptions : 711
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 11
+Châteaux pris : 11 (9,5 · 11,9 · 15,5 · 19,3 · 22,6 · 23,5 · 26,7 · 29,8 · 30,7 · 33,0 · 40,3 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 24331 (tués 15696), colonnes coupées 43, ponts brûlés 13 ; charrettes 20254 parties, 18368 arrivées, 1845 pillées (7179 recrues), 9 perdues
+Diplomatie : pactes de non-agression 42 (expirés 15), alliances 0, trahisons 7
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 176 (rien)
+Lieux neutres restants : 3 min 16, 6 min 3, 10 min 5
+Calcul : 1,59 ms par tick

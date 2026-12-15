@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 6, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Liesel 91, Rowena 19, Zénobie 14, Gauvain 14, Tancrède 13, Frédégonde 11, Bérengère 2, Isolde 2
+Éliminations (6) : 18,8 · 25,4 · 27,9 · 32,0 · 35,8 · 39,1 min
+Survivants : 25 min 13, 35 min 10, 45 min 8 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 23, le plus long 3,3 min, médiane 0,7 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 25 (le plus pris : 8 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Frédégonde)
+Lieux au bord de l'eau (< 150 u) : 39 sur 156 au départ ; pris à un royaume 5 (13 %), ailleurs 10 sur 117 (9 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 18,8 min (Quentin)
+Agonie (moitié du max de lieux → élimination) : médiane 0,3 min, max 29,5 min
+Prises de lieux : 264 (5,9/min), minutes sans prise : 16 sur 45
+  par minute : 110 30 15 17 14 8 10 7 7 4 0 2 1 1 6 3 1 0 4 1 2 2 0 1 5 2 0 1 0 0 5 2 0 0 0 1 0 0 0 1 1 0 0 0 0
+Assauts reçus par royaume : max 14 (Zoran), moyenne 6,9
+  cibles : leader du moment 11 %, moitié faible 45 % (96 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 12 lieux au plus, 12e sur 14 — un faible
+Batailles : 247, taille médiane 188 hommes ; interceptions : 467
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 6
+Châteaux pris : 6 (18,8 · 25,4 · 27,9 · 32,0 · 35,8 · 39,1 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 15275 (tués 9842), colonnes coupées 27, ponts brûlés 21 ; charrettes 14579 parties, 12665 arrivées, 1879 pillées (7926 recrues), 18 perdues
+Diplomatie : pactes de non-agression 52 (expirés 28), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 166 (rien)
+Lieux neutres restants : 3 min 5, 6 min 6, 10 min 4
+Calcul : 1,88 ms par tick
