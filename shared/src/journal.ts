@@ -83,6 +83,14 @@ export class Journal {
       return;
     }
     const who = this.name(owner);
+    // nouvel ordre à des armées déjà dehors (réaffectation d'un bot, ou ordre du joueur), avec sa raison
+    if (cmd.t === 'redirect') {
+      const t = cmd.target.t === 'building' ? this.w.buildings.get(cmd.target.id) : undefined;
+      const cible = t ? { lieu: t.id, sorte: t.kind, maitre: this.name(t.owner) } : cmd.target.t === 'army' ? { colonne: cmd.target.id } : { site: [Math.round((cmd.target as { x: number }).x), Math.round((cmd.target as { y: number }).y)] };
+      const armees = cmd.armies.map((id) => ({ id, hommes: Math.round(this.w.armies.get(id)?.count ?? 0) }));
+      this.push('ordre_armee', { royaume: who, armees, cible, raison: why });
+      return;
+    }
     if (cmd.t === 'nap') this.push('diplomatie', { action: 'propose_pacte', qui: who, avec: this.name(cmd.to), raison: why });
     else if (cmd.t === 'pact') this.push('diplomatie', { action: 'propose_alliance', qui: who, avec: this.name(cmd.to), raison: why });
     else if (cmd.t === 'answer' && (cmd.kind === 'nap' || cmd.kind === 'pact')) {
