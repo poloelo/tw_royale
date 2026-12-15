@@ -11,6 +11,7 @@ import { NEUTRAL, type PlayerId } from '../types';
 import type { RoadNet } from '../world/roadNet';
 import { setCount } from './armies';
 import { truceLeft } from './endgame';
+import { lieuCap } from './lieux';
 import { bodyHalfWidth, bodyLength, bodyLine, distToLine, onRoads, roadPath, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Wagon, type World } from './state';
@@ -51,7 +52,8 @@ export function stepWagons(world: World, dt: number) {
   for (const v of world.buildings.values()) {
     if (v.kind !== 'village' || v.owner === NEUTRAL || (v.cartLoad ?? 0) < 1 || world.tick < (v.cartAt ?? 0)) continue;
     const seat = v.seat !== undefined ? world.buildings.get(v.seat) : undefined;
-    if (!seat || seat.owner !== v.owner) continue;
+    // fort plein : le village ne produit plus et garde ce qu'il a amassé (pas de charrette, il est grisé)
+    if (!seat || seat.owner !== v.owner || seat.garrison >= lieuCap(seat)) continue;
     const path = roadPath(world, v, seat, v.owner);
     if (!path) continue;
     const men = Math.floor(v.cartLoad!);

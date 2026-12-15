@@ -365,7 +365,9 @@ export class WorldRenderer {
         } else {
           // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
           if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-          drawBuilding(g, b, s.colorOf(b.owner), b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
+          // village dont le fort est plein (`BuildingView.idle`) : grisé, il ne produit rien et n'envoie pas de charrette
+          const I = CONFIG.routes.look.idle;
+          drawBuilding(g, b, b.idle ? I.color : s.colorOf(b.owner), b.build ? 0.45 : b.idle ? I.alpha : 1, now / 100, s.patternOf(b.owner), z);
           drawStructures(g, b, z);
         }
         if (b.build) {
@@ -688,6 +690,7 @@ export class WorldRenderer {
     }
     // désertion : des hommes quittent le fort ou le château au-dessus de son plafond, et s'éloignent en s'effaçant
     this.stepDeserters(g, v.buildings, now, u);
+    this.stepTraces(g, s.armies, now, u);
     // embuscade (`routes.ambush`) : une petite icône au-dessus de l'armée qui guette au bord de la route (un œil dans
     // un buisson), en pointillés tant qu'elle va à sa place
     const AM = CONFIG.crowd.regiment.ambush;
@@ -759,6 +762,38 @@ export class WorldRenderer {
       const age = (now - d.t) / 1000, k = 1 - age / D.seconds, x = d.x + d.dx * D.speed * age, y = d.y + d.dy * D.speed * age;
       const hop = Math.abs(Math.sin(age * 9 + d.t)) * 1.2 * u;
       g.roundRect(x - 2.2 * u, y - 7 * u - hop, 4.4 * u, 7 * u, 2.2 * u).fill({ color: D.color, alpha: 0.85 * k }).stroke({ width: 0.6 * u, color: INK, alpha: 0.6 * k });
+    }
+  }
+
+  /** Traces des armées lentes (`ArmyView.slow`, `routes.look.army.trace`) : au gué, des ronds dans l'eau qui
+   *  s'élargissent ; hors route, des empreintes de pas dans la terre ; posées derrière la tête, elles s'effacent. */
+  private traces: { x: number; y: number; ang: number; k: 'ford' | 'off'; t: number }[] = [];
+  private traceAt = new Map<number, number>();
+  private stepTraces(g: Graphics, armies: ArmyDisplay[], now: number, u: number) {
+    const T = CONFIG.routes.look.army.trace;
+    for (const a of armies) {
+      if (!a.slow || a.moving < 0.3 || a.battle !== undefined) { this.traceAt.delete(a.id); continue; }
+      if (now - (this.traceAt.get(a.id) ?? 0) < T.every * 1000 || this.traces.length >= T.max) continue;
+      this.traceAt.set(a.id, now);
+      const side = (Math.random() - 0.5) * Math.min(18, a.r);
+      const x = a.x - Math.cos(a.heading) * 6 - Math.sin(a.heading) * side, y = a.y - Math.sin(a.heading) * 6 + Math.cos(a.heading) * side;
+      this.traces.push({ x, y, ang: a.heading, k: a.slow, t: now });
+    }
+    this.traces = this.traces.filter((d) => now - d.t < T.seconds * 1000);
+    for (const d of this.traces) {
+      const age = (now - d.t) / 1000, k = 1 - age / T.seconds;
+      // en unités du monde (des marques au sol), jamais plus fines que `u` (de loin)
+      const s = Math.max(1, u);
+      if (d.k === 'ford') {
+        const R = (3 + age * T.rippleSpeed) * s;
+        g.ellipse(d.x, d.y, R, R * 0.5).stroke({ width: Math.max(1, 1.4 * u), color: T.ford, alpha: 0.85 * k });
+      } else {
+        const c = Math.cos(d.ang), sn = Math.sin(d.ang), w = 1.1 * s, l = 2 * s;
+        for (const sd of [-1, 1]) {
+          const px = d.x - sn * sd * 2.4 * s + c * sd * 2 * s, py = d.y + c * sd * 2.4 * s + sn * sd * 2 * s;
+          g.ellipse(px, py, l, w).fill({ color: T.dust, alpha: 0.7 * k });
+        }
+      }
     }
   }
 
@@ -995,7 +1030,7 @@ export class WorldRenderer {
     const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}/${s.colorOf(b.owner)}` : '';
     const held = holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined));
     const st = b.structures?.map((x) => (x ? `${x.kind}${x.level}.${x.next}.${x.left}` : '-')).join(',') ?? '';
-    const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st].join('|');
+    const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st, b.idle ? 1 : 0].join('|');
     const over = [
       z, threat || guide ? now : 0, b.x, b.y, b.r, b.kind, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
       b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0,
@@ -1225,6 +1260,11 @@ export class WorldRenderer {
     // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
     const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));
     for (const b of s.view.buildings) {
+      // village dont le fort est plein : il ne produit plus (les miens, de près)
+      if (b.idle && b.owner === s.me && !mid && inView(b.x, b.y)) {
+        const p = cam.toScreen(b.x, b.y);
+        L.add('fort plein', p.x, p.y - b.r * z - 9, 0xeeeeee, 10, 35, 0x5e5850, 'pill');
+      }
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
       const neutral = b.owner === NEUTRAL;

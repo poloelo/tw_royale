@@ -270,7 +270,8 @@ export class Crowds {
     const rows = Math.max(1, Math.ceil((n - inRing) / width));
     // écarts du prototype (unités du monde), élargis quand on dézoome pour que les gélules ne se recouvrent pas
     const colGap = Math.max(B.colGap, G.colPx * u) * squeeze;
-    const rowGap = Math.max(G.rowPx * u, bodyLength(a.count) / Math.max(1, Math.ceil(n / width))) * squeeze;
+    const slowSqueeze = a.slow && a.moving > 0.3 && !melee ? G.slowSqueeze : 1;
+    const rowGap = Math.max(G.rowPx * u, bodyLength(a.count) / Math.max(1, Math.ceil(n / width))) * squeeze * slowSqueeze;
     // arc autour de l'ennemi : de face (côté de l'armée) d'abord, puis de part et d'autre, en cercles successifs
     const ring = (j: number) => {
       const sp = Math.max(G.melee.spacing, G.colPx * u) * squeeze, face = Math.atan2(a.y - melee!.fy, a.x - melee!.fx);
@@ -296,6 +297,8 @@ export class Crowds {
     }
     const fighting = a.battle !== undefined || a.sieging !== null;
     const marching = a.moving > 0.3 && !fighting;
+    // gué ou hors route (`ArmyView.slow`) : pas plus court et plus lent, rangs un peu tassés
+    const pace = marching && a.slow ? CONFIG.routes.speed[a.slow] : 1;
     // point à la distance d derrière la tête, et la direction de la marche (de l'arrière vers l'avant)
     let seg = 0, segStart = 0;
     const at = (d: number) => {
@@ -318,7 +321,7 @@ export class Crowds {
       if (snap) { q.x = tx; q.y = ty; }
       else { const k = kf * (0.75 + 0.5 * q.lag); q.x += (tx - q.x) * k; q.y += (ty - q.y) * k; }
       const ph = q.seed * TAU;
-      const bob = marching ? Math.abs(Math.sin(now * G.cadence - r * G.rowPhase)) * G.bobPx
+      const bob = marching ? Math.abs(Math.sin(now * G.cadence * pace - r * G.rowPhase)) * G.bobPx * pace
         : fighting ? Math.abs(Math.sin(now * G.fightHz + ph)) * G.fightBobPx : 0;
       const lean = marching ? p.tx * G.lean : fighting ? Math.sin(now * G.fightLeanHz + ph) * G.fightLean : 0;
       const sp = q.p, sh = q.shadow;

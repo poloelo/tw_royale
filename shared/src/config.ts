@@ -654,9 +654,9 @@ export const CONFIG = {
     /** Régiment sur la route (rework « routes », docs/prototypes/regiments.html) : écart entre files et entre rangs
      *  (pixels à l'écran ; les rangs s'écartent assez pour couvrir la longueur du corps, `routes.body`), ressort vers la
      *  place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche,
-     *  agitation en bataille, bannière (pixels). */
+     *  agitation en bataille, bannière (pixels). Au gué et hors route, rangs resserrés × `slowSqueeze`. */
     regiment: {
-      maxPills: 1000, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05,
+      maxPills: 1000, colPx: 5, rowPx: 6, spring: 0.22, cadence: 8, rowPhase: 0.55, bobPx: 1, lean: 0.05, slowSqueeze: 0.8,
       fightHz: 14, fightBobPx: 0.8, fightLeanHz: 11, fightLean: 0.15,
       flag: { offsetPx: 2, footPx: 8, polePx: 24, widthPx: 10, heightPx: 7, waveHz: 6, wavePx: 1.5 },
       /** Mêlée (le nombre compte, Paul 2026-12-15) : en bataille, les hommes au contact (`routes.combat`, `contactMen`)
@@ -899,7 +899,15 @@ export const CONFIG = {
       /** Une armée par fort ou château (Paul, 2026-12-15) : sa bannière flotte au faîte du donjon, à la place du fanion
        *  du dessin, × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent en
        *  `seconds` s). */
-      army: { flagScale: 1.4, desert: { max: 300, speed: 26, seconds: 3.5, color: 0x9a9184 } },
+      army: {
+        flagScale: 1.4, desert: { max: 300, speed: 26, seconds: 3.5, color: 0x9a9184 },
+        /** Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui
+         *  s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max`
+         *  à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). */
+        trace: { every: 0.3, seconds: 3, max: 400, rippleSpeed: 7, ford: 0xe8f4f8, dust: 0x6b5236 },
+      },
+      /** Village dont le fort ou le château est plein (il ne produit rien) : dessiné en `color`, opacité `alpha`. */
+      idle: { color: 0x8d877c, alpha: 0.6 },
       fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },

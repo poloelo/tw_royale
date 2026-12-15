@@ -1,5 +1,5 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
-import { armyOut, garrisonBonus, isHold, onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
+import { armyOut, type Leg, garrisonBonus, isHold, onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
 import type { ArmyView, BattleView, BridgeView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
@@ -63,7 +63,11 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.rally) v.rally = { to: b.rally.to, left: Math.max(0, Math.ceil(b.rally.left)) };
     if (b.heldBy !== undefined && b.heldBy !== null) v.heldBy = b.heldBy;
     if ((b.burnUntil ?? -1) > tick) v.burning = Math.ceil((b.burnUntil! - tick) / CONFIG.tickRate);
-    if (b.seat !== undefined && b.owner !== NEUTRAL) v.seat = b.seat;
+    if (b.seat !== undefined && b.owner !== NEUTRAL) {
+      v.seat = b.seat;
+      const seat = onRoads(world) ? world.buildings.get(b.seat) : undefined;
+      if (b.kind === 'village' && seat && seat.owner === b.owner && seat.garrison >= lieuCap(seat)) v.idle = true;
+    }
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -76,7 +80,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
 /** Lieu hors de vue : garnison inconnue (et ce qui la trahirait : défense diluée au-dessus du plafond, désertion). */
 function hideGarrison(bv: BuildingView, roads: boolean): BuildingView {
   const out: BuildingView = { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) };
-  delete out.deserting;
+  // la désertion reste visible de tous, même hors de vue (Paul, 2026-12-15) ; un village grisé trahirait la garnison
+  delete out.idle;
   if (roads && out.defense !== undefined && (out.kind === 'fort' || out.kind === 'castle')) out.defense = CONFIG.routes.combat.garrisonMult;
   return out;
 }
@@ -111,6 +116,10 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   }
   // embuscade : visible (pas de règle cachée), postée au bord de la route ; `true` une fois à sa place
   if (a.ambush) v.ambush = !!a.ambush.ready;
+  if (world.roadNet && a.path.length > 0 && a.battle === null) {
+    const k = (a.path[0] as Leg).k;
+    if (k === 'ford' || k === 'off') v.slow = k;
+  }
   if (a.engine) v.engine = engineAim(world, a);
   if (a.ban) v.ban = { ...engineAim(world, a), left: banLeftOf(world, a.ban.until) };
   if (a.breach) v.breach = true;

@@ -224,6 +224,8 @@ export interface BuildingView {
   out?: EntityId;
   /** Rework « routes » : fort ou château au-dessus de son plafond, hommes qui le quittent par seconde. */
   deserting?: number;
+  /** Rework « routes » : village dont le fort ou le château est plein, il ne produit rien (grisé, sans charrette). */
+  idle?: boolean;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }
@@ -261,6 +263,8 @@ export interface ArmyView {
   torn?: boolean;
   /** Rework « routes » : en embuscade (`false` : en route vers sa place, `true` : elle guette au bord de la route). */
   ambush?: boolean;
+  /** Rework « routes » : marche plus lente sur ce tronçon (gué ou hors route) : pas plus court et traces. */
+  slow?: 'ford' | 'off';
   /** Arrêtée au pied d'un mur ennemi trop solide pour elle : les hommes qu'il faudrait pour la brèche. */
   wallStop?: number;
 }

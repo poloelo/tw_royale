@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (339 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (428 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (437 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (420 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -758,7 +758,7 @@ Armées en « nuée de chevaliers » (rendu, `client/src/render/crowd.ts`). Une 
 
 ### `crowd.regiment`
 
-Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion (hauteur au-dessus de la gélule, pixels). Régiment sur la route (rework « routes », docs/prototypes/regiments.html) : écart entre files et entre rangs (pixels à l'écran ; les rangs s'écartent assez pour couvrir la longueur du corps, `routes.body`), ressort vers la place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche, agitation en bataille, bannière (pixels).
+Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` ; filet d'encre (`outline`, `outlinePx` pixels à l'écran) ; opacité du reflet, du casque (encre) et de la visière ; lance et fanion (hauteur au-dessus de la gélule, pixels). Régiment sur la route (rework « routes », docs/prototypes/regiments.html) : écart entre files et entre rangs (pixels à l'écran ; les rangs s'écartent assez pour couvrir la longueur du corps, `routes.body`), ressort vers la place (par image à 60 i/s), pas cadencé (rad/s, déphasage par rang, saut en pixels), inclinaison en marche, agitation en bataille, bannière (pixels). Au gué et hors route, rangs resserrés × `slowSqueeze`.
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
@@ -770,6 +770,7 @@ Apparence : `shades` nuances par couleur, clarté et saturation ± `tintJitter` 
 | `rowPhase` | 0.55 |  |
 | `bobPx` | 1 |  |
 | `lean` | 0.05 |  |
+| `slowSqueeze` | 0.8 |  |
 | `fightHz` | 14 |  |
 | `fightBobPx` | 0.8 |  |
 | `fightLeanHz` | 11 |  |
@@ -1235,6 +1236,14 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `look.army.desert.speed` | 26 | (look.army) Une armée par fort ou château (Paul, 2026-12-15) : sa bannière flotte au faîte du donjon, à la place du fanion du dessin, × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent en `seconds` s). |
 | `look.army.desert.seconds` | 3.5 | (look.army) Une armée par fort ou château (Paul, 2026-12-15) : sa bannière flotte au faîte du donjon, à la place du fanion du dessin, × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent en `seconds` s). |
 | `look.army.desert.color` | 10129796 | (look.army) Une armée par fort ou château (Paul, 2026-12-15) : sa bannière flotte au faîte du donjon, à la place du fanion du dessin, × `flagScale` celle d'un régiment ; déserteurs (au plus `max` à l'écran, `speed` u/s, s'effacent en `seconds` s). |
+| `look.army.trace.every` | 0.3 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.army.trace.seconds` | 3 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.army.trace.max` | 400 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.army.trace.rippleSpeed` | 7 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.army.trace.ford` | 15267064 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.army.trace.dust` | 7033398 | (look.army.trace) Traces d'une armée lente (Paul, 2026-12-15) : toutes les `every` s, au gué un rond dans l'eau (`ford`, qui s'élargit de `rippleSpeed` u/s), hors route deux empreintes (`dust`) ; elles s'effacent en `seconds` s, `max` à l'écran. Son pas y est plus court et plus lent (× la vitesse du tronçon, `routes.speed`). |
+| `look.idle.color` | 9275260 | (look.idle) Village dont le fort ou le château est plein (il ne produit rien) : dessiné en `color`, opacité `alpha`. |
+| `look.idle.alpha` | 0.6 | (look.idle) Village dont le fort ou le château est plein (il ne produit rien) : dessiné en `color`, opacité `alpha`. |
 | `look.fx.arrowLen` | 10 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.fx.arrowTop` | 26 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.fx.arrowArc` | 55 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
