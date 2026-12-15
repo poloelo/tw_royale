@@ -12,6 +12,7 @@ import { creditKills, setCount } from './armies';
 import { positionMods, positionMult } from './combat';
 import { garrisonMult } from './endgame';
 import { isLieu, lieuDefense, settleLieuBattle } from './lieux';
+import { onRoads } from './roadMove';
 import { allied, type Army, type Battle, type BattleSide, type Building, type World } from './state';
 
 /** Multiplicateur de force d'une garnison : défense du lieu (refonte), ou celle d'une ville libre (ancien jeu). */
@@ -170,7 +171,26 @@ function endBattle(world: World, bt: Battle) {
   settleLieuBattle(world, bt);
 }
 
+/**
+ * Rework « routes » (étape 2, docs/rework-routes.md §4) : force d'un camp au front. Seuls `combat.front` hommes
+ * combattent à la fois, la garnison d'abord (× `garrisonMult`), puis les armées (× le terrain où elles sont entrées).
+ */
+function frontPower(world: World, b: Battle, k: 0 | 1): number {
+  const C = CONFIG.routes.combat, s = b.sides[k];
+  let room = C.front, p = 0;
+  const g = garrisonOf(world, s);
+  if (g && g.garrison >= 1) { const n = Math.min(room, g.garrison); p += n * C.garrisonMult; room -= n; }
+  for (const a of armiesOf(world, s)) {
+    if (room <= 0) break;
+    const n = Math.min(room, a.count);
+    p += n * (s.mult[a.id] ?? 1);
+    room -= n;
+  }
+  return p;
+}
+
 export function stepBattles(world: World, dt: number) {
+  const roads = onRoads(world);
   for (const bt of [...world.battles.values()]) {
     // ménage : armées mortes, garnison perdue ou passée dans l'autre camp
     for (const k of [0, 1] as const) {
@@ -182,10 +202,13 @@ export function stepBattles(world: World, dt: number) {
     if (allied(world, bt.sides[0].owner, bt.sides[1].owner)) { endBattle(world, bt); continue; }
     const e = [sideEff(world, bt, 0), sideEff(world, bt, 1)];
     if (e[0].count < 1 || e[1].count < 1 || bt.rate <= 0) { endBattle(world, bt); continue; }
+    // rework « routes » : chaque camp tue `kill` homme par seconde et par homme au front (`frontPower`)
+    const dealt = roads ? [frontPower(world, bt, 0), frontPower(world, bt, 1)].map((p) => p * CONFIG.routes.combat.kill * dt) : null;
     for (const k of [0, 1] as const) {
       const s = bt.sides[k], foeSide = bt.sides[k === 0 ? 1 : 0], foe = foeSide.owner;
-      // chaque soldat d'un camp perd la même part : pertes = rythme × dt × effectif / force du camp
-      const perSoldier = Math.min(1, (bt.rate * dt) / e[k].eff);
+      // chaque soldat d'un camp perd la même part : pertes = rythme × dt × effectif / force du camp (routes : les
+      // pertes infligées par l'autre camp, partagées entre tous ses hommes)
+      const perSoldier = dealt ? Math.min(1, dealt[k === 0 ? 1 : 0] / e[k].count) : Math.min(1, (bt.rate * dt) / e[k].eff);
       for (const a of armiesOf(world, s)) {
         a.lossAcc += a.count * perSoldier;
         const n = Math.min(a.count, Math.floor(a.lossAcc + 1e-9));

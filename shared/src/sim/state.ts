@@ -84,6 +84,10 @@ export interface Player {
   stats: PlayerStats;
 }
 
+/** Flèche en vol : de (`x0`, `y0`) vers un homme de l'armée `army`, à (`dx`, `dy`) de sa tête au départ ; elle tombe au
+ *  tick `land` et tue si `hit`. */
+export interface Arrow { from: EntityId; owner: PlayerId; army: EntityId; x0: number; y0: number; dx: number; dy: number; shot: number; land: number; hit: boolean }
+
 export interface Building {
   id: EntityId;
   owner: PlayerId;
@@ -103,6 +107,8 @@ export interface Building {
   node?: number;
   /** Village (rework « routes ») : le fort ou le château de son seigneur le plus proche par la route, où vont ses recrues. */
   seat?: EntityId;
+  /** Village pillé (rework « routes ») : il brûle et ne produit rien jusqu'à ce tick. */
+  burnUntil?: number;
   /** Champ : tick de construction (pousse), grain stocké (en or, pillable), prochaine charrette possible (tick). */
   builtTick: number;
   grain: number;
@@ -188,6 +194,8 @@ export interface Army {
   wallStop?: { wall: EntityId; to: Vec; need: number; at: number } | null;
   /** Rework « routes » : les sommets du trajet derrière la tête (corps du régiment), du plus ancien au plus récent. */
   trail?: Vec[];
+  /** Rework « routes » : `world.blockVersion` de son dernier trajet (forts et châteaux qui bloquent la route). */
+  blockSeen?: number;
 }
 
 /** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa
@@ -225,6 +233,10 @@ export interface World {
   roadNet: RoadNet | null;
   /** Ponts brûlés : arête → tick où il se rouvre (étape 3). */
   burnt: Map<number, number>;
+  /** Flèches en vol (rework « routes », étape 2) : tirées d'un fort ou d'un château vers un homme d'une armée. */
+  arrows: Arrow[];
+  /** Change quand un fort ou un château change de maître : les armées en marche recalculent leur route. */
+  blockVersion: number;
   players: Map<PlayerId, Player>;
   buildings: Map<EntityId, Building>;
   armies: Map<EntityId, Army>;
@@ -252,7 +264,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
@@ -351,6 +363,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     nav,
     roadNet: null,
     burnt: new Map(),
+    arrows: [],
+    blockVersion: 0,
     players: new Map(),
     buildings: new Map(),
     armies: new Map(),

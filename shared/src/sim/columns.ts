@@ -17,10 +17,10 @@ import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
 import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
-import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, takeLieu } from './lieux';
+import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, routesVillages, seatHolds, takeLieu } from './lieux';
 import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall';
 import { noteMove } from './roads';
-import { roadArmyCount, roadArmyLimit, bodyLength, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
+import { roadArmyCount, roadArmyLimit, bodyLength, bodyHalfWidth, bodyLine, distToLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
@@ -169,6 +169,8 @@ export function moveColumns(world: World, dt: number) {
         a.repathAt = world.tick + every;
       }
     } else if (t?.t === 'building' && !world.buildings.has(t.id)) homeward(world, a);
+    // rework « routes » : un fort ou un château a changé de maître, la route peut s'ouvrir ou se fermer
+    if (onRoads(world) && a.blockSeen !== world.blockVersion) rerouteAround(world, a);
     // colonne qui ronge un mur ennemi (`lieux.wall`)
     if (breaching(world, a, dt)) continue;
     stoppedAtWall(world, a);
@@ -197,6 +199,22 @@ export function moveColumns(world: World, dt: number) {
     // rework « routes » : arrivée sur un carrefour ou un point du terrain, l'armée y reste postée
     if (a.path.length === 0 && a.target?.t === 'point' && onRoads(world)) a.target = null;
   }
+}
+
+/** Recalcule le trajet d'une armée vers sa destination (forts et châteaux qui bloquent : `blockedNodes`). Sans route,
+ *  elle s'arrête là où elle est. */
+function rerouteAround(world: World, a: Army) {
+  const first = a.blockSeen === undefined;
+  a.blockSeen = world.blockVersion;
+  if (first || a.path.length === 0 || a.target?.t === 'army') return;
+  const end = a.target?.t === 'building' ? world.buildings.get(a.target.id) : a.path[a.path.length - 1];
+  if (!end) return;
+  const p = columnPath(world, a.owner, a, { x: end.x, y: end.y }, a.count);
+  if (p) { a.path = p.slice(1); return; }
+  a.path = [];
+  a.target = null;
+  a.sieging = null;
+  world.events.push({ e: 'error', player: a.owner, msg: 'Route fermée par un fort ou un château : l’armée s’arrête' });
 }
 
 /** Corps du régiment (rework « routes ») : les sommets de son trajet derrière sa tête, assez pour sa longueur. */
@@ -245,6 +263,8 @@ export function resolveColumns(world: World) {
         }
         continue;
       }
+      // rework « routes » : contacts le long des routes (`roadContacts`)
+      if (onRoads(world)) continue;
       // ennemies : on ne se bat que si l'une vise l'autre (sinon elles se croisent)
       const hunter = aims(a, b) && a.battle === null ? a : aims(b, a) && b.battle === null ? b : null;
       if (!hunter || truceLeft(world) > 0) continue;
@@ -257,6 +277,7 @@ export function resolveColumns(world: World) {
       world.events.push({ e: 'intercept', x: Math.round(prey.x), y: Math.round(prey.y), by: hunter.owner, owner: prey.owner, count: hunter.count, target: prey.count });
     }
   }
+  if (onRoads(world)) roadContacts(world);
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.target?.t !== 'building') continue;
     const L = world.buildings.get(a.target.id);
@@ -264,6 +285,45 @@ export function resolveColumns(world: World) {
     if (Math.hypot(a.x - L.x, a.y - L.y) > a.r + L.r + 2) continue;
     arrive(world, a, L);
   }
+}
+
+/**
+ * Rework « routes » (étape 2, docs/rework-routes.md §4) : la tête d'une armée qui marche (ou qui en chasse une autre)
+ * touche le corps d'une armée ennemie, à `combat.contact` u plus la demi-largeur de celle-ci : elles se battent (une
+ * armée déjà en bataille y entraîne l'autre, dans le camp opposé). La coupe d'une colonne prise sur sa longueur viendra
+ * à l'étape 3. Pas pendant la trêve, ni entre royaumes en paix.
+ */
+function roadContacts(world: World) {
+  if (truceLeft(world) > 0) return;
+  const C = CONFIG.routes.combat;
+  const hash = new SpatialHash<Army>(200);
+  const lines = new Map<number, ReturnType<typeof bodyLine>>();
+  for (const b of world.armies.values()) {
+    if (b.dead || b.count < 1) continue;
+    hash.insert(b, b.x, b.y, bodyLength(b.count) + bodyHalfWidth(b.count) + C.contact);
+  }
+  for (const a of world.armies.values()) {
+    if (a.dead || a.battle !== null || a.count < 1) continue;
+    if (a.path.length === 0 && a.target?.t !== 'army') continue; // postée : elle ne charge pas, elle peut être chargée
+    for (const b of hash.query(a.x, a.y, C.contact)) {
+      if (b === a || b.dead || allied(world, a.owner, b.owner) || atPeace(world, a.owner, b.owner)) continue;
+      let line = lines.get(b.id);
+      if (!line) lines.set(b.id, (line = bodyLine(b)));
+      if (distToLine(a.x, a.y, line) > C.contact + bodyHalfWidth(b.count)) continue;
+      engage(world, a, b);
+      if (a.battle === null) continue;
+      world.stats.interceptions++;
+      world.events.push({ e: 'intercept', x: Math.round(a.x), y: Math.round(a.y), by: a.owner, owner: b.owner, count: a.count, target: b.count });
+      break;
+    }
+  }
+}
+
+/** L'armée reste postée là où elle est (rework « routes »). */
+function postAt(a: Army) {
+  a.path = [];
+  a.target = null;
+  a.sieging = null;
 }
 
 /** Une colonne touche le lieu qu'elle vise. */
@@ -278,6 +338,10 @@ function arrive(world: World, a: Army, L: Building) {
   }
   // le ban ne renforce pas : devant un de ses lieux (pris en route), il se disperse (jouabilité 2b)
   if (L.owner === a.owner && a.ban) { dissolveBan(world, a); return; }
+  // rework « routes » : un village n'a pas de garnison. Le sien : on s'y poste. Neutre (ou ennemi sans fort qui tienne) :
+  // pris à l'arrivée, l'armée y reste postée. Ennemi dont le fort tient : pillé, il brûle (docs/rework-routes.md §4).
+  const villageRoads = L.kind === 'village' && routesVillages(world);
+  if (villageRoads && L.owner === a.owner) { postAt(a); return; }
   // un de ses lieux : la colonne y entre (renfort), même pendant une bataille
   if (L.owner === a.owner) {
     storeEngine(a, L);
@@ -313,6 +377,15 @@ function arrive(world: World, a: Army, L: Building) {
   if (L.owner !== a.owner && followsInfluence(L)) {
     world.events.push({ e: 'error', player: a.owner, msg: `${rallyMessage} : la colonne rentre` });
     if (a.ban) dissolveBan(world, a); else homeward(world, a);
+    return;
+  }
+  if (villageRoads) {
+    if (L.owner !== NEUTRAL && seatHolds(world, L)) {
+      const s = CONFIG.routes.combat.pillage;
+      L.burnUntil = world.tick + Math.round(s * CONFIG.tickRate);
+      world.events.push({ e: 'pillaged', id: L.id, x: Math.round(L.x), y: Math.round(L.y), owner: L.owner, by: a.owner, seconds: s });
+    } else takeLieu(world, L, a.owner, 0);
+    postAt(a);
     return;
   }
   // le ban arrive : il se dispersera `ban.afterArrival` s plus tard au plus

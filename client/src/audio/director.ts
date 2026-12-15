@@ -71,6 +71,7 @@ export class SoundDirector {
         else if (nearGain(this.ear(), ev.x, ev.y) > 0) sfx.play('castle_captured', nearGain(this.ear(), ev.x, ev.y));
         else sfx.play('ui_notification', 0.7);
         break;
+      case 'pillaged': sfx.play('building_destroyed', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
       case 'encircleFall': sfx.play('village_captured', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
       case 'assault':
         if (ev.owner === me) this.alarm(ev.id);

@@ -2,7 +2,7 @@
 // (grosse armée sur les routes, petite troupe hors route plus lente), limite d'armées, armée postée à l'arrivée,
 // production des villages vers le fort ou le château de leur seigneur le plus proche par la route.
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NEUTRAL, createGame, isLieu, levy, netRoute, nodeNear, type Game } from '../src';
+import { CONFIG, NEUTRAL, createGame, isLieu, levy, netRoute, nodeNear, roadPath, type Game } from '../src';
 import { playPlacement } from './helpers';
 
 const game = (seed = 1, map: 'fleuve' | 'archipel' = 'fleuve'): Game => { const g = createGame({ seed, bots: 6, map }); playPlacement(g); return g; };
@@ -92,7 +92,8 @@ describe('marche sur le réseau', () => {
 
   it('limite d’armées : forts + 2', () => {
     const g = game(3), { w, pid, castle } = mine(g), net = w.roadNet!;
-    const nodes = net.nodes.filter((n) => !n.site && net.adj[n.id].length).slice(0, 4);
+    // carrefours que l'on peut atteindre (les forts des autres bloquent la route)
+    const nodes = net.nodes.filter((n) => !n.site && net.adj[n.id].length && roadPath(w, castle, n, pid)).slice(0, 4);
     castle.garrison = 250;
     for (let i = 0; i < CONFIG.routes.armyLimitBase; i++) expect(levy(w, pid, [castle.id], 10, { t: 'site', x: nodes[i].x, y: nodes[i].y })).toBeNull();
     expect(levy(w, pid, [castle.id], 10, { t: 'site', x: nodes[2].x, y: nodes[2].y })).toMatch(/Limite d’armées/);

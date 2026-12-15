@@ -107,6 +107,10 @@ export type GameEvent =
   | { e: 'error'; player: PlayerId; msg: string }
   /** Un lieu change de main (pris à un royaume ou à des neutres) ; `garrison` : les survivants qui le tiennent. */
   | { e: 'lieuTaken'; id: EntityId; kind: BuildingKind; x: number; y: number; from: PlayerId; by: PlayerId; garrison: number }
+  /** Rework « routes » : fort pris, les `villages` de son fief redeviennent neutres. */
+  | { e: 'fiefFreed'; id: EntityId; x: number; y: number; from: PlayerId; by: PlayerId; villages: number }
+  /** Rework « routes » : village pillé (son fort tient) ; il brûle `seconds` s. */
+  | { e: 'pillaged'; id: EntityId; x: number; y: number; owner: PlayerId; by: PlayerId; seconds: number }
   /** Une colonne attaque un lieu : bataille contre sa garnison. */
   | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Une colonne rattrape la colonne ennemie qu'elle visait. */
@@ -203,6 +207,10 @@ export interface BuildingView {
    *  `to` dans `left` s ; `heldBy` : le lieu de son maître le plus influent sur lui (visible de tous). */
   rally?: { to: PlayerId; left: number };
   heldBy?: EntityId;
+  /** Rework « routes » : village pillé, secondes où il brûle encore. */
+  burning?: number;
+  /** Rework « routes » : village, le fort ou le château où vont ses recrues (son fief). */
+  seat?: EntityId;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }
@@ -420,6 +428,10 @@ export interface SpotView {
   ford: number;
 }
 
+/** Flèche en vol : de (`x0`, `y0`) vers l'homme de l'armée `army` à (`dx`, `dy`) de sa tête au départ ; tirée au tick
+ *  `shot`, elle tombe au tick `land`. */
+export interface ArrowView { x0: number; y0: number; army: EntityId; dx: number; dy: number; shot: number; land: number; hit: boolean }
+
 export interface WorldView {
   tick: number;
   phase: GamePhase;
@@ -433,6 +445,8 @@ export interface WorldView {
   players: PlayerView[];
   buildings: BuildingView[];
   armies: ArmyView[];
+  /** Rework « routes » : flèches en vol vues (tirées d'un fort ou d'un château). */
+  arrows?: ArrowView[];
   walls: WallView[];
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];

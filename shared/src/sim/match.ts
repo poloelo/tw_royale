@@ -13,6 +13,7 @@ import { stepSeats } from './roadMove';
 import { startSpots, type Spot } from '../world/spots';
 import type { Terrain } from '../world/terrain';
 import { stepBattles } from './battles';
+import { stepArrows } from './arrows';
 import { ReplayRecorder } from './replay';
 import { assignColors } from './colors';
 import { moveColumns, resolveColumns } from './columns';
@@ -118,6 +119,7 @@ export class Match {
     const t = this.timed;
     t('colonnes', () => { moveColumns(w, dt); resolveColumns(w); });
     t('batailles', () => stepBattles(w, dt));
+    t('flèches', () => stepArrows(w, dt));
     t('fiefs', () => stepSeats(w));
     t('lieux', () => stepLieux(w, dt));
     t('encerclement', () => stepEncirclement(w, dt));

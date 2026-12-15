@@ -62,13 +62,25 @@ const cost = (net: RoadNet, e: number) => net.edges[e].len / CONFIG.routes.speed
  * Trajet sur les routes de `from` à `to` (premier point : `from`), ou null (pas de réseau, ou rien n'y mène). `to` sur un
  * nœud : on y va ; sinon on va au point de route le plus proche de `to`.
  */
-export function roadPath(world: World, from: Vec, to: Vec, _owner?: PlayerId): Leg[] | null {
+export function roadPath(world: World, from: Vec, to: Vec, owner?: PlayerId): Leg[] | null {
   if (!onRoads(world)) return null;
-  return netRoute(world.roadNet, from, to, (e) => closed(world, e));
+  const blocked = owner !== undefined ? blockedNodes(world, owner) : undefined;
+  return netRoute(world.roadNet, from, to, (e) => closed(world, e), blocked ? (n) => blocked.has(n) : undefined);
 }
 
-/** Le même trajet, sur un réseau seul (aperçu du client) : `isClosed` dit si une arête est fermée (pont brûlé). */
-export function netRoute(net: RoadNet, from: Vec, to: Vec, isClosed: (edge: number) => boolean = () => false): Leg[] | null {
+/** Nœuds que les armées de `owner` ne traversent pas (étape 2, docs/rework-routes.md §4) : forts et châteaux qui ne sont
+ *  pas à lui, neutres compris. Ils restent une destination possible (on les attaque). */
+export function blockedNodes(world: World, owner: PlayerId): Set<number> {
+  const out = new Set<number>();
+  for (const b of world.buildings.values()) {
+    if ((b.kind === 'fort' || b.kind === 'castle') && b.node !== undefined && b.owner !== owner) out.add(b.node);
+  }
+  return out;
+}
+
+/** Le même trajet, sur un réseau seul (aperçu du client) : `isClosed` dit si une arête est fermée (pont brûlé),
+ *  `isBlocked` si un nœud ne se traverse pas (fort ou château d'un autre ; on peut y aller, pas passer). */
+export function netRoute(net: RoadNet, from: Vec, to: Vec, isClosed: (edge: number) => boolean = () => false, isBlocked: (node: number) => boolean = () => false): Leg[] | null {
   const A = anchor(net, from), B = anchor(net, to);
   if (!A || !B) return null;
   const N = net.nodes.length, S = N, E = N + 1;
@@ -112,6 +124,8 @@ export function netRoute(net: RoadNet, from: Vec, to: Vec, isClosed: (edge: numb
       continue;
     }
     if (u === E) continue;
+    // un fort ou un château d'un autre se prend, il ne se traverse pas (le départ, lui, se quitte toujours)
+    if (u !== startN && isBlocked(u)) continue;
     for (const eid of net.adj[u]) {
       if (isClosed(eid)) continue;
       const e = net.edges[eid];
@@ -206,4 +220,41 @@ export function stepSeats(world: World) {
     const o = b.node !== undefined ? near.get(b.owner)?.[b.node] ?? -1 : -1;
     b.seat = o >= 0 ? o : undefined;
   }
+}
+
+/** Demi-largeur du corps d'un régiment de `count` hommes (u). */
+export function bodyHalfWidth(count: number): number {
+  const B = CONFIG.routes.body;
+  const width = Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(count) / B.widthDiv)));
+  return ((width - 1) * B.colGap) / 2;
+}
+
+/** Corps d'une armée : de sa tête vers l'arrière le long de son trajet, sur `bodyLength` u (au moins sa tête). */
+export function bodyLine(a: Army): Vec[] {
+  const out: Vec[] = [{ x: a.x, y: a.y }];
+  let left = bodyLength(a.count);
+  const t = a.trail ?? [];
+  let px = a.x, py = a.y;
+  for (let i = t.length - 1; i >= 0 && left > 0; i--) {
+    const d = Math.hypot(t[i].x - px, t[i].y - py);
+    if (d < 1e-6) continue;
+    if (d >= left) { out.push({ x: px + ((t[i].x - px) * left) / d, y: py + ((t[i].y - py) * left) / d }); break; }
+    out.push({ x: t[i].x, y: t[i].y });
+    left -= d;
+    px = t[i].x;
+    py = t[i].y;
+  }
+  return out;
+}
+
+/** Distance d'un point à une ligne brisée. */
+export function distToLine(x: number, y: number, line: Vec[]): number {
+  if (line.length === 1) return Math.hypot(x - line[0].x, y - line[0].y);
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+    const u = L > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(x - (a.x + dx * u), y - (a.y + dy * u)));
+  }
+  return best;
 }

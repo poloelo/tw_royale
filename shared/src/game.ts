@@ -57,6 +57,7 @@ export function createGame(o: GameOptions): Game {
   const match = new Match(o.seed, h ? [{ id: h.id, name: h.name, isBot: false }, ...specs] : specs, terrain, { placement });
   const bots = makeBots(specs, terrain, o.seed, o.difficulty ?? 'normal', o.custom?.difficulties);
   if (h?.auto) bots.push(new SeigneurBot(h.id, terrain, o.seed * 7 + 1, h.auto));
+  for (const b of bots) if (b instanceof SeigneurBot) b.net = match.world.roadNet;
   return { match, runner: new BotRunner(match, bots), bots, terrain, specs, map, players, changes, ignored };
 }
 

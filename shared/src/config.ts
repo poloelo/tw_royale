@@ -771,6 +771,18 @@ export const CONFIG = {
      *  `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus
      *  d'hommes). */
     body: { width: [2, 6] as [number, number], widthDiv: 2.2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
+    /** Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la
+     *  fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
+     *  garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à
+     *  `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient :
+     *  pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. */
+    combat: {
+      front: 40, kill: 0.06, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
+      /** Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range`
+       *  u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort
+       *  parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). */
+      arrows: { range: { fort: 145, castle: 165 } as Partial<Record<LieuKind, number>>, base: 1, perMen: 50, max: 4, hit: 0.65, flight: 0.7 },
+    },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
      *  (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. */
@@ -782,6 +794,10 @@ export const CONFIG = {
       previewWidthPx: 3.5, previewDashPx: 9, previewGapPx: 6,
       /** Un clic droit à moins de ce rayon (pixels à l'écran) d'un carrefour le vise ; plus loin, le point du terrain. */
       nodePickPx: 14,
+      /** Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u),
+       *  flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ;
+       *  épaisseurs en pixels, de loin comme au zoom `minZoom`. */
+      fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },
 

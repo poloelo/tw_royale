@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (307 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (391 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (356 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Modèle** (319 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (398 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Non lues** (359 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -83,6 +83,7 @@ Limites humaines, par difficulté (le bot ne voit et n'agit que comme un joueur 
 | `village.radius` | 28 |  |
 | `village.vision` | 320 |  |
 | `fort.radius` | 34 |  |
+| `fort.vision` | 400 |  |
 
 ### `castle`
 
@@ -199,7 +200,6 @@ Bots, étape 4 (par difficulté dans `bots` : `sources`, `focus`, `engines`, `di
 | `castleBias` | 0.5 |  |
 | `lastCastleBias` | 0.4 |  |
 | `finishAt` | 3 |  |
-| `finishBias` | 0.5 |  |
 | `betrayAbove` | 1.5 |  |
 | `tries` | 3 |  |
 | `triesReset` | 180 |  |
@@ -222,7 +222,6 @@ Grande levée des bots contre un château ennemi (par difficulté dans `bots`) :
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `step` | 10 |  |
 | `wait` | 30 |  |
 | `surplus` | 1.25 |  |
 | `launch` | 0.85 |  |
@@ -288,7 +287,6 @@ Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × d�
 | `easy.engines` | false |  |
 | `easy.diploEvery` | 60 |  |
 | `easy.betray` | 0 |  |
-| `easy.gatherSeconds` | 40 |  |
 | `easy.grandKeep` | 0.4 |  |
 | `easy.grandEvery` | 180 |  |
 | `normal.margin` | 1.3 |  |
@@ -302,7 +300,6 @@ Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × d�
 | `normal.engines` | true |  |
 | `normal.diploEvery` | 30 |  |
 | `normal.betray` | 0.15 |  |
-| `normal.gatherSeconds` | 60 |  |
 | `normal.grandKeep` | 0.25 |  |
 | `normal.grandEvery` | 90 |  |
 | `hard.margin` | 1.15 |  |
@@ -316,7 +313,6 @@ Bots (bots/seigneur.ts) : supériorité exigée (force envoyée ≥ margin × d�
 | `hard.engines` | true |  |
 | `hard.diploEvery` | 20 |  |
 | `hard.betray` | 0.3 |  |
-| `hard.gatherSeconds` | 75 |  |
 | `hard.grandKeep` | 0.2 |  |
 | `hard.grandEvery` | 60 |  |
 
@@ -372,10 +368,10 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 |---|---|---|
 | `village.production` | 0.5 |  |
 | `village.cap` | 60 |  |
-| `village.neutral` | 10 |  |
 | `village.defense` | 1 |  |
 | `village.influence` | 250 |  |
 | `village.slots` | 0 |  |
+| `fort.production` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.cap` | 300 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.neutral` | 40 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `fort.defense` | 1.25 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
@@ -412,6 +408,7 @@ Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une 
 | `cost` | 120 |  |
 | `perCastle` | 80 |  |
 | `perLost` | 20 |  |
+| `lostWait` | 90 |  |
 | `kinds` | ['ville'] |  |
 
 ### `lieux.rally`
@@ -544,6 +541,7 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `speed.road` | 1 |  |
 | `speed.bridge` | 1 |  |
 | `speed.ford` | 0.45 |  |
+| `speed.off` | 0.55 |  |
 | `armyLimitBase` | 2 |  |
 | `indexCell` | 200 | Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y raccroche au point de route le plus proche, à `snap` u au plus. |
 | `snap` | 800 |  |
@@ -568,7 +566,21 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `body.width` | [2, 6] | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
 | `body.widthDiv` | 2.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
 | `body.rowGap` | 6.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `body.colGap` | 5.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
 | `body.maxRows` | 40 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
+| `combat.front` | 40 | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.kill` | 0.06 | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.garrisonMult` | 1.3 | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.contact` | 8 | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.pillage` | 30 | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.castleBecomes` | 'fort' | (combat) Combat (étape 2 ; docs/prototypes/routes.html) : au contact, chaque camp ne fait combattre que `front` hommes à la fois (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la garnison d'un fort ou d'un château, × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient : pillé, il ne produit plus pendant `pillage` s. Château pris : il devient `castleBecomes`. |
+| `combat.arrows.range.fort` | 145 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.range.castle` | 165 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.base` | 1 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.perMen` | 50 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.max` | 4 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.hit` | 0.65 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
+| `combat.arrows.flight` | 0.7 | (combat.arrows) Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range` u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). |
 
 ### `siege`
 
@@ -899,6 +911,7 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
+| `village.neutral` | 10 |  |
 | `bourg.production` | 0.8 |  |
 | `bourg.cap` | 100 |  |
 | `bourg.neutral` | 25 |  |
@@ -911,7 +924,6 @@ Par sorte : production (hommes/s, avant le facteur de fertilité ; 0 : ne produi
 | `ville.defense` | 1.25 |  |
 | `ville.influence` | 400 |  |
 | `ville.slots` | 1 |  |
-| `fort.production` | 0 | (fort) Fort (rework routes) : ne produit rien, stocke (plafond, désertion au-dessus) ; ses villages le nourrissent. |
 | `castle.neutral` | 0 |  |
 
 ### `lieux.observe`
@@ -944,7 +956,6 @@ Nouveau château (Paul, 2026-12-11) : après la trêve, un lieu de `kinds` (une 
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `lostWait` | 90 |  |
 | `buildSeconds` | 60 |  |
 
 ### `lieux.rally`
@@ -1200,7 +1211,6 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 
 | Clé | Valeur | Commentaire |
 |---|---|---|
-| `body.colGap` | 5.2 | (body) Corps d'un régiment, pour son dessin et (plus tard) sa coupe : `width` hommes de front (√hommes / `widthDiv`, entre `width[0]` et `width[1]`), un rang tous les `rowGap` u, une file tous les `colGap` u (docs/prototypes/routes.html), `maxRows` rangs au plus (au-delà, un rang compte plus d'hommes). |
 | `look.width` | 14 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.fill` | 14075036 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.edgeWidth` | 19 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
@@ -1231,6 +1241,15 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `look.previewDashPx` | 9 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.previewGapPx` | 6 | (look) Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ; pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. |
 | `look.nodePickPx` | 14 | Un clic droit à moins de ce rayon (pixels à l'écran) d'un carrefour le vise ; plus loin, le point du terrain. |
+| `look.fx.arrowLen` | 10 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.arrowTop` | 26 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.arrowArc` | 55 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.flame` | 16094760 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.smoke` | 5918792 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.reticle` | 13114910 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.range` | 2775208 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.fief` | 15910986 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
+| `look.fx.minZoom` | 0.4 | (look.fx) Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u), flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ; épaisseurs en pixels, de loin comme au zoom `minZoom`. |
 
 ### `siege`
 
@@ -1414,7 +1433,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `bots.diplo` : `firstAt`, `firstSpread`, `cooldown`, `minInterest`, `tooStrong`
 - `bots.human` : `easy.strengthError`, `easy.timingError`, `normal.strengthError`, `normal.timingError`, `hard.strengthError`, `hard.timingError`
 - `bots.profiles` : `seigneur.fieldsEarly`, `seigneur.fieldsLate`, `seigneur.villages`, `seigneur.towers`, `seigneur.upgradeFrom`, `seigneur.attackFrom`, `seigneur.attackRatio`, `seigneur.neutralsFrom`, `seigneur.raidSize`, `seigneur.wantsCenter`, `seigneur.opportunist`, `seigneur.risk`, `seigneur.reserveBase`, `seigneur.reservePerMin`, `seigneur.reserveMax`, `seigneur.routes`, `seigneur.farTrade`, `seigneur.caravanHunter`, `seigneur.pacts`, `tortue.fieldsEarly`, `tortue.fieldsLate`, `tortue.villages`, `tortue.towers`, `tortue.upgradeFrom`, `tortue.attackFrom`, `tortue.attackRatio`, `tortue.neutralsFrom`, `tortue.raidSize`, `tortue.wantsCenter`, `tortue.opportunist`, `tortue.risk`, `tortue.reserveBase`, `tortue.reservePerMin`, `tortue.reserveMax`, `tortue.routes`, `tortue.farTrade`, `tortue.caravanHunter`, `tortue.pacts`, `pillard.fieldsEarly`, `pillard.fieldsLate`, `pillard.villages`, `pillard.towers`, `pillard.upgradeFrom`, `pillard.attackFrom`, `pillard.attackRatio`, `pillard.neutralsFrom`, `pillard.raidSize`, `pillard.wantsCenter`, `pillard.opportunist`, `pillard.risk`, `pillard.reserveBase`, `pillard.reservePerMin`, `pillard.reserveMax`, `pillard.routes`, `pillard.farTrade`, `pillard.caravanHunter`, `pillard.pacts`, `rusher.fieldsEarly`, `rusher.fieldsLate`, `rusher.villages`, `rusher.towers`, `rusher.upgradeFrom`, `rusher.attackFrom`, `rusher.attackRatio`, `rusher.neutralsFrom`, `rusher.raidSize`, `rusher.wantsCenter`, `rusher.opportunist`, `rusher.risk`, `rusher.reserveBase`, `rusher.reservePerMin`, `rusher.reserveMax`, `rusher.routes`, `rusher.farTrade`, `rusher.caravanHunter`, `rusher.pacts`, `avide.fieldsEarly`, `avide.fieldsLate`, `avide.villages`, `avide.towers`, `avide.upgradeFrom`, `avide.attackFrom`, `avide.attackRatio`, `avide.neutralsFrom`, `avide.raidSize`, `avide.wantsCenter`, `avide.opportunist`, `avide.risk`, `avide.reserveBase`, `avide.reservePerMin`, `avide.reserveMax`, `avide.routes`, `avide.farTrade`, `avide.caravanHunter`, `avide.pacts`, `opportuniste.fieldsEarly`, `opportuniste.fieldsLate`, `opportuniste.villages`, `opportuniste.towers`, `opportuniste.upgradeFrom`, `opportuniste.attackFrom`, `opportuniste.attackRatio`, `opportuniste.neutralsFrom`, `opportuniste.raidSize`, `opportuniste.wantsCenter`, `opportuniste.opportunist`, `opportuniste.risk`, `opportuniste.reserveBase`, `opportuniste.reservePerMin`, `opportuniste.reserveMax`, `opportuniste.routes`, `opportuniste.farTrade`, `opportuniste.caravanHunter`, `opportuniste.pacts`, `diplomate.fieldsEarly`, `diplomate.fieldsLate`, `diplomate.villages`, `diplomate.towers`, `diplomate.upgradeFrom`, `diplomate.attackFrom`, `diplomate.attackRatio`, `diplomate.neutralsFrom`, `diplomate.raidSize`, `diplomate.wantsCenter`, `diplomate.opportunist`, `diplomate.risk`, `diplomate.reserveBase`, `diplomate.reservePerMin`, `diplomate.reserveMax`, `diplomate.routes`, `diplomate.farTrade`, `diplomate.caravanHunter`, `diplomate.pacts`, `marchand.fieldsEarly`, `marchand.fieldsLate`, `marchand.villages`, `marchand.towers`, `marchand.upgradeFrom`, `marchand.attackFrom`, `marchand.attackRatio`, `marchand.neutralsFrom`, `marchand.raidSize`, `marchand.wantsCenter`, `marchand.opportunist`, `marchand.risk`, `marchand.reserveBase`, `marchand.reservePerMin`, `marchand.reserveMax`, `marchand.routes`, `marchand.farTrade`, `marchand.caravanHunter`, `marchand.pacts`
-- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `tower.vision`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`, `ville.vision`, `fort.cost`, `fort.vision`
+- `buildings` : `castle.cost`, `castle.vision`, `field.cost`, `field.vision`, `market.cost`, `market.vision`, `tower.cost`, `tower.vision`, `village.cost`, `town.cost`, `town.vision`, `bourg.cost`, `bourg.vision`, `ville.cost`, `ville.vision`, `fort.cost`
 - `carts` : `storage`, `speed`, `respawn`, `repath`
 - `castle` : `upgradeCost`
 - `castles` : `extraCost`, `growth`, `minDistance`, `rebuildBan.seconds`
@@ -1424,10 +1443,12 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `economy` : `startGold`, `castleIncome`, `fieldCost`, `fieldCostGrowth`, `fieldIncome`, `fieldGrowTime`, `demolishRefund`, `recruitCost`, `upkeep`, `armyUpkeepMult`, `desertPerSecond`, `treasuryPerCastle`
 - `lieux` : `perPlayer`, `interceptStep`, `safetyMinutes`, `leaderAbove`
 - `lieux.botBan` : `triedBias`
-- `lieux.botDiplo` : `engineDefense`, `engineGain`
+- `lieux.botDiplo` : `finishBias`, `engineDefense`, `engineGain`
 - `lieux.botFinish` : `reachMult`
+- `lieux.botGather` : `step`
 - `lieux.botWall` : `threat`, `calmSeconds`, `guard`, `maxCells`, `perLieu`, `keep`
 - `lieux.botWorks` : `spare`
+- `lieux.bots` : `easy.gatherSeconds`, `normal.gatherSeconds`, `hard.gatherSeconds`
 - `lieux.castleTaken` : `becomes`
 - `lieux.fall` : `split`
 - `lieux.mix` : `village`, `bourg`, `ville`
@@ -1438,7 +1459,6 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 - `power` : `perSoldier`, `perIncome`, `perCastleLevel`, `digits`
 - `reserve` : `start`, `castleProduction`, `castleCap`
 - `roads` : `on`, `off`, `halfLife`, `speed`, `smoothSlack`
-- `routes` : `speed.off`
 - `score` : `at`, `announceFrom`
 - `siege` : `seconds.other`, `fullArmy.castle`, `fullArmy.other`, `sizeExponent`, `decayPerSecond`, `decayGrace`, `alertEvery`
 - `territory` : `castleLevelGrowth`, `fieldCache`

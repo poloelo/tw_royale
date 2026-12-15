@@ -32,10 +32,20 @@ export function fertilityFactor(fertility: number): number {
 export function addLieu(world: World, owner: PlayerId, kind: LieuKind, x: number, y: number): Building {
   const b = createBuilding(world, owner, kind, x, y);
   b.prodMult = fertilityFactor(fertilityAt(world.terrain, x, y));
-  b.garrison = owner === NEUTRAL ? lieuStats(kind).neutral : 0;
+  b.garrison = owner === NEUTRAL && !(kind === 'village' && routesVillages(world)) ? lieuStats(kind).neutral : 0;
   b.structures = new Array(slotsFor(kind)).fill(null);
   if (world.roadNet) { const n = nodeNear(world.roadNet, x, y); if (n >= 0) b.node = n; }
   return b;
+}
+
+/** Rework « routes » (étape 2) : les villages n'ont pas de garnison ; neutres, ils se prennent à l'arrivée ; ennemis,
+ *  ils se pillent tant que leur fort tient. */
+export const routesVillages = (world: World) => !!world.roadNet && CONFIG.routes.enabled;
+
+/** Le fort ou le château dont dépend un village d'un royaume tient-il encore (même maître que lui) ? */
+export function seatHolds(world: World, v: Building): boolean {
+  const seat = v.seat !== undefined ? world.buildings.get(v.seat) : undefined;
+  return !!seat && seat.owner === v.owner && v.owner !== NEUTRAL;
 }
 
 /** Plafond de garnison : la production s'arrête au-delà (un renfort peut le dépasser). */
@@ -82,8 +92,11 @@ export function stepLieux(world: World, dt: number) {
     const rate = productionRate(b) * betrayalMult(world, b.owner);
     if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
     // rework « routes » : un village envoie ses recrues au fort ou au château de son seigneur le plus proche par la
-    // route (en attendant les charrettes, étape 3 : elles y arrivent aussitôt)
+    // route (en attendant les charrettes, étape 3 : elles y arrivent aussitôt) ; pillé, sans fort ou château où les
+    // envoyer, ou s'il se bat, il ne produit rien
     const seat = b.seat !== undefined ? world.buildings.get(b.seat) : undefined;
+    const roads = b.kind === 'village' && routesVillages(world);
+    if (roads && ((b.burnUntil ?? -1) > world.tick || !seat || seat.owner !== b.owner || fighting.has(seat.id))) continue;
     const into = seat && seat.owner === b.owner && !fighting.has(seat.id) ? seat : b;
     const intoCap = lieuCap(into);
     if (into.garrison >= intoCap) continue;
@@ -129,6 +142,21 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
     else if (b.kind === 'castle') winner.stats.castlesTaken++;
   }
   world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
+  if (b.kind === 'fort' || b.kind === 'castle') world.blockVersion++; // les routes bloquées changent
+  b.burnUntil = undefined;
+  // rework « routes » : fort pris, les villages de son fief redeviennent neutres (sans garnison ; docs/rework-routes.md §4)
+  if (b.kind === 'fort' && from !== NEUTRAL && routesVillages(world)) {
+    let n = 0;
+    for (const v of world.buildings.values()) {
+      if (v.kind !== 'village' || v.owner !== from || v.seat !== b.id) continue;
+      v.owner = NEUTRAL;
+      v.garrison = 0;
+      v.seat = undefined;
+      v.burnUntil = undefined;
+      n++;
+    }
+    if (n) world.events.push({ e: 'fiefFreed', id: b.id, x: Math.round(b.x), y: Math.round(b.y), from, by, villages: n });
+  }
   if (b.kind !== 'castle') return;
   demoteCastle(world, b);
   // son dernier château pris, le royaume tombe : tout passe au vainqueur (Paul, 2026-12-11)
@@ -138,7 +166,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
 /** Un château pris devient une ville (`lieux.castleTaken`) : il garde son meilleur aménagement, son maître le désigne
  *  comme château principal seulement s'il en tient un autre. */
 function demoteCastle(world: World, b: Building) {
-  const kind = CONFIG.lieux.castleTaken.becomes;
+  const kind = onRoads(world) ? CONFIG.routes.combat.castleBecomes : CONFIG.lieux.castleTaken.becomes;
   b.kind = kind;
   b.r = CONFIG.buildings[kind].radius;
   const kept = b.structures.filter((s) => s !== null)
@@ -183,7 +211,9 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
     if (o.kind === 'castle' && p && p.castleId === null) p.castleId = o.id;
   };
   const lieux = [...world.buildings.values()].filter((o) => o.owner === from && isLieu(o));
-  if (!CONFIG.lieux.fall.split) for (const o of lieux) give(o, by);
+  // rework « routes » : le vainqueur hérite de tout le royaume, armées comprises (docs/rework-routes.md §4)
+  const inherit = onRoads(world);
+  if (inherit || !CONFIG.lieux.fall.split) for (const o of lieux) give(o, by);
   else {
     // partage (proposition 1 de Paul, 2026-12-14) : chaque ville ou château va au royaume dont une ville ou un château
     // a l'influence la plus forte sur lui, sans le royaume tombé ; puis les villages, à qui les tient (villes comprises
@@ -203,7 +233,17 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
     const to2 = villages.map((o) => pick(inf2.get(o.id)));
     villages.forEach((o, k) => give(o, to2[k]));
   }
-  for (const a of world.armies.values()) if (a.owner === from && !a.dead) a.dead = true;
+  if (inherit) {
+    // ses armées passent au vainqueur : elles gardent leur ordre, sauf celles qui visaient une armée du vainqueur
+    for (const a of world.armies.values()) {
+      if (a.owner !== from || a.dead) continue;
+      a.owner = by;
+      if (a.target?.t === 'army' && world.armies.get(a.target.id)?.owner === by) { a.target = null; a.path = []; }
+    }
+    // une bataille entre lui et le vainqueur s'arrête (`stepBattles` : camps alliés)
+    for (const bt of world.battles.values()) for (const sd of bt.sides) if (sd.owner === from) sd.owner = by;
+    world.blockVersion++;
+  } else for (const a of world.armies.values()) if (a.owner === from && !a.dead) a.dead = true;
   markTerritoryDirty(world);
   world.stats.kingdomFalls = (world.stats.kingdomFalls ?? 0) + 1;
   const toBy = shares.get(by) ?? 0;
@@ -211,6 +251,7 @@ export function fallKingdom(world: World, from: PlayerId, by: PlayerId, at: { x:
   const name = winner?.name ?? by;
   const others = [...shares].filter(([p]) => p !== by).map(([p, k]) => `${world.players.get(p)?.name ?? p} ${k}`);
   eliminatePlayer(world, from, !n ? `Dernier château pris par ${name}`
+    : inherit ? `Château pris par ${name} : son royaume et ses armées passent à lui`
     : !CONFIG.lieux.fall.split ? `Dernier château pris par ${name} : ses ${n} lieux passent à lui`
     : `Dernier château pris par ${name} : ses lieux se partagent (${[...(toBy ? [`${name} ${toBy}`] : []), ...others, ...(neutral ? [`${neutral} neutres`] : [])].join(', ')})`);
 }

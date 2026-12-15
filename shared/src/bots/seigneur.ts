@@ -23,6 +23,7 @@ import { visionOf } from '../sim/buildings';
 import { maxLevel, structureCost, structureEnabled } from '../sim/structures';
 import { NEUTRAL, type EntityId, type LieuKind, type Personality, type PlayerId, type StructureKind, type Vec } from '../types';
 import type { Terrain } from '../world/terrain';
+import { nearestOnNet, nodeNear, type RoadNet } from '../world/roadNet';
 import type { Bot } from './bot';
 import { HumanLayer } from './human';
 import { followsInfluence } from '../sim/rally';
@@ -35,6 +36,9 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 /** Château d'un autre royaume protégé par la trêve des châteaux (`lieux.castleTruce`, vu dans la vue). */
 /** Ni château sous la trêve des châteaux, ni village d'un royaume (il suit l'influence, `lieux.rally`) : pas une
  *  cible d'attaque. */
+/** Rework « routes » : village déjà en feu (pillé), rien à y gagner pour l'instant. */
+const burning = (b: BuildingView) => (b.burning ?? 0) > 0;
+
 const shielded = (view: WorldView, b: { kind: string; owner: PlayerId }) => (b.kind === 'castle' && b.owner !== NEUTRAL && (view.castleTruce ?? 0) > 0) || followsInfluence(b);
 
 export class SeigneurBot implements Bot {
@@ -92,6 +96,73 @@ export class SeigneurBot implements Bot {
     this.placeRng = new Rng((seed * 31) ^ 0x9a1ace);
     this.limits = CONFIG.lieux.bots[difficulty];
     this.human = new HumanLayer(id, this.rng, difficulty, (p) => p === id);
+  }
+
+  /** Réseau de routes de la carte (rework « routes », vu de tous) : null, pas de réseau. */
+  net: RoadNet | null = null;
+  /** Rework « routes » : composante de chaque nœud du réseau privé des forts et châteaux des autres (-1 : un de ceux-là),
+   *  recalculée à chaque décision. En attendant le nouveau bot (étape 4), le bot ne vise que ce qu'il peut atteindre. */
+  private comp: Int32Array | null = null;
+  private blocked = new Set<number>();
+  /** Composantes de départ de chacun de ses lieux (pour une décision). */
+  private compsOf = new Map<EntityId, number[]>();
+  private compsTo = new Map<EntityId, number[]>();
+  private nodeOf = new Map<EntityId, number>();
+
+  private computeReach(view: WorldView) {
+    const net = this.net;
+    if (!net) { this.comp = null; return; }
+    this.blocked = new Set();
+    for (const b of view.buildings) if ((b.kind === 'fort' || b.kind === 'castle') && b.owner !== this.id) { const n = this.node(b); if (n >= 0) this.blocked.add(n); }
+    const comp = new Int32Array(net.nodes.length).fill(-1);
+    let c = 0;
+    for (let s = 0; s < net.nodes.length; s++) {
+      if (comp[s] >= 0 || this.blocked.has(s)) continue;
+      comp[s] = c;
+      const open = [s];
+      while (open.length) {
+        const u = open.pop()!;
+        for (const e of net.adj[u]) { const E = net.edges[e], v = E.a === u ? E.b : E.a; if (comp[v] < 0 && !this.blocked.has(v)) { comp[v] = c; open.push(v); } }
+      }
+      c++;
+    }
+    this.comp = comp;
+    this.compsOf.clear();
+    this.compsTo.clear();
+  }
+
+  private node(b: { id: EntityId; x: number; y: number }): number {
+    let n = this.nodeOf.get(b.id);
+    if (n === undefined) { n = this.net ? nodeNear(this.net, b.x, b.y, 3) : -1; this.nodeOf.set(b.id, n); }
+    return n;
+  }
+
+  /** Composantes d'où part une armée ou un lieu à soi. */
+  private compsAt(p: { x: number; y: number; id?: EntityId }): number[] {
+    const net = this.net!, comp = this.comp!;
+    // un id négatif : une armée (elle bouge, son nœud ne se garde pas d'une décision à l'autre)
+    const n = p.id !== undefined && p.id >= 0 ? this.node({ id: p.id, x: p.x, y: p.y }) : nodeNear(net, p.x, p.y, 3);
+    if (n >= 0) return comp[n] >= 0 ? [comp[n]] : net.adj[n].map((e) => { const E = net.edges[e]; return comp[E.a === n ? E.b : E.a]; }).filter((k) => k >= 0);
+    const q = nearestOnNet(net, p.x, p.y, CONFIG.routes.snap);
+    if (!q) return [];
+    const E = net.edges[q.edge];
+    return [comp[E.a], comp[E.b]].filter((k) => k >= 0);
+  }
+
+  /** Peut-on aller de `from` (un de ses lieux, ou une armée) à `to` par la route ? (Toujours, sans réseau.) */
+  private reaches(from: { x: number; y: number; id?: EntityId }, to: { id: EntityId; x: number; y: number }): boolean {
+    if (!this.net || !this.comp) return true;
+    const net = this.net, comp = this.comp;
+    let targets = this.compsTo.get(to.id);
+    if (!targets) {
+      const t = this.node(to);
+      targets = t < 0 ? [] : comp[t] >= 0 ? [comp[t]] : net.adj[t].map((e) => { const E = net.edges[e]; return comp[E.a === t ? E.b : E.a]; });
+      this.compsTo.set(to.id, targets);
+    }
+    if (!targets.length) return true;
+    let src = from.id !== undefined ? this.compsOf.get(from.id) : undefined;
+    if (!src) { src = this.compsAt(from); if (from.id !== undefined) this.compsOf.set(from.id, src); }
+    return src.some((k) => targets.includes(k));
   }
 
   /** Journal des mesures : raison de chaque commande décidée (la dernière phrase de `log` pendant la décision). */
@@ -187,6 +258,7 @@ export class SeigneurBot implements Bot {
 
   private decide(view: WorldView): Command[] {
     const mine = view.buildings.filter((b): b is Lieu => isLieu(b) && b.owner === this.id);
+    this.computeReach(view);
     if (!mine.length) return this.idleColumns(view);
     this.leader = this.leaderOf(view);
     this.castleReach = this.castleReachOf(view);
@@ -240,7 +312,7 @@ export class SeigneurBot implements Bot {
     if (!a) return [];
     let best: { b: Lieu; score: number } | null = null;
     for (const b of view.buildings) {
-      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
+      if (!isLieu(b) || b.owner === this.id || peace.has(b.owner) || (b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b) || burning(b) || !this.reaches({ x: a.x, y: a.y, id: -a.id }, b)) continue;
       const d = dist(a, b), need = this.need(b, d);
       const score = (need <= a.count ? 0 : 1e9) + need * (1 + d / 800);
       if (!best || score < best.score) best = { b, score };
@@ -268,7 +340,7 @@ export class SeigneurBot implements Bot {
   /** Sources les plus proches d'une cible, à sa portée ; un seul pourcentage pour toutes (une seule levée). */
   private plan(target: { x: number; y: number; id: EntityId }, need: number, free: Lieu[], first?: Lieu,
     sources = this.limits.sources, keep = this.limits.keep): { from: EntityId[]; pct: number } | null {
-    let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0)
+    let near = free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0 && this.reaches(b, target))
       .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, sources);
     // une source imposée (le château de l'engin) passe en tête
     if (first) near = [first, ...near.filter((b) => b.id !== first.id)].slice(0, sources);
@@ -289,7 +361,7 @@ export class SeigneurBot implements Bot {
 
   /** Hommes qu'une levée vers `target` pourrait réunir au plus (mêmes sources et même part gardée que `plan`). */
   private available(target: { x: number; y: number; id: EntityId }, free: Lieu[], sources = this.limits.sources, keep = this.limits.keep): number {
-    return free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0)
+    return free.filter((b) => b.id !== target.id && dist(b, target) <= this.limits.reach && this.maxPct(b, keep) > 0 && this.reaches(b, target))
       .sort((a, b) => dist(a, target) - dist(b, target)).slice(0, sources)
       .reduce((n, b) => n + Math.floor(b.garrison * this.maxPct(b, keep) / 100), 0);
   }
@@ -603,7 +675,7 @@ export class SeigneurBot implements Bot {
     let bestL: { b: Lieu; plan: { from: EntityId[]; pct: number }; need: number } | null = null;
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
-      if ((b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b)) continue;
+      if ((b.owner !== NEUTRAL && view.truce > 0) || shielded(view, b) || burning(b)) continue;
       if (this.now - (this.sentTo.get(b.id) ?? -1e9) < 8) continue;
       // un neutre que d'autres sont en train de prendre : on n'y va pas (il ne sera plus neutre à l'arrivée)
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
@@ -835,7 +907,7 @@ export class SeigneurBot implements Bot {
     for (const b of view.buildings) {
       if (!isLieu(b) || b.owner === this.id || this.peace.has(b.owner)) continue;
       if (b.owner === NEUTRAL && b.battle !== undefined && !inbound.has(b.id)) continue;
-      if (shielded(view, b)) continue;
+      if (shielded(view, b) || burning(b)) continue;
       const c = castles.reduce((x, y) => (dist(x, b) < dist(y, b) ? x : y));
       const d = dist(c, b);
       if (d > this.limits.reach) continue;

@@ -44,6 +44,8 @@ export interface Scene {
   relationOf?(p: PlayerId): string;
   /** Menaces sur mes lieux (colonnes ennemies vues qui les attaquent ou marchent vers eux). */
   threats?: Map<EntityId, Threat>;
+  /** Tick affiché, fractionnaire (flèches en vol). */
+  tick?: number;
 }
 
 /** Menaces sur mes lieux : anneau vermillon, bord de l'étiquette (rouge sombre ; plus vif si elles dépassent sa défense). */
@@ -135,6 +137,8 @@ export class WorldRenderer {
   /** Ressources spéciales, batailles en cours (poussière, barre d'équilibre). */
   private resourcesG = new Graphics();
   private battlesG = new Graphics();
+  /** Rework « routes » : flèches, villages en feu, réticule sur mes lieux visés, portée et fief d'un fort choisi. */
+  private routeFxG = new Graphics();
   /** Contour de sa zone constructible (recalculé à chaque nouvelle version du territoire). */
   private ownZone = new Graphics();
   private ownZoneVersion = -1;
@@ -154,7 +158,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.routeFxG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     if (net) drawRoadNet(this.routesG, net);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.bordersC.addChild(this.subBordersG, this.relC, this.colC, this.inkC, this.filC);
@@ -500,6 +504,7 @@ export class WorldRenderer {
     }
     lap('rendu : colonnes (blasons, flèches)');
     this.drawBattles(s, now);
+    this.drawRouteFx(s, ui, now);
     lap('rendu : batailles');
 
     this.drawPaths(s, ui);
@@ -624,6 +629,59 @@ export class WorldRenderer {
   }
 
   /** Batailles en cours : nuage de poussière, soldats qui tombent, barre d'équilibre et compteurs. */
+  /** Rework « routes » (étape 2, docs/prototypes/routes.html) : flèches en arc, villages pillés en feu, réticule rouge
+   *  pulsé sur mes lieux visés par une armée ennemie vue, portée de tir et fief du fort ou château choisi. */
+  private drawRouteFx(s: Scene, ui: UiState, now: number) {
+    const g = this.routeFxG, z = this.cam.zoom, v = s.view, L = CONFIG.routes.look.fx;
+    g.clear();
+    if (!this.net) return;
+    const px = (n: number) => n / Math.max(z, L.minZoom); // épaisseur en pixels à l'écran, bornée de loin
+    // fort ou château choisi : sa portée de tir (pointillés) et les villages de son fief
+    const sel = ui.selected?.t === 'building' ? v.buildings.find((b) => b.id === (ui.selected as { id: number }).id) : undefined;
+    const range = sel ? CONFIG.routes.combat.arrows.range[sel.kind as 'fort' | 'castle'] : undefined;
+    if (sel && range) {
+      const n = 48;
+      for (let k = 0; k < n; k += 2) g.moveTo(sel.x + Math.cos((k / n) * Math.PI * 2) * range, sel.y + Math.sin((k / n) * Math.PI * 2) * range).arc(sel.x, sel.y, range, (k / n) * Math.PI * 2, ((k + 1) / n) * Math.PI * 2);
+      g.stroke({ width: px(1.5), color: L.range, alpha: 0.55 });
+      for (const b of v.buildings) if (b.seat === sel.id) g.circle(b.x, b.y, b.r + 7).stroke({ width: px(2), color: L.fief, alpha: 0.9 });
+    }
+    // réticule : mes lieux qu'une armée ennemie vue a pour cible
+    const targeted = new Set<number>();
+    for (const a of v.armies) if (a.owner !== s.me && a.target?.t === 'building') targeted.add(a.target.id);
+    for (const b of v.buildings) {
+      if (b.owner !== s.me || !targeted.has(b.id)) continue;
+      const R = b.r * (b.kind === 'castle' ? 1.5 : 1) + 14 + Math.sin(now / 160) * 3;
+      g.circle(b.x, b.y, R).stroke({ width: px(3), color: L.reticle, alpha: 0.8 });
+      for (let k = 0; k < 4; k++) {
+        const c = Math.cos((k * Math.PI) / 2), sn = Math.sin((k * Math.PI) / 2);
+        g.moveTo(b.x + c * (R - 6), b.y + sn * (R - 6)).lineTo(b.x + c * (R + 7), b.y + sn * (R + 7));
+      }
+      g.stroke({ width: px(2.5), color: L.reticle, alpha: 0.8 });
+    }
+    // villages pillés : flammes et fumée
+    const t = now / 1000;
+    for (const b of v.buildings) {
+      if (!b.burning) continue;
+      const k = b.r * 0.45;
+      for (let i = 0; i < 3; i++) {
+        const fx = b.x - k + i * k, fh = k * (0.9 + Math.abs(Math.sin(t * 8 + i + b.id)) * 0.9), y0 = b.y - k * 0.6;
+        g.moveTo(fx - k * 0.4, y0).quadraticCurveTo(fx, y0 - fh * 2, fx + k * 0.4, y0).fill({ color: L.flame, alpha: 0.9 });
+        g.circle(fx + Math.sin(t * 2 + i) * k * 0.4, y0 - fh * 2 - ((t * 9 + i * 7) % 14), k * 0.35).fill({ color: L.smoke, alpha: 0.25 });
+      }
+    }
+    // flèches en vol : de la tour du fort à l'homme visé (qui suit son armée), en arc
+    const tick = s.tick ?? v.tick, pos = new Map(s.armies.map((a) => [a.id, a]));
+    for (const ar of v.arrows ?? []) {
+      const u = (tick - ar.shot) / Math.max(1, ar.land - ar.shot), a = pos.get(ar.army);
+      if (u < 0 || u >= 1 || !a) continue;
+      const tx = a.x + ar.dx, ty = a.y + ar.dy - 4, y0 = ar.y0 - L.arrowTop;
+      const f = (q: number) => [ar.x0 + (tx - ar.x0) * q, y0 + (ty - y0) * q - Math.sin(q * Math.PI) * L.arrowArc];
+      const [x, y] = f(u), [x2, y2] = f(Math.max(0, u - 0.04)), dx = x - x2, dy = y - y2, l = Math.hypot(dx, dy) || 1;
+      g.moveTo(x, y).lineTo(x - (dx / l) * L.arrowLen, y - (dy / l) * L.arrowLen);
+    }
+    g.stroke({ width: px(1.8), color: INK, alpha: 0.95 });
+  }
+
   private drawBattles(s: Scene, now: number) {
     const g = this.battlesG, z = this.cam.zoom, t = now / 1000;
     g.clear();
@@ -1026,7 +1084,8 @@ export class WorldRenderer {
     // seuils de zoom : très loin (châteaux, villes riches, grosses armées), moyen (+ armées), proche (tout : villages, neutres)
     const far = z < 0.2 && !all, mid = z < 0.4 && !all;
     L.begin();
-    const garrisoned = new Set(['castle', 'village', 'town', 'bourg', 'ville', 'fort']);
+    // rework « routes » : un village n'a pas de garnison
+    const garrisoned = new Set(this.net ? ['castle', 'town', 'bourg', 'ville', 'fort'] : ['castle', 'village', 'town', 'bourg', 'ville', 'fort']);
     const lieu = (k: string) => k in CONFIG.lieux.kinds;
     // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
     const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));

@@ -398,14 +398,28 @@ export class GameClient {
           fx.ring(ev.x, ev.y, 12, 110, this.colorOf(ev.by), 1000);
           const what = this.lieuName(ev.kind);
           if (ev.by === this.me) {
-            this.toasts.show(`${what} pris${ev.kind === 'ville' ? 'e' : ''} ! ${ev.garrison} homme${ev.garrison > 1 ? 's' : ''} y restent${ev.kind === 'castle' ? ' ; il devient une ville' : ''}`, ev.kind === 'castle' ? 'big' : '', 2500);
+            // rework « routes » : un village pris n'a pas de garnison, l'armée y reste postée ; un château pris devient un fort
+            const becomes = CONFIG.routes.enabled ? 'un fort' : 'une ville';
+            this.toasts.show(ev.kind === 'village' && CONFIG.routes.enabled ? 'Village pris : vos hommes y restent postés'
+              : `${what} pris${ev.kind === 'ville' ? 'e' : ''} ! ${ev.garrison} homme${ev.garrison > 1 ? 's' : ''} y restent${ev.kind === 'castle' ? ` ; il devient ${becomes}` : ''}`, ev.kind === 'castle' ? 'big' : '', 2500);
             this.ui.picked = this.ui.picked.filter((id) => id !== ev.id);
           } else if (ev.from === this.me) {
-            this.toasts.show(`${this.nameOf(ev.by)} a pris votre ${what.toLowerCase()} !${ev.kind === 'castle' ? ' Il devient une ville.' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+            this.toasts.show(`${this.nameOf(ev.by)} a pris votre ${what.toLowerCase()} !${ev.kind === 'castle' ? ` Il devient ${CONFIG.routes.enabled ? 'un fort' : 'une ville'}.` : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
             this.ui.picked = this.ui.picked.filter((id) => id !== ev.id);
           }
           break;
         }
+        case 'pillaged':
+          // rework « routes » : village pillé (son fort tient), il brûle
+          fx.ring(ev.x, ev.y, 8, 60, 0xf59628, 900);
+          if (ev.by === this.me) this.toasts.show(`Village pillé (son fort tient encore) : il brûle ${ev.seconds} s`, '', 2500);
+          else if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} pille un de vos villages : il ne produit plus pendant ${ev.seconds} s`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'fiefFreed':
+          // rework « routes » : fort pris, ses villages redeviennent neutres
+          if (ev.by === this.me) this.toasts.show(`Fort pris : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}, à reprendre`, '', 3000);
+          else if (ev.from === this.me) this.toasts.show(`Fort perdu : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
         case 'assault':
           if (ev.owner === this.me) this.alerts.assault({ kind: ev.kind, by: ev.by, x: ev.x, y: ev.y, id: ev.id, count: ev.count });
           break;
@@ -808,6 +822,7 @@ export class GameClient {
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
       previewError: null, previewPos: null, wallPreview: this.wallPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
+      tick: this.buffer.tickAt(now),
     };
     this.renderer.render(scene, this.ui, now);
     if (this.obs && this.host.observed) {
@@ -890,6 +905,7 @@ export class GameClient {
     this.lastPathCalc = now;
     this.pathKey = key;
     this.pathTargets = targets.map((t) => t.ref);
+    this.nav.block(view.buildings, this.me);
     this.legPaths = legs.map((o) => ({ to: o.j, path: this.nav.path(o.l, o.t, this.offroadLeg(view, o.l, o.t.ref, plan)) })).filter((p): p is { to: number; path: Vec[] } => !!p.path);
     this.ui.plannedPaths = this.legPaths.map((p) => p.path);
   }

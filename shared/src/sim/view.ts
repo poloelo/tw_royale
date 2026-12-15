@@ -40,7 +40,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
   if (b.consolidUntil > tick) v.consolid = Math.ceil((b.consolidUntil - tick) / CONFIG.tickRate);
   if (isLieu(b)) {
     v.cap = lieuCap(b);
-    v.defense = r2(lieuDefense(b));
+    // rework « routes » : la garnison d'un fort ou d'un château vaut × `combat.garrisonMult` au front
+    v.defense = r2(onRoads(world) && (b.kind === 'fort' || b.kind === 'castle') ? CONFIG.routes.combat.garrisonMult : lieuDefense(b));
     v.prodMult = r2(b.prodMult);
     if (b.owner !== NEUTRAL) v.production = r2(productionRate(b) * betrayalMult(world, b.owner));
     const bt = battleAt?.get(b.id);
@@ -52,6 +53,8 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.raise) v.raise = Math.ceil(b.raise);
     if (b.rally) v.rally = { to: b.rally.to, left: Math.max(0, Math.ceil(b.rally.left)) };
     if (b.heldBy !== undefined && b.heldBy !== null) v.heldBy = b.heldBy;
+    if ((b.burnUntil ?? -1) > tick) v.burning = Math.ceil((b.burnUntil! - tick) / CONFIG.tickRate);
+    if (b.seat !== undefined && b.owner !== NEUTRAL) v.seat = b.seat;
   }
   if (b.kind === 'field') {
     v.fertility = Math.round(b.fertility * 100) / 100;
@@ -125,7 +128,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'shot': return allied(world, e.owner, pid) || !vision || vision.sees(e.tx, e.ty);
     case 'convoyLooted': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
-    case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': return true;
+    case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': case 'fiefFreed': return true;
+    case 'pillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'rallyStart': return e.owner === pid || e.to === pid || !vision || vision.sees(e.x, e.y);
@@ -251,6 +255,8 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     }),
     buildings,
     armies,
+    arrows: world.arrows.filter((ar) => !vision || vision.sees(ar.x0, ar.y0) || armies.some((v) => v.id === ar.army))
+      .map((ar) => ({ x0: Math.round(ar.x0), y0: Math.round(ar.y0), army: ar.army, dx: r1(ar.dx), dy: r1(ar.dy), shot: ar.shot, land: ar.land, hit: ar.hit })),
     // murs de frontière : vus de tous, comme les lieux
     walls: [...world.walls.values()].map((w) => ({ id: w.id, owner: w.owner, cells: [...w.cells], hp: w.hp.map((h) => Math.ceil(h)), ...(w.buildLeft > 0 ? { build: Math.ceil(w.buildLeft) } : {}) })),
     marches,

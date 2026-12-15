@@ -15,6 +15,18 @@ export class SnapshotBuffer {
     return this.list.length ? this.list[this.list.length - 1].view : null;
   }
 
+  /** Tick affiché (fractionnaire, interpolé comme les armées). */
+  tickAt(now = performance.now()): number {
+    if (this.list.length === 0) return 0;
+    const rt = now - DELAY_MS;
+    let i = this.list.length - 1;
+    while (i > 0 && this.list[i - 1].t > rt) i--;
+    const b = this.list[i], a = this.list[i - 1];
+    if (!a || b.t <= a.t) return b.view.tick;
+    const k = Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t)));
+    return a.view.tick + (b.view.tick - a.view.tick) * k;
+  }
+
   armies(now = performance.now()): ArmyView[] {
     if (this.list.length === 0) return [];
     const rt = now - DELAY_MS;
