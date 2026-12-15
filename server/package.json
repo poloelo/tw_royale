@@ -10,7 +10,8 @@
     "diag:report": "tsx src/diagReport.ts",
     "config-usage": "tsx src/configUsage.ts",
     "doc": "tsx src/doc.ts",
-    "perf": "tsx src/perf.ts"
+    "perf": "tsx src/perf.ts",
+    "duels": "tsx src/duels.ts"
   },
   "dependencies": {
     "@tdr/shared": "*",

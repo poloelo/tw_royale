@@ -189,6 +189,11 @@ function frontPower(world: World, b: Battle, k: 0 | 1): number {
   return p;
 }
 
+/** Hommes d'un camp au front (au contact) : au plus `combat.front`, garnison comprise (mesures, duels). */
+export function frontMen(world: World, b: Battle, k: 0 | 1): number {
+  return Math.min(CONFIG.routes.combat.front, sideEff(world, b, k).count);
+}
+
 export function stepBattles(world: World, dt: number) {
   const roads = onRoads(world);
   for (const bt of [...world.battles.values()]) {
