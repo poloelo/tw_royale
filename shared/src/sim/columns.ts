@@ -67,6 +67,23 @@ export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x:
   return 'Cible inconnue';
 }
 
+/** Mesure seulement : ce que veut un ordre vers un lieu (rework « routes ») : prendre (neutre, fort ou château d'un
+ *  autre, village sans fort qui tienne) ou piller (village ennemi dont le fort tient) ; rien vers un des siens. */
+function aimOf(world: World, pid: PlayerId, target: Target): Army['aim'] {
+  if (!onRoads(world) || target.t !== 'building') return undefined;
+  const b = world.buildings.get(target.id);
+  if (!b || b.owner === pid || (b.owner !== NEUTRAL && allied(world, b.owner, pid))) return undefined;
+  return b.kind === 'village' && b.owner !== NEUTRAL && seatHolds(world, b) ? 'pillage' : 'take';
+}
+
+/** Mesure seulement : une armée arrive sur un lieu qui n'est plus la cible voulue par son ordre (`stats.badArrivals`,
+ *  par raison). */
+function badArrival(world: World, a: Army, why: string) {
+  if (!a.aim) return;
+  const m = (world.stats.badArrivals ??= {});
+  m[why] = (m[why] ?? 0) + 1;
+}
+
 /**
  * Levée : chaque lieu de `from` (à soi, hors bataille) envoie `pct` % de ses hommes (arrondi en dessous) vers `target`,
  * en une colonne. Renvoie un message si rien n'est parti.
@@ -97,6 +114,7 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     a.source = b.id;
     a.path = path.slice(1);
     a.target = { ...dest.to };
+    a.aim = aimOf(world, pid, a.target);
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
     world.events.push({ e: 'levied', owner: pid, x: Math.round(b.x), y: Math.round(b.y), army: a.id, count: n });
     // l'engin de siège part avec la colonne de son château, si on le demande (vers un lieu seulement)
@@ -130,6 +148,7 @@ export function redirect(world: World, pid: PlayerId, armies: EntityId[], target
     a.wallStop = null;
     a.path = path.slice(1);
     a.target = { ...dest.to };
+    a.aim = aimOf(world, pid, a.target);
     a.repathAt = world.tick + Math.round(CONFIG.army.chaseRepath * CONFIG.tickRate);
     moved++;
   }
@@ -338,6 +357,7 @@ function cutColumn(world: World, a: Army, b: Army, line: Vec[]): Army | null {
   const rear = spawnArmy(world, b.owner, back, hit.x, hit.y);
   rear.source = b.source;
   rear.target = b.target ? { ...b.target } : null;
+  rear.aim = b.aim;
   // jusqu'à la tête de la colonne (là où l'avant est passé), puis la même route
   const ahead: Leg[] = [];
   for (let i = hit.seg - 1; i >= 0; i--) ahead.push({ x: line[i].x, y: line[i].y, k: 'road' });
@@ -372,6 +392,13 @@ function arrive(world: World, a: Army, L: Building) {
   // rework « routes » : un village n'a pas de garnison. Le sien : on s'y poste. Neutre (ou ennemi sans fort qui tienne) :
   // pris à l'arrivée, l'armée y reste postée. Ennemi dont le fort tient : pillé, il brûle (docs/rework-routes.md §4).
   const villageRoads = L.kind === 'village' && routesVillages(world);
+  if (L.owner === a.owner) badArrival(world, a, 'déjà à soi');
+  else if (L.owner !== NEUTRAL && (allied(world, L.owner, a.owner) || atPeace(world, L.owner, a.owner))) badArrival(world, a, 'allié ou en paix');
+  else if (villageRoads && L.owner !== NEUTRAL && seatHolds(world, L)) {
+    if (a.aim === 'take') badArrival(world, a, 'plus prenable : fort tenu');
+    else if ((L.burnUntil ?? -1) > world.tick) badArrival(world, a, 'déjà en feu');
+  }
+  a.aim = undefined;
   if (villageRoads && L.owner === a.owner) { postAt(a); return; }
   // un de ses lieux : la colonne y entre (renfort), même pendant une bataille
   if (L.owner === a.owner) {

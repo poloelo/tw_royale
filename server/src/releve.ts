@@ -69,7 +69,17 @@ export interface Resume {
 export interface RoutesResume {
   /** Forts tenus par royaume en vie (médiane, plus grand), forts neutres, villages neutres, armées en marche (avec un
    *  trajet) et postées, à 0, 5, 10… min. */
-  curve: { min: number; fortsMed: number; fortsMax: number; fortsNeutral: number; villagesNeutral: number; marching: number; posted: number }[];
+  curve: { min: number; fortsMed: number; fortsMax: number; fortsNeutral: number; villagesNeutral: number; marching: number; posted: number; men: number; garFort: number; garCastle: number }[];
+  /** Armées (vues toutes les 10 s) : en marche par royaume en vie (moyenne, plus haut), taille (moyenne, plus grosse). */
+  armies: { marchingMean: number; marchingMax: number; sizeMean: number; sizeMax: number };
+  /** Plus forte garnison d'un fort et d'un château sur toute la partie. */
+  garMax: { fort: number; castle: number };
+  /** Morts : tous (combats, flèches), dont par les flèches. */
+  deaths: { all: number; arrows: number };
+  /** Assauts de château d'un royaume (une suite d'assauts sans trou de plus de 60 s) et ceux qui l'ont pris. */
+  castleAssaults: { n: number; won: number };
+  /** Arrivées sur une cible devenue invalide (`stats.badArrivals`), par raison. */
+  badArrivals: Record<string, number>;
   /** Colonnes coupées ; issue du combat de l'arrière : il gagne (reprend la route), il est détruit, pas fini à la fin. */
   cuts: { n: number; rearWon: number; rearLost: number; open: number; rearMen: number };
   arrows: { shot: number; kills: number };
@@ -98,6 +108,11 @@ export class Releve {
   private rears = new Map<number, { fought: boolean }>();
   private cutStats = { n: 0, rearWon: 0, rearLost: 0, open: 0, rearMen: 0 };
   private castleTakes: RoutesResume['castleTakes'] = [];
+  private armyAcc = { marchSum: 0, marchN: 0, marchMax: 0, sizeSum: 0, sizeN: 0, sizeMax: 0 };
+  private garMax = { fort: 0, castle: 0 };
+  /** Assauts de château en cours : château → dernier assaut (tick) ; issues. */
+  private castleRuns = new Map<number, number>();
+  private castleRunStats = { n: 0, won: 0 };
 
   constructor(private g: Game, everySeconds = 30) { this.everyTicks = Math.max(1, Math.round(everySeconds * CONFIG.tickRate)); }
 
@@ -111,11 +126,18 @@ export class Releve {
     if (w.tick < 0) return;
     for (const e of w.events) {
       if (e.e === 'assault') {
+        if (e.kind === 'castle' && e.owner !== NEUTRAL) {
+          const last = this.castleRuns.get(e.id);
+          if (last === undefined || w.tick - last > SIEGE_GAP * CONFIG.tickRate) this.castleRunStats.n++;
+          this.castleRuns.set(e.id, w.tick);
+        }
         const s = this.siege.get(e.id);
         if (s && w.tick - s.last <= SIEGE_GAP * CONFIG.tickRate) { s.last = w.tick; s.n++; this.closeSiege(e.id, s); }
         else this.siege.set(e.id, { from: w.tick, last: w.tick, n: 1 });
       } else if (e.e === 'lieuTaken' && e.kind === 'castle' && e.from !== NEUTRAL) {
         if (this.min() >= 10) this.castlesLate++;
+        const last = this.castleRuns.get(e.id);
+        if (last !== undefined && w.tick - last <= SIEGE_GAP * CONFIG.tickRate) { this.castleRunStats.won++; this.castleRuns.delete(e.id); }
         if (w.roadNet) this.castleTakes.push({ min: this.min(), by: this.name(e.by), ...this.kingdomOf(e.by), winner: false });
       } else if (e.e === 'cut') {
         this.cutStats.n++;
@@ -131,6 +153,24 @@ export class Releve {
     if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) { this.curve.push(this.aliveCount()); if (w.roadNet) this.routePoint(); }
     if (this.rears.size) this.followRears();
     if (w.tick % this.everyTicks === 0) this.sample();
+    if (w.roadNet && w.tick % (10 * CONFIG.tickRate) === 0) this.armySample();
+  }
+
+  /** Routes, toutes les 10 s : armées en marche par royaume en vie, taille des armées, plus fortes garnisons. */
+  private armySample() {
+    const w = this.w, per = new Map<PlayerId, number>(), A = this.armyAcc;
+    for (const p of w.players.values()) if (p.alive) per.set(p.id, 0);
+    for (const a of w.armies.values()) {
+      if (a.dead || a.count < 1) continue;
+      A.sizeSum += a.count; A.sizeN++; A.sizeMax = Math.max(A.sizeMax, a.count);
+      if ((a.path.length || a.target?.t === 'army') && per.has(a.owner)) per.set(a.owner, per.get(a.owner)! + 1);
+    }
+    for (const n of per.values()) { A.marchSum += n; A.marchN++; A.marchMax = Math.max(A.marchMax, n); }
+    for (const b of w.buildings.values()) {
+      if (b.owner === NEUTRAL) continue;
+      if (b.kind === 'fort') this.garMax.fort = Math.max(this.garMax.fort, Math.floor(b.garrison));
+      else if (b.kind === 'castle') this.garMax.castle = Math.max(this.garMax.castle, Math.floor(b.garrison));
+    }
   }
 
   /** Fin de partie (victoire ou limite) : dernier relevé et minutes pas encore atteintes. */
@@ -152,16 +192,21 @@ export class Releve {
   /** Routes : un point des courbes (forts, villages neutres, armées). */
   private routePoint() {
     const w = this.w, forts = new Map<PlayerId, number>();
-    let fortsNeutral = 0, villagesNeutral = 0, marching = 0, posted = 0;
+    let fortsNeutral = 0, villagesNeutral = 0, marching = 0, posted = 0, men = 0, garFort = 0, garCastle = 0;
     for (const p of w.players.values()) if (p.alive) forts.set(p.id, 0);
     for (const b of w.buildings.values()) {
       if (b.kind === 'fort') { if (b.owner === NEUTRAL) fortsNeutral++; else if (forts.has(b.owner)) forts.set(b.owner, forts.get(b.owner)! + 1); }
       else if (b.kind === 'village' && b.owner === NEUTRAL) villagesNeutral++;
+      if (b.owner !== NEUTRAL && isLieu(b)) {
+        men += Math.floor(b.garrison);
+        if (b.kind === 'fort') garFort = Math.max(garFort, Math.floor(b.garrison));
+        if (b.kind === 'castle') garCastle = Math.max(garCastle, Math.floor(b.garrison));
+      }
     }
-    for (const a of w.armies.values()) if (!a.dead) { if (a.path.length) marching++; else posted++; }
+    for (const a of w.armies.values()) if (!a.dead) { men += a.count; if (a.path.length) marching++; else posted++; }
     const v = [...forts.values()].sort((a, b) => a - b), m = v.length >> 1;
     const med = !v.length ? 0 : v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-    this.routeCurve.push({ min: Math.round(this.min()), fortsMed: med, fortsMax: Math.max(0, ...v), fortsNeutral, villagesNeutral, marching, posted });
+    this.routeCurve.push({ min: Math.round(this.min()), fortsMed: med, fortsMax: Math.max(0, ...v), fortsNeutral, villagesNeutral, marching, posted, men, garFort, garCastle });
   }
 
   /** Issue du combat de l'arrière de chaque colonne coupée : mort, ou sorti de bataille vivant. */
@@ -313,7 +358,7 @@ export class Releve {
   }
 
   private routesResume(winner: string | null): RoutesResume {
-    const st = this.w.stats;
+    const st = this.w.stats, A = this.armyAcc;
     return {
       curve: this.routeCurve,
       cuts: { ...this.cutStats, open: this.rears.size },
@@ -321,6 +366,11 @@ export class Releve {
       bridgesBurnt: st.bridgesBurnt ?? 0,
       carts: { sent: st.cartsSent ?? 0, arrived: st.cartsArrived ?? 0, pillaged: st.cartsPillaged ?? 0, menPillaged: st.cartMenPillaged ?? 0, lost: st.cartsLost ?? 0 },
       castleTakes: this.castleTakes.map((c) => ({ ...c, winner: c.by === winner })),
+      armies: { marchingMean: A.marchN ? A.marchSum / A.marchN : 0, marchingMax: A.marchMax, sizeMean: A.sizeN ? A.sizeSum / A.sizeN : 0, sizeMax: A.sizeMax },
+      garMax: { ...this.garMax },
+      deaths: { all: [...this.w.players.values()].reduce((n, p) => n + p.stats.soldiersKilled, 0), arrows: st.arrowKills ?? 0 },
+      castleAssaults: { ...this.castleRunStats },
+      badArrivals: { ...(st.badArrivals ?? {}) },
     };
   }
 }

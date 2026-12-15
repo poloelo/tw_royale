@@ -176,6 +176,14 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
       const sent = rr.reduce((n, x) => n + x.carts.sent, 0), pil = rr.reduce((n, x) => n + x.carts.pillaged, 0);
       out.push(`  charrettes ${avg((x) => x.carts.sent)} parties, ${avg((x) => x.carts.arrived)} arrivées, ${avg((x) => x.carts.pillaged)} pillées (${sent ? Math.round((100 * pil) / sent) : 0} %, ${avg((x) => x.carts.menPillaged)} recrues), ${avg((x) => x.carts.lost)} perdues`);
       const wins = rr.flatMap((x) => x.castleTakes.filter((c) => c.winner));
+      out.push(`  effectif total sur la carte (garnisons et armées) ${curve((c) => c.men ?? 0)} ; plus forte garnison d'un fort ${curve((c) => c.garFort ?? 0)} ; d'un château ${curve((c) => c.garCastle ?? 0)}`);
+      const sumR = (f: (x: NonNullable<Resume['routes']>) => number) => rr.reduce((n, x) => n + f(x), 0);
+      out.push(`  armées en marche par royaume en vie (vues toutes les 10 s) : moyenne ${avg((x) => x.armies?.marchingMean ?? 0)}, plus haut (médiane des parties) ${f1(median(rr.map((x) => x.armies?.marchingMax ?? 0)))} ; taille des armées : moyenne ${avg((x) => x.armies?.sizeMean ?? 0)}, plus grosse (médiane des parties) ${f1(median(rr.map((x) => x.armies?.sizeMax ?? 0)))}`);
+      out.push(`  plus forte garnison sur la partie (médiane des parties) : fort ${f1(median(rr.map((x) => x.garMax?.fort ?? 0)))}, château ${f1(median(rr.map((x) => x.garMax?.castle ?? 0)))} ; morts par partie ${avg((x) => x.deaths?.all ?? 0)}, dont par les flèches ${Math.round((100 * sumR((x) => x.deaths?.arrows ?? 0)) / Math.max(1, sumR((x) => x.deaths?.all ?? 0)))} %`);
+      const ca = sumR((x) => x.castleAssaults?.n ?? 0), cw = sumR((x) => x.castleAssaults?.won ?? 0);
+      out.push(`  assauts de château (par partie) ${f1(ca / rr.length)}, réussis ${f1(cw / rr.length)} (${ca ? Math.round((100 * cw) / ca) : 0} %)`);
+      const why = [...new Set(rr.flatMap((x) => Object.keys(x.badArrivals ?? {})))].sort();
+      out.push(`  arrivées sur une cible devenue invalide (par partie) ${f1(sumR((x) => Object.values(x.badArrivals ?? {}).reduce((a, b) => a + b, 0)) / rr.length)}${why.length ? ` : ${why.map((k) => `${k} ${f1(sumR((x) => x.badArrivals?.[k] ?? 0) / rr.length)}`).join(', ')}` : ''}`);
       out.push(`  châteaux pris par le futur vainqueur : ${wins.length} (lieux juste après, médiane ${wins.length ? Math.round(median(wins.map((c) => c.lieux))) : '—'} ; forts ${wins.length ? f1(median(wins.map((c) => c.forts))) : '—'} ; hommes ${wins.length ? Math.round(median(wins.map((c) => c.men))) : '—'})`);
     }
   }
@@ -199,6 +207,7 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
     const R = r.routes;
     if (R) {
       out.push(`  routes : coupes ${R.cuts.n} (arrière gagne ${R.cuts.rearWon}, détruit ${R.cuts.rearLost}), flèches ${R.arrows.shot} (tués ${R.arrows.kills}), ponts brûlés ${R.bridgesBurnt}, charrettes ${R.carts.sent} (pillées ${R.carts.pillaged}, ${R.carts.menPillaged} recrues) ; forts (médiane / max / neutres) ${R.curve.map((c) => `${c.min}:${f1(c.fortsMed)}/${c.fortsMax}/${c.fortsNeutral}`).join(' ')} ; villages neutres ${R.curve.map((c) => c.villagesNeutral).join(' ')} ; armées en marche ${R.curve.map((c) => c.marching).join(' ')}`);
+      out.push(`  armées en marche par royaume (moyenne / plus haut) ${f1(R.armies?.marchingMean ?? 0)} / ${R.armies?.marchingMax ?? 0} ; taille (moyenne / plus grosse) ${f1(R.armies?.sizeMean ?? 0)} / ${R.armies?.sizeMax ?? 0} ; effectif total ${R.curve.map((c) => `${c.min}:${c.men ?? 0}`).join(' ')} ; garnison max fort ${R.garMax?.fort ?? 0}, château ${R.garMax?.castle ?? 0} ; morts ${R.deaths?.all ?? 0} (flèches ${R.deaths?.arrows ?? 0}) ; assauts de château ${R.castleAssaults?.n ?? 0} (réussis ${R.castleAssaults?.won ?? 0}) ; arrivées invalides ${Object.entries(R.badArrivals ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || '0'}`);
       if (R.castleTakes.length) out.push(`  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : ${R.castleTakes.map((c) => `${f1(c.min)} ${c.by}${c.winner ? ' (vainqueur)' : ''} ${c.lieux}/${c.forts}/${c.men}`).join(' · ')}`);
     }
     out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
