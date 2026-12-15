@@ -79,6 +79,8 @@ export class GameClient {
   private reservoirs!: ReservoirsBlock;
   private sendPanel!: SendPanel;
   private lastSendPanel = 0;
+  /** Touche F maintenue (rework « routes » : F + clic droit brûle un pont). */
+  private fHeld = false;
   /** Trajets prévus, avec l'index de leur cible dans le dernier plan montré. */
   private legPaths: { to: number; path: Vec[] }[] = [];
   private pathTargets: TargetRef[] = [];
@@ -208,8 +210,8 @@ export class GameClient {
       onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
     });
     host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
-    window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; });
-    window.addEventListener('blur', () => (this.renderer.labels.showAll = false));
+    window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; if (e.code === 'KeyF') this.fHeld = false; });
+    window.addEventListener('blur', () => { this.renderer.labels.showAll = false; this.fHeld = false; });
     app.renderer.on('resize', () => this.layout());
     this.layout();
     app.ticker.add((t) => { frameDone(t.deltaMS); timed('image : total (JS)', () => this.frame(t.deltaMS)); });
@@ -282,6 +284,46 @@ export class GameClient {
   private banTarget(view: WorldView, w: Vec): BuildingView | null {
     const t = this.targetAt(view, w);
     return t?.t === 'building' && t.b.owner !== this.me ? t.b : null;
+  }
+
+  /** Pont sous le curseur (arête du réseau), ou -1. */
+  private bridgeAt(w: Vec): number {
+    const net = this.nav.net;
+    if (!net) return -1;
+    const L = CONFIG.routes.look, reach = Math.max(L.bridgeWidth, L.bridgePickPx / this.cam.zoom);
+    let best = -1, bd = Infinity;
+    net.edges.forEach((e, i) => {
+      if (e.kind !== 'bridge') return;
+      for (const p of e.pts) {
+        const d = Math.hypot(p.x - w.x, p.y - w.y);
+        if (d < reach && d < bd) { bd = d; best = i; }
+      }
+    });
+    return best;
+  }
+
+  /** Infobulle d'un pont (rework « routes », étape 3) : en feu, en recharge, ou comment le brûler. */
+  private bridgeTip(view: WorldView, w: Vec): string | null {
+    const edge = this.bridgeAt(w);
+    if (edge < 0) return null;
+    const B = CONFIG.routes.bridges, b = view.bridges?.find((x) => x.edge === edge);
+    let s = '<b>Pont</b>';
+    if (b && b.left > 0) s += `<br><span class="err">🔥 En feu : fermé encore ${b.left} s</span>`;
+    else if (b && b.cool > 0) s += `<br><span class="warn">Ne peut pas brûler de nouveau avant ${b.cool} s</span>`;
+    else s += `<br>Clic droit (rien de choisi) ou F + clic droit : il brûle ${B.burn} s, les armées et les charrettes font un détour ou s’arrêtent.`
+      + `<br><span class="muted">Seulement dans votre vue ; ensuite ${B.playerCooldown} s avant d’en brûler un autre.</span>`;
+    if ((view.burnIn ?? 0) > 0) s += `<br><span class="warn">Vous pourrez brûler un pont dans ${view.burnIn} s</span>`;
+    return s;
+  }
+
+  /** Brûler un pont : refus expliqué tout de suite si la vue le dit (recharge, déjà en feu), sinon l'ordre part. */
+  private burnBridge(view: WorldView, edge: number) {
+    const b = view.bridges?.find((x) => x.edge === edge);
+    const why = b && b.left > 0 ? 'Ce pont brûle déjà' : b && b.cool > 0 ? `Ce pont ne peut pas encore brûler (encore ${b.cool} s)` : (view.burnIn ?? 0) > 0 ? `Vous avez brûlé un pont il y a peu (encore ${view.burnIn} s)` : null;
+    if (why) { sfx.play('ui_error'); this.toasts.show(why, 'quiet', 2500); return; }
+    this.host.send({ t: 'burnBridge', edge });
+    const e = this.nav.net!.edges[edge], m = e.pts[Math.floor(e.pts.length / 2)];
+    this.renderer.effects.ring(m.x, m.y, 6, 50, CONFIG.routes.look.fx.flame, 600);
   }
 
   private sendBan(view: WorldView, w: Vec) {
@@ -419,6 +461,23 @@ export class GameClient {
           // rework « routes » : fort pris, ses villages redeviennent neutres
           if (ev.by === this.me) this.toasts.show(`Fort pris : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}, à reprendre`, '', 3000);
           else if (ev.from === this.me) this.toasts.show(`Fort perdu : ses ${ev.villages} village${ev.villages > 1 ? 's' : ''} redevien${ev.villages > 1 ? 'nent' : 't'} neutre${ev.villages > 1 ? 's' : ''}`, 'error', 3500, () => this.goTo(ev.x, ev.y, ev.id));
+          break;
+        case 'cut':
+          // rework « routes » (étape 3) : colonne coupée sur sa longueur
+          fx.ring(ev.x, ev.y, 8, 70, this.colorOf(ev.by), 800);
+          fx.text(ev.x, ev.y, 'Colonne coupée !', this.colorOf(ev.by), 15, 1800);
+          if (ev.by === this.me) this.toasts.show(`Colonne coupée : ${ev.front} continuent, ${ev.rear} sont bloqués et se battent`, '', 3000);
+          else if (ev.owner === this.me) this.toasts.show(`⚠ ${this.nameOf(ev.by)} coupe une de vos colonnes : ${ev.front} continuent, ${ev.rear} se battent`, 'error', 3500, () => this.goTo(ev.x, ev.y));
+          break;
+        case 'bridgeBurnt':
+          fx.ring(ev.x, ev.y, 8, 60, CONFIG.routes.look.fx.flame, 900);
+          if (ev.by === this.me) this.toasts.show(`Pont en feu pour ${ev.seconds} s : les routes qui y passaient sont recalculées`, '', 2500);
+          else this.toasts.show(`${this.nameOf(ev.by)} brûle un pont (fermé ${ev.seconds} s)`, 'quiet', 2500, () => this.goTo(ev.x, ev.y));
+          break;
+        case 'cartPillaged':
+          fx.text(ev.x, ev.y, `+${ev.men}`, this.colorOf(ev.by), 14, 1500);
+          if (ev.by === this.me) this.toasts.show(`Charrette ennemie pillée : +${ev.men} recrue${ev.men > 1 ? 's' : ''}`, '', 2200);
+          else if (ev.owner === this.me) this.toasts.show(`${this.nameOf(ev.by)} pille une de vos charrettes (${ev.men} recrue${ev.men > 1 ? 's' : ''})`, 'error', 3000, () => this.goTo(ev.x, ev.y));
           break;
         case 'assault':
           if (ev.owner === this.me) this.alerts.assault({ kind: ev.kind, by: ev.by, x: ev.x, y: ev.y, id: ev.id, count: ev.count });
@@ -822,7 +881,7 @@ export class GameClient {
       colorOf: (p) => this.colorOf(p), patternOf: (p) => this.patternOf(p), nameOf: (p) => this.nameOf(p),
       relationOf: this.spectate ? undefined : (p) => this.relations.of(view, p),
       previewError: null, previewPos: null, wallPreview: this.wallPreview(view), showFertility: this.ui.showFertility, threats: this.threats,
-      tick: this.buffer.tickAt(now),
+      tick: this.buffer.tickAt(now), wagons: this.buffer.wagons(now),
     };
     this.renderer.render(scene, this.ui, now);
     if (this.obs && this.host.observed) {
@@ -905,7 +964,7 @@ export class GameClient {
     this.lastPathCalc = now;
     this.pathKey = key;
     this.pathTargets = targets.map((t) => t.ref);
-    this.nav.block(view.buildings, this.me);
+    this.nav.block(view.buildings, this.me, view.bridges);
     this.legPaths = legs.map((o) => ({ to: o.j, path: this.nav.path(o.l, o.t, this.offroadLeg(view, o.l, o.t.ref, plan)) })).filter((p): p is { to: number; path: Vec[] } => !!p.path);
     this.ui.plannedPaths = this.legPaths.map((p) => p.path);
   }
@@ -960,7 +1019,7 @@ export class GameClient {
       }
       return this.tooltip.show(s.x, s.y, html);
     }
-    const wt = this.wallHoverTip(view, w);
+    const wt = this.wallHoverTip(view, w) ?? this.bridgeTip(view, w);
     this.tooltip.show(s.x, s.y, wt ?? this.tooltip.terrainAt(w.x, w.y, this.ui.showFertility));
   }
 
@@ -1120,6 +1179,10 @@ export class GameClient {
     if (!view || this.spectate || !view.me.alive || view.phase === 'placement') return;
     if (this.ui.tool.type === 'ban') return this.sendBan(view, w);
     if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
+    // rework « routes » (étape 3) : clic droit sur un pont sans rien de choisi, ou F + clic droit : il brûle
+    const bridge = this.bridgeAt(w);
+    if (bridge >= 0 && (this.fHeld || (!this.ui.picked.length && !this.ui.columns.length))) { this.burnBridge(view, bridge); return; }
+    if (this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     const site = t ? null : this.siteAt(w);
     if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
@@ -1316,7 +1379,8 @@ export class GameClient {
     else if (!this.spectate && !e.ctrlKey && !e.metaKey && CONFIG.lieux.send.groups.some((g) => g.key === code)) {
       this.pickKinds(CONFIG.lieux.send.groups.find((g) => g.key === code)!.kinds, e.shiftKey);
     }
-    else if (code === 'KeyF') this.ui.showFertility = !this.ui.showFertility;
+    // rework « routes » : F maintenue + clic droit brûle un pont ; sans réseau, F montre la fertilité
+    else if (code === 'KeyF') { if (this.nav.net) this.fHeld = true; else this.ui.showFertility = !this.ui.showFertility; }
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
     else if (code === 'Pause' && this.obs) this.hud.togglePause();

@@ -26,6 +26,8 @@ export type Command =
   | { t: 'ban'; from: EntityId; target: TargetRef }
   /** Nouvel ordre (refonte) : ses colonnes `armies`, hors bataille, partent vers `target` (mêmes cibles que la levée). */
   | { t: 'redirect'; armies: EntityId[]; target: TargetRef }
+  /** Rework « routes » (étape 3) : brûler un pont (arête du réseau) dans sa vision. */
+  | { t: 'burnBridge'; edge: number }
   /** Placement (jouabilité) : choisir l'emplacement de départ n° `spot` (on peut en changer jusqu'à la fin). */
   | { t: 'pickSpot'; spot: number }
   | { t: 'placeCastle'; x: number; y: number }
@@ -111,6 +113,12 @@ export type GameEvent =
   | { e: 'fiefFreed'; id: EntityId; x: number; y: number; from: PlayerId; by: PlayerId; villages: number }
   /** Rework « routes » : village pillé (son fort tient) ; il brûle `seconds` s. */
   | { e: 'pillaged'; id: EntityId; x: number; y: number; owner: PlayerId; by: PlayerId; seconds: number }
+  /** Rework « routes » (étape 3) : une colonne de `owner` coupée par `by` ; `front` hommes continuent, `rear` s'arrêtent et se battent. */
+  | { e: 'cut'; x: number; y: number; owner: PlayerId; by: PlayerId; front: number; rear: number }
+  /** Rework « routes » (étape 3) : pont brûlé par `by`, fermé `seconds` s. */
+  | { e: 'bridgeBurnt'; edge: number; x: number; y: number; by: PlayerId; seconds: number }
+  /** Rework « routes » (étape 3) : charrette de `owner` pillée par une armée de `by`, qui garde ses `men` recrues. */
+  | { e: 'cartPillaged'; x: number; y: number; owner: PlayerId; by: PlayerId; men: number }
   /** Une colonne attaque un lieu : bataille contre sa garnison. */
   | { e: 'assault'; id: EntityId; kind: BuildingKind; x: number; y: number; owner: PlayerId; by: PlayerId; count: number }
   /** Une colonne rattrape la colonne ennemie qu'elle visait. */
@@ -249,6 +257,13 @@ export interface ArmyView {
 export interface WallView { id: EntityId; owner: PlayerId; cells: number[]; hp: number[]; build?: number }
 
 /** Charrette de grain (vue si dans la vision). */
+/** Pont (rework « routes », étape 3) : arête du réseau, secondes avant sa réouverture (0 : ouvert) et avant de
+ *  pouvoir le brûler de nouveau. */
+export interface BridgeView { edge: number; left: number; cool: number }
+
+/** Charrette de recrues (rework « routes », étape 3) ; `dx`, `dy` : sa direction. */
+export interface WagonView { id: EntityId; owner: PlayerId; x: number; y: number; men: number; dx: number; dy: number }
+
 export interface CartView {
   id: EntityId;
   owner: PlayerId;
@@ -447,6 +462,12 @@ export interface WorldView {
   armies: ArmyView[];
   /** Rework « routes » : flèches en vol vues (tirées d'un fort ou d'un château). */
   arrows?: ArrowView[];
+  /** Rework « routes » (étape 3) : ponts brûlés (`left` : secondes avant réouverture) et ponts en recharge (`cool`). */
+  bridges?: BridgeView[];
+  /** Rework « routes » (étape 3) : secondes avant que je puisse brûler un pont. */
+  burnIn?: number;
+  /** Rework « routes » (étape 3) : charrettes de recrues vues. */
+  wagons?: WagonView[];
   walls: WallView[];
   /** Grandes armées en marche (flèches visibles de tous). */
   marches: MarchView[];

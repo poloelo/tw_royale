@@ -73,6 +73,8 @@ export interface Player {
   pattern: number;
   /** Proposition de pacte (à qui, jusqu'à quand) ; fin de l'étiquette « Traître » après une rupture (tick). */
   traitorUntil: number;
+  /** Rework « routes » (étape 3) : tick où ce joueur peut de nouveau brûler un pont (`routes.bridges.playerCooldown`). */
+  burnReadyAt?: number;
   pactTo: PlayerId | null;
   pactUntil: number;
   /** Dernière annonce de grande armée en marche. */
@@ -109,6 +111,10 @@ export interface Building {
   seat?: EntityId;
   /** Village pillé (rework « routes ») : il brûle et ne produit rien jusqu'à ce tick. */
   burnUntil?: number;
+  /** Recrues d'un village qui attendent la prochaine charrette (rework « routes », étape 3). */
+  cartLoad?: number;
+  /** Tick du prochain départ de charrette de ce village. */
+  cartAt?: number;
   /** Champ : tick de construction (pousse), grain stocké (en or, pillable), prochaine charrette possible (tick). */
   builtTick: number;
   grain: number;
@@ -233,6 +239,10 @@ export interface World {
   roadNet: RoadNet | null;
   /** Ponts brûlés : arête → tick où il se rouvre (étape 3). */
   burnt: Map<number, number>;
+  /** Recharge de chaque pont : arête → tick où l'on peut le brûler de nouveau (`routes.bridges.cooldown`). */
+  bridgeCool: Map<number, number>;
+  /** Charrettes de recrues (rework « routes », étape 3) : d'un village au fort ou au château de son seigneur. */
+  wagons: Map<EntityId, Wagon>;
   /** Flèches en vol (rework « routes », étape 2) : tirées d'un fort ou d'un château vers un homme d'une armée. */
   arrows: Arrow[];
   /** Change quand un fort ou un château change de maître : les armées en marche recalculent leur route. */
@@ -264,12 +274,27 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; cuts?: number; bridgesBurnt?: number; cartsSent?: number; cartsArrived?: number; cartsPillaged?: number; cartMenPillaged?: number; cartsLost?: number; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }
 
 /** Charrette : apporte la charge d'un champ au château ou village le plus proche, puis revient à vide. */
+/** Charrette de recrues (rework « routes », étape 3, `routes.carts`) : part d'un village vers le fort ou le château de
+ *  son seigneur (`dest`) par la route, avec `men` recrues ; une armée ennemie qui la croise la pille. */
+export interface Wagon {
+  id: EntityId;
+  owner: PlayerId;
+  from: EntityId;
+  dest: EntityId;
+  men: number;
+  x: number;
+  y: number;
+  path: (Vec & { k?: 'road' | 'bridge' | 'ford' | 'off' })[];
+  /** `world.blockVersion` vue au dernier calcul de sa route. */
+  blockSeen: number;
+}
+
 export interface Cart {
   id: EntityId;
   field: EntityId;
@@ -363,6 +388,8 @@ export function createWorld(seed: number, terrain = generateTerrain(seed)): Worl
     nav,
     roadNet: null,
     burnt: new Map(),
+    bridgeCool: new Map(),
+    wagons: new Map(),
     arrows: [],
     blockVersion: 0,
     players: new Map(),

@@ -782,7 +782,19 @@ export const CONFIG = {
        *  u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort
        *  parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). */
       arrows: { range: { fort: 145, castle: 165 } as Partial<Record<LieuKind, number>>, base: 1, perMen: 50, max: 4, hit: 0.65, flight: 0.7 },
+      /** Coupe (étape 3, docs/prototypes/regiments.html) : la tête d'une armée touche une colonne ennemie qui marche à
+       *  plus de `cutRows` rangs de sa tête et de sa queue (chaque morceau garde au moins `cutMinMen` hommes) : l'avant
+       *  continue vers sa cible, l'arrière s'arrête et se bat ; s'il gagne, il reprend la même route. */
+      cutRows: 1, cutMinMen: 10,
     },
+    /** Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort
+     *  ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie
+     *  dont le corps passe à moins de `pillage` u (plus sa demi-largeur) la pille et garde ses recrues. */
+    carts: { every: 10, speed: 66, pillage: 12 },
+    /** Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s
+     *  (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont
+     *  la route y passait la recalculent ; sans route, elles s'arrêtent. */
+    bridges: { burn: 35, cooldown: 60, playerCooldown: 45 },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
      *  (lit clair, pierres tous les `stoneEvery` u) ; trajets des armées (pixels à l'écran) et aperçu d'un ordre. */
@@ -797,6 +809,9 @@ export const CONFIG = {
       /** Combat (étape 2) : flèche (`arrowLen` u, partie de `arrowTop` u au-dessus du fort, arc de `arrowArc` u),
        *  flammes et fumée d'un village pillé, réticule rouge sur mes lieux visés, portée de tir et fief du fort choisi ;
        *  épaisseurs en pixels, de loin comme au zoom `minZoom`. */
+      /** Étape 3 : un clic droit à moins de `bridgePickPx` pixels d'un pont le vise ; pont brûlé (tablier `burnt`,
+       *  flammes) ; charrette (`cart` u de long, bois `cartWood`, roues `cartWheel`, cheval `cartHorse`). */
+      bridgePickPx: 16, burnt: 0x3d3026, cart: 14, cartWood: 0x7a5a36, cartWheel: 0x3a2f22, cartHorse: 0x6b4a2e,
       fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },

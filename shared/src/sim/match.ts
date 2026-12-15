@@ -10,6 +10,7 @@ import { NEUTRAL, type Personality, type PlayerId } from '../types';
 import { lieuSites } from '../world/lieux';
 import { buildRoadNet } from '../world/roadNet';
 import { stepSeats } from './roadMove';
+import { stepBridges, stepWagons } from './wagons';
 import { startSpots, type Spot } from '../world/spots';
 import type { Terrain } from '../world/terrain';
 import { stepBattles } from './battles';
@@ -120,7 +121,9 @@ export class Match {
     t('colonnes', () => { moveColumns(w, dt); resolveColumns(w); });
     t('batailles', () => stepBattles(w, dt));
     t('flèches', () => stepArrows(w, dt));
+    t('ponts', () => stepBridges(w));
     t('fiefs', () => stepSeats(w));
+    t('charrettes', () => stepWagons(w, dt));
     t('lieux', () => stepLieux(w, dt));
     t('encerclement', () => stepEncirclement(w, dt));
     t('ralliement', () => stepRally(w));

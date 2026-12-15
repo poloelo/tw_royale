@@ -13,6 +13,7 @@ import type { World } from './state';
 import { markTerritoryDirty, territory } from './territory';
 import { retreat } from './battles';
 import { levy, redirect } from './columns';
+import { burnBridge } from './wagons';
 import { buildStructure, raiseCastle } from './works';
 import { buildWall, razeWall } from './wall';
 import { buildEngine } from './engines';
@@ -28,6 +29,7 @@ export function applyCommand(world: World, pid: PlayerId, cmd: Command): string 
   if (cmd.t === 'engine') return buildEngine(world, pid, cmd.at);
   if (cmd.t === 'ban') return callBan(world, pid, cmd.from, cmd.target);
   if (cmd.t === 'redirect') return redirect(world, pid, cmd.armies, cmd.target);
+  if (cmd.t === 'burnBridge') return burnBridge(world, pid, cmd.edge);
   if (cmd.t === 'pickSpot') return 'Le placement est terminé';
   if (cmd.t === 'structure') return buildStructure(world, pid, cmd.at, cmd.slot, cmd.kind);
   if (cmd.t === 'raiseCastle') return raiseCastle(world, pid, cmd.at);

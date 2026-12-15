@@ -91,13 +91,18 @@ export function stepLieux(world: World, dt: number) {
     }
     const rate = productionRate(b) * betrayalMult(world, b.owner);
     if (rate <= 0 || b.encircled) continue; // encerclé : ne recrute plus
-    // rework « routes » : un village envoie ses recrues au fort ou au château de son seigneur le plus proche par la
-    // route (en attendant les charrettes, étape 3 : elles y arrivent aussitôt) ; pillé, sans fort ou château où les
-    // envoyer, ou s'il se bat, il ne produit rien
+    // rework « routes » : un village amasse ses recrues pour la prochaine charrette vers le fort ou le château de son
+    // seigneur le plus proche par la route (`stepWagons`, étape 3) ; pillé, sans fort ou château où les envoyer, s'il se
+    // bat ou s'il est plein, il ne produit rien
     const seat = b.seat !== undefined ? world.buildings.get(b.seat) : undefined;
     const roads = b.kind === 'village' && routesVillages(world);
     if (roads && ((b.burnUntil ?? -1) > world.tick || !seat || seat.owner !== b.owner || fighting.has(seat.id))) continue;
-    const into = seat && seat.owner === b.owner && !fighting.has(seat.id) ? seat : b;
+    if (roads) {
+      if (seat!.garrison >= lieuCap(seat!)) continue;
+      b.cartLoad = (b.cartLoad ?? 0) + rate * dt;
+      continue;
+    }
+    const into = b;
     const intoCap = lieuCap(into);
     if (into.garrison >= intoCap) continue;
     const before = into.garrison;
@@ -144,6 +149,7 @@ export function takeLieu(world: World, b: Building, by: PlayerId, garrison: numb
   world.events.push({ e: 'lieuTaken', id: b.id, kind: b.kind, x: Math.round(b.x), y: Math.round(b.y), from, by, garrison: Math.floor(garrison) });
   if (b.kind === 'fort' || b.kind === 'castle') world.blockVersion++; // les routes bloquées changent
   b.burnUntil = undefined;
+  b.cartLoad = 0; // les recrues qui attendaient la charrette sont perdues
   // rework « routes » : fort pris, les villages de son fief redeviennent neutres (sans garnison ; docs/rework-routes.md §4)
   if (b.kind === 'fort' && from !== NEUTRAL && routesVillages(world)) {
     let n = 0;

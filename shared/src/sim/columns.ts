@@ -13,14 +13,14 @@
 //   départ.
 import { CONFIG } from '../config';
 import type { TargetRef } from '../messages';
-import { NEUTRAL, type EntityId, type PlayerId } from '../types';
+import { NEUTRAL, type EntityId, type PlayerId, type Vec } from '../types';
 import { armySpeed, sameDestination, setCount, spawnArmy } from './armies';
 import { engage, engageGarrison, joinBattle, refreshBattle } from './battles';
 import { castleShielded, castleTruceLeft, truceLeft } from './endgame';
 import { dissolveBan, garrisonSide, homeward, isLieu, lieuBattle, routesVillages, seatHolds, takeLieu } from './lieux';
 import { breaching, columnPath, hitWall, stoppedAtWall, wallAhead } from './wall';
 import { noteMove } from './roads';
-import { roadArmyCount, roadArmyLimit, bodyLength, bodyHalfWidth, bodyLine, distToLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
+import { roadArmyCount, roadArmyLimit, bodyLength, bodyHalfWidth, bodyLine, bodyRows, distToLine, projectOnLine, isNodeAt, legSpeed, mayLeaveRoad, onRoads, type Leg } from './roadMove';
 import { SpatialHash } from './spatial';
 import { allied, type Army, type Building, type Target, type World } from './state';
 import { engineStrike, launchEngine, storeEngine } from './engines';
@@ -201,8 +201,8 @@ export function moveColumns(world: World, dt: number) {
   }
 }
 
-/** Recalcule le trajet d'une armée vers sa destination (forts et châteaux qui bloquent : `blockedNodes`). Sans route,
- *  elle s'arrête là où elle est. */
+/** Recalcule le trajet d'une armée vers sa destination (forts et châteaux qui bloquent : `blockedNodes` ; ponts
+ *  brûlés). Sans route, elle s'arrête là où elle est (avant le pont). */
 function rerouteAround(world: World, a: Army) {
   const first = a.blockSeen === undefined;
   a.blockSeen = world.blockVersion;
@@ -214,7 +214,7 @@ function rerouteAround(world: World, a: Army) {
   a.path = [];
   a.target = null;
   a.sieging = null;
-  world.events.push({ e: 'error', player: a.owner, msg: 'Route fermée par un fort ou un château : l’armée s’arrête' });
+  world.events.push({ e: 'error', player: a.owner, msg: 'Plus de route vers la cible (pont brûlé, fort ou château) : l’armée s’arrête' });
 }
 
 /** Corps du régiment (rework « routes ») : les sommets de son trajet derrière sa tête, assez pour sa longueur. */
@@ -290,8 +290,8 @@ export function resolveColumns(world: World) {
 /**
  * Rework « routes » (étape 2, docs/rework-routes.md §4) : la tête d'une armée qui marche (ou qui en chasse une autre)
  * touche le corps d'une armée ennemie, à `combat.contact` u plus la demi-largeur de celle-ci : elles se battent (une
- * armée déjà en bataille y entraîne l'autre, dans le camp opposé). La coupe d'une colonne prise sur sa longueur viendra
- * à l'étape 3. Pas pendant la trêve, ni entre royaumes en paix.
+ * armée déjà en bataille y entraîne l'autre, dans le camp opposé). Une colonne qui marche, prise sur sa longueur, est
+ * coupée (`cutColumn`). Pas pendant la trêve, ni entre royaumes en paix.
  */
 function roadContacts(world: World) {
   if (truceLeft(world) > 0) return;
@@ -310,13 +310,44 @@ function roadContacts(world: World) {
       let line = lines.get(b.id);
       if (!line) lines.set(b.id, (line = bodyLine(b)));
       if (distToLine(a.x, a.y, line) > C.contact + bodyHalfWidth(b.count)) continue;
-      engage(world, a, b);
+      const foe = cutColumn(world, a, b, line) ?? b;
+      engage(world, a, foe);
       if (a.battle === null) continue;
       world.stats.interceptions++;
       world.events.push({ e: 'intercept', x: Math.round(a.x), y: Math.round(a.y), by: a.owner, owner: b.owner, count: a.count, target: b.count });
       break;
     }
   }
+}
+
+/**
+ * Coupe (étape 3, docs/rework-routes.md §4) : `a` touche la colonne `b` qui marche, sur sa longueur (à plus de
+ * `combat.cutRows` rangs de sa tête et de sa queue, chaque morceau d'au moins `cutMinMen` hommes). L'avant (`b`)
+ * continue vers sa cible ; l'arrière, une nouvelle armée au point de coupe, garde la même route et la même cible, et se
+ * bat contre `a` (s'il gagne, il reprend la route). Renvoie l'arrière, ou null si la colonne n'est pas coupée.
+ */
+function cutColumn(world: World, a: Army, b: Army, line: Vec[]): Army | null {
+  const C = CONFIG.routes.combat;
+  if (b.battle !== null || b.path.length === 0 || line.length < 2) return null;
+  const hit = projectOnLine(a.x, a.y, line);
+  const rows = bodyRows(b.count), r = Math.round(hit.along / CONFIG.routes.body.rowGap);
+  if (r < C.cutRows || r > rows - 1 - C.cutRows) return null;
+  const front = Math.round((b.count * r) / rows), back = b.count - front;
+  if (front < C.cutMinMen || back < C.cutMinMen) return null;
+  setCount(b, front);
+  const rear = spawnArmy(world, b.owner, back, hit.x, hit.y);
+  rear.source = b.source;
+  rear.target = b.target ? { ...b.target } : null;
+  // jusqu'à la tête de la colonne (là où l'avant est passé), puis la même route
+  const ahead: Leg[] = [];
+  for (let i = hit.seg - 1; i >= 0; i--) ahead.push({ x: line[i].x, y: line[i].y, k: 'road' });
+  rear.path = [...ahead, ...b.path.map((p) => ({ ...p }))];
+  rear.trail = [...line.slice(hit.seg).reverse().map((p) => ({ x: p.x, y: p.y })), { x: hit.x, y: hit.y }];
+  rear.repathAt = b.repathAt;
+  rear.blockSeen = world.blockVersion;
+  world.stats.cuts = (world.stats.cuts ?? 0) + 1;
+  world.events.push({ e: 'cut', x: Math.round(hit.x), y: Math.round(hit.y), owner: b.owner, by: a.owner, front, rear: back });
+  return rear;
 }
 
 /** L'armée reste postée là où elle est (rework « routes »). */

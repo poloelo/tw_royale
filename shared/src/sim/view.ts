@@ -1,6 +1,6 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
 import { onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
-import type { ArmyView, BattleView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
+import type { ArmyView, BattleView, BridgeView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
 import { betrayalMult, napLeft, traitorLeft } from './treaties';
@@ -130,6 +130,8 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
     case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': case 'fiefFreed': return true;
     case 'pillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'cut': case 'cartPillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
+    case 'bridgeBurnt': return e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircled': case 'encircleFall': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'encircleEnd': return e.owner === pid || !vision || vision.sees(e.x, e.y);
     case 'rallyStart': return e.owner === pid || e.to === pid || !vision || vision.sees(e.x, e.y);
@@ -257,6 +259,15 @@ export function buildView(world: World, pid: PlayerId, events: GameEvent[] = wor
     armies,
     arrows: world.arrows.filter((ar) => !vision || vision.sees(ar.x0, ar.y0) || armies.some((v) => v.id === ar.army))
       .map((ar) => ({ x0: Math.round(ar.x0), y0: Math.round(ar.y0), army: ar.army, dx: r1(ar.dx), dy: r1(ar.dy), shot: ar.shot, land: ar.land, hit: ar.hit })),
+    // rework « routes » (étape 3) : ponts brûlés ou en recharge (vus de tous, comme le réseau), charrettes en vue
+    ...(onRoads(world) ? {
+      bridges: bridgesView(world),
+      burnIn: Math.max(0, Math.ceil(((p.burnReadyAt ?? 0) - world.tick) / CONFIG.tickRate)),
+      wagons: [...world.wagons.values()].filter((w) => allied(world, w.owner, pid) || !vision || vision.sees(w.x, w.y)).map((w) => {
+        const n = w.path[0], d = n ? Math.hypot(n.x - w.x, n.y - w.y) || 1 : 1;
+        return { id: w.id, owner: w.owner, x: r1(w.x), y: r1(w.y), men: w.men, dx: n ? r1((n.x - w.x) / d) : 1, dy: n ? r1((n.y - w.y) / d) : 0 };
+      }),
+    } : {}),
     // murs de frontière : vus de tous, comme les lieux
     walls: [...world.walls.values()].map((w) => ({ id: w.id, owner: w.owner, cells: [...w.cells], hp: w.hp.map((h) => Math.ceil(h)), ...(w.buildLeft > 0 ? { build: Math.ceil(w.buildLeft) } : {}) })),
     marches,
@@ -300,6 +311,17 @@ function tradeView(world: World): { routes: RouteView[]; caravans: CaravanView[]
   const caravans: CaravanView[] = [...world.caravans.values()].map((k) => ({ id: k.id, route: k.route, owner: k.owner, x: Math.round(k.x), y: Math.round(k.y) }));
   tradeCache.set(world, { tick: world.tick, routes, caravans });
   return { routes, caravans };
+}
+
+/** Ponts brûlés ou en recharge, en secondes. */
+function bridgesView(world: World): BridgeView[] {
+  const sec = (t: number) => Math.max(0, Math.ceil((t - world.tick) / CONFIG.tickRate));
+  const out: BridgeView[] = [];
+  for (const [edge, cool] of world.bridgeCool) {
+    if (cool <= world.tick) continue;
+    out.push({ edge, left: sec(world.burnt.get(edge) ?? 0), cool: sec(cool) });
+  }
+  return out;
 }
 
 function cartsView(world: World, vision: Vision | null, pid: PlayerId): CartView[] {

@@ -173,11 +173,18 @@ export function roadArmyLimit(world: World, pid: PlayerId): number {
   return forts + CONFIG.routes.armyLimitBase;
 }
 
+/** Hommes de front d'un régiment de `count` hommes. */
+export function bodyWidth(count: number): number {
+  const B = CONFIG.routes.body;
+  return Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(count) / B.widthDiv)));
+}
+
+/** Rangs d'un régiment de `count` hommes (au plus `body.maxRows` : au-delà, un rang compte plus d'hommes). */
+export const bodyRows = (count: number) => Math.min(CONFIG.routes.body.maxRows, Math.ceil(count / bodyWidth(count)));
+
 /** Longueur du corps d'un régiment de `count` hommes (u) : rangs × écart. */
 export function bodyLength(count: number): number {
-  const B = CONFIG.routes.body;
-  const width = Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(count) / B.widthDiv)));
-  return Math.min(B.maxRows, Math.ceil(count / width)) * B.rowGap;
+  return bodyRows(count) * CONFIG.routes.body.rowGap;
 }
 
 /** Fief de chaque village possédé : le fort ou le château de son seigneur le plus proche par la route (ponts brûlés
@@ -224,9 +231,7 @@ export function stepSeats(world: World) {
 
 /** Demi-largeur du corps d'un régiment de `count` hommes (u). */
 export function bodyHalfWidth(count: number): number {
-  const B = CONFIG.routes.body;
-  const width = Math.max(B.width[0], Math.min(B.width[1], Math.round(Math.sqrt(count) / B.widthDiv)));
-  return ((width - 1) * B.colGap) / 2;
+  return ((bodyWidth(count) - 1) * CONFIG.routes.body.colGap) / 2;
 }
 
 /** Corps d'une armée : de sa tête vers l'arrière le long de son trajet, sur `bodyLength` u (au moins sa tête). */
@@ -255,6 +260,21 @@ export function distToLine(x: number, y: number, line: Vec[]): number {
     const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
     const u = L > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L)) : 0;
     best = Math.min(best, Math.hypot(x - (a.x + dx * u), y - (a.y + dy * u)));
+  }
+  return best;
+}
+
+/** Point d'une ligne brisée le plus proche de (x, y), avec sa distance depuis le début de la ligne (`along`) et l'indice
+ *  du segment (`seg` : entre `line[seg - 1]` et `line[seg]`). */
+export function projectOnLine(x: number, y: number, line: Vec[]): { x: number; y: number; along: number; seg: number; dist: number } {
+  if (line.length === 1) return { x: line[0].x, y: line[0].y, along: 0, seg: 0, dist: Math.hypot(x - line[0].x, y - line[0].y) };
+  let best = { x: line[0].x, y: line[0].y, along: 0, seg: 1, dist: Infinity }, run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy, L = Math.sqrt(L2);
+    const u = L2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L2)) : 0;
+    const px = a.x + dx * u, py = a.y + dy * u, d = Math.hypot(x - px, y - py);
+    if (d < best.dist) best = { x: px, y: py, along: run + L * u, seg: i, dist: d };
+    run += L;
   }
   return best;
 }

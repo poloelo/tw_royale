@@ -72,6 +72,10 @@ export class SoundDirector {
         else sfx.play('ui_notification', 0.7);
         break;
       case 'pillaged': sfx.play('building_destroyed', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
+      // rework « routes » (étape 3)
+      case 'bridgeBurnt': sfx.play('building_destroyed', this.at(ev.by === me, ev.x, ev.y)); break;
+      case 'cut': sfx.play('sword_clash_2', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
+      case 'cartPillaged': sfx.play('troops_recruited', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
       case 'encircleFall': sfx.play('village_captured', this.at(ev.owner === me || ev.by === me, ev.x, ev.y)); break;
       case 'assault':
         if (ev.owner === me) this.alarm(ev.id);

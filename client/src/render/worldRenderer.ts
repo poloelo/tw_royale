@@ -3,7 +3,7 @@ import { lapper } from '../perf';
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import {
   BUILDING_DEFS, CONFIG, NEUTRAL, PERSONALITY_NAMES, TOWN_DEFS, approxGarrison, previewCells, territoryCosts, territoryRadius, type BuildingView, type EntityId, type PlayerId, type Terrain, type TerritoryCosts, type Vec, type WorldView,
-  roadLines, wallCellHp, type RoadNet,
+  roadLines, wallCellHp, type RoadNet, type WagonView,
 } from '@tdr/shared';
 import type { UiState } from '../ui/state';
 import { formatTime, modColor, modLabel } from '../ui/dom';
@@ -46,6 +46,8 @@ export interface Scene {
   threats?: Map<EntityId, Threat>;
   /** Tick affiché, fractionnaire (flèches en vol). */
   tick?: number;
+  /** Charrettes de recrues interpolées (rework « routes », étape 3). */
+  wagons?: WagonView[];
 }
 
 /** Menaces sur mes lieux : anneau vermillon, bord de l'étiquette (rouge sombre ; plus vif si elles dépassent sa défense). */
@@ -139,6 +141,10 @@ export class WorldRenderer {
   private battlesG = new Graphics();
   /** Rework « routes » : flèches, villages en feu, réticule sur mes lieux visés, portée et fief d'un fort choisi. */
   private routeFxG = new Graphics();
+  /** Rework « routes » (étape 3) : ponts brûlés et charrettes, sous les armées ; compte à rebours des ponts. */
+  private wagonsG = new Graphics();
+  private bridgeC = new Container();
+  private bridgeTexts: Text[] = [];
   /** Contour de sa zone constructible (recalculé à chaque nouvelle version du territoire). */
   private ownZone = new Graphics();
   private ownZoneVersion = -1;
@@ -158,7 +164,7 @@ export class WorldRenderer {
     // gués (les armées ne traversent l'eau que là) : dessinés par le shader du terrain, exactement sur les cases de gué
     this.ink = new InkFlow(this.politics);
     this.fertility = fertilitySprite(terrain);
-    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.crowds.container, this.armiesG, this.battlesG, this.routeFxG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
+    this.world.addChild(this.shadowG, this.terrain.mesh, this.fertility, this.ink.mesh, this.bordersC, this.takeawayG, this.zone, this.ownZone, this.routesG, this.resourcesG, this.ghostsG, this.lieuSprites.container, this.buildingsG, this.lieuxC, this.siegesG, this.wallsG, this.pathsG, this.targetsC, this.caravansG, this.wagonsG, this.bridgeC, this.crowds.container, this.armiesG, this.battlesG, this.routeFxG, this.fxG, this.fog.sprite, this.frameG, this.overG, this.previewG, this.spotsG);
     if (net) drawRoadNet(this.routesG, net);
     this.effects = new Effects(this.fxG, this.fxTexts, cam);
     this.bordersC.addChild(this.subBordersG, this.relC, this.colC, this.inkC, this.filC);
@@ -505,6 +511,7 @@ export class WorldRenderer {
     lap('rendu : colonnes (blasons, flèches)');
     this.drawBattles(s, now);
     this.drawRouteFx(s, ui, now);
+    this.drawWagons(s, now);
     lap('rendu : batailles');
 
     this.drawPaths(s, ui);
@@ -680,6 +687,61 @@ export class WorldRenderer {
       g.moveTo(x, y).lineTo(x - (dx / l) * L.arrowLen, y - (dy / l) * L.arrowLen);
     }
     g.stroke({ width: px(1.8), color: INK, alpha: 0.95 });
+  }
+
+  /** Rework « routes » (étape 3) : ponts brûlés (tablier noirci, flammes, secondes restantes) et charrettes de recrues
+   *  (docs/prototypes/routes.html). */
+  private drawWagons(s: Scene, now: number) {
+    const g = this.wagonsG, z = this.cam.zoom, v = s.view, L = CONFIG.routes.look, t = now / 1000;
+    g.clear();
+    let used = 0;
+    if (this.net) {
+      for (const b of v.bridges ?? []) {
+        if (b.left <= 0) continue;
+        const e = this.net.edges[b.edge];
+        if (!e) continue;
+        g.moveTo(e.pts[0].x, e.pts[0].y);
+        for (let i = 1; i < e.pts.length; i++) g.lineTo(e.pts[i].x, e.pts[i].y);
+        g.stroke({ width: L.bridgeWidth, color: L.burnt, alpha: 0.95, cap: 'butt', join: 'round' });
+        // flammes le long du tablier
+        let run = 0, i = 0;
+        for (let k = 1; k < e.pts.length; k++) {
+          const a = e.pts[k - 1], c = e.pts[k], d = Math.hypot(c.x - a.x, c.y - a.y);
+          for (let u = (9 - (run % 9)) % 9; u < d; u += 9, i++) {
+            const x = a.x + ((c.x - a.x) * u) / d, y = a.y + ((c.y - a.y) * u) / d, fh = 8 + Math.abs(Math.sin(t * 9 + i * 1.7)) * 9;
+            g.moveTo(x - 4, y).quadraticCurveTo(x, y - fh * 1.6, x + 4, y).fill({ color: i % 2 ? L.fx.flame : 0xfac83c, alpha: 0.9 });
+          }
+          run += d;
+        }
+        const m = e.pts[Math.floor(e.pts.length / 2)];
+        let txt = this.bridgeTexts[used];
+        if (!txt) {
+          txt = new Text({ text: '', style: { fontFamily: 'system-ui, sans-serif', fontWeight: 'bold', fontSize: 13, fill: 0x7a2a1a, stroke: { color: 0xf3ead2, width: 3 } } });
+          txt.anchor.set(0.5, 0);
+          this.bridgeC.addChild(txt);
+          this.bridgeTexts.push(txt);
+        }
+        const label = `${b.left} s`;
+        if (txt.text !== label) txt.text = label;
+        txt.visible = true;
+        txt.scale.set(Math.max(1, 0.6 / z));
+        txt.position.set(m.x, m.y + L.bridgeWidth * 0.8);
+        used++;
+      }
+    }
+    for (let i = used; i < this.bridgeTexts.length; i++) this.bridgeTexts[i].visible = false;
+    // charrettes : caisse de bois, bande à la couleur du seigneur, deux roues, cheval devant (sans rotation)
+    const k = (L.cart / 14) * Math.max(1, 0.45 / Math.max(z, 0.05));
+    for (const c of s.wagons ?? v.wagons ?? []) {
+      const dir = c.dx >= 0 ? 1 : -1, X = (q: number) => c.x + q * k * dir, Y = (q: number) => c.y + q * k;
+      g.ellipse(c.x, Y(2), 9 * k, 3 * k).fill({ color: 0x281e0f, alpha: 0.2 });
+      const rect = (x0: number, y0: number, w: number, h: number) => g.rect(Math.min(X(x0), X(x0 + w)), Y(y0), w * k, h * k);
+      rect(-7, -7, 10, 6).fill({ color: L.cartWood });
+      rect(-7, -10, 10, 3).fill({ color: s.colorOf(c.owner) });
+      g.circle(X(-5), Y(0), 2.2 * k).fill({ color: L.cartWheel }).circle(X(1.5), Y(0), 2.2 * k).fill({ color: L.cartWheel });
+      g.ellipse(X(8), Y(-5), 3.6 * k, 2.4 * k).fill({ color: L.cartHorse });
+      rect(10, -9, 2, 4).fill({ color: L.cartHorse });
+    }
   }
 
   private drawBattles(s: Scene, now: number) {

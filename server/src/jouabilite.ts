@@ -253,6 +253,7 @@ export class Jouabilite {
     out.push(`Châteaux élevés : commencés ${st.raised ?? 0}, achevés ${n('castle 1')} ; royaumes tombés avec leur dernier château ${st.kingdomFalls ?? 0}`);
     out.push(`Châteaux pris : ${ct.length}${ct.length ? ` (${ct.slice(0, 12).map(f1).join(' · ')}${ct.length > 12 ? ' …' : ''} min)` : ''}`);
     out.push(`Engins de siège : bâtis ${en.built}, partis ${en.launched}, arrivés ${en.arrived}, détruits avec leur colonne ${en.lost}`);
+    out.push(`Routes : flèches ${st.arrowsShot ?? 0} (tués ${st.arrowKills ?? 0}), colonnes coupées ${st.cuts ?? 0}, ponts brûlés ${st.bridgesBurnt ?? 0} ; charrettes ${st.cartsSent ?? 0} parties, ${st.cartsArrived ?? 0} arrivées, ${st.cartsPillaged ?? 0} pillées (${st.cartMenPillaged ?? 0} recrues), ${st.cartsLost ?? 0} perdues`);
     const dp = this.diplo;
     out.push(`Diplomatie : pactes de non-agression ${dp.naps} (expirés ${dp.napEnds}), alliances ${dp.pacts}, trahisons ${dp.betrayals}${dp.endAt >= 0 ? ` ; tout tombe à ${f1(dp.endAt)} min` : ''}`);
     out.push(`Assauts contre un lieu à remparts : ${this.walledAssaults}, dont tombés ${this.walledTaken} ; niveaux perdus à la prise : ${st.structuresLost}`);

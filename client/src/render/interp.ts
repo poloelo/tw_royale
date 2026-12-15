@@ -1,4 +1,4 @@
-import { CONFIG, type ArmyView, type WorldView } from '@tdr/shared';
+import { CONFIG, type ArmyView, type WagonView, type WorldView } from '@tdr/shared';
 
 const DELAY_MS = (1000 / CONFIG.tickRate) * 1.2;
 
@@ -37,6 +37,23 @@ export class SnapshotBuffer {
     const k = Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t)));
     const prev = new Map(a.view.armies.map((m) => [m.id, m]));
     return b.view.armies.map((m) => {
+      const p = prev.get(m.id);
+      return p ? { ...m, x: p.x + (m.x - p.x) * k, y: p.y + (m.y - p.y) * k } : m;
+    });
+  }
+
+  /** Charrettes de recrues (rework « routes », étape 3), interpolées comme les armées. */
+  wagons(now = performance.now()): WagonView[] {
+    if (this.list.length === 0) return [];
+    const rt = now - DELAY_MS;
+    let i = this.list.length - 1;
+    while (i > 0 && this.list[i - 1].t > rt) i--;
+    const b = this.list[i], a = this.list[i - 1];
+    const cur = b.view.wagons ?? [];
+    if (!a || b.t <= a.t) return cur;
+    const k = Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t)));
+    const prev = new Map((a.view.wagons ?? []).map((m) => [m.id, m]));
+    return cur.map((m) => {
       const p = prev.get(m.id);
       return p ? { ...m, x: p.x + (m.x - p.x) * k, y: p.y + (m.y - p.y) * k } : m;
     });

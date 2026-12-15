@@ -283,6 +283,15 @@ export class Journal {
         case 'wallStop':
           this.push('mur_arret', { colonne: e.army, royaume: this.name(e.owner), mur_de: this.name(e.by), hommes: e.count, breche: e.need });
           break;
+        case 'cut':
+          this.push('coupe', { royaume: this.name(e.owner), par: this.name(e.by), avant: e.front, arriere: e.rear, x: e.x, y: e.y });
+          break;
+        case 'bridgeBurnt':
+          this.push('pont_brule', { par: this.name(e.by), arete: e.edge, duree_s: e.seconds, x: e.x, y: e.y });
+          break;
+        case 'cartPillaged':
+          this.push('charrette_pillee', { royaume: this.name(e.owner), par: this.name(e.by), hommes: e.men, x: e.x, y: e.y });
+          break;
         case 'banOut':
           this.bans.set(e.army, { min: this.min(), owner: e.owner, target: e.target, kind: e.kind, targetOwner: this.name(e.targetOwner) ?? '-' });
           break;
