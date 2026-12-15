@@ -836,8 +836,13 @@ export const CONFIG = {
     carts: { every: 20, speed: 66, pillage: 12 },
     /** Ponts (étape 3) : on brûle un pont dans sa vision ; il reste fermé `burn` s, ne se rebrûle pas avant `cooldown` s
      *  (depuis l'incendie) et le joueur ne brûle plus rien pendant `playerCooldown` s. Les armées et les charrettes dont
-     *  la route y passait la recalculent ; sans route, elles s'arrêtent. */
-    bridges: { burn: 35, cooldown: 60, playerCooldown: 45 },
+     *  la route y passait la recalculent ; sans route, elles s'arrêtent. `enabled: false` (Paul, 2026-12-15) : on ne
+     *  brûle plus les ponts (ordre refusé, bots qui ne le tentent plus). */
+    bridges: { enabled: false, burn: 35, cooldown: 60, playerCooldown: 45 },
+    /** Plus de gués sur le réseau (Paul, 2026-12-15) : chaque passage à gué du tracé devient un pont, de toute la
+     *  largeur de l'eau (rivières et bras de mer entre les îles : les continents restent reliés), à la vitesse d'un pont ;
+     *  les pierres des gués ne sont plus dessinées. */
+    fordsAsBridges: true,
     /** Bot du rework (étape 4, `bots/routier.ts`), par difficulté : il envoie `margin` × les hommes qu'il faut pour
      *  prendre un lieu d'après sa simulation de l'assaut (front, garnison × `combat.garrisonMult`, flèches) ; il garde
      *  `castleKeep` de son château et `fortKeep` de ses forts ; il vise ce qui est à moins de `reach` u de marche par la

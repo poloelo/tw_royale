@@ -83,7 +83,8 @@ export function renderTerrain(t: Terrain, px = 400, sample = 300): HTMLCanvasEle
     ctx.stroke();
   }
   // gués : eau peu profonde, plus claire, avec des pierres de passage
-  for (const fd of t.fords) {
+  // rework « routes » (Paul, 2026-12-15) : plus de gués, des ponts à la place
+  for (const fd of CONFIG.routes.fordsAsBridges ? [] : t.fords) {
     ctx.fillStyle = 'rgba(150,190,200,0.9)';
     ctx.beginPath();
     ctx.arc(fd.x / s, fd.y / s, (CONFIG.terrain.riverWidth * 0.62) / s, 0, Math.PI * 2);

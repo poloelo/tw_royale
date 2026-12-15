@@ -112,6 +112,7 @@ function pillageWagons(world: World) {
 /** Un pont (arête `edge` du réseau) peut-il être brûlé par `pid` ? Renvoie un message de refus, ou null. */
 export function burnRefusal(world: World, pid: PlayerId, edge: number): string | null {
   if (!onRoads(world)) return 'Ordre indisponible';
+  if (!CONFIG.routes.bridges.enabled) return 'Les ponts ne brûlent plus';
   const e = Number.isInteger(edge) ? world.roadNet.edges[edge] : undefined;
   if (!e || e.kind !== 'bridge') return 'Ce n’est pas un pont';
   const p = world.players.get(pid);

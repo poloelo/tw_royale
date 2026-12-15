@@ -541,7 +541,7 @@ export class RoutierBot extends SeigneurBot {
   /** Un pont que l'armée `a` franchira dans moins de `burnAhead` s, dans sa vue, qu'aucune de ses armées n'emprunte, et
    *  qu'il peut brûler maintenant : l'ordre, sinon null. */
   private bridgeOnPath(view: WorldView, mine: Lieu[], myArmies: ArmyView[], a: ArmyView): { t: 'burnBridge'; edge: number } | null {
-    if ((view.burnIn ?? 0) > 0 || !this.bridgeMids?.length) return null;
+    if (!CONFIG.routes.bridges.enabled || (view.burnIn ?? 0) > 0 || !this.bridgeMids?.length) return null;
     const path = a.path ?? [];
     if (!path.length) return null;
     const busy = new Map((view.bridges ?? []).map((b) => [b.edge, b]));

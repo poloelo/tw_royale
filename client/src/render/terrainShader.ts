@@ -229,6 +229,8 @@ void main() {
 /** Part du carré (x, y, côté s) couverte par des cases de gué de la logique (grille du terrain) : ce que la carte
  *  montre comme gué est exactement ce sur quoi la règle du gué s'applique. */
 function fordCover(t: Terrain, x: number, y: number, s: number): number {
+  // rework « routes » (Paul, 2026-12-15) : les gués sont devenus des ponts, l'eau n'a plus de pierres
+  if (CONFIG.routes.fordsAsBridges) return 0;
   // un texel est plus petit qu'une case : s'il ne touche aucune case de gué par ses coins, il n'en contient pas
   if (typeAt(t, x, y) !== T.ford && typeAt(t, x + s, y) !== T.ford && typeAt(t, x, y + s) !== T.ford && typeAt(t, x + s, y + s) !== T.ford) return 0;
   let n = 0;

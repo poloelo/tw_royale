@@ -310,6 +310,7 @@ export class GameClient {
     if (edge < 0) return null;
     const B = CONFIG.routes.bridges, b = view.bridges?.find((x) => x.edge === edge);
     let s = '<b>Pont</b>';
+    if (!CONFIG.routes.bridges.enabled) return `${s}<br><span class="muted">Passage de l’eau à la vitesse de la route.</span>`;
     if (b && b.left > 0) s += `<br><span class="err">🔥 En feu : fermé encore ${b.left} s</span>`;
     else if (b && b.cool > 0) s += `<br><span class="warn">Ne peut pas brûler de nouveau avant ${b.cool} s</span>`;
     else s += `<br>Clic droit (rien de choisi) ou F + clic droit : il brûle ${B.burn} s, les armées et les charrettes font un détour ou s’arrêtent.`
@@ -1201,8 +1202,8 @@ export class GameClient {
     if (this.ui.tool.type === 'wall') { this.setTool({ type: 'none' }); return; }
     // rework « routes » (étape 3) : clic droit sur un pont sans rien de choisi, ou F + clic droit : il brûle
     const bridge = this.bridgeAt(w);
-    if (bridge >= 0 && (this.fHeld || (!this.ui.picked.length && !this.ui.columns.length))) { this.burnBridge(view, bridge); return; }
-    if (this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
+    if (CONFIG.routes.bridges.enabled && bridge >= 0 && (this.fHeld || (!this.ui.picked.length && !this.ui.columns.length))) { this.burnBridge(view, bridge); return; }
+    if (CONFIG.routes.bridges.enabled && this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
     if (this.gHeld) { this.sendAmbush(view, w); return; }
     const t = this.targetAt(view, w);
     const site = t ? null : this.siteAt(w);

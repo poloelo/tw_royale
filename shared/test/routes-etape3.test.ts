@@ -1,6 +1,6 @@
 // Rework « routes et régiments », étape 3 (docs/rework-routes.md §1, §4, §5) : colonne coupée sur sa longueur, ponts
 // brûlés (vision, recharges, routes recalculées), charrettes de recrues des villages (arrivée, pillage).
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, applyCommand, bodyLine, createGame, roadPath, spawnArmy, type Game, type PlayerId } from '../src';
 import type { World } from '../src/sim/state';
 import { bridgeMid, burnRefusal } from '../src/sim/wagons';
@@ -75,6 +75,9 @@ describe('charrettes de recrues', () => {
 });
 
 describe('ponts brûlés', () => {
+  // les ponts ne brûlent plus (Paul, 2026-12-15) : la règle est gardée derrière `routes.bridges.enabled`
+  beforeAll(() => { CONFIG.routes.bridges.enabled = true; });
+  afterAll(() => { CONFIG.routes.bridges.enabled = false; });
   it('seulement dans sa vision, puis recharges du pont et du joueur', () => {
     const g = game(); quiet(g);
     const w = g.match.world, { a, b } = two(w);

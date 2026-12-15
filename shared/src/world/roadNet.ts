@@ -46,7 +46,9 @@ export function buildRoadNet(t: Terrain, sites: Vec[], seed: number): RoadNet {
   for (let k = 0; k < n; k++) {
     const ty = t.types[k];
     base[k] = ty === T.plain ? G.cost.plain : ty === T.forest ? G.cost.forest : ty === T.mountain ? G.cost.mountain
-      : ty === T.ford ? G.cost.ford : Infinity;
+      : ty === T.ford ? (CONFIG.routes.fordsAsBridges ? G.cost.bridge : G.cost.ford) : Infinity;
+    // plus de gués (`routes.fordsAsBridges`) : le passage à gué devient un pont
+    if (ty === T.ford && CONFIG.routes.fordsAsBridges) bridge[k] = 1;
   }
   const rivers: { pts: Vec[]; half: number }[] = t.rivers.map((pts) => ({ pts, half: CONFIG.terrain.riverWidth / 2 }));
   if (t.mapType === 'fleuve' && CONFIG.maps.fleuve.river) rivers.push({ pts: greatRiver(t.seed, t.size).points, half: CONFIG.maps.fleuve.river.halfWidth });
@@ -350,7 +352,7 @@ class Builder {
    *  par le centre des cellules puis lissées, bouts fixés sur les nœuds. */
   finish(smoothing: number): RoadNet {
     const { t } = this;
-    const crossing = (k: number) => t.types[k] === T.ford ? 'ford' : this.bridge[k] ? 'bridge' : null;
+    const crossing = (k: number) => this.bridge[k] ? 'bridge' : t.types[k] === T.ford ? 'ford' : null;
     const parts: { a: number; b: number; kind: RoadKind; cells: number[] }[] = [];
     for (const e of this.edges) {
       if (!e) continue;

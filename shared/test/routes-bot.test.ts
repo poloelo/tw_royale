@@ -89,6 +89,9 @@ describe('bot des routes', () => {
   });
 
   it('brûle un pont que va franchir une armée ennemie qui marche vers un de ses lieux', () => {
+    // les ponts ne brûlent plus (Paul, 2026-12-15) : la règle est gardée derrière `routes.bridges.enabled`
+    CONFIG.routes.bridges.enabled = true;
+    try {
     const g = game();
     const w = g.match.world, net = w.roadNet!;
     const bot = g.bots[0] as RoutierBot, me = bot.id;
@@ -114,13 +117,16 @@ describe('bot des routes', () => {
         const cmds = run(g, bot, 45, (c) => c.t === 'burnBridge');
         const burn = cmds.find((c) => c.t === 'burnBridge');
         expect(burn).toBeDefined();
-        if (burn?.t === 'burnBridge') expect(burn.edge).toBe(e.id);
+        // un pont du trajet de l'armée (depuis que les gués sont des ponts, il peut y en avoir plusieurs)
+        const path = roadPath(w, from, lieu, foe)!;
+        if (burn?.t === 'burnBridge') { const bm = bridgeMid(net, burn.edge); expect(net.edges[burn.edge].kind).toBe('bridge'); expect(path.some((q) => q.k === 'bridge' && Math.hypot(q.x - bm.x, q.y - bm.y) < 12) || burn.edge === e.id).toBe(true); }
         found = true;
         break;
       }
       if (found) break;
     }
     expect(found).toBe(true);
+    } finally { CONFIG.routes.bridges.enabled = false; }
   });
 
   it('rassemble ses armées sur un carrefour hors des flèches, puis les lance ensemble (Paul, 2026-12-15)', () => {
