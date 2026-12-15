@@ -171,6 +171,11 @@ export class SeigneurBot implements Bot {
   /** Journal des mesures : raison de chaque commande décidée (la dernière phrase de `log` pendant la décision). */
   readonly why = new WeakMap<Command, string>();
   protected lastWhy = '';
+  /** Journal : catégorie de chaque commande (château visé, fort sur la route, défense nécessaire, opportunité…). */
+  readonly motifs = new WeakMap<Command, string>();
+  protected lastMotif = '';
+  /** Journal : rang du royaume (leader, dans les premiers), vu par le bot ; vide pour l'ancien bot. */
+  status(): string { return ''; }
   /** Dernière vue perçue (pour `explain`) et pourquoi le royaume cible a été choisi. */
   protected lastView: WorldView | null = null;
   /** Dernière prise d'un de nos lieux par chaque royaume (s de partie) : murs quand on se sent menacé. */
@@ -196,8 +201,9 @@ export class SeigneurBot implements Bot {
     this.lastView = view;
     if (!this.human.busy) {
       this.lastWhy = '';
+      this.lastMotif = '';
       const cmds = this.decide(view);
-      for (const c of cmds) this.why.set(c, this.lastWhy);
+      for (const c of cmds) { this.why.set(c, this.lastWhy); if (this.lastMotif) this.motifs.set(c, this.lastMotif); }
       this.human.plan(cmds, view);
     }
     return this.human.release(view, this.now);

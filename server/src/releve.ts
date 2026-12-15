@@ -93,7 +93,17 @@ export interface RoutesResume {
   ambush: { set: number; charges: number; cuts: number };
   /** Pactes de non-agression signés, rompus (trahisons). */
   pacts: { signed: number; broken: number };
+  /** Décapitation (Paul, 2026-12-15) : assauts de château lancés après 20 min par le royaume qui tenait alors le plus
+   *  de lieux ; forts pris par un royaume et pas repris dans les `FORT_HOLD` s ; ordres de défense des bots
+   *  (interceptions, rappels et renforts) ; forts pris gardés ou laissés. */
+  leaderCastleAssaults: number;
+  fortTakes: { n: number; held: number };
+  defense: { intercepts: number; recalls: number };
+  afterTake: { kept: number; onward: number };
 }
+
+/** Relevé seulement : un fort pris « tient » s'il n'est pas repris dans les 5 min. */
+const FORT_HOLD = 300;
 
 export class Releve {
   readonly samples: Sample[] = [];
@@ -122,6 +132,12 @@ export class Releve {
   /** Assaut en cours sur un château : plus forte armée de l'assaillant devant lui. */
   private attackMax = new Map<number, number>();
   private pacts = { signed: 0, broken: 0 };
+  /** Royaume qui tient le plus de lieux (chaque seconde) ; assauts de château qu'il lance après 20 min. */
+  private leaderNow: PlayerId | null = null;
+  private leaderAssaults = 0;
+  /** Forts pris par un royaume : dernier preneur et quand (tick), prises, reprises dans les `FORT_HOLD` s. */
+  private fortLast = new Map<number, number>();
+  private fortStats = { n: 0, retaken: 0 };
 
   constructor(private g: Game, everySeconds = 30) { this.everyTicks = Math.max(1, Math.round(everySeconds * CONFIG.tickRate)); }
 
@@ -137,7 +153,10 @@ export class Releve {
       if (e.e === 'assault') {
         if (e.kind === 'castle' && e.owner !== NEUTRAL) {
           const last = this.castleRuns.get(e.id);
-          if (last === undefined || w.tick - last > SIEGE_GAP * CONFIG.tickRate) this.castleRunStats.n++;
+          if (last === undefined || w.tick - last > SIEGE_GAP * CONFIG.tickRate) {
+            this.castleRunStats.n++;
+            if (this.min() >= 20 && e.by === this.leaderNow) this.leaderAssaults++;
+          }
           this.castleRuns.set(e.id, w.tick);
         }
         const s = this.siege.get(e.id);
@@ -149,6 +168,11 @@ export class Releve {
         if (last !== undefined && w.tick - last <= SIEGE_GAP * CONFIG.tickRate) { this.castleRunStats.won++; this.castleRuns.delete(e.id); }
         if (w.roadNet) this.castleTakes.push({ min: this.min(), by: this.name(e.by), ...this.kingdomOf(e.by), winner: false, army: this.attackMax.get(e.id) ?? 0 });
         this.attackMax.delete(e.id);
+      } else if (e.e === 'lieuTaken' && e.kind === 'fort' && e.by !== NEUTRAL) {
+        const last = this.fortLast.get(e.id);
+        if (last !== undefined && w.tick - last <= FORT_HOLD * CONFIG.tickRate) this.fortStats.retaken++;
+        this.fortStats.n++;
+        this.fortLast.set(e.id, w.tick);
       } else if (e.e === 'nap') {
         this.pacts.signed++;
       } else if (e.e === 'betrayal' && e.kind === 'nap') {
@@ -262,6 +286,9 @@ export class Releve {
       if (b.garrison > this.maxGar.men) this.maxGar = { men: Math.floor(b.garrison), kind: b.kind, atMin: this.min() };
     }
     for (const [id, n] of counts) if (n > (this.maxLieux.get(id) ?? 0)) this.maxLieux.set(id, n);
+    let top: PlayerId | null = null;
+    for (const [id, n] of counts) if (top === null || n > (counts.get(top) ?? 0)) top = id;
+    this.leaderNow = top;
   }
 
   private atMinute(m: number) {
@@ -382,6 +409,8 @@ export class Releve {
     };
   }
 
+  private botCount(k: string) { return this.g.bots.reduce((n, b) => n + (b.decisions[k] ?? 0), 0); }
+
   private routesResume(winner: string | null): RoutesResume {
     const st = this.w.stats, A = this.armyAcc;
     return {
@@ -399,6 +428,10 @@ export class Releve {
       merges: st.merges ?? 0, maxArmy: Math.max(st.maxArmy ?? 0, A.sizeMax),
       ambush: { set: st.ambushes ?? 0, charges: st.ambushCharges ?? 0, cuts: st.ambushCuts ?? 0 },
       pacts: { ...this.pacts },
+      leaderCastleAssaults: this.leaderAssaults,
+      fortTakes: { n: this.fortStats.n, held: this.fortStats.n - this.fortStats.retaken },
+      defense: { intercepts: this.botCount('interception'), recalls: this.botCount('renfort (armée)') + this.botCount('renfort (levée)') },
+      afterTake: { kept: this.botCount('fort gardé'), onward: this.botCount('continue après une prise') },
     };
   }
 }

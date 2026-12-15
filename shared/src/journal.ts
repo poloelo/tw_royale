@@ -37,7 +37,7 @@ export class Journal {
   private kingdoms: string[] = ['minute;royaume;lieux;chateaux;hommes_garnison;hommes_colonnes;recrues_min;allies;pactes;trahisons;rang'];
   private events: string[] = [];
   private minds: string[] = [];
-  private pending: { owner: PlayerId; cmd: Extract<Command, { t: 'levy' }>; why: string; target: Line | null }[] = [];
+  private pending: { owner: PlayerId; cmd: Extract<Command, { t: 'levy' }>; why: string; target: Line | null; tag: Record<string, string> }[] = [];
   private battles = new Map<EntityId, Track>();
   private engineAt = new Map<EntityId, number>();
   private bans = new Map<EntityId, { min: number; owner: PlayerId; target: EntityId; kind: string; targetOwner: string }>();
@@ -76,10 +76,12 @@ export class Journal {
     const bot = this.g.bots.find((b) => b.id === owner);
     // un ordre qui ne vient pas d'un bot est celui du joueur (partie dans le navigateur)
     const why = bot ? this.names(bot.why.get(cmd) ?? '') : 'joueur';
+    // bot des routes : catégorie de l'ordre et rang du royaume vu par lui (vides sinon)
+    const tag = { ...(bot?.motifs.get(cmd) ? { motif: bot.motifs.get(cmd) } : {}), ...(bot?.status() ? { statut: bot.status() } : {}) };
     if (cmd.t === 'levy') {
       const t = cmd.target.t === 'building' ? this.w.buildings.get(cmd.target.id) : undefined;
       const target = t ? { lieu: t.id, sorte: t.kind, maitre: this.name(t.owner) } : cmd.target.t === 'army' ? { colonne: cmd.target.id } : { site: [Math.round((cmd.target as { x: number }).x), Math.round((cmd.target as { y: number }).y)] };
-      this.pending.push({ owner, cmd, why, target });
+      this.pending.push({ owner, cmd, why, target, tag });
       return;
     }
     const who = this.name(owner);
@@ -88,7 +90,7 @@ export class Journal {
       const t = cmd.target.t === 'building' ? this.w.buildings.get(cmd.target.id) : undefined;
       const cible = t ? { lieu: t.id, sorte: t.kind, maitre: this.name(t.owner) } : cmd.target.t === 'army' ? { colonne: cmd.target.id } : { site: [Math.round((cmd.target as { x: number }).x), Math.round((cmd.target as { y: number }).y)] };
       const armees = cmd.armies.map((id) => ({ id, hommes: Math.round(this.w.armies.get(id)?.count ?? 0) }));
-      this.push('ordre_armee', { royaume: who, armees, cible, raison: why });
+      this.push('ordre_armee', { royaume: who, armees, cible, raison: why, ...tag });
       return;
     }
     if (cmd.t === 'nap') this.push('diplomatie', { action: 'propose_pacte', qui: who, avec: this.name(cmd.to), raison: why });
@@ -126,7 +128,7 @@ export class Journal {
       const err = w.events.find((e) => e.e === 'error' && e.player === p.owner);
       this.push('levee', {
         royaume: this.name(p.owner), depuis: p.cmd.from, colonnes: cols, part: p.cmd.pct, hommes: men, cible: p.target,
-        ...(p.cmd.engine ? { engin: true } : {}), raison: p.why, ...(cols === 0 && err && err.e === 'error' ? { refusee: err.msg } : {}),
+        ...(p.cmd.engine ? { engin: true } : {}), raison: p.why, ...p.tag, ...(cols === 0 && err && err.e === 'error' ? { refusee: err.msg } : {}),
       });
     }
     this.pending = [];

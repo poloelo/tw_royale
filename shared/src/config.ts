@@ -878,6 +878,20 @@ export const CONFIG = {
       /** Portée d'attaque (Paul, 2026-12-15 : « trop loin » en fin de partie) : `bots.<difficulté>.reach` u de route,
        *  × (1 + `perMin` par minute après `from` s), sans limite après `freeAt` s. */
       reachGrow: { from: 300, perMin: 0.1, freeAt: 900 },
+      /** Décapitation (Paul, 2026-12-15 : un royaume ne tombe qu'avec son château). À chaque recherche, le château
+       *  ennemi à portée le moins cher (hommes pour le prendre, plus ceux des forts qui bloquent sa route, × le temps de
+       *  marche) est le château visé ; s'il peut réunir de quoi le prendre, ce château (ou le premier fort qui barre sa
+       *  route) passe avant toute autre cible. Après `from` s, un fort n'est attaqué que s'il barre la route du château
+       *  visé ou s'il est à moins de `guard` u de route de son propre château.
+       *  Rang : dans les `top` premiers royaumes (par lieux), posture offensive : pas d'interception pour un fort, et il
+       *  ne défend que son château et ses forts à moins de `guard` u de route de lui.
+       *  Défense d'un fort : seulement contre au moins `minThreat` hommes, si ce qui manque coûte moins que `defendRatio`
+       *  × ce qu'il perdrait (sa garnison et les hommes pour le reprendre), et pas plus d'un ordre par lieu toutes les
+       *  `defendEvery` s.
+       *  Fort pris : il le garde (le défend) s'il a au moins `keepFief` villages ou s'il est près de son château ; sinon,
+       *  ou s'il barrait la route du château visé, il continue en n'y laissant que `leave` hommes environ, et ne le
+       *  défend plus. Un fort sans valeur perdu depuis moins de `retakeWait` s n'est pas repris. */
+      decap: { enabled: true, from: 900, top: 3, guard: 700, minThreat: 12, defendRatio: 1, defendEvery: 15, keepFief: 3, leave: 5, retakeWait: 300 },
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
