@@ -60,6 +60,23 @@ export interface Resume {
   computeSeconds: number;
   /** Éclatement des royaumes aux minutes de `PIECES_MINUTES` atteintes. */
   pieces: Record<number, Pieces>;
+  /** Rework « routes » (docs/rework-routes.md §8) ; absent sans réseau de routes. */
+  routes?: RoutesResume;
+}
+
+/** Mesures du rework « routes » (§8 du document) : courbes toutes les `CURVE_STEP` min (comme les survivants), coupes et
+ *  leur issue, flèches, ponts, charrettes, royaume de celui qui prend chaque château. */
+export interface RoutesResume {
+  /** Forts tenus par royaume en vie (médiane, plus grand), forts neutres, villages neutres, armées en marche (avec un
+   *  trajet) et postées, à 0, 5, 10… min. */
+  curve: { min: number; fortsMed: number; fortsMax: number; fortsNeutral: number; villagesNeutral: number; marching: number; posted: number }[];
+  /** Colonnes coupées ; issue du combat de l'arrière : il gagne (reprend la route), il est détruit, pas fini à la fin. */
+  cuts: { n: number; rearWon: number; rearLost: number; open: number; rearMen: number };
+  arrows: { shot: number; kills: number };
+  bridgesBurnt: number;
+  carts: { sent: number; arrived: number; pillaged: number; menPillaged: number; lost: number };
+  /** Chaque château pris à un royaume : minute, preneur, ses lieux, ses forts et ses hommes juste après. */
+  castleTakes: { min: number; by: string; lieux: number; forts: number; men: number; winner: boolean }[];
 }
 
 export class Releve {
@@ -76,6 +93,11 @@ export class Releve {
   private pieces = new Map<number, Pieces>();
   private everyTicks: number;
   private land = 0;
+  /** Routes : courbe, arrières de colonnes coupées suivis (armée → combat vu), prises de châteaux. */
+  private routeCurve: RoutesResume['curve'] = [];
+  private rears = new Map<number, { fought: boolean }>();
+  private cutStats = { n: 0, rearWon: 0, rearLost: 0, open: 0, rearMen: 0 };
+  private castleTakes: RoutesResume['castleTakes'] = [];
 
   constructor(private g: Game, everySeconds = 30) { this.everyTicks = Math.max(1, Math.round(everySeconds * CONFIG.tickRate)); }
 
@@ -92,8 +114,13 @@ export class Releve {
         const s = this.siege.get(e.id);
         if (s && w.tick - s.last <= SIEGE_GAP * CONFIG.tickRate) { s.last = w.tick; s.n++; this.closeSiege(e.id, s); }
         else this.siege.set(e.id, { from: w.tick, last: w.tick, n: 1 });
-      } else if (e.e === 'lieuTaken' && e.kind === 'castle' && e.from !== NEUTRAL && this.min() >= 10) {
-        this.castlesLate++;
+      } else if (e.e === 'lieuTaken' && e.kind === 'castle' && e.from !== NEUTRAL) {
+        if (this.min() >= 10) this.castlesLate++;
+        if (w.roadNet) this.castleTakes.push({ min: this.min(), by: this.name(e.by), ...this.kingdomOf(e.by), winner: false });
+      } else if (e.e === 'cut') {
+        this.cutStats.n++;
+        this.cutStats.rearMen += e.rear;
+        if (e.rearId !== undefined) this.rears.set(e.rearId, { fought: false });
       } else if (e.e === 'eliminated') {
         this.eliminations.push({ min: this.min(), name: this.name(e.player), by: this.name(e.by), maxLieux: this.maxLieux.get(e.player) ?? 0 });
       }
@@ -101,7 +128,8 @@ export class Releve {
     if (w.tick % CONFIG.tickRate === 0) this.second();
     for (const m of RELEVE_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.atMinute(m);
     for (const m of PIECES_MINUTES) if (w.tick === m * 60 * CONFIG.tickRate) this.pieces.set(m, this.piecesNow());
-    if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) this.curve.push(this.aliveCount());
+    if (w.tick % (CURVE_STEP * 60 * CONFIG.tickRate) === 0) { this.curve.push(this.aliveCount()); if (w.roadNet) this.routePoint(); }
+    if (this.rears.size) this.followRears();
     if (w.tick % this.everyTicks === 0) this.sample();
   }
 
@@ -111,6 +139,39 @@ export class Releve {
     const alive = this.aliveCount();
     for (const m of RELEVE_MINUTES) if (!this.survivors.has(m) && this.w.phase === 'over') this.survivors.set(m, alive);
     if (this.w.phase === 'over') while (this.curve.length <= CURVE_END / CURVE_STEP) this.curve.push(alive);
+  }
+
+  /** Lieux, forts et hommes (garnisons et armées) d'un royaume. */
+  private kingdomOf(pid: PlayerId): { lieux: number; forts: number; men: number } {
+    let lieux = 0, forts = 0, men = 0;
+    for (const b of this.w.buildings.values()) if (isLieu(b) && b.owner === pid) { lieux++; if (b.kind === 'fort') forts++; men += Math.floor(b.garrison); }
+    for (const a of this.w.armies.values()) if (!a.dead && a.owner === pid) men += a.count;
+    return { lieux, forts, men };
+  }
+
+  /** Routes : un point des courbes (forts, villages neutres, armées). */
+  private routePoint() {
+    const w = this.w, forts = new Map<PlayerId, number>();
+    let fortsNeutral = 0, villagesNeutral = 0, marching = 0, posted = 0;
+    for (const p of w.players.values()) if (p.alive) forts.set(p.id, 0);
+    for (const b of w.buildings.values()) {
+      if (b.kind === 'fort') { if (b.owner === NEUTRAL) fortsNeutral++; else if (forts.has(b.owner)) forts.set(b.owner, forts.get(b.owner)! + 1); }
+      else if (b.kind === 'village' && b.owner === NEUTRAL) villagesNeutral++;
+    }
+    for (const a of w.armies.values()) if (!a.dead) { if (a.path.length) marching++; else posted++; }
+    const v = [...forts.values()].sort((a, b) => a - b), m = v.length >> 1;
+    const med = !v.length ? 0 : v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    this.routeCurve.push({ min: Math.round(this.min()), fortsMed: med, fortsMax: Math.max(0, ...v), fortsNeutral, villagesNeutral, marching, posted });
+  }
+
+  /** Issue du combat de l'arrière de chaque colonne coupée : mort, ou sorti de bataille vivant. */
+  private followRears() {
+    for (const [id, r] of this.rears) {
+      const a = this.w.armies.get(id);
+      if (!a || a.dead) { this.cutStats.rearLost++; this.rears.delete(id); continue; }
+      if (a.battle !== null) r.fought = true;
+      else if (r.fought) { this.cutStats.rearWon++; this.rears.delete(id); }
+    }
   }
 
   private aliveCount() { return [...this.w.players.values()].filter((p) => p.alive).length; }
@@ -247,6 +308,19 @@ export class Releve {
       grand: this.g.bots.reduce((n, b) => n + (b.decisions['grande levée'] ?? 0), 0),
       castlesLate: this.castlesLate,
       pieces: Object.fromEntries(this.pieces),
+      ...(w.roadNet ? { routes: this.routesResume(single ? alive[0]?.name ?? null : null) } : {}),
+    };
+  }
+
+  private routesResume(winner: string | null): RoutesResume {
+    const st = this.w.stats;
+    return {
+      curve: this.routeCurve,
+      cuts: { ...this.cutStats, open: this.rears.size },
+      arrows: { shot: st.arrowsShot ?? 0, kills: st.arrowKills ?? 0 },
+      bridgesBurnt: st.bridgesBurnt ?? 0,
+      carts: { sent: st.cartsSent ?? 0, arrived: st.cartsArrived ?? 0, pillaged: st.cartsPillaged ?? 0, menPillaged: st.cartMenPillaged ?? 0, lost: st.cartsLost ?? 0 },
+      castleTakes: this.castleTakes.map((c) => ({ ...c, winner: c.by === winner })),
     };
   }
 }

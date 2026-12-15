@@ -157,6 +157,28 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
     out.push(`  ${line('plus grand royaume', (p) => p.big)} ; ${line('par l\'eau', (p) => p.waterBig)}`);
     out.push(`  ${line('part hors du morceau principal, royaume médian', (p) => p.outMed, ' %')} ; ${line('plus grand royaume', (p) => p.outBig, ' %')} ; ${line('par l\'eau', (p) => p.waterOutBig, ' %')}`);
   }
+  {
+    // Rework « routes » (docs/rework-routes.md §8)
+    const rr = rs.map((r) => r.routes).filter((x): x is NonNullable<Resume['routes']> => !!x);
+    if (rr.length) {
+      const avg = (f: (x: NonNullable<Resume['routes']>) => number) => f1(rr.reduce((n, x) => n + f(x), 0) / rr.length);
+      const steps = Math.max(0, ...rr.map((x) => x.curve.length));
+      const curve = (f: (c: NonNullable<Resume['routes']>['curve'][number]) => number) => Array.from({ length: steps }, (_, k) => {
+        const v = rr.map((x) => x.curve[k]).filter((c) => !!c).map(f);
+        return v.length ? `${k * CURVE_STEP}:${f1(median(v))}` : '';
+      }).filter(Boolean).join(' ');
+      out.push(`Routes (médiane des parties en cours, toutes les ${CURVE_STEP} min) :`);
+      out.push(`  forts par royaume en vie (médiane) ${curve((c) => c.fortsMed)} ; le plus de forts ${curve((c) => c.fortsMax)} ; forts neutres ${curve((c) => c.fortsNeutral)}`);
+      out.push(`  villages neutres ${curve((c) => c.villagesNeutral)}`);
+      out.push(`  armées en marche ${curve((c) => c.marching)} ; postées ${curve((c) => c.posted)}`);
+      const cuts = rr.reduce((n, x) => n + x.cuts.n, 0), won = rr.reduce((n, x) => n + x.cuts.rearWon, 0), lost = rr.reduce((n, x) => n + x.cuts.rearLost, 0);
+      out.push(`  par partie (moyenne) : colonnes coupées ${avg((x) => x.cuts.n)} (arrière de ${cuts ? Math.round(rr.reduce((n, x) => n + x.cuts.rearMen, 0) / cuts) : 0} hommes en moyenne ; il gagne ${cuts ? Math.round((100 * won) / cuts) : 0} %, est détruit ${cuts ? Math.round((100 * lost) / cuts) : 0} %) ; flèches ${avg((x) => x.arrows.shot)}, tués par elles ${avg((x) => x.arrows.kills)} ; ponts brûlés ${avg((x) => x.bridgesBurnt)}`);
+      const sent = rr.reduce((n, x) => n + x.carts.sent, 0), pil = rr.reduce((n, x) => n + x.carts.pillaged, 0);
+      out.push(`  charrettes ${avg((x) => x.carts.sent)} parties, ${avg((x) => x.carts.arrived)} arrivées, ${avg((x) => x.carts.pillaged)} pillées (${sent ? Math.round((100 * pil) / sent) : 0} %, ${avg((x) => x.carts.menPillaged)} recrues), ${avg((x) => x.carts.lost)} perdues`);
+      const wins = rr.flatMap((x) => x.castleTakes.filter((c) => c.winner));
+      out.push(`  châteaux pris par le futur vainqueur : ${wins.length} (lieux juste après, médiane ${wins.length ? Math.round(median(wins.map((c) => c.lieux))) : '—'} ; forts ${wins.length ? f1(median(wins.map((c) => c.forts))) : '—'} ; hommes ${wins.length ? Math.round(median(wins.map((c) => c.men))) : '—'})`);
+    }
+  }
   if (failed.length) out.push(`Échecs : ${failed.join(', ')}`);
   out.push('');
   for (const r of rs) {
@@ -173,6 +195,11 @@ function summaryText(rs: Game[], failed: string[], o: { bots: number; difficulty
       out.push(`  concentration possible ${pc(j.possible)}, amenée ${pc(j.brought)} (${j.attacks} attaques de châteaux) ; après ${LATE} min : ${j.lateAttacks} attaques de châteaux, ${j.lateTaken} prises, ${j.lateOnLeader} contre le plus grand`);
       out.push(`  châteaux élevés après ${LATE} min ${j.lateRaised}${j.topRaiser ? ` (le plus : ${j.topRaiser.name}, ${j.topRaiser.n} dans la partie)` : ''} ; grandes levées ${j.grandSizes.length}, taille médiane ${Math.round(median(j.grandSizes))} ; « attend la prochaine grande levée » ${j.waits}`);
       out.push(`  prises entre royaumes ${j.gross}, nettes ${j.net} ; paires : ${j.pairs.slice(0, 3).map((p) => `${p.a}→${p.b} ${p.ab} / ${p.b}→${p.a} ${p.ba}`).join(' · ') || 'aucune'}`);
+    }
+    const R = r.routes;
+    if (R) {
+      out.push(`  routes : coupes ${R.cuts.n} (arrière gagne ${R.cuts.rearWon}, détruit ${R.cuts.rearLost}), flèches ${R.arrows.shot} (tués ${R.arrows.kills}), ponts brûlés ${R.bridgesBurnt}, charrettes ${R.carts.sent} (pillées ${R.carts.pillaged}, ${R.carts.menPillaged} recrues) ; forts (médiane / max / neutres) ${R.curve.map((c) => `${c.min}:${f1(c.fortsMed)}/${c.fortsMax}/${c.fortsNeutral}`).join(' ')} ; villages neutres ${R.curve.map((c) => c.villagesNeutral).join(' ')} ; armées en marche ${R.curve.map((c) => c.marching).join(' ')}`);
+      if (R.castleTakes.length) out.push(`  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : ${R.castleTakes.map((c) => `${f1(c.min)} ${c.by}${c.winner ? ' (vainqueur)' : ''} ${c.lieux}/${c.forts}/${c.men}`).join(' · ')}`);
     }
     out.push(`  éliminations (${r.eliminations.length}) : ${r.eliminations.map((e) => `${f1(e.min)} ${e.name} (par ${e.by}, ${e.maxLieux} lieux au plus)`).join(' · ') || 'aucune'}`);
   }

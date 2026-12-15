@@ -346,7 +346,7 @@ function cutColumn(world: World, a: Army, b: Army, line: Vec[]): Army | null {
   rear.repathAt = b.repathAt;
   rear.blockSeen = world.blockVersion;
   world.stats.cuts = (world.stats.cuts ?? 0) + 1;
-  world.events.push({ e: 'cut', x: Math.round(hit.x), y: Math.round(hit.y), owner: b.owner, by: a.owner, front, rear: back });
+  world.events.push({ e: 'cut', x: Math.round(hit.x), y: Math.round(hit.y), owner: b.owner, by: a.owner, front, rear: back, rearId: rear.id });
   return rear;
 }
 

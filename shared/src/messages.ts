@@ -114,7 +114,7 @@ export type GameEvent =
   /** Rework « routes » : village pillé (son fort tient) ; il brûle `seconds` s. */
   | { e: 'pillaged'; id: EntityId; x: number; y: number; owner: PlayerId; by: PlayerId; seconds: number }
   /** Rework « routes » (étape 3) : une colonne de `owner` coupée par `by` ; `front` hommes continuent, `rear` s'arrêtent et se battent. */
-  | { e: 'cut'; x: number; y: number; owner: PlayerId; by: PlayerId; front: number; rear: number }
+  | { e: 'cut'; x: number; y: number; owner: PlayerId; by: PlayerId; front: number; rear: number; /** L'armée de l'arrière (mesures). */ rearId?: EntityId }
   /** Rework « routes » (étape 3) : pont brûlé par `by`, fermé `seconds` s. */
   | { e: 'bridgeBurnt'; edge: number; x: number; y: number; by: PlayerId; seconds: number }
   /** Rework « routes » (étape 3) : charrette de `owner` pillée par une armée de `by`, qui garde ses `men` recrues. */
