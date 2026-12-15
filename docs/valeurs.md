@@ -5,9 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (322 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Modèle** (323 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
 - **Interface** (425 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
-- **Non lues** (421 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+- **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
 
@@ -17,7 +17,6 @@ Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une 
 |---|---|---|
 | `radiusBase` | 9 |  |
 | `radiusPerSqrt` | 2 |  |
-| `mergeDistance` | 100 | Deux destinations (points) plus proches que N comptent comme la même (fusion). |
 | `vision` | 220 |  |
 | `forestRevealRange` | 110 |  |
 | `visibilityPerSoldier` | 0.8 | Les grosses armées se voient de plus loin : + N unités par soldat, plafonné. |
@@ -416,6 +415,8 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `speedBySize[]` | [80, 0.45] |  |
 | `desertion.perSecond` | 0.1 | (desertion) Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. |
 | `desertion.min` | 0.5 | (desertion) Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. |
+| `merge.at` | 24 | (merge) Fusion (Paul 2026-12-15) : deux armées d'un même royaume qui se rejoignent (l'une a reçu l'ordre de rejoindre l'autre, ou elles sont postées à moins de `at` u l'une de l'autre, au même carrefour ou village) n'en font plus qu'une : la plus grosse garde sa bannière et sa maison ; le fort ou le château de l'autre récupère sa place. Une armée dehors ne déserte pas et n'a pas de plafond, sauf `max` hommes (sécurité : au-delà, pas de fusion). |
+| `merge.max` | 2000 | (merge) Fusion (Paul 2026-12-15) : deux armées d'un même royaume qui se rejoignent (l'une a reçu l'ordre de rejoindre l'autre, ou elles sont postées à moins de `at` u l'une de l'autre, au même carrefour ou village) n'en font plus qu'une : la plus grosse garde sa bannière et sa maison ; le fort ou le château de l'autre récupère sa place. Une armée dehors ne déserte pas et n'a pas de plafond, sauf `max` hommes (sécurité : au-delà, pas de fusion). |
 | `indexCell` | 200 | Case de l'index des tracés (u), pour trouver la route la plus proche d'un point ; une armée hors du réseau s'y raccroche au point de route le plus proche, à `snap` u au plus. |
 | `snap` | 800 |  |
 | `gen.cost.plain` | 1 | (gen) Génération (remplacée par `maps.<type>.routes`) : coût d'une cellule pour un tracé par terrain (sommets, lacs et rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius` u (cherchée le long de la rivière par pas de `bridgeStep` u) ; chaque place de pont relie le lieu le plus proche de chaque rive, à `bridgeReach` u au plus (un gué coûte plus qu'un pont : il est lent) ; `smooth` passes de lissage du tracé. |
@@ -1400,7 +1401,7 @@ Rendu des murs de frontière (`client/src/render/walls.ts`) : épaisseur `width`
 
 ## Non lues
 
-- `army` : `speedBySize[]`, `perCastle`, `maxCampaign`, `marchAnnounce`, `marchAnnounceEvery`
+- `army` : `speedBySize[]`, `perCastle`, `maxCampaign`, `mergeDistance`, `marchAnnounce`, `marchAnnounceEvery`
 - `battle` : `retreatGrace`, `retreatLoss`
 - `bots` : `thinkInterval`, `quality`, `graveCount`, `graveRange`, `graveAlert`, `attackRange`, `attackRangePerMinute`, `minContingent`, `gatherDistance`, `gatherRadius`, `gatherWait`, `gatherAbort`, `pactRange`, `offerRetry`, `tradeEvery`, `caravanHuntRange`, `placeTownWeight`, `placeMoveGain`, `placeThink`, `resourceRange`, `villageMinValue`, `siegeMinShare`, `castleMargin`, `expandRange`, `expandDistCost`, `richCastleValue`, `passageValue`, `townYield`, `townCampaign`, `expandGrace`, `retryWindow`, `retryMax`, `retryNeedStep`, `neighborMin`, `neighborFactor`, `targetDistCost`, `neighborBonus`, `crossCost`, `crossNeed`, `crossWidth`, `farWeakShare`, `farWeakMin`, `exposedShare`
 - `bots.difficulty` : `easy.quality`, `easy.attackRatio`, `easy.attackDelay`, `normal.quality`, `normal.attackRatio`, `normal.attackDelay`, `hard.quality`, `hard.attackRatio`, `hard.attackDelay`

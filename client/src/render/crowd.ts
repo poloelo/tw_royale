@@ -184,6 +184,18 @@ export class Crowds {
   private atlas: Atlas | null = null;
   private hosts = new Map<number, Host>();
   private disks = new Map<number, Particle>();
+  /** Fusion (rework « routes », `routes.merge`) : places des gélules d'une armée absorbée, reprises par celles qui
+   *  naissent dans l'armée qui la reçoit : les deux régiments se rejoignent et se reforment en un seul. */
+  private absorbed = new Map<number, { x: number; y: number }[]>();
+
+  /** L'armée `from` vient de fusionner dans `into`. */
+  absorb(from: number, into: number) {
+    const h = this.hosts.get(from);
+    if (!h || !h.pills.length) return;
+    const l = this.absorbed.get(into) ?? [];
+    for (const q of h.pills) l.push({ x: q.x, y: q.y });
+    this.absorbed.set(into, l);
+  }
   private falls: Fall[] = [];
   private flags: { x: number; y: number; color: number; u: number; alpha: number; torn?: boolean }[] = [];
   private frame = 0;
@@ -235,8 +247,9 @@ export class Crowds {
       const px = Math.cos(th) * r * C.flatX + (hash(i * 5 + 2) - 0.5) * C.spacingPx * 0.3;
       const py = Math.sin(th) * r * C.flatY + (hash(i * 11 + 4) - 0.5) * C.spacingPx * 0.2;
       const seed = hash(a.id * 977 + i * 17 + 5);
+      const from = this.absorbed.get(a.id)?.pop();
       h.pills.push({
-        px, py, x: a.x + px * grow * h.u, y: a.y + py * grow * h.u, lag: hash(i * 3 + 7), seed, variant: this.variantOf(seed),
+        px, py, x: from ? from.x : a.x + px * grow * h.u, y: from ? from.y : a.y + py * grow * h.u, lag: hash(i * 3 + 7), seed, variant: this.variantOf(seed),
         p: new Particle({ texture: atlas.disk, anchorX: atlas.ax, anchorY: atlas.ay }),
         shadow: new Particle({ texture: atlas.shadow, anchorX: 0.5, anchorY: 0.5 }),
       });
@@ -456,6 +469,7 @@ export class Crowds {
       else groups.set(key, { y: a.y, hosts: [h] });
     }
     for (const [id, h] of this.hosts) if (h.seen !== this.frame) { this.hosts.delete(id); this.disks.delete(id); }
+    this.absorbed.clear();
     // tri en profondeur : les gélules plus bas à l'écran passent devant. L'ordre est gardé d'une image à l'autre
     // (presque trié : le tri par insertion est quasi linéaire) ; les colonnes d'une même bataille sont fusionnées.
     const t0 = performance.now();

@@ -59,6 +59,8 @@ export function levyTarget(world: World, pid: PlayerId, target: TargetRef): { x:
   if (target?.t === 'army') {
     const a = world.armies.get(target.id);
     if (!a || a.dead) return 'Colonne introuvable';
+    // rework « routes » : rejoindre une de ses armées (fusion au contact, `routes.merge`)
+    if (a.owner === pid && onRoads(world)) return to(a);
     if (allied(world, a.owner, pid)) return 'Colonne amie';
     if (atPeace(world, a.owner, pid)) return napMessage(world, a.owner);
     if (truceLeft(world) > 0) return truceMessage(world);
@@ -185,7 +187,7 @@ export function moveColumns(world: World, dt: number) {
     const t = a.target;
     if (t?.t === 'army') {
       const o = world.armies.get(t.id);
-      if (!o || o.dead) homeward(world, a, true);
+      if (!o || o.dead) { if (onRoads(world)) postAt(a); else homeward(world, a, true); }
       else if (world.tick >= a.repathAt) {
         const p = columnPath(world, a.owner, a, interceptPoint(world, a, o), a.count);
         if (p) a.path = p.slice(1);
@@ -285,6 +287,7 @@ export function resolveColumns(world: World) {
           const k = free.battle === null && aims(free, busy) ? sideOf(world, busy) : null;
           if (k !== null) joinBattle(world, world.battles.get(busy.battle!)!, k, free);
         }
+        if (onRoads(world)) continue; // rework « routes » : `roadMerges`
         if (a.owner === b.owner && a.battle === null && b.battle === null && !a.ban && !b.ban && sameDestination(a, b)) {
           if (a.count >= b.count) merge(a, b); else merge(b, a);
         }
@@ -304,7 +307,7 @@ export function resolveColumns(world: World) {
       world.events.push({ e: 'intercept', x: Math.round(prey.x), y: Math.round(prey.y), by: hunter.owner, owner: prey.owner, count: hunter.count, target: prey.count });
     }
   }
-  if (onRoads(world)) roadContacts(world);
+  if (onRoads(world)) { roadMerges(world); roadContacts(world); }
   for (const a of world.armies.values()) {
     if (a.dead || a.battle !== null || a.target?.t !== 'building') continue;
     const L = world.buildings.get(a.target.id);
@@ -312,6 +315,49 @@ export function resolveColumns(world: World) {
     if (Math.hypot(a.x - L.x, a.y - L.y) > a.r + L.r + 2) continue;
     arrive(world, a, L);
   }
+}
+
+/** Armée postée (rework « routes ») : arrivée, sans chemin ni cible, hors bataille. */
+const postedArmy = (a: Army) => a.battle === null && a.path.length === 0 && a.target === null;
+
+/**
+ * Fusion (rework « routes », Paul 2026-12-15, `routes.merge`) : une armée qui a l'ordre d'en rejoindre une autre de son
+ * royaume s'y fond quand sa tête touche son corps ; deux armées postées à moins de `merge.at` u l'une de l'autre (même
+ * carrefour, même village) n'en font qu'une. La plus grosse garde sa bannière et sa maison ; le fort ou le château de
+ * l'autre récupère sa place (l'armée absorbée n'existe plus). Pas au-delà de `merge.max` hommes.
+ */
+function roadMerges(world: World) {
+  const M = CONFIG.routes.merge, C = CONFIG.routes.combat;
+  const hash = new SpatialHash<Army>(200);
+  for (const b of world.armies.values()) if (!b.dead && b.count >= 1) hash.insert(b, b.x, b.y, bodyLength(b.count) + bodyHalfWidth(b.count) + C.contact);
+  for (const a of world.armies.values()) {
+    if (a.dead || a.battle !== null || a.ban) continue;
+    const joining = a.target?.t === 'army' ? world.armies.get(a.target.id) : undefined;
+    for (const b of hash.query(a.x, a.y, Math.max(M.at, C.contact))) {
+      if (b === a || b.dead || a.dead || b.owner !== a.owner || b.battle !== null || b.ban) continue;
+      if (a.count + b.count > M.max) continue;
+      let ok = false;
+      if (joining === b) ok = distToLine(a.x, a.y, bodyLine(b)) <= C.contact + bodyHalfWidth(b.count);
+      else if (b.id > a.id && postedArmy(a) && postedArmy(b)) ok = Math.hypot(a.x - b.x, a.y - b.y) <= M.at;
+      if (!ok) continue;
+      // la plus grosse reste (à égalité : celle qu'on rejoint, ou la plus ancienne)
+      const keep = a.count > b.count ? a : b.count > a.count ? b : joining === b ? b : a.id < b.id ? a : b;
+      roadMerge(world, keep, keep === a ? b : a);
+      if (a.dead) break;
+    }
+  }
+}
+
+function roadMerge(world: World, into: Army, from: Army) {
+  const fromHome = from.home ?? undefined;
+  const aimed = into.target?.t === 'army' && into.target.id === from.id;
+  merge(into, from);
+  // celle qui rejoignait était la plus grosse : elle prend la suite de l'autre (postée, ou sa route)
+  if (aimed) { into.path = from.path.map((p) => ({ ...p })); into.target = from.target ? { ...from.target } : null; into.aim = from.aim; }
+  if (from.ambush && postedArmy(into) && !into.ambush) into.ambush = { ...from.ambush };
+  world.stats.merges = (world.stats.merges ?? 0) + 1;
+  world.stats.maxArmy = Math.max(world.stats.maxArmy ?? 0, into.count);
+  world.events.push({ e: 'merged', owner: into.owner, x: Math.round(into.x), y: Math.round(into.y), count: into.count, army: from.id, into: into.id, ...(fromHome !== undefined && fromHome !== into.home ? { home: fromHome } : {}) });
 }
 
 /**

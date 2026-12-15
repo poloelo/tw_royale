@@ -490,10 +490,15 @@ export class GameClient {
         case 'levied':
           if (ev.owner === this.me || view.armies.some((o) => o.id === ev.army)) fx.file(ev.x, ev.y, () => this.displayed.find((o) => o.id === ev.army) ?? null, ev.count, this.colorOf(ev.owner));
           break;
-        case 'merged':
+        case 'merged': {
           fx.ring(ev.x, ev.y, 8, 50, 0xffffff, 600);
+          // rework « routes » (`routes.merge`) : la bannière de l'armée absorbée rentre à son fort ou château
+          const home = ev.home !== undefined ? view.buildings.find((o) => o.id === ev.home) : undefined;
+          if (ev.army !== undefined && ev.into !== undefined) this.renderer.absorbArmy(ev.army, ev.into);
+          if (home && (ev.owner === this.me || view.armies.some((o) => o.id === ev.into))) fx.banner(ev.x, ev.y, home.x, home.y, this.colorOf(ev.owner));
           if (ev.owner === this.me) fx.text(ev.x, ev.y, `Fusion : ${ev.count}`, 0xfff2c8, 14, 1500);
           break;
+        }
         case 'kingdomFell':
           // dernier château pris : le royaume tombe ; ses lieux se partagent entre ses voisins (`lieux.fall.split`), ou
           // passent tous au vainqueur
@@ -926,6 +931,8 @@ export class GameClient {
 
   private targetAt(view: WorldView, w: Vec): Pick {
     const p = this.pick(view, this.displayed, w);
+    // rework « routes » (fusion, `routes.merge`) : viser une de ses armées, c'est la rejoindre et fusionner avec elle
+    if (p?.t === 'army' && p.a.owner === this.me && this.nav.net && !(this.ui.columns.length === 1 && this.ui.columns[0] === p.a.id && !this.ui.picked.length)) return p;
     if (p?.t === 'army' && this.isFriend(p.a.owner)) {
       // une colonne amie ne se vise pas : on regarde le lieu dessous
       const b = this.pick(view, [], w);
@@ -989,6 +996,9 @@ export class GameClient {
     if (pick?.t === 'army') {
       const a = pick.a;
       let html = this.tooltip.column(a, this.me) + this.battleLine(view, a);
+      if (a.owner === this.me && this.nav.net && !this.spectate && (this.ui.picked.length || this.ui.columns.some((c) => c !== a.id))) {
+        html += `<hr>Clic droit : la rejoindre, les armées fusionnent (la plus grosse garde sa bannière, l’autre rentre à son fort ou château).`;
+      }
       if (!this.isFriend(a.owner) && !this.spectate) {
         const ref: TargetRef = { t: 'army', id: a.id }, p = this.planFor(view, ref);
         if (p.index < 0) html += `<hr><span class="warn">Déjà ${CONFIG.lieux.send.maxTargets} cibles notées : Entrée pour envoyer, Échap pour les effacer.</span>`;
@@ -1185,7 +1195,7 @@ export class GameClient {
     if (this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
     const t = this.targetAt(view, w);
     const site = t ? null : this.siteAt(w);
-    if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre) ou une colonne ennemie', 'quiet', 2500); return; }
+    if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre), une colonne ennemie ou une de vos armées (fusion)', 'quiet', 2500); return; }
     const ref: TargetRef = site ?? (t!.t === 'army' ? { t: 'army', id: t!.a.id } : { t: 'building', id: t!.b.id });
     const dest = site ?? (t!.t === 'army' ? t!.a : t!.b);
     // Maj + clic droit : noter la cible (ou la retirer), sans rien envoyer
@@ -1233,7 +1243,7 @@ export class GameClient {
   private resolveTarget(view: WorldView, t: TargetRef): (PlanTarget & { r: number; label: string }) | null {
     if (t.t === 'army') {
       const a = this.displayed.find((o) => o.id === t.id) ?? view.armies.find((o) => o.id === t.id);
-      return a ? { ref: t, x: a.x, y: a.y, r: a.r, label: `Colonne de ${this.nameOf(a.owner)} (${a.count})` } : null;
+      return a ? { ref: t, x: a.x, y: a.y, r: a.r, label: a.owner === this.me ? `Rejoindre votre armée (${a.count})` : `Colonne de ${this.nameOf(a.owner)} (${a.count})` } : null;
     }
     if (t.t === 'site') {
       const node = !!this.nav.net && nodeNear(this.nav.net, t.x, t.y) >= 0;

@@ -94,6 +94,8 @@ export class WorldRenderer {
   private frontKey = '';
   private frontLines: WallLine[] = [];
   private crowds = new Crowds();
+  /** Fusion de deux armées : les gélules de l'absorbée rejoignent l'autre régiment. */
+  absorbArmy(from: number, into: number) { this.crowds.absorb(from, into); }
   private lieuSprites = new LieuSprites();
   private lastFrame = 0;
   private pathsG = new Graphics();

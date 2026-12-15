@@ -81,7 +81,7 @@ export type GameEvent =
   /** Une armée sort d'un château (effet visuel de sortie en file). */
   | { e: 'levied'; owner: PlayerId; x: number; y: number; army: EntityId; count: number }
   /** Deux armées d'un joueur fusionnent. */
-  | { e: 'merged'; owner: PlayerId; x: number; y: number; count: number }
+  | { e: 'merged'; owner: PlayerId; x: number; y: number; count: number; /** Rework « routes » : l'armée absorbée et le bâtiment qui récupère sa place (sa bannière y retourne). */ army?: EntityId; home?: EntityId; into?: EntityId }
   | { e: 'eliminated'; player: PlayerId; by: PlayerId | null; cause: string }
   | { e: 'victory'; players: PlayerId[]; how: VictoryKind }
   | { e: 'pactBroken'; player: PlayerId }

@@ -214,6 +214,9 @@ export interface Army {
    *  (l'arrière d'une colonne coupée n'en a pas, mais compte comme l'armée du même bâtiment). */
   home?: EntityId | null;
   standard?: boolean;
+  /** Rework « routes » (embuscade, Paul 2026-12-15, `routes.ambush`) : armée postée au bord de la route près du
+   *  carrefour `at`, en (`x`, `y`) ; `ready` : arrivée à sa place, elle guette. */
+  ambush?: { x: number; y: number; at: Vec; ready?: boolean } | null;
 }
 
 /** Mur de frontière (décision de Paul, 2026-12-12, `lieux.wall`) : des cases de territoire (50 u) le long de sa
@@ -286,7 +289,7 @@ export interface World {
   carts: Map<EntityId, Cart>;
   battles: Map<EntityId, Battle>;
   /** Statistiques globales (diagnostic) ; sièges de château commencés, réussis, interrompus (abandonnés). */
-  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; cuts?: number; bridgesBurnt?: number; cartsSent?: number; cartsArrived?: number; cartsPillaged?: number; cartMenPillaged?: number; cartsLost?: number; badArrivals?: Record<string, number>; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
+  stats: { battles: number; battleTicks: number; castleSieges: number; castleSiegesWon: number; castleSiegesLost: number; lootTransferred: number; lootBattles: number; sieges: number; matureRoutesLost: number; matureArrivals: number; interceptions: number; assaults: number; structures: Record<string, number>; structuresLost: number; engines: { built: number; launched: number; arrived: number; lost: number }; encircled: number; encircleTaken: number; bans: number; banTaken: number; banCastles: number; raised?: number; kingdomFalls?: number; castlesDemoted?: number; deserted?: number; arrowsShot?: number; arrowKills?: number; cuts?: number; merges?: number; maxArmy?: number; ambushes?: number; ambushCharges?: number; ambushCuts?: number; bridgesBurnt?: number; cartsSent?: number; cartsArrived?: number; cartsPillaged?: number; cartMenPillaged?: number; cartsLost?: number; badArrivals?: Record<string, number>; desertedAt?: Record<number, number>; rallied?: number; walls?: { built: number; cells: number; breached: number; razed: number; lost: number; breachMen: number } };
 }
 
 export interface Resource { id: EntityId; kind: ResourceKind; x: number; y: number }

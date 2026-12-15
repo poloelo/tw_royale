@@ -86,7 +86,13 @@ export interface RoutesResume {
   bridgesBurnt: number;
   carts: { sent: number; arrived: number; pillaged: number; menPillaged: number; lost: number };
   /** Chaque château pris à un royaume : minute, preneur, ses lieux, ses forts et ses hommes juste après. */
-  castleTakes: { min: number; by: string; lieux: number; forts: number; men: number; winner: boolean }[];
+  castleTakes: { min: number; by: string; lieux: number; forts: number; men: number; winner: boolean; /** Plus forte armée (hommes de l'assaillant devant le château pendant l'assaut). */ army: number }[];
+  /** Fusions d'armées (`routes.merge`) et plus grosse armée vue après une fusion. */
+  merges: number; maxArmy: number;
+  /** Embuscades posées, charges, colonnes coupées par elles. */
+  ambush: { set: number; charges: number; cuts: number };
+  /** Pactes de non-agression signés, rompus (trahisons). */
+  pacts: { signed: number; broken: number };
 }
 
 export class Releve {
@@ -113,6 +119,9 @@ export class Releve {
   /** Assauts de château en cours : château → dernier assaut (tick) ; issues. */
   private castleRuns = new Map<number, number>();
   private castleRunStats = { n: 0, won: 0 };
+  /** Assaut en cours sur un château : plus forte armée de l'assaillant devant lui. */
+  private attackMax = new Map<number, number>();
+  private pacts = { signed: 0, broken: 0 };
 
   constructor(private g: Game, everySeconds = 30) { this.everyTicks = Math.max(1, Math.round(everySeconds * CONFIG.tickRate)); }
 
@@ -138,13 +147,26 @@ export class Releve {
         if (this.min() >= 10) this.castlesLate++;
         const last = this.castleRuns.get(e.id);
         if (last !== undefined && w.tick - last <= SIEGE_GAP * CONFIG.tickRate) { this.castleRunStats.won++; this.castleRuns.delete(e.id); }
-        if (w.roadNet) this.castleTakes.push({ min: this.min(), by: this.name(e.by), ...this.kingdomOf(e.by), winner: false });
+        if (w.roadNet) this.castleTakes.push({ min: this.min(), by: this.name(e.by), ...this.kingdomOf(e.by), winner: false, army: this.attackMax.get(e.id) ?? 0 });
+        this.attackMax.delete(e.id);
+      } else if (e.e === 'nap') {
+        this.pacts.signed++;
+      } else if (e.e === 'betrayal' && e.kind === 'nap') {
+        this.pacts.broken++;
       } else if (e.e === 'cut') {
         this.cutStats.n++;
         this.cutStats.rearMen += e.rear;
         if (e.rearId !== undefined) this.rears.set(e.rearId, { fought: false });
       } else if (e.e === 'eliminated') {
         this.eliminations.push({ min: this.min(), name: this.name(e.player), by: this.name(e.by), maxLieux: this.maxLieux.get(e.player) ?? 0 });
+      }
+    }
+    if (w.roadNet) for (const bt of w.battles.values()) {
+      for (const k of [0, 1] as const) {
+        const g = bt.sides[k].garrison, b = g !== null ? w.buildings.get(g) : undefined;
+        if (!b || b.kind !== 'castle') continue;
+        const men = bt.sides[1 - k].armies.reduce((n, id) => n + (w.armies.get(id)?.count ?? 0), 0);
+        if (men > (this.attackMax.get(b.id) ?? 0)) this.attackMax.set(b.id, men);
       }
     }
     if (w.tick % CONFIG.tickRate === 0) this.second();
@@ -374,6 +396,9 @@ export class Releve {
       deaths: { all: [...this.w.players.values()].reduce((n, p) => n + p.stats.soldiersKilled, 0), arrows: st.arrowKills ?? 0 },
       castleAssaults: { ...this.castleRunStats },
       badArrivals: { ...(st.badArrivals ?? {}) },
+      merges: st.merges ?? 0, maxArmy: Math.max(st.maxArmy ?? 0, A.sizeMax),
+      ambush: { set: st.ambushes ?? 0, charges: st.ambushCharges ?? 0, cuts: st.ambushCuts ?? 0 },
+      pacts: { ...this.pacts },
     };
   }
 }
