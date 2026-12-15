@@ -125,13 +125,16 @@ class Heap {
 }
 
 interface Threat { army: ArmyView; to: Lieu; eta: number }
+type FieldMuster = NonNullable<RoutierBot['muster']> & { at: { n: number; x: number; y: number } };
 interface Option { b: Lieu; kind: 'take' | 'pillage'; need: number; value: number; t: number; score: number; verdict: string }
 
 export class RoutierBot extends SeigneurBot {
   /** Réglages du bot des routes pour sa difficulté (`routes.bots`). */
   readonly R: RouteBotLimits;
   /** Rassemblement en cours avant l'assaut d'un fort ou d'un château : lieu de rassemblement, heure limite (s). */
-  muster: { target: EntityId; rally: EntityId; started: number; until: number; need: number; waves: { at: number; n: number }[] } | null = null;
+  muster: { target: EntityId; rally: EntityId; started: number; until: number; need: number; waves: { at: number; n: number }[];
+    /** Rassemblement sur un carrefour (`routes.bot.field`) : le nœud et sa position ; `rally` vaut alors -1. */
+    at?: { n: number; x: number; y: number } } | null = null;
   /** Lieux de rassemblement récents (jusqu'à quand) : une vague n'en part pas, un nouveau rassemblement les reprend. */
   private rallies = new Map<EntityId, number>();
   /** Ce que voulait l'ordre vers chaque lieu (prendre, piller) ; dernière cible vue de chacune de ses armées. */
@@ -231,8 +234,11 @@ export class RoutierBot extends SeigneurBot {
     const self = view.players.find((p) => p.id === this.id);
     this.peace = new Set(view.players.filter((p) => p.id !== this.id && ((self?.allies.includes(p.id) ?? false) || (p.nap ?? 0) > 0)).map((p) => p.id));
     if (this.focusOn && (this.now > this.focusOn.until || this.peace.has(this.focusOn.pid) || !view.players.some((p) => p.id === this.focusOn!.pid && p.alive))) this.focusOn = null;
-    if (this.muster && (this.now > this.muster.until || !view.buildings.some((b) => b.id === this.muster!.rally && b.owner === this.id)
-      || view.buildings.find((b) => b.id === this.muster!.target)?.owner === this.id)) this.muster = null;
+    if (this.muster && (this.now > this.muster.until || (!this.muster.at && !view.buildings.some((b) => b.id === this.muster!.rally && b.owner === this.id))
+      || view.buildings.find((b) => b.id === this.muster!.target)?.owner === this.id)) {
+      if (this.muster.at) this.log(`abandonne le rassemblement au carrefour ${this.muster.at.n} contre ${this.muster.target}`);
+      this.muster = null;
+    }
     // armées postées sans ordre : depuis quand
     for (const a of myArmies) {
       if (a.battle === undefined && (a.path?.length ?? 0) === 0) { if (!this.idleSince.has(a.id)) this.idleSince.set(a.id, this.now); }
@@ -549,7 +555,7 @@ export class RoutierBot extends SeigneurBot {
       if (need <= 0) { o.verdict = 'assez d’hommes en route'; continue; }
       if (this.now - (this.sentTo.get(o.b.id) ?? -1e9) < 8) { o.verdict = 'ordre donné il y a moins de 8 s'; continue; }
       // une armée sans ordre (ou qui rentre) assez grosse
-      const arm = myArmies.filter((a) => a.battle === undefined && a.count >= need && ((a.path?.length ?? 0) === 0 || (a.target?.t === 'building' && mine.some((m) => m.id === (a.target as { id: EntityId }).id))))
+      const arm = myArmies.filter((a) => a.battle === undefined && a.count >= need && !this.atRally(a) && ((a.path?.length ?? 0) === 0 || (a.target?.t === 'building' && mine.some((m) => m.id === (a.target as { id: EntityId }).id))))
         .map((a) => ({ a, u: this.road(a, true, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach * 1.5)
         // la plus petite qui suffit pour un village, la plus proche sinon
         .sort((p, q) => (o.b.kind === 'village' ? p.a.count - q.a.count : p.u - q.u))[0];
@@ -567,6 +573,9 @@ export class RoutierBot extends SeigneurBot {
       }
       // fort ou château : rassembler d'abord, si tout ce qui est à portée suffit
       if (hold(o.b) && !this.muster) {
+        const field = this.startField(view, mine, myArmies, o);
+        if (field === 'short') { o.verdict = 'pas assez d’hommes'; continue; }
+        if (field !== undefined) { if (field) return field; o.verdict = 'pas assez d’hommes'; continue; }
         // lieu de rassemblement : un rassemblement récent à portée (ses hommes y sont déjà), sinon le plus proche
         const all = mine.filter((b) => hold(b) && b.battle === undefined).map((b) => ({ b, u: this.road(b, false, o.b) })).filter((h) => Number.isFinite(h.u) && h.u <= this.R.reach);
         const recent = all.filter((h) => (this.rallies.get(h.b.id) ?? -1e9) > this.now).sort((p, q) => q.b.garrison - p.b.garrison)[0];
@@ -608,6 +617,7 @@ export class RoutierBot extends SeigneurBot {
   private musterStep(view: WorldView, mine: Lieu[]): Command | null {
     const M = this.muster;
     if (!M) return null;
+    if (M.at) return this.fieldStep(view, mine, M as FieldMuster);
     const B = CONFIG.routes.bot, minArmy = CONFIG.routes.minArmy;
     const rally = mine.find((b) => b.id === M.rally), target = view.buildings.find((b) => b.id === M.target);
     if (!rally || !target || !isLieu(target) || this.peace.has(target.owner)) { this.muster = null; return null; }
@@ -641,6 +651,124 @@ export class RoutierBot extends SeigneurBot {
     this.note('vague de rassemblement');
     this.log(`envoie ${src.n} h. de ${src.b.kind} ${src.b.id} au rassemblement dans ${rally.kind} ${rally.id}`);
     return { t: 'levy', from: [src.b.id], pct: this.pctOf(src.b), target: { t: 'building', id: rally.id } };
+  }
+
+  // ------------------------------------------------------------------ rassemblement sur un carrefour
+
+  /** Armée à soi postée (ou qui marche) au carrefour du rassemblement en cours. */
+  private atRally(a: ArmyView): boolean {
+    const at = this.muster?.at;
+    if (!at) return false;
+    if (a.target?.t === 'site' && dist(a.target, at) <= CONFIG.routes.bot.field.at) return true;
+    return (a.path?.length ?? 0) === 0 && dist(a, at) <= CONFIG.routes.bot.field.at;
+  }
+
+  /** Ce qu'il peut amener au carrefour : ses forts et son château sans armée dehors (part envoyable), et ses armées
+   *  dehors qui ne se battent pas. */
+  private fieldSources(mine: Lieu[], myArmies: ArmyView[]) {
+    const minArmy = CONFIG.routes.minArmy;
+    const holds = this.freeHolds(mine).filter((b) => b.battle === undefined).map((b) => ({ b, n: Math.floor(b.garrison * this.pctOf(b) / 100) })).filter((h) => h.n >= minArmy);
+    // ses armées dehors qui ne se battent pas (postées, qui rentrent ou en petite mission) : on peut les rappeler
+    // (pas celles qui vont prendre un fort ou un château, ni celles qui rentrent défendre un lieu menacé)
+    const busy = (a: ArmyView) => {
+      if (a.target?.t !== 'building') return a.target?.t === 'army';
+      const id = a.target.id, t = this.lastView?.buildings.find((b) => b.id === id);
+      if (!t) return false;
+      if (t.owner === this.id) return this.lastThreats.some((x) => x.to.id === id);
+      return hold(t);
+    };
+    const armies = myArmies.filter((a) => a.battle === undefined && !busy(a));
+    return { holds, armies };
+  }
+
+  /** Carrefour de rassemblement contre `t` (`routes.bot.field`), ou null. */
+  private fieldNode(view: WorldView, mine: Lieu[], t: Lieu): { n: number; x: number; y: number } | null {
+    const F = CONFIG.routes.bot.field, net = this.net!;
+    const ft = this.fieldOf(t, false);
+    const homes = mine.filter(hold).map((b) => this.fieldOf(b, false));
+    if (!homes.length) return null;
+    const range = CONFIG.routes.combat.arrows.range;
+    const danger = view.buildings.filter((b) => hold(b) && b.owner !== this.id && !this.peace.has(b.owner));
+    const cand: { n: number; via: number; ft: number }[] = [];
+    let why = 'aucun carrefour à distance';
+    // les villages servent aussi (sans garnison : une armée qui y va comme à un carrefour s'y poste sans y toucher) ;
+    // pas les forts ni les châteaux
+    const villageNode = new Set(view.buildings.filter((b) => b.kind === 'village').map((b) => this.node(b)));
+    for (const node of net.nodes) {
+      if ((node.site && !villageNode.has(node.id)) || this.blk.has(node.id)) continue;
+      const d = ft[node.id];
+      if (!(d >= F.gap && d <= F.maxFrom)) continue;
+      const fromHome = Math.min(...homes.map((h) => h[node.id]));
+      if (!Number.isFinite(fromHome)) { why = 'carrefour hors de nos routes'; continue; }
+      if (danger.some((b) => dist(b, node) <= (range[b.kind as LieuKind] ?? 0) + F.arrowMargin)) { why = 'carrefour sous les flèches'; continue; }
+      cand.push({ n: node.id, via: fromHome + d, ft: d });
+    }
+    if (!cand.length) { this.note(`pas de carrefour : ${why}`); return null; }
+    const best = Math.min(...cand.map((c) => c.via));
+    const c = cand.filter((x) => x.via <= best * F.slack).sort((p, q) => p.ft - q.ft)[0];
+    const node = net.nodes[c.n];
+    return { n: c.n, x: node.x, y: node.y };
+  }
+
+  /** Commence un rassemblement sur un carrefour contre `o` si ce qu'il peut amener suffit : la première vague, ou null
+   *  (rien à envoyer tout de suite) ; 'short' : pas assez d'hommes ; undefined : pas de carrefour (rassemblement dans
+   *  un fort, comme avant). */
+  private startField(view: WorldView, mine: Lieu[], myArmies: ArmyView[], o: Option): Command | null | undefined | 'short' {
+    const F = CONFIG.routes.bot.field;
+    if (!F.enabled) return undefined;
+    const at = this.fieldNode(view, mine, o.b);
+    if (!at) return undefined;
+    const { holds, armies } = this.fieldSources(mine, myArmies);
+    const total = holds.reduce((n, h) => n + h.n, 0) + armies.reduce((n, a) => n + a.count, 0);
+    if (total < o.need) return 'short';
+    this.muster = { target: o.b.id, rally: -1, at, started: this.now, until: this.now + CONFIG.routes.bot.gatherSeconds, need: o.need, waves: [] };
+    this.note('rassemblement au carrefour');
+    this.log(`rassemble au carrefour ${at.n} contre ${o.b.kind} ${o.b.id} (besoin ${o.need}, réunissables ${total})`);
+    return this.fieldStep(view, mine, this.muster as FieldMuster);
+  }
+
+  /** Rassemblement sur un carrefour : quand les armées postées au carrefour suffisent, elles partent ensemble à
+   *  l'assaut (même cible : elles fusionnent) ; sinon une vague de plus (un fort ou le château lève vers le carrefour,
+   *  ou une de ses armées dehors y va) ; il se prolonge tant que des vagues arrivent (jusqu'à `gatherMax` s). */
+  private fieldStep(view: WorldView, mine: Lieu[], M: FieldMuster): Command | null {
+    const B = CONFIG.routes.bot;
+    const target = view.buildings.find((b) => b.id === M.target);
+    if (!target || !isLieu(target) || this.peace.has(target.owner)) { this.muster = null; return null; }
+    const need = this.needFor(target);
+    const myArmies = view.armies.filter((a) => a.owner === this.id);
+    const here = myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) === 0 && dist(a, M.at) <= B.field.at);
+    const ready = here.reduce((n, a) => n + a.count, 0);
+    const coming = myArmies.filter((a) => a.battle === undefined && (a.path?.length ?? 0) > 0 && a.target?.t === 'site' && dist(a.target, M.at) <= B.field.at);
+    const recent = M.waves.filter((v) => this.now - v.at < B.waveSeconds).reduce((n, v) => n + v.n, 0);
+    const inbound = Math.max(coming.reduce((n, a) => n + a.count, 0), recent);
+    if (inbound > 0) M.until = Math.min(M.started + B.gatherMax, Math.max(M.until, this.now + B.waveSeconds));
+    if (ready >= need && here.length) {
+      this.muster = null;
+      this.sentTo.set(target.id, this.now);
+      this.aims.set(target.id, 'take');
+      if (target.owner !== NEUTRAL) { this.focusOn = { pid: target.owner, until: this.now + this.R.focus }; this.focusWhy = `assaut de ${target.kind} ${target.id}`; }
+      this.note(`assaut ${target.kind}`);
+      this.log(`lance l'assaut de ${target.kind} ${target.id} depuis le carrefour ${M.at.n} (${ready} h. en ${here.length} armées, besoin ${need})`);
+      return { t: 'redirect', armies: here.map((a) => a.id), target: { t: 'building', id: target.id } };
+    }
+    if (ready + inbound >= need) return null; // assez en route : on attend
+    const site = { t: 'site' as const, x: M.at.x, y: M.at.y };
+    const { holds, armies } = this.fieldSources(mine, myArmies);
+    const atNode = (f: Float64Array) => f[M.at.n];
+    const wave = [
+      ...holds.filter((h) => this.now - (this.sentTo.get(h.b.id) ?? -1e9) > B.waveSeconds).map((h) => ({ n: h.n, u: atNode(this.fieldOf(h.b, false)), hold: h.b, army: null as ArmyView | null })),
+      ...armies.filter((a) => !this.atRally(a)).map((a) => ({ n: a.count, u: atNode(this.fieldOf(a, true)), hold: null as Lieu | null, army: a })),
+    ].filter((w) => Number.isFinite(w.u) && secs(w.u, w.n) <= B.gatherSeconds).sort((p, q) => q.n - p.n)[0];
+    if (!wave) return null;
+    M.waves.push({ at: this.now, n: wave.n });
+    this.note('vague de rassemblement');
+    if (wave.hold) {
+      this.sentTo.set(wave.hold.id, this.now);
+      this.log(`envoie ${wave.n} h. de ${wave.hold.kind} ${wave.hold.id} au rassemblement au carrefour ${M.at.n}`);
+      return { t: 'levy', from: [wave.hold.id], pct: this.pctOf(wave.hold), target: site };
+    }
+    this.log(`envoie son armée ${wave.army!.id} (${wave.n} h.) au rassemblement au carrefour ${M.at.n}`);
+    return { t: 'redirect', armies: [wave.army!.id], target: site };
   }
 
   /** L'assaut est prêt mais l'armée du lieu de rassemblement est dehors : elle rentre s'y fondre (elle n'y est pas déjà
@@ -683,6 +811,7 @@ export class RoutierBot extends SeigneurBot {
   private sendHome(mine: Lieu[], myArmies: ArmyView[]): Command | null {
     const homes = mine.filter(hold);
     for (const a of myArmies) {
+      if (this.atRally(a)) continue;
       const since = this.idleSince.get(a.id);
       if (since === undefined || this.now - since < CONFIG.routes.bot.idleWait) continue;
       const h = homes.map((b) => ({ b, u: this.road(a, true, b) })).filter((x) => Number.isFinite(x.u)).sort((p, q) => p.u - q.u)[0];

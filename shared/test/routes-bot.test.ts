@@ -122,4 +122,38 @@ describe('bot des routes', () => {
     }
     expect(found).toBe(true);
   });
+
+  it('rassemble ses armées sur un carrefour hors des flèches, puis les lance ensemble (Paul, 2026-12-15)', () => {
+    const g = game();
+    const w = g.match.world;
+    const bot = g.bots[0] as RoutierBot, me = bot.id;
+    const mine = castleOf(w, me);
+    // le château rival le plus proche, et deux forts à soi pleins
+    const target = [...w.players.keys()].filter((p) => p !== me).map((p) => castleOf(w, p))
+      .sort((a, b) => Math.hypot(a.x - mine.x, a.y - mine.y) - Math.hypot(b.x - mine.x, b.y - mine.y))[0];
+    const forts = [...w.buildings.values()].filter((b) => b.kind === 'fort').sort((a, b) => Math.hypot(a.x - mine.x, a.y - mine.y) - Math.hypot(b.x - mine.x, b.y - mine.y)).slice(0, 2);
+    for (const f of forts) { f.owner = me; f.garrison = CONFIG.lieux.kinds.fort.cap; }
+    mine.garrison = CONFIG.lieux.kinds.castle.cap;
+    target.garrison = CONFIG.lieux.kinds.castle.cap;
+    run(g, bot, 1);
+    const priv = bot as unknown as { fieldNode: (v: unknown, m: unknown, t: unknown) => { n: number; x: number; y: number } | null; now: number };
+    const view = g.match.viewFor(me, []);
+    const at = priv.fieldNode(view, view.buildings.filter((b) => b.owner === me), view.buildings.find((b) => b.id === target.id));
+    expect(at).not.toBeNull();
+    // hors de portée des flèches du château visé, et pas sur un fort ni un château
+    expect(Math.hypot(at!.x - target.x, at!.y - target.y)).toBeGreaterThan(CONFIG.routes.combat.arrows.range.castle!);
+    expect([...w.buildings.values()].some((b) => (b.kind === 'fort' || b.kind === 'castle') && Math.hypot(b.x - at!.x, b.y - at!.y) < 3)).toBe(false);
+    bot.muster = { target: target.id, rally: -1, at: at!, started: priv.now, until: priv.now + 170, need: 60, waves: [] };
+    // des vagues vers le carrefour : les armées y attendent postées (elles ne désertent pas)
+    const waves = run(g, bot, 60);
+    expect(waves.filter((c) => c.t === 'levy' && c.target.t === 'site').length).toBeGreaterThanOrEqual(2);
+    const posted = () => [...w.armies.values()].filter((a) => !a.dead && a.owner === me && a.path.length === 0 && Math.hypot(a.x - at!.x, a.y - at!.y) <= 30);
+    expect(posted().reduce((n, a) => n + a.count, 0)).toBeGreaterThanOrEqual(60);
+    // le château visé s'affaiblit : toutes les armées postées partent ensemble
+    target.garrison = 15;
+    const cmds = run(g, bot, 60, (c) => c.t === 'redirect' && c.target.t === 'building' && c.target.id === target.id);
+    const go = cmds.find((c) => c.t === 'redirect' && c.target.t === 'building' && c.target.id === target.id);
+    expect(go).toBeDefined();
+    if (go?.t === 'redirect') expect(go.armies.reduce((n, id) => n + (w.armies.get(id)?.count ?? 0), 0)).toBeGreaterThanOrEqual(60);
+  });
 });

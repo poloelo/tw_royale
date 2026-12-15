@@ -837,6 +837,12 @@ export const CONFIG = {
       burnAhead: 40, burnMin: 8, idleWait: 6, pillageSquad: 10,
       value: { village: 1, pillage: 0.4, fort: 2.5, fortVillage: 0.6, castle: 4, castleLieu: 0.6, blocker: 0.5 },
       survivors: 0.25, minSurvivors: 3, overflow: 6, gatherSeconds: 90, searchEvery: 2, reserveSlots: 1, waveSeconds: 20, freeEvery: 10, gatherMax: 180, rallyMemory: 120, retargetEvery: 2,
+      /** Rassemblement sur un carrefour (Paul, 2026-12-15) : les armées attendent postées (elles ne désertent pas) sur un
+       *  carrefour ou un village (sans garnison, on s'y poste sans y toucher) à `gap` à `maxFrom` u de route de la cible, hors de portée des flèches de tout fort ou château qui
+       *  n'est pas à soi (+ `arrowMargin` u), parmi ceux dont le détour (route depuis son fort le plus proche + route
+       *  jusqu'à la cible) dépasse le meilleur de `slack` au plus ; le plus proche de la cible. Postées à `at` u du
+       *  carrefour au plus, elles comptent comme arrivées. Sans tel carrefour : rassemblement dans un fort, comme avant. */
+      field: { enabled: true, gap: 0, maxFrom: 900, arrowMargin: 40, slack: 1.25, at: 30 },
     },
     /** Dessin (client ; docs/prototypes/routes.html) : chaussée (`width` u, `fill`), bord (`edge`), pointillé central ;
      *  pont (tablier `bridgeWidth` u, dépassant de `bridgeOver` u sur chaque rive, planches tous les `plank` u) ; gué
