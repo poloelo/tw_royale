@@ -50,23 +50,31 @@ export function buildRoadNet(t: Terrain, sites: Vec[], seed: number): RoadNet {
   }
   const rivers: { pts: Vec[]; half: number }[] = t.rivers.map((pts) => ({ pts, half: CONFIG.terrain.riverWidth / 2 }));
   if (t.mapType === 'fleuve' && CONFIG.maps.fleuve.river) rivers.push({ pts: greatRiver(t.seed, t.size).points, half: CONFIG.maps.fleuve.river.halfWidth });
+  /** Places de pont : centre et direction de la rivière (pour savoir de quelle rive est un lieu). */
+  const bridgeSites: { x: number; y: number; dx: number; dy: number }[] = [];
   for (const r of rivers) {
-    let along = G.bridgeEvery / 2;
+    // on longe la rivière par pas de `bridgeStep` u ; une place de pont là où l'on est à `bridgeGap` u au moins de tout
+    // gué et à `bridgeEvery` u au moins (le long de la rivière) de la place précédente : les ponts tombent entre les gués
+    let walked = 0, last = -Infinity, carry = 0;
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i], d = Math.hypot(b.x - a.x, b.y - a.y);
-      while (along <= d) {
-        const x = a.x + ((b.x - a.x) * along) / d, y = a.y + ((b.y - a.y) * along) / d;
-        along += G.bridgeEvery;
+      for (let s = carry; s < d; s += G.bridgeStep) {
+        const at = walked + s;
+        if (at - last < G.bridgeEvery || at < G.bridgeStep * 2) continue;
+        const x = a.x + ((b.x - a.x) * s) / d, y = a.y + ((b.y - a.y) * s) / d;
         if (t.fords.some((f) => Math.hypot(f.x - x, f.y - y) < G.bridgeGap)) continue;
+        last = at;
+        bridgeSites.push({ x, y, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d });
         const R = r.half + G.bridgeRadius;
         const i0 = Math.max(0, Math.floor((x - R) / cell)), i1 = Math.min(w - 1, Math.floor((x + R) / cell));
         const j0 = Math.max(0, Math.floor((y - R) / cell)), j1 = Math.min(h - 1, Math.floor((y + R) / cell));
-        for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
-          const k = j * w + ii, ty = t.types[k];
-          if ((ty === T.river || ty === T.lake) && Math.hypot((ii + 0.5) * cell - x, (j + 0.5) * cell - y) <= R) { bridge[k] = 1; base[k] = G.cost.bridge; }
+        for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
+          const k = jj * w + ii, ty = t.types[k];
+          if ((ty === T.river || ty === T.lake) && Math.hypot((ii + 0.5) * cell - x, (jj + 0.5) * cell - y) <= R) { bridge[k] = 1; base[k] = G.cost.bridge; }
         }
       }
-      along -= d;
+      carry = (((carry - d) % G.bridgeStep) + G.bridgeStep) % G.bridgeStep;
+      walked += d;
     }
   }
 
@@ -97,8 +105,25 @@ export function buildRoadNet(t: Terrain, sites: Vec[], seed: number): RoadNet {
   }
 
   // 4. tracés, intégrés au réseau au fur et à mesure
+  // chaque place de pont relie le lieu le plus proche de chaque rive (à `bridgeReach` u au plus) : les ponts servent
+  const crossings: [number, number, number][] = [];
+  const has = new Set([...tree, ...extra].map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`));
+  for (const bs of bridgeSites) {
+    let left = -1, right = -1, dl = G.bridgeReach, dr = G.bridgeReach;
+    for (const nd of nodes) {
+      const d = Math.hypot(nd.x - bs.x, nd.y - bs.y);
+      const side = bs.dx * (nd.y - bs.y) - bs.dy * (nd.x - bs.x);
+      if (side > 0 && d < dl) { dl = d; left = nd.id; }
+      if (side < 0 && d < dr) { dr = d; right = nd.id; }
+    }
+    if (left < 0 || right < 0) continue;
+    const key = `${Math.min(left, right)}-${Math.max(left, right)}`;
+    if (has.has(key)) continue;
+    has.add(key);
+    crossings.push([left, right, dl + dr]);
+  }
   const net = new Builder(t, nodes, nodeCell, base, bridge);
-  for (const [a, b] of [...tree, ...extra]) net.connect(a, b);
+  for (const [a, b] of [...tree, ...extra, ...crossings]) net.connect(a, b);
   // ce qui reste séparé (un tracé impossible) : relié au plus proche nœud du groupe principal
   net.joinComponents();
 

@@ -748,14 +748,17 @@ export const CONFIG = {
      *  rivières hors des places de pont : infranchissables), coût d'une cellule déjà en route (× `reuse`) ; part des
      *  arêtes de Gabriel hors de l'arbre couvrant ajoutées (`loops`, des boucles), jusqu'à `maxEdge` u ; une place de pont
      *  tous les `bridgeEvery` u de rivière, à `bridgeGap` u au moins d'un gué, sur la largeur de la rivière + `bridgeRadius`
-     *  u ; `smooth` passes de lissage du tracé. */
+     *  u (cherchée le long de la rivière par pas de `bridgeStep` u) ; chaque place de pont relie le lieu le plus proche de chaque rive, à `bridgeReach` u au plus (un gué coûte plus
+     *  qu'un pont : il est lent) ; `smooth` passes de lissage du tracé. */
     gen: {
-      cost: { plain: 1, forest: 1.4, mountain: 2.6, ford: 1.6, bridge: 2.2 },
+      cost: { plain: 1, forest: 1.4, mountain: 2.6, ford: 2.2, bridge: 1.2 },
       reuse: 0.35,
       loops: 0.3,
       maxEdge: 900,
-      bridgeEvery: 650,
-      bridgeGap: 300,
+      bridgeEvery: 450,
+      bridgeReach: 600,
+      bridgeStep: 20,
+      bridgeGap: 80,
       bridgeRadius: 30,
       smooth: 2,
       /** Un carrefour à moins de `mergeBelow` u (par la route) d'un autre nœud s'y fond. */
