@@ -163,9 +163,9 @@ describe('combat sur la route', () => {
     const nA = A.count, nB = B.count;
     step(g, 1);
     const C = CONFIG.routes.combat;
-    // B perd au rythme des hommes de A au contact (front × 4), A au rythme du front de B
+    // B perd au rythme des hommes de A au contact (front × 4 ^ flank), A au rythme du front de B
     const onB = contactMen(nA, nB) * C.kill, onA = contactMen(nB, nA) * C.kill;
-    expect(contactMen(nA, nB)).toBeGreaterThan(C.front * 3);
+    expect(contactMen(nA, nB)).toBeGreaterThan(C.front * 1.5);
     expect(contactMen(nB, nA)).toBe(C.front);
     expect(nB - B.count).toBeGreaterThanOrEqual(Math.floor(onB * 0.6));
     expect(nB - B.count).toBeLessThanOrEqual(Math.ceil(onB * 1.4) + 2);

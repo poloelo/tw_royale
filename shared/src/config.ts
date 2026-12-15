@@ -664,8 +664,10 @@ export const CONFIG = {
        *  l'encercler, à `ringGap` u au-delà de son corps (`lieuRing` u du centre d'un lieu), un homme tous les
        *  `spacing` u (au moins l'écart entre files à l'écran), en cercles successifs ; les autres resserrent leurs rangs
        *  derrière. Le camp le moins nombreux se serre (écarts × `squeeze`). Après la bataille, le ressort les ramène en
-       *  régiment. */
-      melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7 },
+       *  régiment. Assaut d'un fort ou d'un château (`routes.combat.siegeFront`) : pas d'encerclement, le premier rang
+       *  se range au pied des murs (à `siegeRing` u du centre du lieu) sur un arc de `siegeArc` radians face à l'armée (les rangs suivants derrière lui),
+       *  les autres attendent en file, en rangs serrés (écarts × `siegeSqueeze`). */
+      melee: { ringGap: 4, lieuRing: 26, spacing: 4.6, squeeze: 0.7, siegeRing: 32, siegeArc: 1.4, siegeSqueeze: 0.75 },
     },
     look: { shades: 8, tintJitter: 0.08, outline: '#3b2d20', outlinePx: 0.75, highlight: 0.28, helmet: 0.55, visor: 0.6, lancePx: 6, pennantPx: 7, pennantEvery: 37 },
   },
@@ -790,7 +792,8 @@ export const CONFIG = {
     body: { width: [2, 5] as [number, number], widthDiv: 2, rowGap: 6.2, colGap: 5.2, maxRows: 40 },
     /** Combat (étape 2 ; docs/prototypes/routes.html ; le nombre compte, Paul 2026-12-15) : au contact, chaque camp fait
      *  combattre `front` hommes, et le plus nombreux déborde : min(effectif, `front` × (effectif / effectif ennemi) ^
-     *  `flank`) (la garnison d'abord, puis les armées) ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
+     *  `flank`) (la garnison d'abord, puis les armées) ; devant un fort ou un château, les murs empêchent d'encercler :
+     *  `siegeFront` hommes au plus de chaque côté, le surnombre attend au pied des murs et remplace les morts ; chacun tue `kill` homme par seconde (× `garrisonMult` pour la
      *  garnison d'un fort ou d'un château jusqu'à son plafond : au-dessus, le bonus se dilue, × 1 + (`garrisonMult` − 1)
      *  × plafond / garnison ; × le terrain pour une armée). Contact : la tête d'une armée qui marche arrive à
      *  `contact` u du corps d'une armée ennemie (plus la demi-largeur de celle-ci). Village ennemi dont le fort tient :
@@ -798,7 +801,7 @@ export const CONFIG = {
      *  la part d'homme de chaque instant est tirée au sort (`randomLoss`), sinon deux camps égaux s'annulent. Une armée
      *  postée à `contact` u d'une bataille où se bat son camp la rejoint ; celle d'un tiers attend la fin de la bataille. */
     combat: {
-      front: 8, flank: 1, kill: 0.3, randomLoss: true, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
+      front: 8, flank: 0.4, siegeFront: 8, kill: 0.15, randomLoss: true, garrisonMult: 1.3, contact: 8, pillage: 30, castleBecomes: 'fort' as LieuKind,
       /** Flèches : un fort ou un château d'un royaume, avec une garnison, tire sur les hommes ennemis à portée (`range`
        *  u, par sorte) : min(`max`, `base` + garnison / `perMen`) flèches par seconde, chacune sur un homme tiré au sort
        *  parmi ceux à portée, en vol `flight` s, qui tue si elle touche (`hit`). */

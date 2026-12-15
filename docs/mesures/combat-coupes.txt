@@ -1,0 +1,73 @@
+# Coupe de colonne : ce qui est possible aujourd'hui (2026-12-15, aucune règle ne change)
+# Carte fleuve, graine 3, sans bots ; carrefour 116 (3 routes). B : 40 hommes (14 rangs) marchent de n0 à n1 par le carrefour.
+# Script : scratchpad _cut.ts (duelGame, mêmes réglages que npm run duels).
+
+B : 40 h., rangs 14 , seuil de route 16
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 0s → bataille à t=23.3s : A à 92 u de la tête de B, à 239 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 1s → bataille à t=22.4s : A à 93 u de la tête de B, à 238 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 2s → COUPE de B par A à t=11.6s : avant 14 / arrière 26, à 75 u du carrefour ; bataille à t=11.5s : A à 33 u de la tête de B, à 76 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 3s → COUPE de B par A à t=12.7s : avant 17 / arrière 23, à 103 u du carrefour ; bataille à t=12.6s : A à 39 u de la tête de B, à 104 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 4s → bataille à t=20.7s : A à 92 u de la tête de B, à 238 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 5s → COUPE de B par A à t=15.9s : avant 17 / arrière 23, à 186 u du carrefour ; bataille à t=15.8s : A à 44 u de la tête de B, à 175 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 6s → COUPE de B par A à t=15.6s : avant 14 / arrière 26, à 186 u du carrefour ; bataille à t=15.5s : A à 32 u de la tête de B, à 176 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 7s → COUPE de B par A à t=17.4s : avant 34 / arrière 6, à 194 u du carrefour ; bataille à t=17.3s : A à 75 u de la tête de B, à 186 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 8s → COUPE de B par A à t=17.4s : avant 31 / arrière 9, à 197 u du carrefour ; bataille à t=17.3s : A à 72 u de la tête de B, à 189 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 9s → COUPE de B par A à t=17.9s : avant 34 / arrière 6, à 204 u du carrefour ; bataille à t=17.8s : A à 78 u de la tête de B, à 197 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 10s → COUPE de B par A à t=17.8s : avant 29 / arrière 11, à 213 u du carrefour ; bataille à t=17.7s : A à 63 u de la tête de B, à 207 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 11s → bataille à t=20.2s : A à 93 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 12s → bataille à t=21.4s : A à 94 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 13s → bataille à t=21.8s : A à 95 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 14s → bataille à t=22.7s : A à 94 u de la tête de B, à 237 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 15s → bataille à t=23.7s : A à 97 u de la tête de B, à 234 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 40 u de la route (entre carrefour et n1), vise B, part à 16s → bataille à t=24.7s : A à 94 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 0s → bataille à t=24.4s : A à 94 u de la tête de B, à 237 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 1s → bataille à t=23.4s : A à 95 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 2s → bataille à t=23.7s : A à 94 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 3s → bataille à t=22.7s : A à 97 u de la tête de B, à 234 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 4s → COUPE de B par A à t=17.4s : avant 34 / arrière 6, à 193 u du carrefour ; bataille à t=17.3s : A à 80 u de la tête de B, à 183 u du carrefour ; B en marche
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 5s → bataille à t=20.6s : A à 94 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 6s → bataille à t=20.4s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 7s → bataille à t=20.9s : A à 95 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 8s → bataille à t=20.8s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 9s → bataille à t=20.4s : A à 93 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 10s → bataille à t=21.5s : A à 94 u de la tête de B, à 237 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 11s → bataille à t=22.0s : A à 94 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 12s → bataille à t=22.5s : A à 94 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 13s → bataille à t=23.6s : A à 97 u de la tête de B, à 233 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 14s → bataille à t=23.8s : A à 84 u de la tête de B, à 239 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 15s → bataille à t=24.9s : A à 89 u de la tête de B, à 236 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 1, 10 h. HR à 80 u de la route (entre carrefour et n1), vise B, part à 16s → bataille à t=26.2s : A à 96 u de la tête de B, à 234 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 0s → bataille à t=6.9s : A à 9 u de la tête de B, à 33 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 0.5s → bataille à t=7.8s : A à 13 u de la tête de B, à 0 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 1s → bataille à t=7.8s : A à 13 u de la tête de B, à 0 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 1.5s → bataille à t=7.8s : A à 13 u de la tête de B, à 0 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 2s → bataille à t=7.9s : A à 11 u de la tête de B, à 4 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 2.5s → bataille à t=8.2s : A à 11 u de la tête de B, à 11 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 3s → COUPE de B par A à t=8.8s : avant 9 / arrière 31, à 0 u du carrefour ; bataille à t=8.7s : A à 25 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 3.5s → COUPE de B par A à t=9.3s : avant 14 / arrière 26, à 0 u du carrefour ; bataille à t=9.2s : A à 40 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 4s → COUPE de B par A à t=9.8s : avant 23 / arrière 17, à 0 u du carrefour ; bataille à t=9.7s : A à 56 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 4.5s → COUPE de B par A à t=10.3s : avant 29 / arrière 11, à 0 u du carrefour ; bataille à t=10.2s : A à 72 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 5s → bataille à t=10.7s : A à 88 u de la tête de B, à 11 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 5.5s → bataille à t=12.6s : A à 100 u de la tête de B, à 40 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 6s → bataille à t=16.3s : A à 92 u de la tête de B, à 158 u du carrefour ; B en marche ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 6.5s → bataille à t=19.7s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 2a, 30 h. sur la route latérale (n2), vise B, part à 7s → bataille à t=20.2s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 0s → bataille à t=17.3s : A à 72 u de la tête de B, à 316 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 0.5s → COUPE de A par B à t=7.9s : avant 24 / arrière 6, à 0 u du carrefour ; bataille à t=8.3s : A à 75 u de la tête de B, à 67 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 1s → COUPE de A par B à t=7.9s : avant 15 / arrière 15, à 0 u du carrefour ; bataille à t=18.8s : A à 58 u de la tête de B, à 316 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 1.5s → COUPE de A par B à t=7.9s : avant 6 / arrière 24, à 0 u du carrefour ; bataille à t=21.3s : A à 26 u de la tête de B, à 316 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 2s → bataille à t=7.9s : A à 11 u de la tête de B, à 4 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 2.5s → bataille à t=8.2s : A à 11 u de la tête de B, à 11 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 3s → COUPE de B par A à t=8.8s : avant 9 / arrière 31, à 0 u du carrefour ; bataille à t=8.7s : A à 25 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 3.5s → COUPE de B par A à t=9.3s : avant 14 / arrière 26, à 0 u du carrefour ; bataille à t=9.2s : A à 40 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 4s → COUPE de B par A à t=9.8s : avant 23 / arrière 17, à 0 u du carrefour ; bataille à t=9.7s : A à 56 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 4.5s → COUPE de B par A à t=10.3s : avant 29 / arrière 11, à 0 u du carrefour ; bataille à t=10.2s : A à 72 u de la tête de B, à 11 u du carrefour ; B en marche
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 5s → bataille à t=10.7s : A à 88 u de la tête de B, à 11 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 5.5s → bataille à t=12.6s : A à 100 u de la tête de B, à 40 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 6s → bataille à t=16.3s : A à 92 u de la tête de B, à 158 u du carrefour ; B en marche ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 6.5s → bataille à t=19.7s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 2b, 30 h. de n2 vers n1 par le carrefour (ordre de marche), part à 7s → bataille à t=20.2s : A à 96 u de la tête de B, à 235 u du carrefour ; B arrivé, posté ; pas de coupe
+Cas 3, 30 h. en sens inverse sur la même route, ordre de marche → bataille à t=8.9s : A à 11 u de la tête de B, à 33 u du carrefour ; B en marche ; pas de coupe
+Cas 3, 30 h. en sens inverse sur la même route, visent B → bataille à t=9.9s : A à 11 u de la tête de B, à 65 u du carrefour ; B en marche ; pas de coupe
+Cas 3, 10 h. en sens inverse sur la même route, ordre de marche → bataille à t=6.8s : A à 9 u de la tête de B, à 36 u du carrefour ; B en marche ; pas de coupe
+Cas 3, 10 h. en sens inverse sur la même route, visent B → bataille à t=10.8s : A à 13 u de la tête de B, à 95 u du carrefour ; B en marche ; pas de coupe

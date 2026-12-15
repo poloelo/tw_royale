@@ -8,11 +8,12 @@ import { bodyLine, roadPath } from './sim/roadMove';
 import { frontMen } from './sim/battles';
 import type { Army, Building, World } from './sim/state';
 
-export type DuelKind = 'plaine' | 'route' | 'marche' | 'coupee' | 'fort';
-export const DUEL_KINDS: DuelKind[] = ['plaine', 'route', 'marche', 'coupee', 'fort'];
+export type DuelKind = 'plaine' | 'route' | 'marche' | 'coupee' | 'fort' | 'chateau';
+export const DUEL_KINDS: DuelKind[] = ['plaine', 'route', 'marche', 'coupee', 'fort', 'chateau'];
 export const DUEL_LABEL: Record<DuelKind, string> = {
   plaine: 'en plaine (hors route)', route: 'sur une route (B posté)', marche: 'colonnes en marche (face à face)',
   coupee: 'contre une colonne coupée', fort: 'assaut d’un fort (B = garnison)',
+  chateau: 'assaut d’un château (B = garnison)',
 };
 
 export interface DuelSample { t: number; a: number; b: number; frontA: number; frontB: number; battles: number }
@@ -24,6 +25,8 @@ export interface DuelResult {
   winner: 'A' | 'B' | null;
   /** Morceaux de B (colonne coupée) et ce qu'ils deviennent. */
   pieces: number; cuts: number;
+  /** Morts dues aux flèches (fort, château). */
+  arrowKills: number;
   samples: DuelSample[];
   note: string;
 }
@@ -61,6 +64,17 @@ const step = (g: Game, s: number) => { for (let i = 0; i < Math.round(s * CONFIG
 
 /** Monte un duel de `nA` (attaquant, royaume A) contre `nB` (royaume B). */
 export function setupDuel(g: Game, kind: DuelKind, nA: number, nB: number): { A: Army; B: Army | null; fort?: Building } {
+  if (kind === 'chateau') {
+    // château de B tenu par `nB` hommes, A arrive dessus (ses armées et celles des autres retirées)
+    const w = g.match.world, [a, b] = players(w);
+    for (const x of w.armies.values()) x.dead = true;
+    w.armies.clear();
+    const c = [...w.buildings.values()].find((x) => x.kind === 'castle' && x.owner === b)!;
+    c.garrison = nB;
+    const A = spawnArmy(w, a, nA, c.x + 1, c.y);
+    A.target = { t: 'building', id: c.id };
+    return { A, B: null, fort: c };
+  }
   const w = g.match.world, [a, b] = players(w), { p, q } = quietEdge(w);
   const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
   if (kind === 'plaine') {
@@ -120,7 +134,7 @@ export function runDuel(kind: DuelKind, nA: number, nB: number, limit = 180, see
   const startB = menOf(w, b, fort), startA = menOf(w, a, fort);
   const ours = () => [...w.battles.values()].filter((bt) => bt.sides.some((s) => s.owner === a || s.owner === b));
   const samples: DuelSample[] = [];
-  let first: number | null = null, last = 0, cuts0 = w.stats.cuts ?? 0;
+  let first: number | null = null, last = 0, cuts0 = w.stats.cuts ?? 0, arrows0 = w.stats.arrowKills ?? 0;
   const per = CONFIG.tickRate;
   for (let i = 0; i < (limit + 60) * per; i++) {
     g.match.step();
@@ -141,11 +155,12 @@ export function runDuel(kind: DuelKind, nA: number, nB: number, limit = 180, see
   const winner = leftA > 0 && leftB <= 0 ? 'A' : leftB > 0 && leftA <= 0 ? 'B' : null;
   const pieces = [...w.armies.values()].filter((x) => x.owner === b && !x.dead).length;
   let note = '';
-  if (fort) note = fort.owner === a ? 'fort pris' : fort.owner === b ? 'fort tenu' : 'fort neutre';
+  const what = kind === 'chateau' ? 'château' : 'fort';
+  if (fort) note = fort.owner === a ? `${what} pris` : fort.owner === b ? `${what} tenu` : `${what} neutre`;
   if (first === null) note = 'pas de contact';
   return {
     kind, nA, nB, duration: first === null ? null : (last - first) / per, ended,
-    lostA: startA - leftA, lostB: startB - leftB, leftA, leftB, winner, pieces, cuts: (w.stats.cuts ?? 0) - cuts0, samples, note,
+    lostA: startA - leftA, lostB: startB - leftB, leftA, leftB, winner, pieces, cuts: (w.stats.cuts ?? 0) - cuts0, arrowKills: (w.stats.arrowKills ?? 0) - arrows0, samples, note,
   };
 }
 

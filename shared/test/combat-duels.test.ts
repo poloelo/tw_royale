@@ -8,48 +8,78 @@ const step = (w: World, g: ReturnType<typeof duelGame>, s: number) => { for (let
 
 describe('le nombre compte', () => {
   for (const kind of ['plaine', 'route', 'marche'] as const) {
-    it(`${kind} : 50 contre 10 finit en moins de 5 s, moins de 5 pertes pour les 50`, () => {
+    it(`${kind} : 50 contre 10 finit en 2 à 4 s, moins de 5 pertes pour les 50`, () => {
       const r = runDuel(kind, 50, 10);
       expect(r.winner).toBe('A');
-      expect(r.duration!).toBeLessThan(5);
+      expect(r.duration!).toBeGreaterThanOrEqual(1.8);
+      expect(r.duration!).toBeLessThanOrEqual(4);
       expect(r.lostA).toBeLessThan(5);
     });
     it(`${kind} : 10 contre 50, le symétrique`, () => {
       const r = runDuel(kind, 10, 50);
       expect(r.winner).toBe('B');
-      expect(r.duration!).toBeLessThan(5);
+      expect(r.duration!).toBeLessThanOrEqual(4);
       expect(r.lostB).toBeLessThan(5);
     });
     it(`${kind} : 30 contre 15, le plus gros gagne nettement`, () => {
       const r = runDuel(kind, 30, 15);
       expect(r.winner).toBe('A');
       expect(r.leftA).toBeGreaterThanOrEqual(20);
-      expect(r.duration!).toBeLessThan(6);
+      expect(r.duration!).toBeLessThan(9);
     });
   }
 
-  it('20 contre 20 : 7 à 18 s selon le tirage, quelques survivants (1 à 5), chacun peut gagner', () => {
+  it('20 contre 20 : 15 à 30 s selon le tirage (≈ 23 s en moyenne), quelques survivants (1 à 5), chacun peut gagner', () => {
     const rs = [1, 2, 3, 4, 5, 6].map((seed) => runDuel('plaine', 20, 20, 180, seed));
     for (const r of rs) {
       expect(r.ended).toBe(true);
-      expect(r.duration!).toBeGreaterThan(7);
-      expect(r.duration!).toBeLessThan(18);
+      expect(r.duration!).toBeGreaterThan(15);
+      expect(r.duration!).toBeLessThan(30);
       expect(r.winner).not.toBeNull();
       expect(Math.max(r.leftA, r.leftB)).toBeGreaterThanOrEqual(1);
       expect(Math.max(r.leftA, r.leftB)).toBeLessThanOrEqual(5);
     }
     expect(new Set(rs.map((r) => r.winner)).size).toBe(2);
+    const mean = rs.reduce((t, r) => t + r.duration!, 0) / rs.length;
+    expect(mean).toBeGreaterThan(18);
+    expect(mean).toBeLessThan(27);
   });
 
   it('assaut d’un fort : la garnison garde son avantage (20 contre 20 tient), 30 contre 15 le prend', () => {
     expect(runDuel('fort', 20, 20).note).toBe('fort tenu');
     const r = runDuel('fort', 30, 15);
     expect(r.note).toBe('fort pris');
-    expect(r.leftA).toBeGreaterThanOrEqual(15);
+    expect(r.leftA).toBeGreaterThanOrEqual(10);
+  });
+
+  it('assaut d’un fort de 20 : front fixe, le surnombre attend (40 et 80 durent autant, 15 à 25 s)', () => {
+    const r40 = runDuel('fort', 40, 20), r80 = runDuel('fort', 80, 20);
+    for (const r of [r40, r80]) {
+      expect(r.note).toBe('fort pris');
+      expect(r.duration!).toBeGreaterThanOrEqual(15);
+      expect(r.duration!).toBeLessThanOrEqual(25);
+      // au contact : `siegeFront` hommes de chaque côté, jamais plus, quel que soit le surnombre
+      for (const s of r.samples) { expect(s.frontA).toBeLessThanOrEqual(CONFIG.routes.combat.siegeFront); expect(s.frontB).toBeLessThanOrEqual(CONFIG.routes.combat.siegeFront); }
+    }
+    // pertes du même ordre : le surnombre ne tue pas plus vite, il remplace les morts
+    expect(Math.abs(r40.lostA - r80.lostA)).toBeLessThanOrEqual(5);
+    expect(r80.leftA).toBeGreaterThan(r40.leftA + 30);
+  });
+
+  it('assaut d’un château plein (50) : 60 ne le prend pas, 100 le prend en 30 à 45 s ; les flèches font 10 à 15 % des morts', () => {
+    const cap = CONFIG.lieux.kinds.castle.cap;
+    expect(runDuel('chateau', 60, cap).note).toBe('château tenu');
+    const r = runDuel('chateau', 100, cap);
+    expect(r.note).toBe('château pris');
+    expect(r.duration!).toBeGreaterThanOrEqual(30);
+    expect(r.duration!).toBeLessThanOrEqual(45);
+    const share = r.arrowKills / (r.lostA + r.lostB);
+    expect(share).toBeGreaterThanOrEqual(0.08);
+    expect(share).toBeLessThanOrEqual(0.17);
   });
 
   it('aucun duel ne reste sans fin', () => {
-    for (const kind of DUEL_KINDS) for (const [a, b] of [[50, 10], [20, 20], [10, 50], [30, 15]]) {
+    for (const kind of DUEL_KINDS) for (const [a, b] of kind === 'chateau' ? [[60, 50], [100, 50]] : [[50, 10], [20, 20], [10, 50], [30, 15]]) {
       const r = runDuel(kind, a, b, 120);
       expect(r.duration, `${kind} ${a}/${b}`).not.toBeNull();
       expect(r.ended, `${kind} ${a}/${b}`).toBe(true);

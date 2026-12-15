@@ -173,12 +173,23 @@ function endBattle(world: World, bt: Battle) {
 
 /**
  * Rework « routes » (le nombre compte, Paul 2026-12-15) : hommes au contact d'un camp de `n` hommes contre `foe` :
- * `combat.front`, et le plus nombreux déborde, min(n, front × (n / foe) ^ `flank`).
+ * `combat.front`, et le plus nombreux déborde, min(n, front × (n / foe) ^ `flank`). Devant un fort ou un château
+ * (`siege`), les murs empêchent d'encercler : `combat.siegeFront` au plus de chaque côté, le surnombre attend au pied
+ * des murs et remplace les morts.
  */
-export function contactMen(n: number, foe: number): number {
+export function contactMen(n: number, foe: number, siege = false): number {
   const C = CONFIG.routes.combat;
   if (n <= 0) return 0;
+  if (siege) return Math.min(n, C.siegeFront);
   return Math.min(n, C.front * Math.pow(Math.max(1, n / Math.max(1, foe)), C.flank));
+}
+
+/** Bataille devant un fort ou un château : l'un des camps défend une garnison (rework « routes », assaut à front fixe). */
+const isSiege = (b: Battle) => b.sides[0].garrison !== null || b.sides[1].garrison !== null;
+
+/** Hommes au contact d'un camp (`contactMen`, garnison comprise). */
+function roomOf(world: World, b: Battle, k: 0 | 1): number {
+  return contactMen(sideEff(world, b, k).count, sideEff(world, b, k === 0 ? 1 : 0).count, isSiege(b));
 }
 
 /**
@@ -187,7 +198,7 @@ export function contactMen(n: number, foe: number): number {
  */
 function frontPower(world: World, b: Battle, k: 0 | 1): number {
   const s = b.sides[k];
-  let room = contactMen(sideEff(world, b, k).count, sideEff(world, b, k === 0 ? 1 : 0).count), p = 0;
+  let room = roomOf(world, b, k), p = 0;
   const g = garrisonOf(world, s);
   if (g && g.garrison >= 1) { const n = Math.min(room, g.garrison); p += n * garrisonBonus(g.garrison, lieuCap(g)); room -= n; }
   for (const a of armiesOf(world, s)) {
@@ -200,9 +211,7 @@ function frontPower(world: World, b: Battle, k: 0 | 1): number {
 }
 
 /** Hommes d'un camp au contact (`contactMen`, garnison comprise ; mesures, duels, rendu). */
-export function frontMen(world: World, b: Battle, k: 0 | 1): number {
-  return contactMen(sideEff(world, b, k).count, sideEff(world, b, k === 0 ? 1 : 0).count);
-}
+export const frontMen = (world: World, b: Battle, k: 0 | 1): number => roomOf(world, b, k);
 
 export function stepBattles(world: World, dt: number) {
   const roads = onRoads(world);

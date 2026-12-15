@@ -30,7 +30,7 @@ interface Host {
 interface Fall { x: number; y: number; t: number }
 /** Mêlée d'une armée en bataille (`crowd.regiment.melee`) : gélules au contact, centre et rayon de l'arc autour de
  *  l'ennemi, écarts resserrés (camp le moins nombreux). */
-interface Melee { contact: number; fx: number; fy: number; r: number; squeeze: number }
+interface Melee { contact: number; fx: number; fy: number; r: number; squeeze: number; /** Assaut : angle du premier rang (radians), sinon tout le tour. */ arc?: number }
 
 /** Atlas : texels par pixel d'écran, marge autour d'une case, rangées de couleurs au plus, côté du disque. */
 const RES = 2, PAD = 3, MAX_ROWS = 48, DISK = 64;
@@ -262,7 +262,8 @@ export class Crowds {
       const sp = Math.max(G.melee.spacing, G.colPx * u) * squeeze, face = Math.atan2(a.y - melee!.fy, a.x - melee!.fx);
       let R = melee!.r, k = j;
       for (;;) {
-        const cap = Math.max(1, Math.floor((TAU * R) / sp));
+        // assaut : un rang de face seulement (`melee.arc`), les rangs suivants derrière lui
+        const cap = Math.max(1, Math.floor(((melee!.arc ?? TAU) * R) / sp));
         if (k < cap) {
           const off = k === 0 ? 0 : Math.ceil(k / 2) * (k % 2 ? 1 : -1);
           const ang = face + (off * sp) / R;
@@ -342,7 +343,15 @@ export class Crowds {
       const b = a.battle !== undefined ? byId.get(a.battle) : undefined;
       if (!b) return null;
       const [me, foe] = b.b.owner === a.owner ? [b.b, b.a] : [b.a, b.b];
-      const M = C.regiment.melee, contact = contactMen(me.count, foe.count);
+      const M = C.regiment.melee, siege = b.a.lieu !== undefined || b.b.lieu !== undefined;
+      const contact = contactMen(me.count, foe.count, siege);
+      // assaut d'un fort ou d'un château : le premier rang au pied des murs, les autres attendent en rangs serrés
+      if (siege) {
+        return {
+          contact: Math.round(n * Math.min(1, contact / Math.max(1, me.count))),
+          fx: b.x, fy: b.y, r: M.siegeRing, squeeze: M.siegeSqueeze, arc: M.siegeArc,
+        };
+      }
       // l'ennemi au contact le plus proche, sinon le lieu défendu (centre de la bataille)
       let best: ArmyDisplay | null = null, bd = Infinity;
       for (const o of inBattle.get(b.id) ?? []) {
