@@ -231,7 +231,10 @@ export class Releve {
   /** Chaque seconde : plus forte garnison, maximum de lieux par royaume. */
   private second() {
     const counts = new Map<PlayerId, number>();
+    // un assaut de château dure tant que sa bataille dure (front limité : souvent plus que l'écart d'une minute)
+    for (const bt of this.w.battles.values()) for (const side of bt.sides) if (side.garrison !== null && this.castleRuns.has(side.garrison)) this.castleRuns.set(side.garrison, this.w.tick);
     for (const b of this.w.buildings.values()) {
+      // un assaut de château dure tant que sa bataille dure (front limité : souvent plus que l'écart d'une minute)
       if (!isLieu(b) || b.owner === NEUTRAL) continue;
       counts.set(b.owner, (counts.get(b.owner) ?? 0) + 1);
       if (b.garrison > this.maxGar.men) this.maxGar = { men: Math.floor(b.garrison), kind: b.kind, atMin: this.min() };

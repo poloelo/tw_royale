@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (10 en vie) — classement par lieux :
+  Pépin 35, Sancha 26, Radegonde 25, Helga 23, Viviane 13, Odile 8, Josselin 8, Déodat 6, Godric 5, Fiona 1
+Éliminations (4) : 16,7 · 17,3 · 23,5 · 30,5 min
+Survivants : 25 min 11, 35 min 10, 45 min 10 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 31, le plus long 4,8 min, médiane 0,7 min, plus de 3 min 3
+Lieux pris 3 fois ou plus : 59 (le plus pris : 15 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 32 sur 141 au départ ; pris à un royaume 5 (16 %), ailleurs 15 sur 109 (14 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 16,7 min (Thibault)
+Agonie (moitié du max de lieux → élimination) : médiane 0,8 min, max 7,8 min
+Prises de lieux : 393 (8,7/min), minutes sans prise : 1 sur 45
+  par minute : 32 61 22 16 7 14 15 18 6 5 12 12 11 4 2 5 5 1 6 9 6 12 3 4 3 5 6 6 3 12 6 10 3 1 8 3 3 0 7 10 3 7 5 3 1
+Assauts reçus par royaume : max 24 (Déodat), moyenne 11,1
+  cibles : leader du moment 10 %, moitié faible 46 % (155 assauts sur des royaumes)
+  le plus attaqué (Déodat) : 11 lieux au plus, 12e sur 14 — un faible
+Batailles : 338, taille médiane 39 hommes ; interceptions : 413
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 4
+Châteaux pris : 4 (16,7 · 17,3 · 23,5 · 30,5 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 5524 (tués 1460), colonnes coupées 21, ponts brûlés 35 ; charrettes 9088 parties, 8282 arrivées, 768 pillées (934 recrues), 19 perdues
+Diplomatie : pactes de non-agression 59 (expirés 20), alliances 0, trahisons 12
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 150 (rien)
+Lieux neutres restants : 3 min 33, 6 min 18, 10 min 15
+Calcul : 1,67 ms par tick
