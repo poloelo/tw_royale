@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 6, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (8 en vie) — classement par lieux :
+  Zoran 58, Perrine 26, Tancrède 23, Gauvain 16, Rowena 11, Bérengère 4, Zénobie 3, Hildegarde 2
+Éliminations (6) : 7,2 · 13,9 · 16,0 · 25,6 · 34,2 · 42,9 min
+Survivants : 25 min 11, 35 min 9, 45 min 8 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 112, le plus long 5,7 min, médiane 0,7 min, plus de 3 min 5
+Lieux pris 3 fois ou plus : 79 (le plus pris : 30 fois)
+Plus grand royaume à 3 min : 11,0 % de la terre (Perrine)
+Lieux au bord de l'eau (< 150 u) : 34 sur 142 au départ ; pris à un royaume 7 (21 %), ailleurs 14 sur 108 (13 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,2 min (Quentin)
+Agonie (moitié du max de lieux → élimination) : médiane 1,0 min, max 9,0 min
+Prises de lieux : 736 (16,4/min), minutes sans prise : 0 sur 45
+  par minute : 36 53 31 17 14 13 20 23 20 19 14 15 16 11 12 14 12 19 12 16 27 13 9 21 11 22 18 12 17 6 19 10 17 11 23 17 17 10 18 5 8 9 15 9 5
+Assauts reçus par royaume : max 60 (Tancrède), moyenne 32,5
+  cibles : leader du moment 11 %, moitié faible 39 % (455 assauts sur des royaumes)
+  le plus attaqué (Tancrède) : 27 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 815, taille médiane 30 hommes ; interceptions : 476
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 6
+Châteaux pris : 6 (7,2 · 13,9 · 16,0 · 25,6 · 34,2 · 42,9 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 4145 (tués 1080), colonnes coupées 34, ponts brûlés 43 ; charrettes 9989 parties, 9394 arrivées, 501 pillées (610 recrues), 63 perdues ; fusions 136 (plus grosse armée 108) ; embuscades 51 (charges 7, coupes 7)
+Diplomatie : pactes de non-agression 18 (expirés 8), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 143 (rien)
+Lieux neutres restants : 3 min 29, 6 min 40, 10 min 28
+Calcul : 1,74 ms par tick

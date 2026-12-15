@@ -208,3 +208,27 @@ Ce qui suit note ce qui est codé ; le cadrage ci-dessus fait foi. Décisions de
 - Tests : `combat-duels.test.ts` (50 contre 10 en 2 à 4 s ; 20 contre 20 en 15 à 30 s, moyenne 18 à 27 ; fort de 20 contre 40 et 80 en 15 à 25 s, jamais plus de `siegeFront` au contact ; château plein : 60 échouent, 100 le prennent en 30 à 45 s, flèches 8 à 17 % des morts).
 - **Série** archipel et fleuve 1-8 (`docs/mesures/sim/2026-12-15-9a276d3`, contre `c04cc96` puis `a62a788`) : victoires 1 sur 16 à 30,2 min (7 sur 16 ; 0) ; en vie à 10 / 20 / 30 / 45 min 13 / 8 / 6 / 4 (10,5 / 5 / 4 / 2 ; 14 / 13 / 12 / 10) ; première élimination 8,6 min en médiane, de 6,7 à 10,6 (7,4 ; 16,0) ; éliminations avant 10 min 1,2 par partie (3,5 ; 0) ; royaumes tombés 9,8 par partie (11,6 ; 4,1) ; assauts de château 11,6 dont 9,8 réussis (13,8 et 11,6 ; 7,9 et 1,1) ; morts par les flèches 6 % (3 % ; 11 %) ; plus grosse armée 128 (102 ; 150) ; désertion 676 (483 ; 1 039) ; parties sans combat de plus de 5 min sur un même lieu 10 sur 16 (8 ; 13). Batailles des parties de contrôle (graine 1, 30 min, archipel / fleuve) : armée contre armée 7 s en médiane, 15 s pour 90 % (2 s et 6 s avec `c04cc96`) ; contre une garnison 6 à 7 s, 15 à 17 s pour 90 %, 48 à 60 s au plus ; à 3 contre 1 en rase campagne, le gros perd 0,35 à 0,47 fois ce que perd le petit (0,2), devant une garnison 0,87 à 0,96 (0,29).
 - **Coupe de colonne** (question de Paul, aucune règle ne change ; `docs/mesures/combat-coupes.txt`) : voir le rapport du même jour. En bref : la coupe ne dépend ni de la taille ni d'une cible ; il faut que la tête d'une armée qui marche touche le corps d'une colonne ennemie qui marche, à plus d'un rang de sa tête et de sa queue. Une petite troupe hors route coupe où elle touche ; une grosse armée ne coupe qu'à un carrefour, si elle y arrive pendant que le corps passe (fenêtre d'environ 2 s pour 40 hommes) ; deux colonnes face à face sur la même route se heurtent tête contre tête, jamais de coupe ; une armée qui rattrape une colonne par derrière touche son dernier rang, pas de coupe.
+
+### Fusion, embuscade, pactes, portée, signes visuels (2026-12-15, demande de Paul)
+
+- **Fusion** (`routes.merge`) : deux armées d'un même royaume fusionnent quand l'une rejoint l'autre (clic droit sur sa propre armée) ou quand elles sont postées au même carrefour ou village ; la plus grosse garde sa bannière et sa maison, l'autre maison retrouve sa place d'armée. Test : `fusion.test.ts`.
+- **Embuscade** (`routes.ambush`, `routes.bot.ambush`) : G + clic droit sur un carrefour ; l'armée se poste au bord de la route, charge la colonne ennemie qui a passé le carrefour sur la moitié de sa longueur et la coupe là. Test : `embuscade.test.ts`.
+- **Pactes des bots** (`botDiplo`) : mesurés avant le changement à 38,8 signés et 5,2 rompus par partie (série `b8a36d0`, Paul estimait 65). Un pacte actif au plus, jamais avec le leader ni avec un voisin direct plus faible, `napCooldown` (240 s) avant d'en refaire un avec le même royaume, durée `diplomacy.napSeconds` (300 s), rompu si le partenaire masse au moins `napBreakMen` (40) hommes devant le château. Après : 13,3 signés et 1,6 rompus par partie.
+- **Portée des bots** (`routes.bot.reachGrow`) : × (1 + 0,1 par minute après 5 min), sans limite après 15 min.
+- **Signes visuels** : pas plus court, rangs tassés et traces (ronds dans l'eau, empreintes) au gué et hors route (`ArmyView.slow`, `routes.look.army.trace`) ; village grisé, « fort plein », sans charrette quand son fort est plein (`BuildingView.idle`, `routes.look.idle`) ; désertion visible de tous, même hors de vue ; bannière du fort au faîte du donjon. Test : `signes.test.ts`.
+- **Série** archipel et fleuve 1-8, même tableau :
+
+  | | fusion seule `b8a36d0` | tout `cb017ac` | + garnison ×1,15 `cb017ac-garnison115` |
+  |---|---|---|---|
+  | survivant unique entre 25 et 35 min | 0 / 16 | 0 / 16 | 0 / 16 |
+  | victoires (minutes) | 1 (37,0) | 2 (41,1 ; 42,3) | 3 (39,0 ; 40,0 ; 43,8) |
+  | en vie à 10 / 20 / 30 / 45 min | 13 / 8 / 6 / 4 | 13 / 11 / 9 / 7 | 13 / 9 / 8 / 6 |
+  | première élimination | 9,3 min | 8,5 min | 8,8 min |
+  | assauts de château (réussis) | 12,0 (9,0) | 10,9 (7,3) | 13,9 (8,9) |
+  | fusions ; plus grosse armée (médiane / plus haut) | 94,5 ; 122 / 237 | 96,9 ; 120 / 182 | 89,4 ; 106 / 144 |
+  | armée qui prend un château (médiane, étendue) | 58 (18 à 172) | 63 (17 à 140) | 60 (15 à 151) |
+  | embuscades posées, charges, coupes | — | 66,7 ; 12,1 ; 11,4 | 55,4 ; 9,4 ; 8,9 |
+  | pactes signés, rompus | 38,8 ; 5,2 | 13,3 ; 1,6 | 11,2 ; 0,9 |
+
+  La série `b8a36d0` n'avait ni l'embuscade des bots ni les règles de pactes. Garnison ×1,15 mesurée seulement, la règle reste ×1,3 (Paul décide).
+- **Ce qui bloque encore** (journal d'archipel 1, le leader Isolde après 20 min) : ses ordres vont à la défense de ses forts (143 interceptions et rappels), aux forts ennemis bon marché (8 à 50 hommes) et aux villages neutres ; il ne vise un château que 4 fois. Ses décisions ne le désignent pas comme leader. Les forts changent de main sans cesse (22 % des prises entre royaumes comptent). Un royaume ne tombe qu'avec son château, et le leader n'en attaque presque pas ; à 45 min, 6 à 7 royaumes de quelques lieux restent en vie.

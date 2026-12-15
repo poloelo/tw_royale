@@ -1,0 +1,31 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Bérengère 35, Zénobie 29, Liesel 22, Aldric 20, Quentin 14, Gauvain 14
+Éliminations (8) : 7,7 · 8,4 · 9,9 · 15,4 · 17,8 · 19,4 · 34,0 · 38,0 min
+Survivants : 25 min 8, 35 min 7, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 77, le plus long 3,0 min, médiane 0,8 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 65 (le plus pris : 27 fois)
+Plus grand royaume à 3 min : 9,5 % de la terre (Zénobie)
+Lieux au bord de l'eau (< 150 u) : 88 sur 135 au départ ; pris à un royaume 16 (18 %), ailleurs 5 sur 47 (11 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,7 min (Zoran)
+Agonie (moitié du max de lieux → élimination) : médiane 0,7 min, max 14,9 min
+Prises de lieux : 572 (12,7/min), minutes sans prise : 0 sur 45
+  par minute : 24 64 24 14 19 19 19 18 13 6 14 18 10 17 9 14 18 16 8 12 13 6 8 10 11 9 13 13 10 15 7 10 7 6 8 10 8 6 3 2 10 6 8 10 7
+Assauts reçus par royaume : max 58 (Bérengère), moyenne 25,0
+  cibles : leader du moment 17 %, moitié faible 33 % (350 assauts sur des royaumes)
+  le plus attaqué (Bérengère) : 43 lieux au plus, 1e sur 14 — le leader
+Batailles : 761, taille médiane 32 hommes ; interceptions : 510
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 8
+Châteaux pris : 8 (7,7 · 8,4 · 9,9 · 15,4 · 17,8 · 19,4 · 34,0 · 38,0 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3492 (tués 876), colonnes coupées 33, ponts brûlés 0 ; charrettes 10537 parties, 9848 arrivées, 617 pillées (770 recrues), 48 perdues ; fusions 101 (plus grosse armée 114) ; embuscades 59 (charges 5, coupes 5)
+Diplomatie : pactes de non-agression 12 (expirés 5), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 134 (rien)
+Lieux neutres restants : 3 min 28, 6 min 19, 10 min 24
+Calcul : 1,56 ms par tick

@@ -1,0 +1,258 @@
+=== 16 parties, 14 joueurs, normal (3,4 min de calcul, 4 à la fois) ===
+Cible : un seul survivant entre 25 et 35 min → 0 sur 16 ; aucun combat de plus de 5 min sur un même lieu → 9 sur 16
+Survivant unique : 2 sur 16 (durée médiane 41,7 min) ; limite de 45 min atteinte : 14
+Survivants (médiane) : 10 min 13,0, 20 min 11,0, 30 min 9,0, 45 min 7,0
+Courbe des survivants (médiane, toutes les 5 min) : 0:14,0 5:14,0 10:13,0 15:12,0 20:11,0 25:10,0 30:9,0 35:8,5 40:8,0 45:7,0
+Première élimination : médiane 8,5 min (de 7,2 à 12,4) ; entre 5 et 12 min → 14 sur 16
+Éliminations par partie : 0-10 min 1,0, 10-20 min 2,2, 20-30 min 1,4, 30-45 min 2,7
+Plus long combat sur un même lieu (médiane des parties) : 4,9 min ; plus forte garnison (médiane) : 88
+Par partie (moyenne) : royaumes tombés avec leur dernier château 7,3, châteaux élevés 0,0, châteaux pris devenus villes 7,3, bans 0,0, châteaux pris par un ban 0,0, hommes désertés 492,1, grandes levées 0,0, châteaux pris après 10 min 6,3
+Concentration (journal) : réunissables sur le château ennemi le plus proche / réunissables, après 15 min (médiane des parties) - ; hommes amenés sur un château / réunissables de l'assaillant (médiane des parties, vagues regroupées) -
+Attaques de châteaux après 15 min (par partie) : 8,1, dont prises 4,9, dont contre le plus grand royaume 0,3
+Victoires : 2 sur 16 (41,1 min, 42,3 min) ; châteaux élevés après 15 min (par partie) 0,0 ; grandes levées : 0 (taille médiane 0, plus grande 0) ; décisions « attend la prochaine grande levée » (par partie) 0,0
+Remparts (par partie) : chantiers 0,0 (0,0 hommes, 0 % à moins de 700 u d'un rival), achevés niveau I 0,0, niveau II 0,0 ; lieux fortifiés attaqués 0,0 (0 % pris) ; batailles devant un lieu fortifié (hors châteaux) 0,0 (0 % pris), dont plus de 50 hommes 0,0 (0 % pris) ; devant un lieu d'un royaume sans remparts, plus de 50 hommes 38,5 (37 % pris) ; château avec remparts 0,0 (0 % pris), sans 13,6 (54 % pris) ; pertes aucune
+Prises entre royaumes (par partie) : 234,2 brutes, 52,4 nettes (prises moins reprises, par paire) : 22 % des prises comptent
+Éclatement des royaumes (médiane des parties en cours ; morceaux = territoires de terre qui ne se touchent pas) :
+  morceaux par royaume (médiane) 3:1,3 5:1,5 10:1,3 15:1,3 20:1,5 25:1,5 30:1,0 ; par l'eau 3:1,0 5:1,0 10:1,0 15:1,0 20:1,0 25:1,0 30:1,0
+  le plus éclaté 3:3,0 5:3,0 10:3,0 15:3,0 20:3,0 25:3,0 30:3,0 ; par l'eau 3:3,0 5:3,0 10:2,5 15:3,0 20:3,0 25:3,0 30:2,5
+  plus grand royaume 3:1,0 5:1,0 10:2,0 15:2,0 20:2,0 25:2,0 30:2,5 ; par l'eau 3:1,0 5:1,0 10:1,0 15:1,0 20:1,0 25:1,0 30:2,0
+  part hors du morceau principal, royaume médian 3:0,6 % 5:2,0 % 10:0,3 % 15:0,1 % 20:0,4 % 25:0,1 % 30:0,0 % ; plus grand royaume 3:0,0 % 5:0,0 % 10:4,3 % 15:3,0 % 20:2,4 % 25:6,2 % 30:9,2 % ; par l'eau 3:0,0 % 5:0,0 % 10:0,0 % 15:0,0 % 20:0,0 % 25:0,0 % 30:2,7 %
+Routes (médiane des parties en cours, toutes les 5 min) :
+  forts par royaume en vie (médiane) 0:0,0 5:1,3 10:1,8 15:2,0 20:2,0 25:2,0 30:1,8 35:2,0 40:2,0 45:2,0 ; le plus de forts 0:0,0 5:4,0 10:5,0 15:6,5 20:8,0 25:9,5 30:10,5 35:13,0 40:14,5 45:15,5 ; forts neutres 0:25,0 5:3,0 10:0,0 15:0,0 20:0,0 25:0,0 30:0,0 35:0,0 40:0,0 45:0,0
+  villages neutres 0:115,0 5:28,5 10:27,0 15:29,0 20:32,0 25:29,5 30:23,5 35:18,0 40:15,5 45:13,0
+  armées en marche 0:0,0 5:20,5 10:23,0 15:20,5 20:21,5 25:21,0 30:20,5 35:20,0 40:20,0 45:18,0 ; postées 0:0,0 5:2,0 10:3,5 15:4,0 20:2,5 25:4,0 30:3,0 35:3,5 40:3,0 45:3,0
+  par partie (moyenne) : colonnes coupées 46,1 (arrière de 11 hommes en moyenne ; il gagne 28 %, est détruit 71 %) ; flèches 3301,6, tués par elles 829,4 ; ponts brûlés 30,9
+  charrettes 9277,1 parties, 8557,5 arrivées, 643,6 pillées (7 %, 776,8 recrues), 58,3 perdues
+  effectif total sur la carte (garnisons et armées) 0:84,0 5:1084,0 10:1250,0 15:1347,0 20:1323,0 25:1347,5 30:1483,5 35:1547,5 40:1594,0 45:1593,5 ; plus forte garnison d'un fort 0:0,0 5:25,5 10:48,5 15:60,0 20:59,0 25:60,0 30:60,0 35:60,0 40:60,0 45:60,0 ; d'un château 0:6,0 5:50,0 10:50,0 15:50,0 20:50,0 25:50,0 30:50,0 35:50,0 40:50,0 45:50,0
+  armées en marche par royaume en vie (vues toutes les 10 s) : moyenne 1,8, plus haut (médiane des parties) 13,0 ; taille des armées : moyenne 18,4, plus grosse (médiane des parties) 119,5
+  plus forte garnison sur la partie (médiane des parties) : fort 76,0, château 71,0 ; morts par partie 15446,5, dont par les flèches 5 %
+  assauts de château (par partie) 10,9, réussis 7,3 (67 %)
+  arrivées sur une cible devenue invalide (par partie) 13,8 : allié ou en paix 0,5, déjà à soi 6,9, plus prenable : fort tenu 6,4
+  fusions d'armées (par partie) 96,9 ; plus grosse armée (médiane des parties) 119,5, (plus haut) 182 ; armée qui prend un château (hommes devant lui pendant l'assaut) médiane 63, de 17 à 140 (117 prises)
+  embuscades (par partie) posées 66,7, charges 12,1, colonnes coupées 11,4 ; pactes signés 13,3, rompus 1,6
+  châteaux pris par le futur vainqueur : 20 (lieux juste après, médiane 124 ; forts 31,0 ; hommes 1465)
+
+--- archipel-s1 : pas de survivant unique à 45,0 min
+  survivants : 10 min 11, 20 min 9, 30 min 9, 45 min 8 ; courbe (5 min) : 14 14 11 10 9 9 9 9 9 8
+  plus grand royaume : 10 min 46 lieux (29,4 % de la terre), 20 min 66 lieux (39,9 % de la terre), 30 min 55 lieux (34,0 % de la terre), 45 min 79 lieux (47,6 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/3/1 (1,0/3/1), 5 min 1,0/3/1 (1,0/3/1), 10 min 1,0/4/3 (1,0/4/3), 15 min 1,5/4/2 (1,5/4/2), 20 min 1,0/4/1 (1,0/4/1), 25 min 1,0/4/1 (1,0/4/1), 30 min 1,0/3/2 (1,0/3/2)
+  plus long combat sur un même lieu : 2,9 min (fort, 7 assauts, dès 12,9 min) ; plus forte garnison : 73 (fort, 42,4 min)
+  royaumes tombés avec leur dernier château 6, châteaux élevés 0, châteaux pris devenus villes 6, bans 0, châteaux pris par un ban 0, hommes désertés 616, grandes levées 0, châteaux pris après 10 min 3
+  concentration possible -, amenée - (9 attaques de châteaux) ; après 15 min : 3 attaques de châteaux, 2 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 145, nettes 33 ; paires : Odile→Isolde 12 / Isolde→Odile 9 · Brunhild→Tancrède 8 / Tancrède→Brunhild 6 · Odile→Sancha 6 / Sancha→Odile 6
+  routes : coupes 44 (arrière gagne 11, détruit 33), flèches 2631 (tués 683), ponts brûlés 0, charrettes 9750 (pillées 721, 852 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/5/2 10:1,0/13/0 15:1,0/12/0 20:1,0/16/0 25:1,0/17/0 30:0,0/15/0 35:0,0/17/0 40:0,0/19/0 45:0,0/19/0 ; villages neutres 116 32 22 8 12 7 11 4 7 8 ; armées en marche 0 22 17 16 22 18 21 19 22 15
+  armées en marche par royaume (moyenne / plus haut) 1,9 / 15 ; taille (moyenne / plus grosse) 19,0 / 135 ; effectif total 0:84 5:1039 10:1231 15:1579 20:1668 25:1753 30:1730 35:1765 40:1925 45:1940 ; garnison max fort 66, château 68 ; morts 14597 (flèches 683) ; assauts de château 9 (réussis 6) ; arrivées invalides plus prenable : fort tenu 4, déjà à soi 7
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,8 Isolde 23/7/201 (assaut 47) · 8,2 Brunhild 21/5/174 (assaut 65) · 9,6 Isolde 44/13/352 (assaut 68) · 11,5 Brunhild 32/7/251 (assaut 62) · 18,4 Isolde 67/17/676 (assaut 133) · 42,3 Isolde 80/20/1028 (assaut 130)
+  fusions 77, plus grosse armée 135 ; embuscades 62 (charges 12, coupes 10) ; pactes signés 8, rompus 1
+  éliminations (6) : 7,8 Thibault (par Isolde, 9 lieux au plus) · 8,2 Ingrid (par Brunhild, 4 lieux au plus) · 9,6 Mathilde (par Isolde, 15 lieux au plus) · 11,5 Nerys (par Brunhild, 13 lieux au plus) · 18,4 Jorund (par Isolde, 20 lieux au plus) · 42,3 Edmond (par Isolde, 24 lieux au plus)
+--- archipel-s2 : pas de survivant unique à 45,0 min
+  survivants : 10 min 14, 20 min 11, 30 min 9, 45 min 6 ; courbe (5 min) : 14 14 14 12 11 11 9 9 8 6
+  plus grand royaume : 10 min 27 lieux (15,4 % de la terre), 20 min 21 lieux (13,0 % de la terre), 30 min 36 lieux (23,6 % de la terre), 45 min 110 lieux (63,2 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/3/1 (1,0/2/1), 5 min 1,0/2/1 (1,0/2/1), 10 min 1,0/3/2 (1,0/3/1), 15 min 1,0/3/2 (1,0/3/1), 20 min 1,0/3/1 (1,0/3/1), 25 min 1,0/3/1 (1,0/3/1), 30 min 2,0/3/1 (1,0/3/1)
+  plus long combat sur un même lieu : 7,4 min (fort, 15 assauts, dès 12,8 min) ; plus forte garnison : 93 (fort, 38,3 min)
+  royaumes tombés avec leur dernier château 8, châteaux élevés 0, châteaux pris devenus villes 8, bans 0, châteaux pris par un ban 0, hommes désertés 500, grandes levées 0, châteaux pris après 10 min 8
+  concentration possible -, amenée - (11 attaques de châteaux) ; après 15 min : 9 attaques de châteaux, 6 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 248, nettes 56 ; paires : Frédégonde→Fiona 16 / Fiona→Frédégonde 16 · Lancelot→Pépin 13 / Pépin→Lancelot 10 · Viviane→Hildegarde 10 / Hildegarde→Viviane 7
+  routes : coupes 43 (arrière gagne 10, détruit 32), flèches 3408 (tués 838), ponts brûlés 19, charrettes 9770 (pillées 502, 591 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/5/1 10:1,0/5/0 15:2,0/6/0 20:3,0/5/0 25:4,0/5/0 30:1,0/11/0 35:1,0/13/0 40:1,5/20/0 45:0,0/27/0 ; villages neutres 113 29 37 29 36 27 23 5 6 2 ; armées en marche 0 19 19 17 20 14 21 20 24 15
+  armées en marche par royaume (moyenne / plus haut) 1,7 / 14 ; taille (moyenne / plus grosse) 17,5 / 90 ; effectif total 0:84 5:1056 10:1198 15:1153 20:1045 25:1244 30:1348 35:1671 40:1603 45:1725 ; garnison max fort 79, château 79 ; morts 15387 (flèches 838) ; assauts de château 10 (réussis 8) ; arrivées invalides plus prenable : fort tenu 14, déjà à soi 9, allié ou en paix 1
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 11,6 Viviane 15/3/134 (assaut 45) · 13,7 Viviane 22/5/149 (assaut 23) · 15,5 Fiona 19/7/197 (assaut 60) · 25,9 Lancelot 33/9/362 (assaut 30) · 28,6 Fiona 31/10/283 (assaut 74) · 40,0 Fiona 88/20/935 (assaut 39) · 40,8 Fiona 89/21/977 (assaut 42) · 44,4 Fiona 110/27/1281 (assaut 90)
+  fusions 95, plus grosse armée 90 ; embuscades 46 (charges 10, coupes 10) ; pactes signés 12, rompus 0
+  éliminations (8) : 11,6 Kaelen (par Viviane, 6 lieux au plus) · 13,7 Radegonde (par Viviane, 10 lieux au plus) · 15,5 Déodat (par Fiona, 13 lieux au plus) · 25,9 Perrine (par Lancelot, 19 lieux au plus) · 28,6 Frédégonde (par Fiona, 20 lieux au plus) · 40,0 Lancelot (par Fiona, 37 lieux au plus) · 40,8 Clovis (par Fiona, 10 lieux au plus) · 44,4 Magnus (par Fiona, 24 lieux au plus)
+--- archipel-s3 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 11, 30 min 8, 45 min 6 ; courbe (5 min) : 14 14 13 12 11 9 8 6 6 6
+  plus grand royaume : 10 min 20 lieux (12,8 % de la terre), 20 min 35 lieux (22,7 % de la terre), 30 min 60 lieux (39,9 % de la terre), 45 min 71 lieux (46,7 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/2/1 (1,0/2/1), 5 min 1,5/5/2 (1,5/4/2), 10 min 1,0/4/1 (1,0/3/1), 15 min 1,0/3/1 (1,0/3/1), 20 min 2,0/4/2 (2,0/4/1), 25 min 1,0/3/3 (1,0/2/2), 30 min 1,0/3/3 (1,0/2/2)
+  plus long combat sur un même lieu : 4,4 min (fort, 12 assauts, dès 21,6 min) ; plus forte garnison : 87 (fort, 30,0 min)
+  royaumes tombés avec leur dernier château 8, châteaux élevés 0, châteaux pris devenus villes 8, bans 0, châteaux pris par un ban 0, hommes désertés 398, grandes levées 0, châteaux pris après 10 min 7
+  concentration possible -, amenée - (10 attaques de châteaux) ; après 15 min : 7 attaques de châteaux, 6 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 212, nettes 52 ; paires : Viviane→Josselin 11 / Josselin→Viviane 8 · Josselin→Odile 8 / Odile→Josselin 8 · Sigurd→Brunhild 10 / Brunhild→Sigurd 5
+  routes : coupes 61 (arrière gagne 12, détruit 49), flèches 2361 (tués 609), ponts brûlés 6, charrettes 9062 (pillées 798, 967 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/6/0 10:2,0/6/0 15:1,5/7/0 20:1,0/11/0 25:1,0/16/0 30:1,5/19/0 35:3,0/18/0 40:2,5/20/0 45:2,0/21/0 ; villages neutres 113 22 21 28 25 35 25 23 24 21 ; armées en marche 0 26 23 21 24 25 17 20 16 17
+  armées en marche par royaume (moyenne / plus haut) 1,9 / 15 ; taille (moyenne / plus grosse) 19,1 / 104 ; effectif total 0:84 5:1155 10:1503 15:1552 20:1573 25:1555 30:1625 35:1597 40:1637 45:1630 ; garnison max fort 75, château 59 ; morts 14594 (flèches 609) ; assauts de château 10 (réussis 8) ; arrivées invalides plus prenable : fort tenu 14, déjà à soi 4, allié ou en paix 1
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 9,4 Viviane 19/4/180 (assaut 34) · 13,2 Mathilde 15/3/172 (assaut 54) · 19,3 Sigurd 35/11/359 (assaut 73) · 22,3 Sigurd 49/15/596 (assaut 89) · 23,6 Sigurd 50/15/615 (assaut 51) · 26,3 Sigurd 54/16/759 (assaut 46) · 32,9 Brunhild 27/5/225 (assaut 31) · 34,6 Brunhild 44/9/369 (assaut 35)
+  fusions 120, plus grosse armée 104 ; embuscades 74 (charges 12, coupes 11) ; pactes signés 14, rompus 1
+  éliminations (8) : 9,4 Ximena (par Viviane, 14 lieux au plus) · 13,2 Valdemar (par Mathilde, 16 lieux au plus) · 19,3 Sancha (par Sigurd, 16 lieux au plus) · 22,3 Mathilde (par Sigurd, 17 lieux au plus) · 23,6 Odile (par Sigurd, 7 lieux au plus) · 26,3 Ulric (par Sigurd, 13 lieux au plus) · 32,9 Edmond (par Brunhild, 9 lieux au plus) · 34,6 Déodat (par Brunhild, 22 lieux au plus)
+--- archipel-s4 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 10, 30 min 10, 45 min 8 ; courbe (5 min) : 14 14 13 10 10 10 10 10 9 8
+  plus grand royaume : 10 min 24 lieux (16,8 % de la terre), 20 min 33 lieux (22,1 % de la terre), 30 min 39 lieux (23,9 % de la terre), 45 min 46 lieux (35,1 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/3/1 (1,5/3/1), 5 min 2,0/3/1 (2,0/3/1), 10 min 1,0/3/1 (1,0/3/1), 15 min 1,0/3/1 (1,0/3/1), 20 min 1,0/3/1 (1,0/3/1), 25 min 1,5/3/1 (1,0/3/1), 30 min 1,5/3/1 (1,5/3/1)
+  plus long combat sur un même lieu : 5,0 min (fort, 12 assauts, dès 8,3 min) ; plus forte garnison : 85 (fort, 15,2 min)
+  royaumes tombés avec leur dernier château 6, châteaux élevés 0, châteaux pris devenus villes 6, bans 0, châteaux pris par un ban 0, hommes désertés 467, grandes levées 0, châteaux pris après 10 min 5
+  concentration possible -, amenée - (6 attaques de châteaux) ; après 15 min : 2 attaques de châteaux, 2 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 258, nettes 38 ; paires : Déodat→Kunigunde 14 / Kunigunde→Déodat 13 · Jorund→Cedric 14 / Cedric→Jorund 11 · Pépin→Isolde 11 / Isolde→Pépin 9
+  routes : coupes 54 (arrière gagne 14, détruit 40), flèches 3366 (tués 824), ponts brûlés 0, charrettes 8874 (pillées 520, 612 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/4/4 10:2,0/7/0 15:2,0/8/0 20:2,5/8/0 25:1,5/10/0 30:1,5/11/0 35:1,0/13/0 40:2,0/14/0 45:1,0/16/0 ; villages neutres 114 32 43 32 32 35 24 31 34 33 ; armées en marche 0 20 23 18 26 19 25 20 21 22
+  armées en marche par royaume (moyenne / plus haut) 1,9 / 11 ; taille (moyenne / plus grosse) 16,9 / 124 ; effectif total 0:84 5:987 10:1265 15:1475 20:1312 25:1293 30:1407 35:1519 40:1365 45:1354 ; garnison max fort 76, château 60 ; morts 16178 (flèches 824) ; assauts de château 6 (réussis 6) ; arrivées invalides plus prenable : fort tenu 6, déjà à soi 8
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 8,9 Pépin 21/7/222 (assaut 29) · 13,0 Pépin 31/10/243 (assaut 46) · 13,6 Pépin 29/10/263 (assaut 34) · 14,9 Kunigunde 33/8/369 (assaut 122) · 38,0 Jorund 12/4/120 (assaut 18) · 43,9 Jorund 26/9/234 (assaut 68)
+  fusions 91, plus grosse armée 124 ; embuscades 38 (charges 11, coupes 10) ; pactes signés 13, rompus 2
+  éliminations (6) : 8,9 Aldric (par Pépin, 13 lieux au plus) · 13,0 Perrine (par Pépin, 7 lieux au plus) · 13,6 Amaury (par Pépin, 9 lieux au plus) · 14,9 Yseult (par Kunigunde, 12 lieux au plus) · 38,0 Cedric (par Jorund, 12 lieux au plus) · 43,9 Helga (par Jorund, 16 lieux au plus)
+--- archipel-s5 : pas de survivant unique à 45,0 min
+  survivants : 10 min 14, 20 min 13, 30 min 13, 45 min 10 ; courbe (5 min) : 14 14 14 13 13 13 13 12 12 10
+  plus grand royaume : 10 min 14 lieux (10,4 % de la terre), 20 min 18 lieux (11,4 % de la terre), 30 min 18 lieux (9,8 % de la terre), 45 min 49 lieux (27,4 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/2/2 (1,0/2/1), 5 min 1,0/3/2 (1,0/3/2), 10 min 1,0/2/2 (1,0/2/2), 15 min 1,0/3/1 (1,0/2/1), 20 min 1,0/3/3 (1,0/3/3), 25 min 1,0/4/2 (1,0/4/1), 30 min 2,0/4/2 (1,0/4/1)
+  plus long combat sur un même lieu : 5,5 min (fort, 11 assauts, dès 12,7 min) ; plus forte garnison : 86 (castle, 18,1 min)
+  royaumes tombés avec leur dernier château 4, châteaux élevés 0, châteaux pris devenus villes 4, bans 0, châteaux pris par un ban 0, hommes désertés 370, grandes levées 0, châteaux pris après 10 min 4
+  concentration possible -, amenée - (7 attaques de châteaux) ; après 15 min : 6 attaques de châteaux, 3 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 316, nettes 50 ; paires : Clovis→Zénobie 18 / Zénobie→Clovis 18 · Sancha→Lancelot 14 / Lancelot→Sancha 12 · Zénobie→Zoran 10 / Zoran→Zénobie 10
+  routes : coupes 57 (arrière gagne 19, détruit 38), flèches 3505 (tués 886), ponts brûlés 10, charrettes 9548 (pillées 793, 909 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/3/5 10:2,0/4/0 15:1,0/6/0 20:2,0/6/0 25:2,0/5/0 30:2,0/5/0 35:1,5/6/0 40:1,5/7/0 45:1,0/12/0 ; villages neutres 119 35 46 54 27 25 24 40 32 19 ; armées en marche 0 20 23 22 27 19 26 20 23 25
+  armées en marche par royaume (moyenne / plus haut) 1,6 / 9 ; taille (moyenne / plus grosse) 16,8 / 82 ; effectif total 0:84 5:1041 10:1238 15:1257 20:1415 25:1290 30:1380 35:1327 40:1356 45:1445 ; garnison max fort 63, château 58 ; morts 18265 (flèches 886) ; assauts de château 7 (réussis 4) ; arrivées invalides plus prenable : fort tenu 5, déjà à soi 1
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 12,0 Brunhild 17/5/163 (assaut 41) · 34,8 Lancelot 23/6/160 (assaut 67) · 44,8 Perrine 16/3/159 (assaut 53) · 44,9 Lancelot 49/12/519 (assaut 34)
+  fusions 99, plus grosse armée 82 ; embuscades 48 (charges 6, coupes 6) ; pactes signés 20, rompus 3
+  éliminations (4) : 12,0 Mathilde (par Brunhild, 10 lieux au plus) · 34,8 Sancha (par Lancelot, 13 lieux au plus) · 44,8 Ximena (par Perrine, 11 lieux au plus) · 44,9 Edmond (par Lancelot, 24 lieux au plus)
+--- archipel-s6 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 9, 30 min 7, 45 min 6 ; courbe (5 min) : 14 14 13 12 9 8 7 7 6 6
+  plus grand royaume : 10 min 17 lieux (12,2 % de la terre), 20 min 23 lieux (18,6 % de la terre), 30 min 38 lieux (22,8 % de la terre), 45 min 58 lieux (36,0 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/3/1 (1,0/3/1), 5 min 1,0/2/1 (1,0/2/1), 10 min 1,0/3/1 (1,0/2/1), 15 min 2,0/2/2 (1,5/2/2), 20 min 2,0/2/2 (1,0/2/2), 25 min 1,5/3/3 (1,0/2/1), 30 min 1,0/2/2 (1,0/2/2)
+  plus long combat sur un même lieu : 5,2 min (fort, 11 assauts, dès 39,5 min) ; plus forte garnison : 92 (castle, 22,9 min)
+  royaumes tombés avec leur dernier château 8, châteaux élevés 0, châteaux pris devenus villes 8, bans 0, châteaux pris par un ban 0, hommes désertés 433, grandes levées 0, châteaux pris après 10 min 7
+  concentration possible -, amenée - (11 attaques de châteaux) ; après 15 min : 6 attaques de châteaux, 5 prises, 1 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 274, nettes 58 ; paires : Zénobie→Hildegarde 18 / Hildegarde→Zénobie 13 · Zénobie→Aldric 13 / Aldric→Zénobie 9 · Bérengère→Liesel 8 / Liesel→Bérengère 7
+  routes : coupes 24 (arrière gagne 6, détruit 18), flèches 3686 (tués 962), ponts brûlés 0, charrettes 9980 (pillées 455, 543 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/4/5 10:2,0/4/0 15:2,0/5/0 20:2,0/8/0 25:4,0/6/0 30:4,0/8/0 35:3,0/10/0 40:5,0/13/0 45:3,5/15/0 ; villages neutres 110 20 26 30 35 20 9 21 18 5 ; armées en marche 0 15 24 22 21 22 22 21 16 12
+  armées en marche par royaume (moyenne / plus haut) 2,0 / 12 ; taille (moyenne / plus grosse) 18,6 / 115 ; effectif total 0:84 5:1195 10:1262 15:1200 20:1320 25:1351 30:1547 35:1399 40:1207 45:1462 ; garnison max fort 85, château 82 ; morts 15509 (flèches 962) ; assauts de château 11 (réussis 8) ; arrivées invalides plus prenable : fort tenu 2, déjà à soi 8, allié ou en paix 1
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,5 Liesel 14/3/137 (assaut 66) · 11,5 Quentin 14/4/170 (assaut 76) · 15,1 Hildegarde 15/3/112 (assaut 87) · 18,0 Rowena 17/5/126 (assaut 40) · 19,5 Bérengère 28/10/254 (assaut 64) · 20,5 Zénobie 22/8/230 (assaut 109) · 25,3 Bérengère 34/9/336 (assaut 42) · 37,0 Gauvain 58/14/576 (assaut 79)
+  fusions 118, plus grosse armée 115 ; embuscades 40 (charges 3, coupes 3) ; pactes signés 14, rompus 5
+  éliminations (8) : 7,5 Zoran (par Liesel, 7 lieux au plus) · 11,5 Frédégonde (par Quentin, 10 lieux au plus) · 15,1 Perrine (par Hildegarde, 8 lieux au plus) · 18,0 Isolde (par Rowena, 13 lieux au plus) · 19,5 Rowena (par Bérengère, 17 lieux au plus) · 20,5 Tancrède (par Zénobie, 16 lieux au plus) · 25,3 Magnus (par Bérengère, 13 lieux au plus) · 37,0 Bérengère (par Gauvain, 44 lieux au plus)
+--- archipel-s7 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 11, 30 min 9, 45 min 7 ; courbe (5 min) : 14 14 13 13 11 9 9 8 8 7
+  plus grand royaume : 10 min 22 lieux (17,2 % de la terre), 20 min 33 lieux (19,2 % de la terre), 30 min 37 lieux (18,6 % de la terre), 45 min 44 lieux (27,5 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/4/2 (1,5/4/2), 5 min 1,5/4/1 (1,5/4/1), 10 min 1,0/3/3 (1,0/3/3), 15 min 1,0/3/1 (1,0/3/1), 20 min 1,0/3/1 (1,0/3/1), 25 min 1,0/2/2 (1,0/2/2), 30 min 1,0/2/2 (1,0/2/2)
+  plus long combat sur un même lieu : 8,3 min (fort, 25 assauts, dès 7,1 min) ; plus forte garnison : 82 (castle, 41,9 min)
+  royaumes tombés avec leur dernier château 7, châteaux élevés 0, châteaux pris devenus villes 7, bans 0, châteaux pris par un ban 0, hommes désertés 622, grandes levées 0, châteaux pris après 10 min 6
+  concentration possible -, amenée - (9 attaques de châteaux) ; après 15 min : 8 attaques de châteaux, 6 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 177, nettes 43 ; paires : Thibault→Godric 9 / Godric→Thibault 8 · Thibault→Viviane 9 / Viviane→Thibault 5 · Daria→Urraca 8 / Urraca→Daria 5
+  routes : coupes 50 (arrière gagne 15, détruit 35), flèches 2568 (tués 645), ponts brûlés 11, charrettes 10191 (pillées 853, 977 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:2,0/3/3 10:1,0/7/0 15:1,0/7/0 20:2,0/8/0 25:1,0/12/0 30:3,0/8/0 35:3,0/8/0 40:3,5/8/0 45:4,0/12/0 ; villages neutres 121 30 38 42 28 26 7 3 10 13 ; armées en marche 0 21 23 22 21 22 21 23 18 21
+  armées en marche par royaume (moyenne / plus haut) 1,9 / 11 ; taille (moyenne / plus grosse) 18,5 / 129 ; effectif total 0:84 5:1153 10:1152 15:1374 20:1360 25:1712 30:1698 35:1588 40:1717 45:1557 ; garnison max fort 65, château 74 ; morts 15923 (flèches 645) ; assauts de château 9 (réussis 7) ; arrivées invalides déjà à soi 8
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,5 Godric 20/6/166 (assaut 36) · 15,3 Daria 14/4/137 (assaut 17) · 19,5 Thibault 33/7/298 (assaut 32) · 23,7 Thibault 38/11/442 (assaut 31) · 24,2 Déodat 17/3/158 (assaut 24) · 31,6 Daria 32/8/288 (assaut 57) · 43,4 Thibault 44/12/368 (assaut 69)
+  fusions 78, plus grosse armée 129 ; embuscades 64 (charges 17, coupes 17) ; pactes signés 11, rompus 2
+  éliminations (7) : 7,5 Fiona (par Godric, 9 lieux au plus) · 15,3 Urraca (par Daria, 12 lieux au plus) · 19,5 Pépin (par Thibault, 10 lieux au plus) · 23,7 Wenceslas (par Thibault, 14 lieux au plus) · 24,2 Odile (par Déodat, 13 lieux au plus) · 31,6 Helga (par Daria, 18 lieux au plus) · 43,4 Viviane (par Thibault, 16 lieux au plus)
+--- archipel-s8 : survivant unique Viviane à 41,1 min
+  survivants : 10 min 14, 20 min 10, 30 min 8, 45 min 1 ; courbe (5 min) : 14 14 14 12 10 10 8 6 2 1
+  plus grand royaume : 10 min 20 lieux (11,9 % de la terre), 20 min 50 lieux (35,7 % de la terre), 30 min 83 lieux (50,8 % de la terre), 45 min -
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/2/1 (1,0/2/1), 5 min 1,0/5/2 (1,0/3/1), 10 min 1,0/3/1 (1,0/2/1), 15 min 1,0/4/2 (1,0/4/1), 20 min 1,0/3/3 (1,0/2/2), 25 min 1,0/4/2 (1,0/3/1), 30 min 2,0/3/3 (1,5/3/2)
+  plus long combat sur un même lieu : 9,4 min (fort, 25 assauts, dès 4,2 min) ; plus forte garnison : 96 (fort, 40,3 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 0, châteaux pris devenus villes 13, bans 0, châteaux pris par un ban 0, hommes désertés 567, grandes levées 0, châteaux pris après 10 min 13
+  concentration possible -, amenée - (15 attaques de châteaux) ; après 15 min : 13 attaques de châteaux, 11 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 218, nettes 56 ; paires : Brunhild→Josselin 12 / Josselin→Brunhild 11 · Bérengère→Mathilde 12 / Mathilde→Bérengère 11 · Josselin→Godric 7 / Godric→Josselin 5
+  routes : coupes 30 (arrière gagne 7, détruit 23), flèches 3142 (tués 792), ponts brûlés 8, charrettes 7847 (pillées 486, 555 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/4/5 10:1,0/5/0 15:1,0/10/0 20:1,0/13/0 25:0,5/16/0 30:1,5/18/0 35:1,0/28/0 40:18,5/37/0 ; villages neutres 115 36 38 25 42 32 11 4 0 ; armées en marche 0 15 25 25 20 13 23 14 6
+  armées en marche par royaume (moyenne / plus haut) 1,8 / 15 ; taille (moyenne / plus grosse) 19,2 / 180 ; effectif total 0:84 5:950 10:1147 15:1317 20:1358 25:1800 30:1598 35:1817 40:2107 ; garnison max fort 92, château 73 ; morts 12468 (flèches 792) ; assauts de château 15 (réussis 13) ; arrivées invalides plus prenable : fort tenu 10, déjà à soi 8
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 10,1 Viviane (vainqueur) 17/3/103 (assaut 25) · 14,4 Viviane (vainqueur) 36/10/301 (assaut 73) · 17,1 Josselin 10/3/98 (assaut 24) · 19,1 Viviane (vainqueur) 47/12/405 (assaut 68) · 26,1 Brunhild 15/7/205 (assaut 117) · 29,8 Viviane (vainqueur) 83/18/948 (assaut 51) · 31,1 Mathilde 20/5/160 (assaut 31) · 32,9 Viviane (vainqueur) 115/27/1201 (assaut 92) · 35,1 Viviane (vainqueur) 123/30/1487 (assaut 42) · 35,5 Viviane (vainqueur) 127/32/1538 (assaut 38) · 36,5 Viviane (vainqueur) 136/34/1625 (assaut 85) · 38,9 Viviane (vainqueur) 148/37/1907 (assaut 76) · 41,1 Viviane (vainqueur) 154/38/2037 (assaut 135)
+  fusions 91, plus grosse armée 182 ; embuscades 45 (charges 7, coupes 7) ; pactes signés 13, rompus 0
+  éliminations (13) : 10,1 Sigurd (par Viviane, 11 lieux au plus) · 14,4 Aldric (par Viviane, 18 lieux au plus) · 17,1 Godric (par Josselin, 4 lieux au plus) · 19,1 Osric (par Viviane, 9 lieux au plus) · 26,1 Norbert (par Brunhild, 8 lieux au plus) · 29,8 Ygraine (par Viviane, 5 lieux au plus) · 31,1 Odile (par Mathilde, 11 lieux au plus) · 32,9 Brunhild (par Viviane, 28 lieux au plus) · 35,1 Josselin (par Viviane, 13 lieux au plus) · 35,5 Ulric (par Viviane, 9 lieux au plus) · 36,5 Bérengère (par Viviane, 23 lieux au plus) · 38,9 Mathilde (par Viviane, 25 lieux au plus) · 41,1 Cedric (par Viviane, 17 lieux au plus)
+--- fleuve-s1 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 10, 30 min 9, 45 min 7 ; courbe (5 min) : 14 14 13 10 10 10 9 7 7 7
+  plus grand royaume : 10 min 22 lieux (12,5 % de la terre), 20 min 48 lieux (26,9 % de la terre), 30 min 59 lieux (34,0 % de la terre), 45 min 93 lieux (55,5 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/3/2 (1,0/3/1), 5 min 2,0/3/2 (2,0/3/2), 10 min 2,0/4/2 (2,0/2/2), 15 min 2,0/4/3 (1,5/4/1), 20 min 2,0/3/2 (1,0/3/1), 25 min 2,0/5/5 (2,0/4/3), 30 min 2,0/7/7 (2,0/4/4)
+  plus long combat sur un même lieu : 4,0 min (fort, 11 assauts, dès 17,8 min) ; plus forte garnison : 103 (castle, 15,3 min)
+  royaumes tombés avec leur dernier château 7, châteaux élevés 0, châteaux pris devenus villes 7, bans 0, châteaux pris par un ban 0, hommes désertés 485, grandes levées 0, châteaux pris après 10 min 6
+  concentration possible -, amenée - (13 attaques de châteaux) ; après 15 min : 9 attaques de châteaux, 3 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 225, nettes 67 ; paires : Odile→Tancrède 17 / Tancrède→Odile 16 · Brunhild→Isolde 11 / Isolde→Brunhild 7 · Jorund→Ingrid 10 / Ingrid→Jorund 6
+  routes : coupes 48 (arrière gagne 13, détruit 34), flèches 3868 (tués 944), ponts brûlés 62, charrettes 8303 (pillées 621, 753 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/4/2 10:2,0/5/0 15:1,0/12/0 20:2,0/11/0 25:2,0/12/0 30:3,0/13/0 35:2,0/17/0 40:3,0/21/0 45:2,0/21/0 ; villages neutres 115 24 24 42 43 32 25 25 10 7 ; armées en marche 0 22 18 18 18 23 18 15 15 20
+  armées en marche par royaume (moyenne / plus haut) 1,8 / 15 ; taille (moyenne / plus grosse) 19,7 / 125 ; effectif total 0:84 5:1112 10:1327 15:1480 20:1326 25:1819 30:1664 35:1576 40:1851 45:1814 ; garnison max fort 65, château 98 ; morts 13083 (flèches 944) ; assauts de château 12 (réussis 7) ; arrivées invalides plus prenable : fort tenu 6, déjà à soi 7, allié ou en paix 1
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 8,7 Odile 13/5/91 (assaut 38) · 10,0 Jorund 33/8/200 (assaut 70) · 10,8 Thibault 12/2/145 (assaut 98) · 13,1 Jorund 40/10/293 (assaut 124) · 29,4 Brunhild 20/3/201 (assaut 95) · 32,7 Jorund 61/15/802 (assaut 102) · 33,3 Isolde 24/8/255 (assaut 62)
+  fusions 82, plus grosse armée 125 ; embuscades 109 (charges 23, coupes 22) ; pactes signés 13, rompus 1
+  éliminations (7) : 8,7 Nerys (par Odile, 6 lieux au plus) · 10,0 Sigurd (par Jorund, 14 lieux au plus) · 10,8 Daria (par Thibault, 12 lieux au plus) · 13,1 Thibault (par Jorund, 14 lieux au plus) · 29,4 Mathilde (par Brunhild, 19 lieux au plus) · 32,7 Ingrid (par Jorund, 17 lieux au plus) · 33,3 Sancha (par Isolde, 11 lieux au plus)
+--- fleuve-s2 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 12, 30 min 11, 45 min 9 ; courbe (5 min) : 14 14 13 13 12 12 11 10 9 9
+  plus grand royaume : 10 min 14 lieux (7,6 % de la terre), 20 min 22 lieux (17,5 % de la terre), 30 min 31 lieux (23,4 % de la terre), 45 min 40 lieux (28,0 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/2/1 (1,0/2/1), 5 min 1,0/3/1 (1,0/3/1), 10 min 2,0/3/3 (2,0/2/2), 15 min 2,0/3/3 (1,0/3/3), 20 min 1,5/4/1 (1,0/2/1), 25 min 2,0/3/2 (1,0/2/2), 30 min 2,0/4/4 (1,0/2/2)
+  plus long combat sur un même lieu : 4,8 min (fort, 13 assauts, dès 8,4 min) ; plus forte garnison : 68 (fort, 28,9 min)
+  royaumes tombés avec leur dernier château 5, châteaux élevés 0, châteaux pris devenus villes 5, bans 0, châteaux pris par un ban 0, hommes désertés 315, grandes levées 0, châteaux pris après 10 min 4
+  concentration possible -, amenée - (12 attaques de châteaux) ; après 15 min : 9 attaques de châteaux, 4 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 302, nettes 52 ; paires : Pépin→Magnus 15 / Magnus→Pépin 12 · Viviane→Pépin 10 / Pépin→Viviane 10 · Kaelen→Hildegarde 9 / Hildegarde→Kaelen 8
+  routes : coupes 48 (arrière gagne 13, détruit 35), flèches 3508 (tués 862), ponts brûlés 45, charrettes 8885 (pillées 750, 904 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/4/3 10:2,0/3/0 15:2,0/4/0 20:2,0/7/0 25:2,5/5/0 30:2,0/10/0 35:2,0/13/0 40:2,0/10/0 45:1,0/11/0 ; villages neutres 112 28 41 45 60 37 32 22 28 30 ; armées en marche 0 18 20 19 20 20 17 18 24 19
+  armées en marche par royaume (moyenne / plus haut) 1,6 / 12 ; taille (moyenne / plus grosse) 16,4 / 79 ; effectif total 0:84 5:1116 10:1106 15:1155 20:1011 25:1142 30:1423 35:1516 40:1453 45:1353 ; garnison max fort 66, château 60 ; morts 16577 (flèches 862) ; assauts de château 10 (réussis 5) ; arrivées invalides plus prenable : fort tenu 7, déjà à soi 11, allié ou en paix 2
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 8,5 Magnus 13/3/96 (assaut 22) · 17,7 Perrine 18/4/164 (assaut 69) · 27,6 Perrine 31/8/284 (assaut 55) · 30,4 Perrine 57/16/505 (assaut 66) · 39,8 Pépin 25/5/183 (assaut 59)
+  fusions 92, plus grosse armée 80 ; embuscades 45 (charges 9, coupes 9) ; pactes signés 15, rompus 1
+  éliminations (5) : 8,5 Helga (par Magnus, 10 lieux au plus) · 17,7 Clovis (par Perrine, 13 lieux au plus) · 27,6 Frédégonde (par Perrine, 16 lieux au plus) · 30,4 Gauvain (par Perrine, 27 lieux au plus) · 39,8 Magnus (par Pépin, 17 lieux au plus)
+--- fleuve-s3 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 11, 30 min 10, 45 min 7 ; courbe (5 min) : 14 14 13 12 11 11 10 9 8 7
+  plus grand royaume : 10 min 22 lieux (12,5 % de la terre), 20 min 32 lieux (22,4 % de la terre), 30 min 39 lieux (23,0 % de la terre), 45 min 62 lieux (40,4 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/3/2 (1,0/2/2), 5 min 2,0/3/2 (1,0/3/2), 10 min 2,0/2/1 (1,0/2/1), 15 min 2,0/4/2 (2,0/4/1), 20 min 2,0/4/2 (1,0/4/1), 25 min 2,0/3/2 (2,0/3/1), 30 min 1,0/3/2 (1,0/2/1)
+  plus long combat sur un même lieu : 3,7 min (fort, 7 assauts, dès 17,3 min) ; plus forte garnison : 87 (fort, 22,4 min)
+  royaumes tombés avec leur dernier château 7, châteaux élevés 0, châteaux pris devenus villes 7, bans 0, châteaux pris par un ban 0, hommes désertés 371, grandes levées 0, châteaux pris après 10 min 6
+  concentration possible -, amenée - (10 attaques de châteaux) ; après 15 min : 6 attaques de châteaux, 4 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 245, nettes 55 ; paires : Viviane→Urraca 9 / Urraca→Viviane 7 · Mathilde→Edmond 10 / Edmond→Mathilde 5 · Ximena→Viviane 7 / Viviane→Ximena 7
+  routes : coupes 27 (arrière gagne 10, détruit 17), flèches 3009 (tués 759), ponts brûlés 65, charrettes 7648 (pillées 495, 602 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/3/8 10:1,0/6/1 15:2,0/7/0 20:2,0/10/0 25:2,0/9/0 30:1,5/10/0 35:1,0/11/0 40:1,0/12/0 45:1,0/18/0 ; villages neutres 118 25 38 55 58 54 50 44 29 31 ; armées en marche 0 21 18 19 23 21 17 21 17 15
+  armées en marche par royaume (moyenne / plus haut) 1,7 / 11 ; taille (moyenne / plus grosse) 17,8 / 125 ; effectif total 0:84 5:1005 10:1172 15:1127 20:1166 25:1289 30:1261 35:1471 40:1585 45:1671 ; garnison max fort 72, château 63 ; morts 14333 (flèches 759) ; assauts de château 10 (réussis 7) ; arrivées invalides plus prenable : fort tenu 6, déjà à soi 5
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,8 Mathilde 19/5/120 (assaut 30) · 13,5 Mathilde 33/7/249 (assaut 114) · 15,7 Mathilde 37/10/248 (assaut 90) · 28,0 Mathilde 34/9/331 (assaut 123) · 34,6 Sigurd 32/10/369 (assaut 85) · 36,4 Sigurd 40/10/417 (assaut 91) · 41,2 Mathilde 52/13/525 (assaut 74)
+  fusions 109, plus grosse armée 125 ; embuscades 60 (charges 4, coupes 3) ; pactes signés 14, rompus 0
+  éliminations (7) : 7,8 Valdemar (par Mathilde, 10 lieux au plus) · 13,5 Ulric (par Mathilde, 10 lieux au plus) · 15,7 Sancha (par Mathilde, 15 lieux au plus) · 28,0 Ximena (par Mathilde, 13 lieux au plus) · 34,6 Josselin (par Sigurd, 11 lieux au plus) · 36,4 Brunhild (par Sigurd, 22 lieux au plus) · 41,2 Viviane (par Mathilde, 8 lieux au plus)
+--- fleuve-s4 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 12, 30 min 12, 45 min 11 ; courbe (5 min) : 14 14 13 12 12 12 12 11 11 11
+  plus grand royaume : 10 min 23 lieux (14,4 % de la terre), 20 min 17 lieux (12,0 % de la terre), 30 min 28 lieux (19,1 % de la terre), 45 min 34 lieux (21,5 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/3/1 (1,0/3/1), 5 min 2,0/4/1 (1,5/2/1), 10 min 2,0/4/4 (1,0/3/3), 15 min 1,0/3/3 (1,0/2/2), 20 min 1,5/4/1 (1,0/2/1), 25 min 1,5/4/1 (1,0/4/1), 30 min 1,0/3/2 (1,0/2/2)
+  plus long combat sur un même lieu : 7,8 min (fort, 20 assauts, dès 33,8 min) ; plus forte garnison : 89 (castle, 19,6 min)
+  royaumes tombés avec leur dernier château 3, châteaux élevés 0, châteaux pris devenus villes 3, bans 0, châteaux pris par un ban 0, hommes désertés 660, grandes levées 0, châteaux pris après 10 min 2
+  concentration possible -, amenée - (11 attaques de châteaux) ; après 15 min : 7 attaques de châteaux, 1 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 218, nettes 42 ; paires : Amaury→Pépin 14 / Pépin→Amaury 12 · Cedric→Aldric 7 / Aldric→Cedric 7 · Amaury→Brunhild 7 / Brunhild→Amaury 5
+  routes : coupes 79 (arrière gagne 25, détruit 54), flèches 3665 (tués 868), ponts brûlés 71, charrettes 10173 (pillées 766, 991 recrues) ; forts (médiane / max / neutres) 0:0,0/0/24 5:1,5/4/1 10:2,0/4/0 15:2,5/4/0 20:2,0/5/0 25:2,0/5/0 30:2,5/5/0 35:2,0/6/0 40:1,0/9/0 45:3,0/6/0 ; villages neutres 114 42 15 26 21 8 18 15 27 5 ; armées en marche 0 22 24 17 24 27 25 21 24 25
+  armées en marche par royaume (moyenne / plus haut) 1,8 / 9 ; taille (moyenne / plus grosse) 18,7 / 99 ; effectif total 0:84 5:1177 10:1526 15:1320 20:1488 25:1563 30:1544 35:1443 40:1558 45:1810 ; garnison max fort 78, château 83 ; morts 17517 (flèches 868) ; assauts de château 10 (réussis 3) ; arrivées invalides plus prenable : fort tenu 3, déjà à soi 5
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,6 Cedric 16/4/115 (assaut 37) · 10,1 Amaury 16/5/132 (assaut 19) · 32,5 Pépin 16/4/160 (assaut 63)
+  fusions 100, plus grosse armée 99 ; embuscades 150 (charges 30, coupes 28) ; pactes signés 17, rompus 3
+  éliminations (3) : 7,6 Helga (par Cedric, 9 lieux au plus) · 10,1 Jorund (par Amaury, 6 lieux au plus) · 32,5 Sigurd (par Pépin, 16 lieux au plus)
+--- fleuve-s5 : survivant unique Zénobie à 42,3 min
+  survivants : 10 min 12, 20 min 11, 30 min 9, 45 min 1 ; courbe (5 min) : 14 14 12 11 11 10 9 6 5 1
+  plus grand royaume : 10 min 37 lieux (23,0 % de la terre), 20 min 30 lieux (18,0 % de la terre), 30 min 90 lieux (51,6 % de la terre), 45 min -
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 2,0/3/1 (1,0/3/1), 5 min 2,0/3/1 (1,0/3/1), 10 min 2,0/3/3 (1,5/2/2), 15 min 2,0/5/2 (2,0/4/1), 20 min 2,0/3/3 (1,0/2/2), 25 min 1,5/3/2 (1,0/2/1), 30 min 1,0/5/5 (1,0/3/2)
+  plus long combat sur un même lieu : 4,3 min (fort, 10 assauts, dès 18,9 min) ; plus forte garnison : 122 (fort, 36,1 min)
+  royaumes tombés avec leur dernier château 13, châteaux élevés 0, châteaux pris devenus villes 13, bans 0, châteaux pris par un ban 0, hommes désertés 728, grandes levées 0, châteaux pris après 10 min 11
+  concentration possible -, amenée - (16 attaques de châteaux) ; après 15 min : 12 attaques de châteaux, 10 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 185, nettes 69 ; paires : Brunhild→Perrine 13 / Perrine→Brunhild 13 · Zénobie→Perrine 11 / Perrine→Zénobie 2 · Zénobie→Isolde 9 / Isolde→Zénobie 4
+  routes : coupes 47 (arrière gagne 15, détruit 32), flèches 2601 (tués 677), ponts brûlés 30, charrettes 8872 (pillées 706, 890 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,5/5/1 10:1,5/9/0 15:2,0/8/0 20:1,0/8/0 25:1,0/16/0 30:0,0/23/0 35:0,0/32/0 40:0,0/34/0 ; villages neutres 117 13 17 13 19 9 8 4 0 ; armées en marche 0 26 22 25 24 18 16 8 13
+  armées en marche par royaume (moyenne / plus haut) 1,7 / 13 ; taille (moyenne / plus grosse) 20,6 / 124 ; effectif total 0:84 5:1278 10:1476 15:1495 20:1753 25:1773 30:1748 35:1868 40:2075 ; garnison max fort 111, château 90 ; morts 13370 (flèches 677) ; assauts de château 16 (réussis 13) ; arrivées invalides plus prenable : fort tenu 7, déjà à soi 13
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 8,5 Perrine 33/8/263 (assaut 84) · 9,9 Brunhild 15/4/151 (assaut 119) · 10,5 Isolde 29/8/222 (assaut 43) · 23,6 Zénobie (vainqueur) 47/14/513 (assaut 124) · 29,7 Zénobie (vainqueur) 88/23/1047 (assaut 63) · 32,5 Zénobie (vainqueur) 103/26/1285 (assaut 75) · 34,1 Zénobie (vainqueur) 120/30/1382 (assaut 82) · 34,4 Zénobie (vainqueur) 125/32/1442 (assaut 64) · 38,1 Zénobie (vainqueur) 138/33/1834 (assaut 81) · 40,1 Zénobie (vainqueur) 145/35/1941 (assaut 70) · 40,7 Zénobie (vainqueur) 148/36/1983 (assaut 81) · 42,1 Zénobie (vainqueur) 151/37/2077 (assaut 32) · 42,3 Zénobie (vainqueur) 156/38/2092 (assaut 120)
+  fusions 83, plus grosse armée 124 ; embuscades 89 (charges 19, coupes 17) ; pactes signés 8, rompus 1
+  éliminations (13) : 8,5 Josselin (par Perrine, 10 lieux au plus) · 9,9 Clovis (par Brunhild, 15 lieux au plus) · 10,5 Mathilde (par Isolde, 15 lieux au plus) · 23,6 Isolde (par Zénobie, 29 lieux au plus) · 29,7 Perrine (par Zénobie, 40 lieux au plus) · 32,5 Zoran (par Zénobie, 16 lieux au plus) · 34,1 Lancelot (par Zénobie, 22 lieux au plus) · 34,4 Brunhild (par Zénobie, 18 lieux au plus) · 38,1 Gauvain (par Zénobie, 10 lieux au plus) · 40,1 Sancha (par Zénobie, 12 lieux au plus) · 40,7 Edmond (par Zénobie, 14 lieux au plus) · 42,1 Cedric (par Zénobie, 9 lieux au plus) · 42,3 Ximena (par Zénobie, 11 lieux au plus)
+--- fleuve-s6 : pas de survivant unique à 45,0 min
+  survivants : 10 min 13, 20 min 11, 30 min 10, 45 min 8 ; courbe (5 min) : 14 14 13 12 11 11 10 9 9 8
+  plus grand royaume : 10 min 20 lieux (10,0 % de la terre), 20 min 27 lieux (15,8 % de la terre), 30 min 33 lieux (21,1 % de la terre), 45 min 58 lieux (33,4 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,5/3/3 (1,0/3/3), 5 min 2,0/3/3 (1,0/3/3), 10 min 2,0/3/2 (1,0/3/1), 15 min 1,5/3/3 (1,0/3/2), 20 min 2,0/3/2 (1,0/3/1), 25 min 1,0/5/5 (1,0/4/4), 30 min 1,0/4/3 (1,0/3/2)
+  plus long combat sur un même lieu : 5,7 min (fort, 14 assauts, dès 20,5 min) ; plus forte garnison : 103 (fort, 11,2 min)
+  royaumes tombés avec leur dernier château 6, châteaux élevés 0, châteaux pris devenus villes 6, bans 0, châteaux pris par un ban 0, hommes désertés 466, grandes levées 0, châteaux pris après 10 min 5
+  concentration possible -, amenée - (12 attaques de châteaux) ; après 15 min : 10 attaques de châteaux, 4 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 283, nettes 59 ; paires : Perrine→Tancrède 19 / Tancrède→Perrine 17 · Frédégonde→Rowena 10 / Rowena→Frédégonde 8 · Zénobie→Perrine 9 / Perrine→Zénobie 9
+  routes : coupes 34 (arrière gagne 8, détruit 26), flèches 4145 (tués 1080), ponts brûlés 43, charrettes 9989 (pillées 501, 610 recrues) ; forts (médiane / max / neutres) 0:0,0/0/24 5:1,0/4/3 10:1,0/5/0 15:2,0/5/0 20:2,0/7/0 25:2,0/8/0 30:2,0/8/0 35:2,0/10/0 40:2,0/13/0 45:2,5/14/0 ; villages neutres 118 26 28 20 37 33 36 26 13 13 ; armées en marche 0 18 26 24 21 28 17 22 26 17
+  armées en marche par royaume (moyenne / plus haut) 1,8 / 13 ; taille (moyenne / plus grosse) 18,4 / 114 ; effectif total 0:84 5:1139 10:1491 15:1634 20:1143 25:1160 30:1261 35:1285 40:1440 45:1550 ; garnison max fort 87, château 69 ; morts 17353 (flèches 1080) ; assauts de château 13 (réussis 6) ; arrivées invalides plus prenable : fort tenu 8, déjà à soi 5
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 7,2 Isolde 10/2/118 (assaut 63) · 13,9 Tancrède 27/6/191 (assaut 56) · 16,0 Isolde 15/4/182 (assaut 37) · 25,6 Tancrède 22/7/155 (assaut 49) · 34,2 Zénobie 16/5/131 (assaut 54) · 42,9 Zoran 55/13/615 (assaut 45)
+  fusions 136, plus grosse armée 114 ; embuscades 51 (charges 7, coupes 7) ; pactes signés 18, rompus 2
+  éliminations (6) : 7,2 Quentin (par Isolde, 7 lieux au plus) · 13,9 Aldric (par Tancrède, 12 lieux au plus) · 16,0 Magnus (par Isolde, 15 lieux au plus) · 25,6 Liesel (par Tancrède, 7 lieux au plus) · 34,2 Isolde (par Zénobie, 16 lieux au plus) · 42,9 Frédégonde (par Zoran, 12 lieux au plus)
+--- fleuve-s7 : pas de survivant unique à 45,0 min
+  survivants : 10 min 14, 20 min 11, 30 min 9, 45 min 5 ; courbe (5 min) : 14 14 14 12 11 10 9 8 7 5
+  plus grand royaume : 10 min 20 lieux (11,9 % de la terre), 20 min 24 lieux (15,8 % de la terre), 30 min 35 lieux (24,2 % de la terre), 45 min 103 lieux (63,6 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 2,0/3/1 (1,0/3/1), 5 min 1,5/3/3 (1,0/3/3), 10 min 1,5/3/1 (1,0/2/1), 15 min 1,5/3/1 (1,0/3/1), 20 min 2,0/4/1 (2,0/3/1), 25 min 2,0/3/3 (1,0/3/2), 30 min 1,0/3/3 (1,0/2/2)
+  plus long combat sur un même lieu : 4,0 min (fort, 14 assauts, dès 9,4 min) ; plus forte garnison : 129 (fort, 35,7 min)
+  royaumes tombés avec leur dernier château 9, châteaux élevés 0, châteaux pris devenus villes 9, bans 0, châteaux pris par un ban 0, hommes désertés 488, grandes levées 0, châteaux pris après 10 min 9
+  concentration possible -, amenée - (15 attaques de châteaux) ; après 15 min : 12 attaques de châteaux, 6 prises, 3 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 249, nettes 53 ; paires : Urraca→Pépin 17 / Pépin→Urraca 13 · Godric→Sancha 14 / Sancha→Godric 11 · Radegonde→Godric 10 / Godric→Radegonde 10
+  routes : coupes 42 (arrière gagne 14, détruit 28), flèches 4127 (tués 1044), ponts brûlés 37, charrettes 10215 (pillées 678, 829 recrues) ; forts (médiane / max / neutres) 0:0,0/0/25 5:1,0/4/4 10:1,0/5/0 15:2,0/5/0 20:2,0/6/0 25:2,0/8/0 30:1,0/9/0 35:4,0/9/0 40:3,0/19/0 45:4,0/24/0 ; villages neutres 116 36 25 18 28 35 25 7 9 6 ; armées en marche 0 16 23 24 23 22 18 25 20 14
+  armées en marche par royaume (moyenne / plus haut) 1,9 / 13 ; taille (moyenne / plus grosse) 19,2 / 142 ; effectif total 0:84 5:1000 10:1554 15:1477 20:1288 25:1344 30:1391 35:1696 40:1612 45:1768 ; garnison max fort 129, château 81 ; morts 17089 (flèches 1044) ; assauts de château 14 (réussis 9) ; arrivées invalides plus prenable : fort tenu 8, déjà à soi 4
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 12,4 Daria 16/4/153 (assaut 78) · 13,0 Pépin 12/4/159 (assaut 43) · 16,7 Odile 33/6/243 (assaut 64) · 21,5 Odile 34/7/278 (assaut 95) · 29,3 Godric 31/7/342 (assaut 45) · 32,5 Odile 43/9/471 (assaut 43) · 35,3 Godric 78/19/882 (assaut 140) · 40,6 Radegonde 21/4/177 (assaut 94) · 44,4 Radegonde 101/24/1208 (assaut 124)
+  fusions 116, plus grosse armée 142 ; embuscades 79 (charges 13, coupes 13) ; pactes signés 10, rompus 3
+  éliminations (9) : 12,4 Josselin (par Daria, 15 lieux au plus) · 13,0 Déodat (par Pépin, 10 lieux au plus) · 16,7 Viviane (par Odile, 14 lieux au plus) · 21,5 Helga (par Odile, 18 lieux au plus) · 29,3 Sancha (par Godric, 19 lieux au plus) · 32,5 Wenceslas (par Odile, 12 lieux au plus) · 35,3 Odile (par Godric, 43 lieux au plus) · 40,6 Thibault (par Radegonde, 7 lieux au plus) · 44,4 Godric (par Radegonde, 86 lieux au plus)
+--- fleuve-s8 : pas de survivant unique à 45,0 min
+  survivants : 10 min 12, 20 min 11, 30 min 7, 45 min 7 ; courbe (5 min) : 14 14 12 12 11 8 7 7 7 7
+  plus grand royaume : 10 min 17 lieux (10,1 % de la terre), 20 min 43 lieux (28,6 % de la terre), 30 min 51 lieux (35,1 % de la terre), 45 min 57 lieux (36,3 % de la terre)
+  morceaux (médiane des royaumes / le plus éclaté / plus grand royaume, par l'eau entre parenthèses) : 3 min 1,0/3/1 (1,0/2/1), 5 min 1,0/3/1 (1,0/2/1), 10 min 2,0/4/2 (1,0/3/1), 15 min 1,0/2/1 (1,0/2/1), 20 min 1,0/2/2 (1,0/2/1), 25 min 2,0/5/5 (1,5/4/4), 30 min 2,0/3/3 (1,0/2/2)
+  plus long combat sur un même lieu : 4,3 min (fort, 8 assauts, dès 40,5 min) ; plus forte garnison : 78 (fort, 33,6 min)
+  royaumes tombés avec leur dernier château 7, châteaux élevés 0, châteaux pris devenus villes 7, bans 0, châteaux pris par un ban 0, hommes désertés 387, grandes levées 0, châteaux pris après 10 min 5
+  concentration possible -, amenée - (14 attaques de châteaux) ; après 15 min : 10 attaques de châteaux, 5 prises, 0 contre le plus grand
+  châteaux élevés après 15 min 0 ; grandes levées 0, taille médiane 0 ; « attend la prochaine grande levée » 0
+  prises entre royaumes 192, nettes 56 ; paires : Mathilde→Godric 10 / Godric→Mathilde 6 · Ulric→Norbert 8 / Norbert→Ulric 7 · Norbert→Mathilde 6 / Mathilde→Norbert 6
+  routes : coupes 49 (arrière gagne 17, détruit 32), flèches 3236 (tués 798), ponts brûlés 87, charrettes 9326 (pillées 652, 844 recrues) ; forts (médiane / max / neutres) 0:0,0/0/22 5:1,0/5/2 10:2,0/4/0 15:2,0/5/0 20:1,0/11/0 25:2,0/14/0 30:3,0/13/0 35:3,0/13/0 40:2,0/15/0 45:4,0/13/0 ; villages neutres 110 16 24 29 32 25 19 13 23 19 ; armées en marche 0 22 23 20 15 21 20 21 20 25
+  armées en marche par royaume (moyenne / plus haut) 2,0 / 14 ; taille (moyenne / plus grosse) 17,4 / 84 ; effectif total 0:84 5:1032 10:1207 15:1270 20:1262 25:1225 30:1418 35:1432 40:1475 45:1465 ; garnison max fort 76, château 53 ; morts 14901 (flèches 798) ; assauts de château 13 (réussis 7) ; arrivées invalides déjà à soi 7, plus prenable : fort tenu 2, allié ou en paix 2
+  châteaux pris (minute, preneur : lieux / forts / hommes juste après) : 8,0 Viviane 14/4/120 (assaut 49) · 9,2 Norbert 14/3/130 (assaut 41) · 15,8 Godric 29/8/320 (assaut 78) · 20,3 Norbert 21/6/178 (assaut 71) · 21,0 Godric 56/14/501 (assaut 83) · 22,1 Ulric 11/4/108 (assaut 30) · 26,1 Norbert 21/6/209 (assaut 37)
+  fusions 63, plus grosse armée 84 ; embuscades 67 (charges 11, coupes 10) ; pactes signés 12, rompus 0
+  éliminations (7) : 8,0 Cedric (par Viviane, 9 lieux au plus) · 9,2 Aldric (par Norbert, 8 lieux au plus) · 15,8 Josselin (par Godric, 17 lieux au plus) · 20,3 Osric (par Norbert, 22 lieux au plus) · 21,0 Sigurd (par Godric, 14 lieux au plus) · 22,1 Odile (par Ulric, 14 lieux au plus) · 26,1 Brunhild (par Norbert, 12 lieux au plus)

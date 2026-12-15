@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 4, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Aldric 40, Amaury 31, Perrine 27, Cedric 26, Isolde 9, Yseult 1
+Éliminations (8) : 9,6 · 11,8 · 13,8 · 16,6 · 21,2 · 25,8 · 29,9 · 43,1 min
+Survivants : 25 min 9, 35 min 7, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 76, le plus long 6,4 min, médiane 0,9 min, plus de 3 min 7
+Lieux pris 3 fois ou plus : 79 (le plus pris : 53 fois)
+Plus grand royaume à 3 min : 8,3 % de la terre (Cedric)
+Lieux au bord de l'eau (< 150 u) : 34 sur 138 au départ ; pris à un royaume 5 (15 %), ailleurs 15 sur 104 (14 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,6 min (Jorund)
+Agonie (moitié du max de lieux → élimination) : médiane 1,8 min, max 4,4 min
+Prises de lieux : 652 (14,5/min), minutes sans prise : 0 sur 45
+  par minute : 32 47 24 25 26 19 18 12 16 15 19 21 17 27 18 16 18 7 9 8 15 11 8 12 10 9 13 6 11 15 10 8 12 9 9 11 13 13 5 11 9 12 13 8 5
+Assauts reçus par royaume : max 61 (Amaury), moyenne 27,4
+  cibles : leader du moment 16 %, moitié faible 33 % (383 assauts sur des royaumes)
+  le plus attaqué (Amaury) : 37 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 728, taille médiane 32 hommes ; interceptions : 439
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 8
+Châteaux pris : 8 (9,6 · 11,8 · 13,8 · 16,6 · 21,2 · 25,8 · 29,9 · 43,1 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3418 (tués 861), colonnes coupées 37, ponts brûlés 59 ; charrettes 9348 parties, 8779 arrivées, 502 pillées (625 recrues), 45 perdues ; fusions 106 (plus grosse armée 101) ; embuscades 57 (charges 7, coupes 7)
+Diplomatie : pactes de non-agression 11 (expirés 3), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 134 (rien)
+Lieux neutres restants : 3 min 47, 6 min 41, 10 min 41
+Calcul : 1,66 ms par tick

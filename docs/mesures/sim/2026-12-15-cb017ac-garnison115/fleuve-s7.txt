@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (6 en vie) — classement par lieux :
+  Sancha 62, Helga 40, Urraca 17, Radegonde 8, Fiona 7, Pépin 2
+Éliminations (8) : 8,9 · 12,5 · 16,1 · 18,4 · 19,6 · 21,3 · 28,2 · 28,4 min
+Survivants : 25 min 8, 35 min 6, 45 min 6 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 86, le plus long 7,5 min, médiane 0,9 min, plus de 3 min 8
+Lieux pris 3 fois ou plus : 84 (le plus pris : 33 fois)
+Plus grand royaume à 3 min : 10,1 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 32 sur 141 au départ ; pris à un royaume 4 (13 %), ailleurs 18 sur 109 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 8,9 min (Déodat)
+Agonie (moitié du max de lieux → élimination) : médiane 2,3 min, max 11,8 min
+Prises de lieux : 702 (15,6/min), minutes sans prise : 0 sur 45
+  par minute : 32 62 27 16 26 34 23 14 20 8 18 23 17 21 19 20 13 17 32 13 16 17 11 16 5 9 11 11 12 7 5 8 6 9 11 7 13 10 10 9 6 6 8 13 11
+Assauts reçus par royaume : max 54 (Sancha), moyenne 31,0
+  cibles : leader du moment 13 %, moitié faible 44 % (434 assauts sur des royaumes)
+  le plus attaqué (Sancha) : 63 lieux au plus, 1e sur 14 — le leader
+Batailles : 784, taille médiane 32 hommes ; interceptions : 468
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 8
+Châteaux pris : 8 (8,9 · 12,5 · 16,1 · 18,4 · 19,6 · 21,3 · 28,2 · 28,4 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 3930 (tués 1011), colonnes coupées 30, ponts brûlés 13 ; charrettes 9978 parties, 9409 arrivées, 511 pillées (674 recrues), 46 perdues ; fusions 124 (plus grosse armée 89) ; embuscades 35 (charges 4, coupes 3)
+Diplomatie : pactes de non-agression 7 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 136 (rien)
+Lieux neutres restants : 3 min 36, 6 min 19, 10 min 32
+Calcul : 1,55 ms par tick
