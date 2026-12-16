@@ -165,6 +165,8 @@ export class RoutierBot extends SeigneurBot {
   private freedAt = -1e9;
   /** Première fois qu'on a vu chacune de ses armées postée sans ordre (s). */
   private idleSince = new Map<EntityId, number>();
+  /** Ravitaillement (`routes.bot.supply`) : prochaine réflexion. */
+  private supplyAt = 0;
   /** Pour `explain` : menaces et options de la dernière décision. */
   private lastThreats: Threat[] = [];
   private lastOptions: Option[] = [];
@@ -313,6 +315,8 @@ export class RoutierBot extends SeigneurBot {
     if (after) return [after];
     const guard = this.ambushGuard(view, mine, myArmies);
     if (guard) return [guard];
+    const supply = this.supplyStep(view, mine, myArmies);
+    if (supply) return [supply];
     // une armée en embuscade reste à son poste (elle rentre d'elle-même après `ambush.keep` s : `sendHome`)
     const free = myArmies.filter((a) => a.ambush === undefined);
     const retargeted = this.retarget(view, mine, free);
@@ -368,6 +372,44 @@ export class RoutierBot extends SeigneurBot {
     const keep = defending ? (b.kind === 'castle' ? this.R.castleKeep : 0) : b.kind === 'castle' ? this.R.castleKeep : this.R.fortKeep;
     const ok = CONFIG.lieux.sendPercents.filter((p) => p <= (1 - keep) * 100 + 1e-9);
     return ok.length ? ok[ok.length - 1] : 0;
+  }
+
+  /**
+   * Ravitaillement (`routes.bot.supply`) : une de ses armées qui assiège un fort ou un château, ou se bat depuis au moins
+   * `battleSec` s, reçoit un renfort du fort ou château le plus proche par la route (au plus `maxSec` s de marche) qui a
+   * des hommes au-dessus de `keep` ; une colonne de renfort en route par armée au plus.
+   */
+  private supplyStep(view: WorldView, mine: Lieu[], myArmies: ArmyView[]): Command | null {
+    const S = CONFIG.routes.bot.supply;
+    if (!S.enabled || !CONFIG.routes.supply.enabled || this.now < this.supplyAt) return null;
+    this.supplyAt = this.now + S.every;
+    const fed = new Set(myArmies.filter((a) => a.supply !== undefined).map((a) => a.supply!));
+    let best: { a: ArmyView; b: Lieu; pct: number; n: number; t: number; why: string } | null = null;
+    for (const a of myArmies) {
+      if (a.battle === undefined || a.supply !== undefined || fed.has(a.id)) continue;
+      const bt = view.battles.find((x) => x.id === a.battle);
+      const tr = a.target, tg = tr?.t === 'building' ? view.buildings.find((b) => b.id === tr.id) : undefined;
+      const siege = !!tg && hold(tg) && tg.owner !== this.id;
+      if (!bt || (!siege && bt.since < S.battleSec)) continue;
+      const [me, foe] = bt.a.owner === this.id ? [bt.a, bt.b] : [bt.b, bt.a];
+      if (me.count < S.notLosing * foe.count * (foe.defense ?? 1)) continue;
+      const field = this.fieldOf(a, true);
+      for (const b of mine) {
+        if (!hold(b) || b.garrison - S.keep < S.min) continue;
+        const n0 = this.node(b);
+        const t = n0 < 0 ? Infinity : secs(field[n0], b.garrison);
+        if (!(t <= S.maxSec) || (best && t >= best.t)) continue;
+        const room = (b.garrison - S.keep) * S.share;
+        const ok = CONFIG.lieux.sendPercents.filter((p) => Math.floor((b.garrison * p) / 100) <= room);
+        const pct = ok.length ? ok[ok.length - 1] : 0, n = Math.floor((b.garrison * pct) / 100);
+        if (n < Math.max(S.min, CONFIG.routes.supply.min)) continue;
+        best = { a, b, pct, n, t, why: siege ? 'siège' : 'bataille longue' };
+      }
+    }
+    if (!best) return null;
+    this.motive('ravitaillement');
+    this.log(`ravitaille l'armée ${best.a.id} (${best.why}) : ${best.n} hommes de ${best.b.id}, ${Math.round(best.t)} s`);
+    return { t: 'levy', from: [best.b.id], pct: best.pct, target: { t: 'army', id: best.a.id } };
   }
 
   /** Une armée par bâtiment militaire : ses forts et son château dont l'armée est à la maison (ils peuvent en lever

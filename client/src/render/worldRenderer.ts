@@ -1139,8 +1139,10 @@ export class WorldRenderer {
         if (!a.path || a.path.length === 0 || a.approx) continue;
         const chosen = ui.columns.includes(a.id) || (ui.selected?.t === 'army' && ui.selected.id === a.id);
         const color = s.colorOf(a.owner), al = chosen ? R.routeAlphaChosen : R.routeAlpha;
-        dashedLine(g, [a.x, a.y, ...a.path.flatMap((p) => [p.x, p.y])], R.routeDashPx / z, R.routeGapPx / z);
-        g.stroke({ width: R.routeWidthPx / z, color, alpha: al, cap: 'round' });
+        // une colonne de renfort (ravitaillement) : pointillé fin
+        const sup = a.supply !== undefined;
+        dashedLine(g, [a.x, a.y, ...a.path.flatMap((p) => [p.x, p.y])], (sup ? R.supplyDashPx : R.routeDashPx) / z, (sup ? R.supplyGapPx : R.routeGapPx) / z);
+        g.stroke({ width: (R.routeWidthPx * (sup ? R.supplyWidth : 1)) / z, color, alpha: al, cap: 'round' });
         const end = a.path[a.path.length - 1];
         g.circle(end.x, end.y, R.routeDotPx / z).fill({ color, alpha: Math.min(1, al + 0.05) });
       }

@@ -776,6 +776,11 @@ export const CONFIG = {
      *  qu'une : la plus grosse garde sa bannière et sa maison ; le fort ou le château de l'autre récupère sa place.
      *  Une armée dehors ne déserte pas et n'a pas de plafond, sauf `max` hommes (sécurité : au-delà, pas de fusion). */
     merge: { at: 24, max: 2000 },
+    /** Ravitaillement (retour de partie de Paul, 2026-12-15, A2) : un fort ou le château envoie des renforts à une de
+     *  ses armées (clic droit sur elle), même si sa propre armée est dehors ; la colonne de renfort ne compte pas comme
+     *  une armée (pas de place prise), au moins `min` hommes. Elle suit l'armée (trajet recalculé), la rejoint même en
+     *  bataille et fusionne avec elle ; on peut l'intercepter et la couper. Si l'armée meurt, elle rentre chez elle. */
+    supply: { enabled: true, min: 3 },
     /** Embuscade (Paul 2026-12-15) : une armée envoyée « en embuscade » à un carrefour s'y poste au bord de la route, à
      *  `offset` u du carrefour, du côté le plus libre. Les colonnes ennemies qui passent l'ignorent (sauf celle qui la
      *  vise) ; quand une colonne ennemie qui marche a passé le carrefour sur `frac` de sa longueur, elle charge et la
@@ -896,6 +901,11 @@ export const CONFIG = {
        *  routes différentes (le second au plus `slack` × le meilleur détour, à au moins `apart` u du premier) ; chaque
        *  vague va au moins garni ; l'assaut part des deux à la fois. */
       pincer: { enabled: true, minNeed: 30, slack: 1.6, apart: 120 },
+      /** Ravitaillement (A2) : toutes les `every` s, une armée qui assiège un fort ou un château, ou se bat depuis au
+       *  moins `battleSec` s, reçoit des renforts de ses forts et château à moins de `maxSec` s de marche, si son camp
+       *  a au moins `notLosing` × les hommes d'en face : `share` de leur garnison au-dessus de `keep` hommes, au moins
+       *  `min` ; pas plus d'une colonne en route par armée. */
+      supply: { enabled: true, every: 8, battleSec: 10, maxSec: 35, notLosing: 0.7, share: 0.6, keep: 8, min: 6 },
       /** Embuscade (Paul, 2026-12-15) : contre une armée ennemie d'au moins `minFoe` hommes qui marche vers son château
        *  (ou, toutes les `guardEvery` s, qui se tient à moins de `watch` u de lui), une armée dehors (ou levée d'un autre
        *  fort) d'au moins `share` × l'ennemie se poste en embuscade sur sa route vers le château, au carrefour le plus
@@ -928,6 +938,8 @@ export const CONFIG = {
       bridgeWidth: 24, bridgeOver: 12, plank: 6, deck: 0x8a6a44, plankLine: 0x6d5232, rail: 0x4e3a24,
       fordWidth: 16, fordBed: 0xc8b996, stoneEvery: 11, stone: [5, 3.2] as [number, number], stoneColor: 0xa99c7f,
       routeWidthPx: 2.5, routeDashPx: 4, routeGapPx: 8, routeDotPx: 4, routeAlpha: 0.55, routeAlphaChosen: 0.85,
+      /** Ravitaillement : trajet d'une colonne de renfort (largeur × `supplyWidth`, tirets courts), bannière × `supplyFlag`. */
+      supplyWidth: 0.45, supplyDashPx: 2, supplyGapPx: 5, supplyFlag: 0.7,
       previewWidthPx: 3.5, previewDashPx: 9, previewGapPx: 6,
       /** Bataille à plusieurs fronts : une flèche par front, de `out` px au-delà du nuage de bataille jusqu'à `in` × son
        *  rayon, trait de `width` px cerné d'encre, pointe de `head` px, opacité `alpha` ; elle bat de ± `pulse` si l'ennemi

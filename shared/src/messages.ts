@@ -267,6 +267,8 @@ export interface ArmyView {
   slow?: 'ford' | 'off';
   /** Arrêtée au pied d'un mur ennemi trop solide pour elle : les hommes qu'il faudrait pour la brèche. */
   wallStop?: number;
+  /** Rework « routes » (ravitaillement) : colonne de renfort, et l'armée qu'elle rejoint. */
+  supply?: EntityId;
 }
 
 /** Mur de frontière, vu de tous : ses cases du territoire et leur solidité (`build` : secondes de chantier restantes). */

@@ -117,6 +117,7 @@ function armyView(world: World, a: Army, mine: boolean): ArmyView {
   }
   // embuscade : visible (pas de règle cachée), postée au bord de la route ; `true` une fois à sa place
   if (a.ambush) v.ambush = !!a.ambush.ready;
+  if (a.supply && a.target?.t === 'army') v.supply = a.target.id;
   if (world.roadNet && a.path.length > 0 && a.battle === null) {
     const k = (a.path[0] as Leg).k;
     if (k === 'ford' || k === 'off') v.slow = k;

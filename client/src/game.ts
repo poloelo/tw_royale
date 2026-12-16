@@ -1008,7 +1008,8 @@ export class GameClient {
       let html = this.tooltip.column(a, this.me) + this.battleLine(view, a);
       if (a.ambush !== undefined) html += `<hr>${a.ambush ? 'En embuscade au bord de la route' : 'Va se poster en embuscade'} : elle laisse passer la tête d’une colonne ennemie et charge quand la moitié a passé le carrefour, en la coupant. Une colonne qui la vise la combat normalement.`;
       if (a.owner === this.me && this.nav.net && !this.spectate && (this.ui.picked.length || this.ui.columns.some((c) => c !== a.id))) {
-        html += `<hr>Clic droit : la rejoindre, les armées fusionnent (la plus grosse garde sa bannière, l’autre rentre à son fort ou château).`;
+        if (this.ui.columns.some((c) => c !== a.id)) html += `<hr>Clic droit : la rejoindre, les armées fusionnent (la plus grosse garde sa bannière, l’autre rentre à son fort ou château).`;
+        if (this.ui.picked.length) html += `<hr>Clic droit : lui envoyer des renforts depuis les forts ou le château choisis, même si leur armée est dehors (ils ne comptent pas comme une armée). La colonne la suit, la rejoint même en bataille et fusionne ; on peut l’intercepter.`;
       }
       if (!this.isFriend(a.owner) && !this.spectate) {
         const ref: TargetRef = { t: 'army', id: a.id }, p = this.planFor(view, ref);

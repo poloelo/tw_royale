@@ -100,6 +100,8 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
   const spot = ambush ? ambushSpot(world, target) : null;
   if (typeof spot === 'string') return spot;
   let sent = 0, err: string | null = null, engines = 0;
+  // ravitaillement (`routes.supply`) : vers une de ses armées, la colonne est un renfort, pas une armée de plus
+  const supplying = onRoads(world) && CONFIG.routes.supply.enabled && target.t === 'army' && world.armies.get(target.id)?.owner === pid;
   for (const id of new Set(from)) {
     const b = world.buildings.get(id);
     if (!b || b.owner !== pid || !isLieu(b)) { err ??= 'Ce lieu n’est pas à vous'; continue; }
@@ -111,8 +113,10 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
       // une armée par bâtiment militaire (Paul, 2026-12-15) : un fort ou le château, sans son armée dehors, envoie au
       // moins `minArmy` hommes ; hors route : petites troupes seulement
       if (!isHold(b)) { err ??= 'Seuls un fort ou le château lèvent une armée'; continue; }
-      if (armyOut(world, b)) { err ??= `${b.kind === 'castle' ? 'Le château' : 'Ce fort'} a déjà son armée dehors : donnez-lui un ordre, ou attendez qu’elle rentre`; continue; }
-      if (n < CONFIG.routes.minArmy) { err ??= `Une armée compte au moins ${CONFIG.routes.minArmy} hommes`; continue; }
+      if (supplying) {
+        if (n < CONFIG.routes.supply.min) { err ??= `Un renfort compte au moins ${CONFIG.routes.supply.min} hommes`; continue; }
+      } else if (armyOut(world, b)) { err ??= `${b.kind === 'castle' ? 'Le château' : 'Ce fort'} a déjà son armée dehors : donnez-lui un ordre, ou attendez qu’elle rentre`; continue; }
+      else if (n < CONFIG.routes.minArmy) { err ??= `Une armée compte au moins ${CONFIG.routes.minArmy} hommes`; continue; }
       if (target.t === 'site' && !mayLeaveRoad(n) && !isNodeAt(world, dest)) { err ??= offroadMessage; continue; }
     }
     const path = columnPath(world, pid, b, dest, n);
@@ -120,7 +124,11 @@ export function levy(world: World, pid: PlayerId, from: EntityId[], pct: number,
     b.garrison -= n;
     const a = spawnArmy(world, pid, n, b.x, b.y);
     a.source = b.id;
-    if (onRoads(world)) { a.home = b.id; a.standard = true; }
+    if (supplying) {
+      a.supply = true;
+      world.stats.supplies = (world.stats.supplies ?? 0) + 1;
+      world.stats.supplyMen = (world.stats.supplyMen ?? 0) + n;
+    } else if (onRoads(world)) { a.home = b.id; a.standard = true; }
     a.path = path.slice(1);
     a.target = { ...dest.to };
     a.aim = aimOf(world, pid, a.target);
@@ -195,7 +203,8 @@ export function moveColumns(world: World, dt: number) {
     const t = a.target;
     if (t?.t === 'army') {
       const o = world.armies.get(t.id);
-      if (!o || o.dead) { if (onRoads(world)) postAt(a); else homeward(world, a, true); }
+      if (a.supply && o && !o.dead && o.target?.t === 'building') a.supplyDest = o.target.id;
+      if (!o || o.dead) { if (a.supply) supplyBack(world, a); else if (onRoads(world)) postAt(a); else homeward(world, a, true); }
       else if (world.tick >= a.repathAt) {
         const p = columnPath(world, a.owner, a, interceptPoint(world, a, o), a.count);
         if (p) a.path = p.slice(1);
@@ -292,7 +301,8 @@ export function resolveColumns(world: World) {
       if (allied(world, a.owner, b.owner)) {
         // une colonne libre qui vise une colonne amie engagée rejoint son camp
         for (const [free, busy] of [[a, b], [b, a]] as const) {
-          const k = free.battle === null && aims(free, busy) ? sideOf(world, busy) : null;
+          // (un renfort du ravitaillement, lui, fusionne : `roadMerges`)
+          const k = free.battle === null && !(free.supply && onRoads(world)) && aims(free, busy) ? sideOf(world, busy) : null;
           if (k !== null) joinBattle(world, world.battles.get(busy.battle!)!, k, free);
         }
         if (onRoads(world)) continue; // rework « routes » : `roadMerges`
@@ -347,6 +357,28 @@ function occupant(world: World, a: Army, L: Building): Army | null {
   return best;
 }
 
+/** Renfort (`routes.supply`) qui n'a plus d'armée : si elle est entrée dans le lieu qu'elle visait (prise, renfort), il
+ *  l'y suit ; sinon il rentre à son fort ou château s'il est encore à lui, sinon il reste posté là (un groupe sans
+ *  maison). */
+function supplyBack(world: World, a: Army) {
+  const into = a.supplyDest !== undefined ? world.buildings.get(a.supplyDest) : undefined;
+  const there = into && into.owner === a.owner ? columnPath(world, a.owner, a, into, a.count) : null;
+  if (into && there) {
+    world.stats.supplyInto = (world.stats.supplyInto ?? 0) + 1;
+    a.path = there.slice(1);
+    a.target = { t: 'building', id: into.id };
+    a.supply = false;
+    return;
+  }
+  const src = a.source !== null ? world.buildings.get(a.source) : undefined;
+  const path = src && src.owner === a.owner ? columnPath(world, a.owner, a, src, a.count) : null;
+  world.stats.supplyLost = (world.stats.supplyLost ?? 0) + 1;
+  if (!src || !path) { a.supply = false; postAt(a); return; }
+  a.path = path.slice(1);
+  a.target = { t: 'building', id: src.id };
+  a.supply = false;
+}
+
 /** Armée postée (rework « routes ») : arrivée, sans chemin ni cible, hors bataille. */
 const postedArmy = (a: Army) => a.battle === null && a.path.length === 0 && a.target === null;
 
@@ -364,14 +396,17 @@ function roadMerges(world: World) {
     if (a.dead || a.battle !== null || a.ban) continue;
     const joining = a.target?.t === 'army' ? world.armies.get(a.target.id) : undefined;
     for (const b of hash.query(a.x, a.y, Math.max(M.at, C.contact))) {
-      if (b === a || b.dead || a.dead || b.owner !== a.owner || b.battle !== null || b.ban) continue;
+      // un renfort du ravitaillement rejoint son armée même en bataille (`routes.supply`)
+      const feeds = a.supply && joining === b;
+      if (b === a || b.dead || a.dead || b.owner !== a.owner || (b.battle !== null && !feeds) || b.ban) continue;
       if (a.count + b.count > M.max) continue;
       let ok = false;
       if (joining === b) ok = distToLine(a.x, a.y, bodyLine(b)) <= C.contact + bodyHalfWidth(b.count);
       else if (b.id > a.id && postedArmy(a) && postedArmy(b)) ok = Math.hypot(a.x - b.x, a.y - b.y) <= M.at;
       if (!ok) continue;
       // la plus grosse reste (à égalité : celle qu'on rejoint, ou la plus ancienne)
-      const keep = a.count > b.count ? a : b.count > a.count ? b : joining === b ? b : a.id < b.id ? a : b;
+      const keep = feeds ? b : a.count > b.count ? a : b.count > a.count ? b : joining === b ? b : a.id < b.id ? a : b;
+      if (feeds) world.stats.supplyJoined = (world.stats.supplyJoined ?? 0) + 1;
       roadMerge(world, keep, keep === a ? b : a);
       if (a.dead) break;
     }
@@ -547,6 +582,7 @@ function cutColumn(world: World, a: Army, b: Army, line: Vec[]): Army | null {
   rear.aim = b.aim;
   // le porte-drapeau est en tête : l'arrière est un groupe sans bannière, mais reste l'armée du même bâtiment
   if (b.home !== undefined) { rear.home = b.home; rear.standard = false; }
+  if (b.supply) rear.supply = true;
   // jusqu'à la tête de la colonne (là où l'avant est passé), puis la même route
   const ahead: Leg[] = [];
   for (let i = hit.seg - 1; i >= 0; i--) ahead.push({ x: line[i].x, y: line[i].y, k: 'road' });

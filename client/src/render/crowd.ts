@@ -336,7 +336,7 @@ export class Crowds {
       shadowsOut.push(sh);
       // bannière de sa maison (une armée par fort ou château) : seulement le porte-drapeau ; déchirée et grise si sa
       // maison est tombée (sans bannière : l'arrière d'une colonne coupée)
-      if (r === 0 && c === Math.floor(width / 2) && (a.standard || a.home === undefined)) this.flags.push({ x: sp.x, y: sp.y, color: a.torn ? 0x8d877c : tint, u, alpha, torn: !!a.torn });
+      if (r === 0 && c === Math.floor(width / 2) && (a.standard || a.home === undefined)) this.flags.push({ x: sp.x, y: sp.y, color: a.torn ? 0x8d877c : tint, u: a.supply !== undefined ? u * CONFIG.routes.look.supplyFlag : u, alpha, torn: !!a.torn });
       if (q.x < minX) minX = q.x; if (q.x > maxX) maxX = q.x; if (q.y < minY) minY = q.y; if (q.y > maxY) maxY = q.y;
     }
     h.rx = Math.max(a.x - minX, maxX - a.x) + C.widthPx * u;

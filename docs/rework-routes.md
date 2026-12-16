@@ -290,3 +290,14 @@ Chaque passage à gué du réseau devient un pont sur toute la largeur de l'eau 
 **Rendu.** Chaque attaquant se range en arc de son côté, le défenseur se serre en cercle, une flèche discrète par front à la couleur de l'attaquant (`look.fronts`), poussière plus légère. Capture : `docs/captures/fronts-1.jpg`.
 
 **Contrôle** (graine 1, 14 bots) : fleuve 354 batailles sur route dont 5 à plusieurs fronts (9,5 s en moyenne), 4 pinces, survivant unique à 29,4 min ; archipel 380 dont 9, 6 pinces, 4 en vie à 29,7 min.
+
+### Ravitaillement (2026-12-15, retour de partie de Paul, A2)
+
+- Ordre : choisir un fort ou le château, clic droit sur une de ses armées. La levée est un renfort (`Army.supply`) même si l'armée du fort est dehors ; elle ne prend pas de place (`armyOut` et la limite d'armées l'ignorent). Au moins `routes.supply.min` (3) hommes.
+- Trajet recalculé vers l'armée toutes les `army.chaseRepath` s (comme une interception de sa propre armée) ; pointillé fin (`look.supplyWidth`, `supplyDashPx`, `supplyGapPx`), petite bannière (`look.supplyFlag`).
+- Au contact du corps de l'armée, il fusionne avec elle, même si elle se bat (seule exception à « pas de fusion pendant une bataille ») ; l'armée garde sa bannière et sa maison.
+- C'est une colonne comme une autre : interceptable, coupable (l'arrière reste un renfort).
+- L'armée entre dans le lieu qu'elle visait (prise, renfort) : le renfort l'y suit. Elle meurt : il rentre à son fort ou château (ou reste posté si celui-ci est tombé).
+- Bots (`routes.bot.supply`) : toutes les 8 s, une armée qui assiège un fort ou un château, ou se bat depuis 10 s, si son camp a au moins 0,7 × les hommes d'en face (défense comprise) ; le fort ou château le plus proche à moins de 35 s de marche envoie 60 % de son excédent au-dessus de 8 hommes (palier), au moins 6 ; un renfort en route par armée.
+- Premier essai (bataille de 10 s, 70 s de marche, sans condition de rapport de force) : 15 % des renforts arrivaient. Après réglage et la règle « il suit dans le lieu pris » : environ 75 % utiles.
+- Contrôle (graine 1, 14 bots) : fleuve 94 renforts (1 008 hommes) : 31 rejoints, 38 entrés dans le lieu pris, 15 rentrés ; survivant unique à 31,8 min. Archipel 87 : 21, 36, 19 ; à 37,8 min.
