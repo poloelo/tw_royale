@@ -1138,25 +1138,29 @@ export class GameClient {
 
   // ---- interactions ------------------------------------------------------
 
+  /** Ce qui est sous la souris. Partie B (B4) : forts, châteaux et armées se saisissent sur une zone nettement plus
+   *  grande que leur dessin (`hud.hit`), qui grandit quand on dézoome ; quand plusieurs zones se chevauchent, le plus
+   *  proche du curseur gagne (avant, une armée passait toujours devant un lieu). */
   private pick(view: WorldView, armies: ArmyView[], w: Vec): Pick {
-    const P = CONFIG.lieux.pick, z = this.cam.zoom, tol = P.tolerance / z;
+    const P = CONFIG.lieux.pick, H = CONFIG.hud.hit, z = this.cam.zoom, tol = P.tolerance / z;
     let best: Pick = null, bestD = Infinity;
-    // une colonne bouge : marge un peu plus large pour la saisir au vol
     for (const a of armies) {
-      // la nuée dessinée (ellipse) compte comme la colonne
-      const e = this.renderer.armyShape(a), dx = (w.x - a.x) / e.rx, dy = (w.y - e.cy) / e.ry;
-      const d = (Math.hypot(dx, dy) - 1) * Math.min(e.rx, e.ry);
-      if (d <= tol * 2 && d < bestD) { bestD = d; best = { t: 'army', a }; }
+      // la nuée dessinée (ellipse), agrandie
+      const e = this.renderer.armyShape(a);
+      const rx = Math.max(e.rx * H.pad, H.armyPx / z) + tol, ry = Math.max(e.ry * H.pad, H.armyPx / z) + tol;
+      const dx = w.x - a.x, dy = w.y - e.cy;
+      if ((dx / rx) ** 2 + (dy / ry) ** 2 > 1) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; best = { t: 'army', a }; }
     }
-    if (best) return best;
     const visible = new Set(view.buildings.map((b) => b.id));
     for (const b of [...view.buildings, ...this.memory.ghosts(view)]) {
-      // de loin, un lieu se dessine plus petit que sa pastille : on le saisit sur au moins `minRadius` px, et sur la
-      // pastille de garnison dessinée dessous (le chiffre est souvent ce qu'on vise)
-      const dx = w.x - b.x, dy = w.y - b.y;
-      let d = Math.hypot(dx, dy) - Math.max(b.r, P.minRadius / z);
-      if (isLieuView(b) && Math.abs(dx) <= P.labelHalfWidth / z && dy >= 0 && dy <= b.r + P.labelBelow / z) d = Math.min(d, 0);
-      if (d <= tol && d < bestD) { bestD = d; best = { t: 'building', b, ghost: !visible.has(b.id) }; }
+      const dx = w.x - b.x, dy = w.y - b.y, d = Math.hypot(dx, dy);
+      const big = b.kind === 'fort' || b.kind === 'castle';
+      const R = Math.max(b.r * (big ? H.pad : 1), (big ? H.lieuPx : P.minRadius) / z) + tol;
+      // la pastille de garnison dessinée dessous compte aussi (le chiffre est souvent ce qu'on vise)
+      const onLabel = isLieuView(b) && Math.abs(dx) <= P.labelHalfWidth / z && dy >= 0 && dy <= b.r + P.labelBelow / z;
+      if ((d <= R || onLabel) && d < bestD) { bestD = d; best = { t: 'building', b, ghost: !visible.has(b.id) }; }
     }
     return best;
   }

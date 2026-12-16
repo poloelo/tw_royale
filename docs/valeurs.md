@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (366 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (478 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (481 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -873,6 +873,9 @@ Interface de la partie B (maquette validée par Paul, 2026-12-16, `docs/maquette
 | `edgePan.enabled` | true | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
 | `edgePan.px` | 14 | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
 | `edgePan.speed` | 0.9 | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
+| `hit.lieuPx` | 34 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
+| `hit.armyPx` | 26 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
+| `hit.pad` | 1.5 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
 | `minimapMargin` | 18 | Marge de la minicarte au coin bas droite (px). |
 
 ### `interp`

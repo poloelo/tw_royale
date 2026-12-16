@@ -720,6 +720,10 @@ export const CONFIG = {
     radial: { holdMs: 300, r: 100, inner: 30 },
     /** B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. */
     edgePan: { enabled: true, px: 14, speed: 0.9 },
+    /** B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx`
+     *  px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du
+     *  curseur gagne. Les villages gardent `lieux.pick.minRadius`. */
+    hit: { lieuPx: 34, armyPx: 26, pad: 1.5 },
     /** Marge de la minicarte au coin bas droite (px). */
     minimapMargin: 18,
   },
