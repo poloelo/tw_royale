@@ -332,3 +332,24 @@ Contrôle (graine 1, 14 bots) : fleuve, survivant unique à 26,5 min (31,8 avec 
 - **Contrôle** (graine 1, 14 bots) :
   - lieux neutres : fleuve 14, 17, puis 0 à 15 min ; archipel 12, puis 0 dès 10 min ;
   - survivant unique : fleuve 25,1 min, archipel 19,1 min. Archipel passe sous la cible de 25 à 35 min ; la série A5 le dira.
+
+### Série A5 (2026-12-16, après A1 à A4)
+
+Archipel et fleuve 1-8, 14 bots, Normal (`docs/mesures/sim/2026-12-16-9cb0a30`, contre `2026-12-15-680581e`, la série d'après la décapitation).
+
+| | avant (`680581e`) | après A1-A4 (`9cb0a30`) |
+|---|---|---|
+| survivant unique | 15 sur 16, médiane 33,4 min | 16 sur 16, médiane 22,8 min |
+| dans la cible 25-35 min | 9 | 5 |
+| survivants à 10 / 15 / 20 / 25 min | 12 / 9 / 5 / 3 | 8 / 4 / 2 / 1 |
+| première élimination | 7,9 min | 7,0 min |
+| plus long combat sur un même lieu | 4,2 min | 3,5 min |
+| villages neutres à 5 / 10 / 15 / 20 min | 37 / 37,5 / 26 / 3 | 11 / 4,5 / 0 / 0 |
+| assauts de château (réussis) | 16,9 (76 %) | 16,3 (80 %) |
+
+- Victoires : archipel 17,7 à 30,2 min (médiane 22,8), fleuve 16,2 à 27,4 min (médiane 21,4). Plus aucune partie au-delà de 35 min, mais 11 sur 16 sous 25 min.
+- Batailles à plusieurs fronts : 11,6 par partie sur 330 batailles sur route, 20 s en moyenne.
+- Renforts : 117 par partie (1 282 hommes) ; 26 rejoignent leur armée, 52 entrent dans le lieu pris avec elle, 28 rentrent.
+- Villages ralliés : 197 par partie ; plus aucun village neutre dès 15 min (cible « presque 0 en milieu de partie » atteinte).
+- L'équilibre ne s'effondre pas (toujours un vainqueur, des combats courts, des assauts de château réussis à 80 %), mais les parties finissent trop tôt : le milieu de partie (10-20 min) élimine 6,3 royaumes par partie. Causes probables : le ralliement donne tous les villages en 10 min (le plus gros grossit sans se battre), les armées vont presque deux fois plus vite, les renforts suivent l'assaut.
+- Pistes proposées, non codées (Paul décide) : ralliement plus lent (`villageJoin.seconds` 25 → 60) ; pénalité de taille plus forte au-dessus de 100 hommes (`speedBySize` 200 → 0,75) ; trêve des châteaux plus longue.

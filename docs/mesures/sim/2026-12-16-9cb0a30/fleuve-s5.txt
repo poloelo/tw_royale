@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 5, 14 joueurs, normal)
+Fin : un seul survivant (Perrine) à 19,8 min
+Éliminations (13) : 6,9 · 7,6 · 7,8 · 8,4 · 8,4 · 8,7 · 10,5 · 10,9 · 11,7 · 13,3 · 16,8 · 17,2 · 19,8 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 19,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 28, le plus long 4,1 min, médiane 0,8 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 23 (le plus pris : 10 fois)
+Plus grand royaume à 3 min : 9,3 % de la terre (Lancelot)
+Lieux au bord de l'eau (< 150 u) : 32 sur 142 au départ ; pris à un royaume 5 (16 %), ailleurs 17 sur 110 (15 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 198
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,9 min (Edmond)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 2,8 min
+Prises de lieux : 251 (12,6/min), minutes sans prise : 0 sur 19
+  par minute : 89 17 17 22 23 19 13 9 11 1 10 3 1 3 3 2 2 1 3 2
+Assauts reçus par royaume : max 15 (Gauvain), moyenne 9,2
+  cibles : leader du moment 9 %, moitié faible 44 % (129 assauts sur des royaumes)
+  le plus attaqué (Gauvain) : 16 lieux au plus, 7e sur 14 — au milieu
+Batailles : 315, taille médiane 34 hommes ; interceptions : 226
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (6,9 · 7,6 · 7,8 · 8,4 · 8,4 · 8,7 · 10,5 · 10,9 · 11,7 · 13,3 · 16,8 · 17,2 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1313 (tués 331), colonnes coupées 13, ponts brûlés 0 ; charrettes 5519 parties, 5160 arrivées, 295 pillées (351 recrues), 59 perdues ; fusions 113 (plus grosse armée 123) ; embuscades 16 (charges 1, coupes 1) ; batailles à plusieurs fronts 7 (23.4 s en moyenne) ; renforts 117 (1308 hommes, 20 arrivés, 63 entrés dans le lieu pris, 23 rentrés)
+Diplomatie : pactes de non-agression 4 (expirés 1), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 151 (rien)
+Lieux neutres restants : 3 min 9, 6 min 17, 10 min 0
+Calcul : 2,25 ms par tick
