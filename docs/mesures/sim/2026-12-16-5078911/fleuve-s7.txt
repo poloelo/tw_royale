@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Daria) à 30,9 min
+Éliminations (13) : 7,5 · 7,8 · 8,7 · 8,7 · 8,8 · 10,0 · 10,7 · 11,8 · 12,9 · 16,0 · 20,4 · 26,5 · 30,9 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 30,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 32, le plus long 4,1 min, médiane 0,8 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 35 (le plus pris : 10 fois)
+Plus grand royaume à 3 min : 11,9 % de la terre (Helga)
+Lieux au bord de l'eau (< 150 u) : 32 sur 141 au départ ; pris à un royaume 5 (16 %), ailleurs 16 sur 109 (15 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 126
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,5 min (Godric)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,0 min
+Prises de lieux : 291 (9,4/min), minutes sans prise : 4 sur 30
+  par minute : 81 29 17 31 25 19 9 5 14 8 4 4 8 7 4 6 4 3 3 0 1 0 3 1 1 0 1 1 0 1 1
+Assauts reçus par royaume : max 18 (Daria), moyenne 10,3
+  cibles : leader du moment 13 %, moitié faible 54 % (144 assauts sur des royaumes)
+  le plus attaqué (Daria) : 155 lieux au plus, 1e sur 14 — le leader
+Batailles : 432, taille médiane 37 hommes ; interceptions : 453
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,5 · 7,8 · 8,7 · 8,7 · 8,8 · 10,0 · 10,7 · 11,8 · 12,9 · 16,0 · 20,4 · 26,5 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1814 (tués 479), colonnes coupées 22, ponts brûlés 0 ; charrettes 7974 parties, 7334 arrivées, 572 pillées (701 recrues), 56 perdues ; fusions 151 (plus grosse armée 124) ; embuscades 21 (charges 4, coupes 4) ; batailles à plusieurs fronts 21 (13.5 s en moyenne) ; renforts 140 (1701 hommes, 35 arrivés, 61 entrés dans le lieu pris, 34 rentrés)
+Diplomatie : pactes de non-agression 7 (expirés 1), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 155 (rien)
+Lieux neutres restants : 3 min 15, 6 min 29, 10 min 9
+Calcul : 1,47 ms par tick

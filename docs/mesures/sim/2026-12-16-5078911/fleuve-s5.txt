@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 5, 14 joueurs, normal)
+Fin : un seul survivant (Lancelot) à 25,8 min
+Éliminations (13) : 7,1 · 7,8 · 8,4 · 9,1 · 9,2 · 9,5 · 12,2 · 15,5 · 16,2 · 19,0 · 19,6 · 22,4 · 25,8 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 25,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 32, le plus long 6,2 min, médiane 0,7 min, plus de 3 min 1
+Lieux pris 3 fois ou plus : 25 (le plus pris : 27 fois)
+Plus grand royaume à 3 min : 9,4 % de la terre (Zoran)
+Lieux au bord de l'eau (< 150 u) : 32 sur 142 au départ ; pris à un royaume 4 (13 %), ailleurs 20 sur 110 (18 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 184
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,1 min (Brunhild)
+Agonie (moitié du max de lieux → élimination) : médiane 1,3 min, max 6,5 min
+Prises de lieux : 305 (11,8/min), minutes sans prise : 4 sur 25
+  par minute : 91 23 15 31 29 18 12 7 15 17 5 5 8 9 3 4 2 0 0 3 0 0 2 1 3 2
+Assauts reçus par royaume : max 21 (Isolde), moyenne 11,6
+  cibles : leader du moment 11 %, moitié faible 48 % (162 assauts sur des royaumes)
+  le plus attaqué (Isolde) : 21 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 434, taille médiane 32 hommes ; interceptions : 358
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,1 · 7,8 · 8,4 · 9,1 · 9,2 · 9,5 · 12,2 · 15,5 · 16,2 · 19,0 · 19,6 · 22,4 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1944 (tués 490), colonnes coupées 23, ponts brûlés 0 ; charrettes 6735 parties, 6296 arrivées, 363 pillées (433 recrues), 66 perdues ; fusions 151 (plus grosse armée 137) ; embuscades 28 (charges 4, coupes 3) ; batailles à plusieurs fronts 12 (14.6 s en moyenne) ; renforts 124 (1296 hommes, 19 arrivés, 62 entrés dans le lieu pris, 32 rentrés)
+Diplomatie : pactes de non-agression 5 (expirés 0), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 152 (rien)
+Lieux neutres restants : 3 min 8, 6 min 27, 10 min 15
+Calcul : 1,70 ms par tick

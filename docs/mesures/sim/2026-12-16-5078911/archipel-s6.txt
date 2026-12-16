@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 6, 14 joueurs, normal)
+Fin : un seul survivant (Frédégonde) à 31,4 min
+Éliminations (13) : 7,4 · 7,5 · 8,8 · 8,9 · 10,4 · 10,5 · 11,2 · 11,9 · 13,2 · 13,4 · 14,5 · 19,2 · 31,4 min
+Survivants : 25 min 2, 35 min 1, 45 min 1 ; survivant unique à 31,4 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 41, le plus long 3,7 min, médiane 0,7 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 34 (le plus pris : 17 fois)
+Plus grand royaume à 3 min : 8,9 % de la terre (Hildegarde)
+Lieux au bord de l'eau (< 150 u) : 88 sur 135 au départ ; pris à un royaume 16 (18 %), ailleurs 5 sur 47 (11 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 111
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,4 min (Magnus)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,3 min
+Prises de lieux : 317 (10,1/min), minutes sans prise : 5 sur 31
+  par minute : 83 22 17 33 22 10 25 13 13 14 13 4 4 11 5 3 2 3 3 4 0 0 1 2 2 2 4 1 0 0 0 1
+Assauts reçus par royaume : max 28 (Frédégonde), moyenne 11,2
+  cibles : leader du moment 23 %, moitié faible 52 % (157 assauts sur des royaumes)
+  le plus attaqué (Frédégonde) : 149 lieux au plus, 1e sur 14 — le leader
+Batailles : 356, taille médiane 33 hommes ; interceptions : 258
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,4 · 7,5 · 8,8 · 8,9 · 10,4 · 10,5 · 11,2 · 11,9 · 13,2 · 13,4 · 14,5 · 19,2 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 2008 (tués 520), colonnes coupées 15, ponts brûlés 0 ; charrettes 6639 parties, 6272 arrivées, 293 pillées (348 recrues), 63 perdues ; fusions 122 (plus grosse armée 137) ; embuscades 13 (charges 3, coupes 3) ; batailles à plusieurs fronts 12 (9.4 s en moyenne) ; renforts 114 (1180 hommes, 25 arrivés, 62 entrés dans le lieu pris, 16 rentrés)
+Diplomatie : pactes de non-agression 4 (expirés 2), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 149 (rien)
+Lieux neutres restants : 3 min 12, 6 min 29, 10 min 23
+Calcul : 1,44 ms par tick

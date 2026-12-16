@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 3, 14 joueurs, normal)
+Fin : un seul survivant (Sigurd) à 35,8 min
+Éliminations (13) : 7,3 · 8,4 · 8,9 · 10,8 · 11,2 · 12,5 · 13,6 · 14,4 · 14,6 · 14,9 · 20,0 · 21,3 · 35,8 min
+Survivants : 25 min 2, 35 min 2, 45 min 1 ; survivant unique à 35,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 27, le plus long 4,5 min, médiane 0,6 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 36 (le plus pris : 13 fois)
+Plus grand royaume à 3 min : 9,7 % de la terre (Sancha)
+Lieux au bord de l'eau (< 150 u) : 84 sur 138 au départ ; pris à un royaume 11 (13 %), ailleurs 14 sur 54 (26 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 109
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,3 min (Ximena)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 4,5 min
+Prises de lieux : 294 (8,2/min), minutes sans prise : 11 sur 35
+  par minute : 82 26 17 21 18 28 14 7 17 5 9 15 12 3 6 3 1 1 0 1 1 1 0 1 0 0 0 0 0 0 0 0 1 3 0 1
+Assauts reçus par royaume : max 19 (Déodat), moyenne 9,7
+  cibles : leader du moment 23 %, moitié faible 32 % (136 assauts sur des royaumes)
+  le plus attaqué (Déodat) : 54 lieux au plus, 3e sur 14 — parmi les forts
+Batailles : 489, taille médiane 34 hommes ; interceptions : 537
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,3 · 8,4 · 8,9 · 10,8 · 11,2 · 12,5 · 13,6 · 14,4 · 14,6 · 14,9 · 20,0 · 21,3 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1659 (tués 413), colonnes coupées 19, ponts brûlés 0 ; charrettes 8192 parties, 7510 arrivées, 588 pillées (715 recrues), 79 perdues ; fusions 155 (plus grosse armée 99) ; embuscades 28 (charges 4, coupes 2) ; batailles à plusieurs fronts 20 (21.5 s en moyenne) ; renforts 143 (1497 hommes, 38 arrivés, 57 entrés dans le lieu pris, 34 rentrés)
+Diplomatie : pactes de non-agression 6 (expirés 2), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 149 (rien)
+Lieux neutres restants : 3 min 17, 6 min 21, 10 min 11
+Calcul : 1,41 ms par tick
