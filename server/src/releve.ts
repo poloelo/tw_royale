@@ -91,6 +91,11 @@ export interface RoutesResume {
   merges: number; maxArmy: number;
   /** Embuscades posées, charges, colonnes coupées par elles. */
   ambush: { set: number; charges: number; cuts: number };
+  /** Retours de partie (A1, A2, A4) : batailles sur route, à plusieurs fronts (secondes en tout), encerclées ;
+   *  renforts envoyés (hommes, rejoints, entrés dans le lieu pris, rentrés) ; villages ralliés. */
+  fronts?: { battles: number; multi: number; seconds: number; encircled: number };
+  supply?: { sent: number; men: number; joined: number; into: number; back: number };
+  rallied?: number;
   /** Pactes de non-agression signés, rompus (trahisons). */
   pacts: { signed: number; broken: number };
   /** Décapitation (Paul, 2026-12-15) : assauts de château lancés après 20 min par le royaume qui tenait alors le plus
@@ -427,6 +432,9 @@ export class Releve {
       badArrivals: { ...(st.badArrivals ?? {}) },
       merges: st.merges ?? 0, maxArmy: Math.max(st.maxArmy ?? 0, A.sizeMax),
       ambush: { set: st.ambushes ?? 0, charges: st.ambushCharges ?? 0, cuts: st.ambushCuts ?? 0 },
+      fronts: { battles: st.frontBattles ?? 0, multi: st.multiFront ?? 0, seconds: (st.multiFrontTicks ?? 0) / CONFIG.tickRate, encircled: st.encircledBattles ?? 0 },
+      supply: { sent: st.supplies ?? 0, men: st.supplyMen ?? 0, joined: st.supplyJoined ?? 0, into: st.supplyInto ?? 0, back: st.supplyLost ?? 0 },
+      rallied: st.rallied ?? 0,
       pacts: { ...this.pacts },
       leaderCastleAssaults: this.leaderAssaults,
       fortTakes: { n: this.fortStats.n, held: this.fortStats.n - this.fortStats.retaken },
