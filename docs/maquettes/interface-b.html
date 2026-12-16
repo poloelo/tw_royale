@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Châteaux — maquette de l'interface (partie B)</title>
+<style>
+  :root {
+    --parch: #f4ead3; --parch2: #eadcbc; --wood: #b88a55; --wood-d: #7a5530; --ink: #3b2d20; --muted: #7a6a55;
+    --me: #3a6fd8; --war: #c8432b; --peace: #4a9fc9; --gold: #d9a521;
+    --font: "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a2218; font-family: var(--font); color: var(--ink); }
+  .screen { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: url(fond-carte.jpg) 0 0 / 1920px 1080px; }
+  .panel {
+    position: absolute; background: linear-gradient(180deg, var(--parch), var(--parch2));
+    border: 2px solid var(--wood); border-radius: 14px; box-shadow: 0 6px 18px rgba(30,20,10,.35), inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .shield { width: 34px; height: 40px; flex: none; }
+  .big { font-size: 22px; font-weight: 700; }
+  .lbl { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .num { font-size: 20px; font-weight: 700; }
+  /* 1. carte du royaume */
+  #realm { left: 18px; top: 18px; width: 380px; padding: 12px 16px; }
+  #realm .head { display: flex; gap: 12px; align-items: center; }
+  #realm .stats { display: flex; gap: 22px; margin-top: 10px; }
+  #realm .pacts { margin-top: 10px; display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
+  #realm .pacts svg { width: 20px; height: 24px; }
+  /* 2. mâts */
+  #masts { left: 18px; top: 168px; padding: 10px 14px; display: flex; gap: 14px; }
+  .mast { width: 64px; text-align: center; font-size: 13px; cursor: pointer; }
+  .mast svg { width: 54px; height: 64px; display: block; margin: 0 auto 2px; }
+  .mast b { display: block; font-size: 16px; }
+  .mast.out { color: var(--muted); }
+  /* 3. alertes */
+  #alerts { left: 50%; transform: translateX(-50%); top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .alert { position: static; padding: 9px 18px; font-size: 17px; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .alert.war { border-color: var(--war); box-shadow: 0 0 0 3px rgba(200,67,43,.25), 0 6px 18px rgba(30,20,10,.35); }
+  .alert .go { font-size: 13px; color: var(--muted); }
+  /* 4. classement + icônes */
+  #sys { right: 18px; top: 18px; padding: 6px 8px; display: flex; gap: 4px; align-items: center; }
+  #sys .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; background: rgba(184,138,85,.18); }
+  #sys .clock { padding: 0 10px; font-weight: 700; font-size: 18px; }
+  #rank { right: 18px; top: 80px; width: 260px; padding: 10px 12px; font-size: 16px; }
+  #rank .row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; }
+  #rank .row svg { width: 18px; height: 22px; }
+  #rank .row .n { margin-left: auto; font-weight: 700; }
+  #rank .leader { background: rgba(217,165,33,.28); outline: 2px solid var(--gold); }
+  #rank .mine { background: rgba(58,111,216,.15); }
+  #rank .sep { text-align: center; color: var(--muted); line-height: .6; }
+  /* 5. panneau contextuel */
+  #ctx { left: 50%; transform: translateX(-50%); bottom: 18px; width: 640px; padding: 14px 18px; display: flex; gap: 20px; align-items: center; }
+  #ctx .ring { width: 150px; height: 150px; flex: none; }
+  #ctx .info { flex: 1; }
+  #ctx .title { display: flex; gap: 10px; align-items: baseline; }
+  #ctx .acts { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; border: 2px solid var(--wood-d); border-radius: 12px; background: linear-gradient(180deg, #fff6e2, #e9d6ad); padding: 8px 6px; text-align: center; font-size: 15px; font-weight: 600; }
+  .btn .i { display: block; font-size: 24px; }
+  .hint { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  /* 6. fil des événements */
+  #feed { left: 18px; bottom: 18px; width: 420px; display: flex; flex-direction: column; gap: 6px; }
+  .ev { position: static; padding: 7px 12px; font-size: 15px; border-radius: 10px; }
+  .ev:nth-child(1) { opacity: .35; } .ev:nth-child(2) { opacity: .6; } .ev:nth-child(3) { opacity: .85; }
+  /* carte : noms, survol, menu, zones de clic, trajets */
+  .kname { position: absolute; font-weight: 800; font-size: 26px; color: #fff; letter-spacing: .03em;
+    text-shadow: 0 0 3px #2a1d10, 0 0 3px #2a1d10, 1px 1px 0 #2a1d10, -1px -1px 0 #2a1d10, 1px -1px 0 #2a1d10, -1px 1px 0 #2a1d10; }
+  .hover { position: absolute; padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 15px; }
+  .callout { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: #c8432b; color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 16px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 9; }
+  svg.overlay { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  .chev { stroke-dasharray: 2 26; animation: march 1s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -28; } }
+  /* document sous l'écran */
+  .doc { width: 1920px; padding: 40px 60px 80px; background: var(--parch); }
+  .doc h1 { margin: 0 0 6px; } .doc h2 { margin: 34px 0 10px; border-bottom: 2px solid var(--wood); padding-bottom: 4px; }
+  .doc table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  .doc th, .doc td { border: 1px solid #cdb98f; padding: 6px 10px; text-align: left; vertical-align: top; }
+  .doc th { background: #e4d2a8; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 8px; font-weight: 700; font-size: 13px; }
+  .k { background: #cfe8c4; } .s { background: #f0c4b8; } .d { background: #c9dcf2; } .f { background: #eee0a8; }
+  .doc .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .doc li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <!-- carte : trajet ennemi vers mon château (B6), menu circulaire (B3), zones de clic (B4) -->
+  <svg class="overlay" viewBox="0 0 1920 1080">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e8892b"/></marker>
+    </defs>
+    <!-- B6 : trajet de l'armée de Thibault (33) vers mon château : plus épais, chevrons animés à sa couleur, contrasté car il vise un de mes lieux -->
+    <path d="M820,232 C860,244 890,250 908,262 C922,300 935,350 944,400 C950,440 954,470 956,498" fill="none" stroke="#2a1d10" stroke-width="13" stroke-linecap="round" opacity=".55"/>
+    <path d="M820,232 C860,244 890,250 908,262 C922,300 935,350 944,400 C950,440 954,470 956,498" fill="none" stroke="#e8892b" stroke-width="8" stroke-linecap="round"/>
+    <path class="chev" d="M820,232 C860,244 890,250 908,262 C922,300 935,350 944,400 C950,440 954,470 956,498" fill="none" stroke="#fff3dc" stroke-width="8" stroke-linecap="round"/>
+    <!-- réticule gardé sur le lieu visé -->
+    <g transform="translate(958,540)" stroke="#c8432b" stroke-width="4" fill="none">
+      <circle r="62" stroke-dasharray="14 10"/><path d="M0,-78 v20 M0,58 v20 M-78,0 h20 M58,0 h20"/>
+    </g>
+    <!-- B6 : flèche de convergence (deuxième armée, 16, qui arrive par l'est) -->
+    <path d="M1060,262 C1100,300 1080,420 1010,500" fill="none" stroke="#e8892b" stroke-width="5" stroke-dasharray="10 8" marker-end="url(#arr)" opacity=".9"/>
+
+    <!-- B4 : zones de clic (dessin = trait plein, zone = tirets) -->
+    <g fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5" stroke-dasharray="7 6">
+      <circle cx="1160" cy="410" r="58"/>
+      <circle cx="808" cy="236" r="44"/>
+    </g>
+
+    <!-- B3 : menu circulaire (clic droit maintenu sur un carrefour, avec une armée choisie) -->
+    <g transform="translate(1335,765)">
+      <circle r="92" fill="rgba(244,234,211,.95)" stroke="#7a5530" stroke-width="3"/>
+      <circle r="30" fill="#e9d6ad" stroke="#7a5530" stroke-width="2"/>
+      <path d="M0,-30 V-92 M0,30 V92 M-30,0 H-92 M30,0 H92" stroke="#b88a55" stroke-width="2"/>
+      <g font-family="Segoe UI, Noto Sans, Arial" font-size="14" font-weight="700" fill="#3b2d20" text-anchor="middle">
+        <text x="0" y="-62">🌿</text><text x="0" y="-44">Embuscade</text>
+        <text x="58" y="-4">🚩</text><text x="58" y="14">Aller ici</text>
+        <text x="0" y="62">↩</text><text x="0" y="80">Rentrer</text>
+        <text x="-58" y="-4">✋</text><text x="-58" y="14">Annuler</text>
+      </g>
+    </g>
+  </svg>
+
+  <!-- B5 : noms de royaume en blanc cerné d'encre -->
+  <div class="kname" style="left:1180px;top:118px">Royaume de Thibault</div>
+  <div class="kname" style="left:200px;top:380px;font-size:22px">Royaume de Sigurd</div>
+  <div class="kname" style="left:860px;top:690px;font-size:22px">Mon royaume</div>
+
+  <!-- B5 : survol d'un territoire -->
+  <div class="panel hover" style="left:1440px;top:520px">
+    <svg class="shield" viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#e8892b" stroke="#3b2d20" stroke-width="2"/><path d="M2,14 H32" stroke="#fff" stroke-width="4"/></svg>
+    <div><b style="font-size:17px">Thibault</b><br>9 forts · ~240 hommes<br><span style="color:var(--peace);font-weight:700">● En paix</span> · clic : sa fiche</div>
+  </div>
+  <div style="position:absolute;left:1418px;top:500px;font-size:26px">🖱</div>
+
+  <!-- 1. carte du royaume -->
+  <div class="panel" id="realm">
+    <div class="head">
+      <svg class="shield" viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#3a6fd8" stroke="#3b2d20" stroke-width="2"/><path d="M17,8 V30 M8,16 H26" stroke="#fff" stroke-width="3"/></svg>
+      <div><div class="big">Royaume de Seigneur</div><div style="color:var(--muted)">12ᵉ sur 14</div></div>
+    </div>
+    <div class="stats">
+      <div><div class="lbl">Hommes</div><div class="num">74</div></div>
+      <div><div class="lbl">Forts</div><div class="num">2</div></div>
+      <div><div class="lbl">Villages</div><div class="num">5</div></div>
+      <div><div class="lbl">Recrues</div><div class="num" style="color:#3c8a3c">+0,4/s</div></div>
+    </div>
+    <div class="pacts">Pactes :
+      <svg viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#e8892b" stroke="#3b2d20" stroke-width="2"/></svg> Thibault 3:12
+    </div>
+  </div>
+
+  <!-- 2. mâts : une place d'armée par fort ou château -->
+  <div class="panel" id="masts">
+    <div class="mast"><svg viewBox="0 0 54 64"><path d="M12,4 V62" stroke="#5a4028" stroke-width="3"/><path d="M13,6 H46 L38,17 L46,28 H13 Z" fill="#3a6fd8" stroke="#3b2d20" stroke-width="2"/><rect x="4" y="56" width="16" height="6" fill="#7a5530"/></svg><b>50</b>Château</div>
+    <div class="mast out"><svg viewBox="0 0 54 64"><path d="M12,4 V62" stroke="#5a4028" stroke-width="3"/><rect x="4" y="56" width="16" height="6" fill="#7a5530"/><circle cx="34" cy="30" r="11" fill="#3a6fd8" stroke="#3b2d20" stroke-width="2"/><text x="34" y="35" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">24</text></svg><b>dehors</b>Fort du Gué</div>
+    <div class="mast"><svg viewBox="0 0 54 64"><path d="M12,4 V62" stroke="#5a4028" stroke-width="3"/><path d="M13,6 H46 L38,17 L46,28 H13 Z" fill="#3a6fd8" stroke="#3b2d20" stroke-width="2"/><rect x="4" y="56" width="16" height="6" fill="#7a5530"/></svg><b>18</b>Fort des Pins</div>
+  </div>
+
+  <!-- 3. alertes -->
+  <div id="alerts" style="position:absolute">
+    <div class="panel alert war">⚔ <b>Thibault</b> marche sur votre château : 33 + 16 hommes · 18 s <span class="go">clic : y aller</span></div>
+    <div class="panel alert">🏰 Trêve des châteaux : 1:47</div>
+  </div>
+
+  <!-- 4. icônes système et classement -->
+  <div class="panel" id="sys"><span class="clock">8:12</span><div class="ic">⏸</div><div class="ic">×2</div><div class="ic">🔊</div><div class="ic">📜</div><div class="ic">☰</div></div>
+  <div class="panel" id="rank">
+    <div class="lbl" style="display:flex;justify-content:space-between">Royaumes · 14 <span>▾</span></div>
+    <div class="row leader"><svg viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#e040c8" stroke="#3b2d20" stroke-width="2"/></svg>👑 Tancrède<span class="n">21</span></div>
+    <div class="row"><svg viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#7a4cc8" stroke="#3b2d20" stroke-width="2"/></svg>Odile<span class="n">20</span></div>
+    <div class="row"><svg viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#d84a7a" stroke="#3b2d20" stroke-width="2"/></svg>Isolde<span class="n">18</span></div>
+    <div class="sep">⋮</div>
+    <div class="row mine"><svg viewBox="0 0 34 40"><path d="M2,2 H32 V20 C32,30 17,38 17,38 C17,38 2,30 2,20 Z" fill="#3a6fd8" stroke="#3b2d20" stroke-width="2"/></svg><b>Vous</b><span class="n">7</span></div>
+  </div>
+
+  <!-- 5. panneau contextuel (seulement avec une sélection) -->
+  <div class="panel" id="ctx">
+    <svg class="ring" viewBox="-75 -75 150 150">
+      <g stroke="#7a5530" stroke-width="2">
+        <path d="M0,-70 A70,70 0 0 1 70,0 L44,0 A44,44 0 0 0 0,-44 Z" fill="#e9d6ad"/>
+        <path d="M70,0 A70,70 0 0 1 0,70 L0,44 A44,44 0 0 0 44,0 Z" fill="#3a6fd8"/>
+        <path d="M0,70 A70,70 0 0 1 -70,0 L-44,0 A44,44 0 0 0 0,44 Z" fill="#e9d6ad"/>
+        <path d="M-70,0 A70,70 0 0 1 0,-70 L0,-44 A44,44 0 0 0 -44,0 Z" fill="#e9d6ad"/>
+      </g>
+      <g font-family="Segoe UI, Noto Sans, Arial" font-size="13" font-weight="700" text-anchor="middle" fill="#3b2d20">
+        <text x="40" y="-32">25</text><text x="40" y="44" fill="#fff">50</text><text x="-40" y="44">75</text><text x="-40" y="-32">100</text>
+        <text x="0" y="4" font-size="26">25</text><text x="0" y="20" font-size="11" fill="#7a6a55">hommes</text>
+      </g>
+    </svg>
+    <div class="info">
+      <div class="title"><span class="big">Château</span><span style="color:var(--muted)">50 / 50 hommes · plein · défense ×1,3</span></div>
+      <div class="hint">Clic droit sur la carte : envoyer 50 % (25 hommes). Clic droit sur une de vos armées : la renforcer.</div>
+      <div class="acts">
+        <div class="btn"><span class="i">⚔</span>Lever l'armée</div>
+        <div class="btn"><span class="i">🌿</span>Embuscade</div>
+        <div class="btn"><span class="i">🎯</span>Voir son armée</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. fil des événements -->
+  <div id="feed" style="position:absolute">
+    <div class="panel ev">Odile a pris le fort du Saule</div>
+    <div class="panel ev">Votre village de Brune s'est rallié</div>
+    <div class="panel ev">Renfort arrivé : +12 à l'armée du Gué</div>
+    <div class="panel ev">⚔ Embuscade ! L'armée de Sigurd est coupée</div>
+  </div>
+
+  <!-- repères numérotés -->
+  <div class="callout" style="left:404px;top:20px">1</div>
+  <div class="callout" style="left:270px;top:168px">2</div>
+  <div class="callout" style="left:1340px;top:20px">3</div>
+  <div class="callout" style="left:1882px;top:82px">4</div>
+  <div class="callout" style="left:1296px;top:900px">5</div>
+  <div class="callout" style="left:446px;top:900px">6</div>
+  <div class="callout" style="left:1660px;top:862px">7</div>
+  <div class="callout" style="left:1260px;top:84px">8</div>
+  <div class="callout" style="left:1700px;top:520px">9</div>
+  <div class="callout" style="left:1430px;top:672px">10</div>
+  <div class="callout" style="left:1224px;top:356px">11</div>
+  <div class="callout" style="left:780px;top:290px">12</div>
+</div>
+
+<div class="doc">
+  <h1>Partie B — maquette de l'interface et schéma de contrôle</h1>
+  <p>Écran ci-dessus : 1920 × 1080, carte réelle (archipel, graine 1, 8 min) sous une interface dessinée en HTML. Les chiffres du HUD sont des exemples (château + 2 forts pour montrer les deux états des mâts). Rien n'est codé : j'attends ta validation.</p>
+
+  <h2>Repères de la maquette</h2>
+  <div class="cols"><ol>
+    <li><b>Mon royaume</b> (haut gauche) : blason, nom, rang, hommes, forts, villages, recrues ; pactes en cours (blason + temps restant, clic : sa fiche).</li>
+    <li><b>Mâts</b> : une place d'armée par fort ou château. Bannière = armée à la maison (son effectif) ; mât vide = armée dehors (pastille de son effectif). Clic : caméra sur l'armée et elle est choisie.</li>
+    <li><b>Alertes</b> (haut centre) : menace sur un de mes lieux, trêves, marque du traître, proposition de pacte (boutons Accepter / Refuser). Clic : caméra sur l'événement.</li>
+    <li><b>Icônes</b> et <b>classement</b> (haut droite) : horloge, pause, vitesse, son, journal, menu ; classement compact (3 premiers + moi), leader surligné d'or, repliable (▾).</li>
+    <li><b>Panneau contextuel</b> (bas centre), seulement s'il y a une sélection : anneau 25/50/75/100 % cliquable (la dernière part est gardée), hommes qui partiront au centre, grosses actions.</li>
+    <li><b>Fil des événements</b> (bas gauche) : 4 lignes au plus, qui s'effacent seules en 8 s.</li>
+  </ol><ol start="7">
+    <li><b>Minicarte</b> (bas droite) : clic ou glisser = caméra.</li>
+    <li><b>Noms de royaume</b> en blanc cerné d'encre, jamais à la couleur du territoire.</li>
+    <li><b>Survol d'un territoire ou d'une frontière</b> : étiquette (blason, nom, forts, hommes, relation) et frontière surlignée ; clic : sa fiche (pacte : proposer, rompre).</li>
+    <li><b>Menu circulaire</b> : clic droit maintenu (sans bouger) sur la carte ; ordres spéciaux (embuscade, aller ici, rentrer, annuler).</li>
+    <li><b>Zones de clic</b> (tirets) nettement plus grandes que le dessin, qui grandissent quand on dézoome ; si deux se chevauchent, le plus proche du curseur gagne.</li>
+    <li><b>Trajets</b> épais à chevrons animés de la couleur du royaume ; plus contrastés (cerne sombre) quand ils visent un de mes lieux ; réticule gardé ; flèche de convergence pour chaque armée qui vise le même lieu.</li>
+  </ol></div>
+
+  <h2>Inventaire de l'interface actuelle</h2>
+  <p><span class="tag k">gardé</span> <span class="tag d">déplacé</span> <span class="tag f">fusionné</span> <span class="tag s">supprimé</span></p>
+  <table>
+    <tr><th>Élément actuel</th><th>Où</th><th>Devenir</th><th>Où et comment</th></tr>
+    <tr><td>Nom du royaume et rang</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>carte du royaume (1)</td></tr>
+    <tr><td>Lieux (n, dont châteaux)</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>forts et villages dans la carte du royaume (1)</td></tr>
+    <tr><td>Hommes / plafond, barre, recrues/s</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>hommes et recrues dans (1) ; le plafond passe dans le panneau du lieu choisi (5)</td></tr>
+    <tr><td>Armées n / limite</td><td>barre du haut</td><td><span class="tag f">fusionné</span></td><td>remplacé par les mâts (2)</td></tr>
+    <tr><td>« dans vos lieux · en colonnes · plein »</td><td>barre du haut</td><td><span class="tag s">supprimé</span></td><td>les mâts disent qui est dehors, la carte montre « plein »</td></tr>
+    <tr><td>📜 journal, son et volume, vitesses ×1…×16, pause</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>icônes en haut à droite (4) ; volume au clic sur 🔊</td></tr>
+    <tr><td>Bandeau trêve / trêve des châteaux / marque du traître</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>alertes (3)</td></tr>
+    <tr><td>Nombre de royaumes, horloge</td><td>barre du haut</td><td><span class="tag d">déplacé</span></td><td>horloge en (4), nombre dans le titre du classement</td></tr>
+    <tr><td>Carte · graine</td><td>barre du haut</td><td><span class="tag s">supprimé</span></td><td>reste dans le menu ☰ et l'écran de fin</td></tr>
+    <tr><td>Classement des royaumes (10 lignes)</td><td>gauche</td><td><span class="tag d">déplacé</span></td><td>haut droite, compact (3 premiers + moi), leader surligné (4)</td></tr>
+    <tr><td>Mes réservoirs (R)</td><td>droite</td><td><span class="tag s">supprimé</span></td><td>les mâts et les garnisons sur la carte le remplacent</td></tr>
+    <tr><td>Mes liens</td><td>droite</td><td><span class="tag f">fusionné</span></td><td>pactes dans la carte du royaume (1)</td></tr>
+    <tr><td>Panneau du lieu (garnison, recrues, défense, influence)</td><td>droite</td><td><span class="tag f">fusionné</span></td><td>panneau contextuel (5), une ligne ; détail au survol</td></tr>
+    <tr><td>Aménagements (remparts, caserne), engin de siège</td><td>droite</td><td><span class="tag s">supprimé</span></td><td>débranchés sur cette branche</td></tr>
+    <tr><td>Lever 1–4 et curseur de part</td><td>barre du bas</td><td><span class="tag f">fusionné</span></td><td>anneau 25/50/75/100 % (5) ; molette sur l'anneau : pas de 5 % ; touches 1–4 facultatives</td></tr>
+    <tr><td>Choisir Villages / Villes / Châteaux (X, C, B)</td><td>barre du bas</td><td><span class="tag s">supprimé</span></td><td>ancien modèle (seuls forts et château lèvent)</td></tr>
+    <tr><td>Mur (P), Engin (E), Ban (V)</td><td>barre du bas</td><td><span class="tag s">supprimé</span></td><td>débranchés sur cette branche</td></tr>
+    <tr><td>Texte d'aide « clic droit sur… »</td><td>barre du bas</td><td><span class="tag f">fusionné</span></td><td>une ligne dans le panneau contextuel, selon la sélection</td></tr>
+    <tr><td>Panneau « Envoi » (sortes, total, 2–3 cibles)</td><td>bas centre</td><td><span class="tag f">fusionné</span></td><td>total au centre de l'anneau ; plus de sortes ; plusieurs cibles : voir question 2</td></tr>
+    <tr><td>Annonces (toasts) avec boutons</td><td>coins</td><td><span class="tag d">déplacé</span></td><td>importantes → alertes (3) ; le reste → fil (6)</td></tr>
+    <tr><td>Infobulle au survol</td><td>curseur</td><td><span class="tag k">gardé</span></td><td>plus courte, même style de panneau</td></tr>
+    <tr><td>Fiche d'un royaume</td><td>centre</td><td><span class="tag k">gardé</span></td><td>au clic sur son territoire, son nom ou son blason ; restylée</td></tr>
+    <tr><td>Menaces sur mes lieux (anneau, « ⚠ 74 · 12 s »)</td><td>carte</td><td><span class="tag k">gardé</span></td><td>plus l'alerte (3)</td></tr>
+    <tr><td>Réticule sur mes lieux visés</td><td>carte</td><td><span class="tag k">gardé</span></td><td>(12)</td></tr>
+    <tr><td>Noms de royaume à la couleur du territoire</td><td>carte</td><td><span class="tag s">supprimé</span></td><td>blanc cerné d'encre (8) ; le seigneur sur le château garde son blason</td></tr>
+    <tr><td>Trajets en pointillés fins</td><td>carte</td><td><span class="tag f">fusionné</span></td><td>chevrons épais (12)</td></tr>
+    <tr><td>Minicarte</td><td>bas gauche</td><td><span class="tag d">déplacé</span></td><td>bas droite (7)</td></tr>
+    <tr><td>Guide du début (3 neutres entourés d'or)</td><td>carte</td><td><span class="tag k">gardé</span></td><td>consigne en alerte (3)</td></tr>
+    <tr><td>Placement, fin de partie, accéléré, menu, partie personnalisée, observation (K, O)</td><td>écrans</td><td><span class="tag k">gardé</span></td><td>même style de panneau, pas de changement de fond</td></tr>
+  </table>
+
+  <h2>Schéma de contrôle : toutes les actions à la souris</h2>
+  <table>
+    <tr><th>Action</th><th>Geste à la souris</th><th>Clavier (facultatif)</th></tr>
+    <tr><td>Choisir un fort, le château ou une armée</td><td>clic gauche dessus</td><td>—</td></tr>
+    <tr><td>Choisir plusieurs</td><td>clic gauche glissé (cadre)</td><td>Maj + clic : ajouter ou retirer</td></tr>
+    <tr><td>Tout lâcher</td><td>clic gauche dans le vide</td><td>Échap</td></tr>
+    <tr><td>Part envoyée (25/50/75/100 %)</td><td>clic sur l'anneau ; molette au-dessus de l'anneau : pas de 5 % ; la dernière part est gardée</td><td>1–4</td></tr>
+    <tr><td>Envoyer, attaquer un lieu</td><td>clic droit sur le lieu</td><td>—</td></tr>
+    <tr><td>Aller sur un carrefour ou hors route</td><td>clic droit sur la carte</td><td>—</td></tr>
+    <tr><td>Intercepter une armée ennemie</td><td>clic droit sur elle</td><td>—</td></tr>
+    <tr><td>Renforcer une de mes armées (depuis un fort ou le château)</td><td>clic droit sur l'armée</td><td>—</td></tr>
+    <tr><td>Fusionner deux armées (rejoindre)</td><td>armée choisie, clic droit sur l'autre</td><td>—</td></tr>
+    <tr><td>Rentrer</td><td>clic droit sur son fort ; ou menu circulaire « Rentrer »</td><td>—</td></tr>
+    <tr><td>Embuscade</td><td>clic droit maintenu sur un carrefour → « Embuscade » ; ou bouton du panneau, puis clic sur le carrefour</td><td>G + clic droit</td></tr>
+    <tr><td>Voir le trajet et les hommes qui partiraient</td><td>survol d'une cible avec une sélection</td><td>—</td></tr>
+    <tr><td>Zoom</td><td>molette</td><td>—</td></tr>
+    <tr><td>Déplacer la caméra</td><td>curseur au bord de l'écran ; minicarte ; bouton du milieu glissé</td><td>ZQSD, flèches</td></tr>
+    <tr><td>Caméra sur une armée</td><td>clic sur son mât</td><td>—</td></tr>
+    <tr><td>Caméra sur mon château</td><td>clic sur mon blason (1)</td><td>Espace</td></tr>
+    <tr><td>Caméra sur un événement</td><td>clic sur l'alerte ou la ligne du fil</td><td>—</td></tr>
+    <tr><td>Fiche d'un royaume</td><td>clic sur son territoire, son nom ou son blason (classement)</td><td>—</td></tr>
+    <tr><td>Proposer, accepter ou rompre un pacte</td><td>boutons de la fiche ; Accepter / Refuser dans l'alerte</td><td>—</td></tr>
+    <tr><td>Voir tous les noms</td><td>survol d'un territoire (un à la fois)</td><td>Tab</td></tr>
+    <tr><td>Pause, vitesse, son, journal, menu</td><td>icônes en haut à droite</td><td>Échap : menu</td></tr>
+    <tr><td>Brûler un pont</td><td colspan="2">n'existe plus (« les ponts ne brûlent plus », 2026-12-15) : absent du menu</td></tr>
+  </table>
+
+  <h2>Questions avant de coder</h2>
+  <ol>
+    <li><b>Clic droit glissé.</b> Aujourd'hui il déplace la caméra. Avec le menu circulaire au clic droit maintenu, je propose : immobile 300 ms → menu ; bougé de plus de 6 px avant → déplacement de la caméra (gardé en plus des bords d'écran et de ZQSD). Ou le supprimer ?</li>
+    <li><b>Plusieurs cibles à la fois</b> (Maj + clic droit, jusqu'à 3) : le garder en option au clavier, ou le supprimer (presque inutile avec une armée par fort) ?</li>
+    <li><b>Matière des panneaux</b> : parchemin clair bordé de bois (maquette), ou bois clair ?</li>
+    <li><b>Classement</b> : 3 premiers + moi (maquette), ou les 5 premiers ?</li>
+  </ol>
+</div>
+</body>
+</html>
