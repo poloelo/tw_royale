@@ -353,3 +353,21 @@ Archipel et fleuve 1-8, 14 bots, Normal (`docs/mesures/sim/2026-12-16-9cb0a30`, 
 - Villages ralliés : 197 par partie ; plus aucun village neutre dès 15 min (cible « presque 0 en milieu de partie » atteinte).
 - L'équilibre ne s'effondre pas (toujours un vainqueur, des combats courts, des assauts de château réussis à 80 %), mais les parties finissent trop tôt : le milieu de partie (10-20 min) élimine 6,3 royaumes par partie. Causes probables : le ralliement donne tous les villages en 10 min (le plus gros grossit sans se battre), les armées vont presque deux fois plus vite, les renforts suivent l'assaut.
 - Pistes proposées, non codées (Paul décide) : ralliement plus lent (`villageJoin.seconds` 25 → 60) ; pénalité de taille plus forte au-dessus de 100 hommes (`speedBySize` 200 → 0,75) ; trêve des châteaux plus longue.
+
+### A6 : siège sans malus, ralliement 60 s, trêve des châteaux 8 min (2026-12-16, décisions de Paul)
+
+- **Siège à plusieurs fronts** : devant un fort ou un château, chaque attaquant venu par une autre route ouvre son front de siège (8 contre 8 au pied des murs), mais la garnison ne subit pas le malus d'encerclement : les murs protègent de tous les côtés (`routes.combat.fronts.siegeEncircled` 1). En rase campagne, × 0,6 reste.
+  - Duel (`runSiegeFronts`) : 2 × 25 contre un fort de 25 par deux routes, pris en 9,9 s, 22 morts chez l'attaquant (13 avec le malus) ; par une seule route, 19,8 s et 32 morts.
+- **Ralliement** des villages neutres : 25 → 60 s (`routes.villageJoin.seconds`).
+- **Séries** (archipel et fleuve 1-8, 14 bots) :
+
+| | A5 (`9cb0a30`) | ralliement 60 s (`5078911`) | + trêve châteaux 420 s | + trêve châteaux 480 s (gardé) |
+|---|---|---|---|---|
+| victoires | 16/16 | 16/16 | 15/16 | 16/16 |
+| médiane | 22,8 min | 23,6 | 24,4 | **25,9** |
+| dans 25-35 min | 5 | 5 | 6 | **8** |
+| survivants à 10 / 15 / 20 min | 8 / 4 / 2 | 9 / 4,5 / 2 | 10 / 5 / 3 | 11,5 / 5,5 / 2 |
+| première élimination | 7,0 min | 7,1 | 7,9 | 9,0 |
+| villages neutres à 10 / 15 min | 4,5 / 0 | 9,5 / 3 | | |
+
+- Vitesses inchangées (Paul). La trêve des châteaux passe à 480 s (`lieux.castleTruce`).

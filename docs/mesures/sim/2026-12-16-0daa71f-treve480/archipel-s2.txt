@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 2, 14 joueurs, normal)
+Fin : un seul survivant (Fiona) à 20,9 min
+Éliminations (13) : 9,0 · 9,9 · 10,2 · 10,5 · 11,7 · 12,0 · 15,5 · 15,5 · 15,6 · 16,6 · 17,1 · 17,2 · 20,9 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 20,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 31, le plus long 4,2 min, médiane 0,7 min, plus de 3 min 3
+Lieux pris 3 fois ou plus : 33 (le plus pris : 17 fois)
+Plus grand royaume à 3 min : 9,4 % de la terre (Déodat)
+Lieux au bord de l'eau (< 150 u) : 71 sur 138 au départ ; pris à un royaume 10 (14 %), ailleurs 10 sur 67 (15 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 123
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,0 min (Frédégonde)
+Agonie (moitié du max de lieux → élimination) : médiane 0,7 min, max 11,0 min
+Prises de lieux : 295 (14,1/min), minutes sans prise : 1 sur 20
+  par minute : 88 18 14 21 17 14 23 16 17 18 10 8 6 2 7 6 3 3 0 2 2
+Assauts reçus par royaume : max 18 (Pépin), moyenne 9,9
+  cibles : leader du moment 4 %, moitié faible 47 % (139 assauts sur des royaumes)
+  le plus attaqué (Pépin) : 21 lieux au plus, 5e sur 14 — au milieu
+Batailles : 352, taille médiane 30 hommes ; interceptions : 276
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (9,0 · 9,9 · 10,2 · 10,5 · 11,7 · 12,0 · 15,5 · 15,5 · 15,6 · 16,6 · 17,1 · 17,2 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1265 (tués 309), colonnes coupées 14, ponts brûlés 0 ; charrettes 5150 parties, 4729 arrivées, 360 pillées (428 recrues), 49 perdues ; fusions 95 (plus grosse armée 170) ; embuscades 8 (charges 1, coupes 1) ; batailles à plusieurs fronts 10 (16.1 s en moyenne) ; renforts 88 (1035 hommes, 12 arrivés, 45 entrés dans le lieu pris, 23 rentrés)
+Diplomatie : pactes de non-agression 6 (expirés 2), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 152 (rien)
+Lieux neutres restants : 3 min 18, 6 min 19, 10 min 17
+Calcul : 1,93 ms par tick

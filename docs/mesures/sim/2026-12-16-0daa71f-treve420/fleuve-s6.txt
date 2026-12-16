@@ -1,0 +1,31 @@
+Tableau de jouabilité (fleuve, graine 6, 14 joueurs, normal)
+Fin : pas de survivant unique à 45,0 min (2 en vie) — classement par lieux :
+  Frédégonde 117, Isolde 39
+Éliminations (12) : 7,7 · 8,1 · 9,5 · 9,8 · 9,9 · 10,3 · 10,8 · 10,8 · 12,8 · 15,2 · 15,9 · 41,6 min
+Survivants : 25 min 3, 35 min 3, 45 min 2 ; survivant unique jamais
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 30, le plus long 4,5 min, médiane 0,6 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 32 (le plus pris : 12 fois)
+Plus grand royaume à 3 min : 11,1 % de la terre (Gauvain)
+Lieux au bord de l'eau (< 150 u) : 34 sur 142 au départ ; pris à un royaume 7 (21 %), ailleurs 14 sur 108 (13 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 104
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,7 min (Bérengère)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 5,2 min
+Prises de lieux : 285 (6,3/min), minutes sans prise : 28 sur 45
+  par minute : 83 24 17 24 16 25 23 22 15 5 9 7 4 1 4 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+Assauts reçus par royaume : max 15 (Zoran), moyenne 9,4
+  cibles : leader du moment 9 %, moitié faible 47 % (132 assauts sur des royaumes)
+  le plus attaqué (Zoran) : 14 lieux au plus, 9e sur 14 — un faible
+Batailles : 342, taille médiane 34 hommes ; interceptions : 512
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 12
+Châteaux pris : 12 (7,7 · 8,1 · 9,5 · 9,8 · 9,9 · 10,3 · 10,8 · 10,8 · 12,8 · 15,2 · 15,9 · 41,6 min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1651 (tués 416), colonnes coupées 27, ponts brûlés 0 ; charrettes 9166 parties, 8708 arrivées, 391 pillées (473 recrues), 56 perdues ; fusions 250 (plus grosse armée 245) ; embuscades 52 (charges 5, coupes 4) ; batailles à plusieurs fronts 14 (44.5 s en moyenne) ; renforts 317 (3081 hommes, 132 arrivés, 54 entrés dans le lieu pris, 45 rentrés)
+Diplomatie : pactes de non-agression 4 (expirés 0), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 156 (rien)
+Lieux neutres restants : 3 min 10, 6 min 21, 10 min 2
+Calcul : 1,38 ms par tick

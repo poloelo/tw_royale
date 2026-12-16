@@ -6,8 +6,12 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (363 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (466 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (475 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
+
+**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
+
+`hud.speeds`, `hud.rankTop`, `hud.ring.pcts`, `hud.ring.outer`, `hud.ring.inner`, `hud.feed.max`, `hud.feed.seconds`, `hud.feed.alertMax`, `hud.minimapMargin`
 
 ## Modèle
 
@@ -152,7 +156,7 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 | `interceptStep` | 40 | Interception : pas (u) entre les points essayés le long de la route de la colonne visée. |
 | `candidates` | 60 | Candidats tirés pour chaque lieu posé (le mieux placé l'emporte). |
 | `truce` | 150 | Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. |
-| `castleTruce` | 360 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. |
+| `castleTruce` | 480 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. 360 → 480 s le 2026-12-16 (Paul : parties trop courtes après le ralliement des villages). |
 | `sendPercents` | [25, 50, 75, 100] | Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). |
 
 ### `lieux.botDiplo`
@@ -842,6 +846,22 @@ Lisibilité : le macro visible, le micro caché.
 | `shade` | 0.24 | Opacité du voile hors vision (le terrain reste lisible). |
 | `washRgb` | [226, 214, 188] | Couleur du voile (vélin pâle : les terres hors de vue s'effacent comme une esquisse, sans assombrir la carte) et variation de cette couleur par taches (0 à 255). |
 | `washVary` | 18 |  |
+
+### `hud`
+
+Interface de la partie B (maquette validée par Paul, 2026-12-16, `docs/maquettes/interface-b.html`) : écran vide par défaut, panneaux de parchemin bordés de bois.
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `speeds` | [0, 1, 2, 4] | Barre du haut à droite : pause (0) et vitesses de la partie locale. |
+| `rankTop` | 3 | Classement compact : les `rankTop` premiers (par lieux), plus moi si je n'y suis pas. |
+| `ring.pcts` | [25, 50, 75, 100] | (ring) Anneau des parts envoyées (panneau contextuel) : parts cliquables (%) et rayons (px). La molette au-dessus de l'anneau règle la part de `lieux.send.wheelStep` en `lieux.send.wheelStep` ; la dernière part est gardée (aussi d'une partie à l'autre). |
+| `ring.outer` | 70 | (ring) Anneau des parts envoyées (panneau contextuel) : parts cliquables (%) et rayons (px). La molette au-dessus de l'anneau règle la part de `lieux.send.wheelStep` en `lieux.send.wheelStep` ; la dernière part est gardée (aussi d'une partie à l'autre). |
+| `ring.inner` | 44 | (ring) Anneau des parts envoyées (panneau contextuel) : parts cliquables (%) et rayons (px). La molette au-dessus de l'anneau règle la part de `lieux.send.wheelStep` en `lieux.send.wheelStep` ; la dernière part est gardée (aussi d'une partie à l'autre). |
+| `feed.max` | 4 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
+| `feed.seconds` | 8 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
+| `feed.alertMax` | 3 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
+| `minimapMargin` | 18 | Marge de la minicarte au coin bas droite (px). |
 
 ### `interp`
 

@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 7, 14 joueurs, normal)
+Fin : un seul survivant (Thibault) à 29,9 min
+Éliminations (13) : 7,5 · 8,0 · 8,8 · 10,5 · 13,2 · 14,6 · 15,8 · 16,8 · 16,9 · 22,5 · 24,8 · 27,5 · 29,9 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 29,9 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 35, le plus long 4,2 min, médiane 0,6 min, plus de 3 min 2
+Lieux pris 3 fois ou plus : 33 (le plus pris : 22 fois)
+Plus grand royaume à 3 min : 11,7 % de la terre (Godric)
+Lieux au bord de l'eau (< 150 u) : 77 sur 146 au départ ; pris à un royaume 8 (10 %), ailleurs 10 sur 69 (14 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 116
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 7,5 min (Fiona)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 21,5 min
+Prises de lieux : 315 (10,5/min), minutes sans prise : 7 sur 29
+  par minute : 90 26 12 19 16 24 16 17 12 10 14 11 5 8 8 8 11 1 0 0 0 0 1 0 1 0 3 1 0 1
+Assauts reçus par royaume : max 19 (Sancha), moyenne 11,4
+  cibles : leader du moment 8 %, moitié faible 44 % (159 assauts sur des royaumes)
+  le plus attaqué (Sancha) : 32 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 351, taille médiane 34 hommes ; interceptions : 224
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (7,5 · 8,0 · 8,8 · 10,5 · 13,2 · 14,6 · 15,8 · 16,8 · 16,9 · 22,5 · 24,8 · 27,5 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1932 (tués 502), colonnes coupées 15, ponts brûlés 0 ; charrettes 6655 parties, 6164 arrivées, 429 pillées (492 recrues), 52 perdues ; fusions 126 (plus grosse armée 120) ; embuscades 21 (charges 6, coupes 5) ; batailles à plusieurs fronts 10 (24.0 s en moyenne) ; renforts 123 (1560 hommes, 21 arrivés, 62 entrés dans le lieu pris, 32 rentrés)
+Diplomatie : pactes de non-agression 7 (expirés 2), alliances 0, trahisons 2
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 160 (rien)
+Lieux neutres restants : 3 min 14, 6 min 23, 10 min 10
+Calcul : 1,59 ms par tick

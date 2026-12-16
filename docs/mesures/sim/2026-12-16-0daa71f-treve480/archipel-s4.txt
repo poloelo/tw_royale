@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 4, 14 joueurs, normal)
+Fin : un seul survivant (Brunhild) à 33,8 min
+Éliminations (13) : 9,4 · 9,6 · 9,9 · 12,5 · 13,9 · 15,0 · 16,1 · 16,5 · 17,9 · 19,2 · 19,3 · 25,5 · 33,8 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 33,8 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 39, le plus long 2,5 min, médiane 0,6 min, plus de 3 min 0
+Lieux pris 3 fois ou plus : 35 (le plus pris : 16 fois)
+Plus grand royaume à 3 min : 11,8 % de la terre (Kunigunde)
+Lieux au bord de l'eau (< 150 u) : 89 sur 139 au départ ; pris à un royaume 11 (12 %), ailleurs 8 sur 50 (16 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 168
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 9,4 min (Sigurd)
+Agonie (moitié du max de lieux → élimination) : médiane 2,1 min, max 13,6 min
+Prises de lieux : 316 (9,3/min), minutes sans prise : 7 sur 33
+  par minute : 69 23 24 16 17 22 16 15 21 13 12 13 8 4 7 6 7 4 0 5 1 0 1 4 0 1 1 0 1 2 0 0 0 3
+Assauts reçus par royaume : max 19 (Kunigunde), moyenne 11,6
+  cibles : leader du moment 8 %, moitié faible 40 % (162 assauts sur des royaumes)
+  le plus attaqué (Kunigunde) : 74 lieux au plus, 2e sur 14 — parmi les forts
+Batailles : 458, taille médiane 32 hommes ; interceptions : 381
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (9,4 · 9,6 · 9,9 · 12,5 · 13,9 · 15,0 · 16,1 · 16,5 · 17,9 · 19,2 · 19,3 · 25,5 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 2340 (tués 593), colonnes coupées 18, ponts brûlés 0 ; charrettes 6709 parties, 6243 arrivées, 422 pillées (516 recrues), 38 perdues ; fusions 128 (plus grosse armée 163) ; embuscades 11 (charges 3, coupes 3) ; batailles à plusieurs fronts 15 (15.4 s en moyenne) ; renforts 142 (1462 hommes, 33 arrivés, 65 entrés dans le lieu pris, 34 rentrés)
+Diplomatie : pactes de non-agression 4 (expirés 1), alliances 0, trahisons 0
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 150 (rien)
+Lieux neutres restants : 3 min 32, 6 min 24, 10 min 17
+Calcul : 1,58 ms par tick

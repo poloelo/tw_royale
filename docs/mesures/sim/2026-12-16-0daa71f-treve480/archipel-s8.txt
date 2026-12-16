@@ -1,0 +1,30 @@
+Tableau de jouabilité (archipel, graine 8, 14 joueurs, normal)
+Fin : un seul survivant (Aldric) à 19,6 min
+Éliminations (13) : 8,8 · 9,4 · 9,7 · 10,2 · 11,1 · 11,6 · 12,5 · 14,2 · 15,6 · 17,1 · 18,0 · 18,8 · 19,6 min
+Survivants : 25 min 1, 35 min 1, 45 min 1 ; survivant unique à 19,6 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 34, le plus long 6,8 min, médiane 0,9 min, plus de 3 min 3
+Lieux pris 3 fois ou plus : 41 (le plus pris : 25 fois)
+Plus grand royaume à 3 min : 11,4 % de la terre (Cedric)
+Lieux au bord de l'eau (< 150 u) : 77 sur 140 au départ ; pris à un royaume 13 (17 %), ailleurs 11 sur 63 (17 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 146
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 8,8 min (Sigurd)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 5,8 min
+Prises de lieux : 355 (18,2/min), minutes sans prise : 1 sur 19
+  par minute : 81 16 21 27 26 26 33 33 36 21 8 6 3 2 10 2 0 1 2 1
+Assauts reçus par royaume : max 21 (Brunhild), moyenne 12,1
+  cibles : leader du moment 15 %, moitié faible 41 % (170 assauts sur des royaumes)
+  le plus attaqué (Brunhild) : 18 lieux au plus, 7e sur 14 — au milieu
+Batailles : 351, taille médiane 27 hommes ; interceptions : 228
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (8,8 · 9,4 · 9,7 · 10,2 · 11,1 · 11,6 · 12,5 · 14,2 · 15,6 · 17,1 · 18,0 · 18,8 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1224 (tués 292), colonnes coupées 8, ponts brûlés 0 ; charrettes 4564 parties, 4153 arrivées, 334 pillées (383 recrues), 65 perdues ; fusions 98 (plus grosse armée 125) ; embuscades 5 (charges 0, coupes 0) ; batailles à plusieurs fronts 6 (27.8 s en moyenne) ; renforts 119 (1201 hommes, 24 arrivés, 62 entrés dans le lieu pris, 26 rentrés)
+Diplomatie : pactes de non-agression 6 (expirés 2), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 154 (rien)
+Lieux neutres restants : 3 min 21, 6 min 49, 10 min 17
+Calcul : 1,94 ms par tick

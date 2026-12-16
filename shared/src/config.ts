@@ -701,6 +701,24 @@ export const CONFIG = {
     frameAlpha: 0.9,
   },
 
+  /** Interface de la partie B (maquette validée par Paul, 2026-12-16, `docs/maquettes/interface-b.html`) : écran vide
+   *  par défaut, panneaux de parchemin bordés de bois. */
+  hud: {
+    /** Barre du haut à droite : pause (0) et vitesses de la partie locale. */
+    speeds: [0, 1, 2, 4],
+    /** Classement compact : les `rankTop` premiers (par lieux), plus moi si je n'y suis pas. */
+    rankTop: 3,
+    /** Anneau des parts envoyées (panneau contextuel) : parts cliquables (%) et rayons (px). La molette au-dessus de
+     *  l'anneau règle la part de `lieux.send.wheelStep` en `lieux.send.wheelStep` ; la dernière part est gardée
+     *  (aussi d'une partie à l'autre). */
+    ring: { pcts: [25, 50, 75, 100], outer: 70, inner: 44 },
+    /** Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes
+     *  (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. */
+    feed: { max: 4, seconds: 8, alertMax: 3 },
+    /** Marge de la minicarte au coin bas droite (px). */
+    minimapMargin: 18,
+  },
+
   /** Puissance estimée (classement) : soldats + revenu + niveaux des châteaux, arrondie pour les autres. */
   /** Effets sonores (client, fichiers dans client/public/sfx). Volume et coupure : barre du haut (touche M), mémorisés. */
   sound: {
@@ -1142,8 +1160,9 @@ export const CONFIG = {
     /** Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. */
     truce: 150,
     /** Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est
-     *  attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. */
-    castleTruce: 360,
+     *  attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`.
+     *  360 → 480 s le 2026-12-16 (Paul : parties trop courtes après le ralliement des villages). */
+    castleTruce: 480,
     /** Placement (jouabilité, point 1) : `seconds` s avant la partie, carte entière visible, rien ne bouge. On choisit
      *  un emplacement parmi ceux de N + `extraSpots` joueurs (chacun avec ses villages de départ ; sans eux, écarté s'il
      *  en reste au moins N) ; on peut changer d'avis. À la fin, qui n'a pas choisi reçoit le meilleur emplacement restant : score = fertilité + `waterBonus` si
