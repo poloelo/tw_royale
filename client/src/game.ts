@@ -45,7 +45,7 @@ import { KingdomCard } from './ui/fiche';
 import { LinksBlock } from './ui/liens';
 import { ReservoirsBlock } from './ui/reservoirs';
 import { Headings, threatLine, threatsOn, type Threat } from './ui/threats';
-import { Relations } from './ui/relations';
+import { deName, REL_LABEL, Relations } from './ui/relations';
 import { bindTips } from './ui/tips';
 import { createUiState, type Box } from './ui/state';
 import { SendPanel, type SendInfo } from './ui/sendPanel';
@@ -1034,6 +1034,7 @@ export class GameClient {
       this.placement.hover(view.spots[this.ui.spotHover] ?? null, this.me, s);
       if (this.ui.spotHover >= 0) return this.tooltip.hide();
     } else if (this.ui.spotHover >= 0) { this.ui.spotHover = -1; this.placement.hover(null, this.me, null); }
+    this.ui.hoverLord = null;
     if (!s || !w) return this.tooltip.hide();
     if (this.ui.tool.type === 'wall') return this.tooltip.show(s.x, s.y, this.wallTip(view, w));
     if (this.ui.tool.type === 'ban') {
@@ -1079,8 +1080,27 @@ export class GameClient {
       }
       return this.tooltip.show(s.x, s.y, html);
     }
-    const wt = this.wallHoverTip(view, w) ?? this.bridgeTip(view, w);
+    const wt = this.wallHoverTip(view, w) ?? this.bridgeTip(view, w) ?? this.kingdomTip(view, w);
     this.tooltip.show(s.x, s.y, wt ?? this.tooltip.terrainAt(w.x, w.y, this.ui.showFertility));
+  }
+
+  /** B5 : survol d'un territoire (rien d'autre dessous) : blason, nom, forts, hommes connus, relation ; sa frontière
+   *  est soulignée (`ui.hoverLord`). */
+  private kingdomTip(view: WorldView, w: Vec): string | null {
+    const lord = view.territory ? territoryAt(view.territory, w.x, w.y) : null;
+    const p = lord && lord !== NEUTRAL ? view.players.find((o) => o.id === lord) : undefined;
+    if (!p) return null;
+    this.ui.hoverLord = p.id;
+    const forts = view.buildings.filter((b) => b.owner === p.id && b.kind === 'fort').length;
+    // hommes connus : garnisons vues (ou dernière valeur vue) et armées en vue
+    let men = 0;
+    for (const b of view.buildings) if (b.owner === p.id) men += b.garrison >= 0 ? b.garrison : Math.max(0, this.memory.seen.get(b.id)?.garrison ?? 0);
+    for (const a of view.armies) if (a.owner === p.id) men += a.count;
+    const rel = this.relations.of(view, p.id), mine = p.id === this.me;
+    const relColor = rel === 'war' ? '#e0705a' : rel === 'pact' ? '#7cc4e8' : '#d8ccb0';
+    return `<div class="kingdom-tip">${this.blasonOf(p.id, 26)}<div><b style="font-size:15px">${mine ? 'Votre royaume' : `Royaume ${deName(p.name)}`}</b>`
+      + `<br>${forts} fort${forts > 1 ? 's' : ''} · ${mine ? '' : '~'}${Math.round(men)} hommes${mine ? '' : ' connus'}`
+      + (mine ? '' : `<br><span style="color:${relColor};font-weight:700">● ${REL_LABEL[rel]}</span> · clic : sa fiche`) + '</div></div>';
   }
 
   /** Villages qui suivent leur seigneur (`lieux.rally`) : d'où vient le village, ou combien de villages tient ce lieu. */

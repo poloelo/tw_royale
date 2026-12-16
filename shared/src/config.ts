@@ -724,6 +724,10 @@ export const CONFIG = {
      *  px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du
      *  curseur gagne. Les villages gardent `lieux.pick.minRadius`. */
     hit: { lieuPx: 34, armyPx: 26, pad: 1.5 },
+    /** B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur
+     *  `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et
+     *  frontière soulignée de `borderPx` px. */
+    names: { font: '"Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif', ink: 0x2a1d10, strokePx: 5, alpha: 0.95, mine: 'Mon royaume', borderPx: 4 },
     /** Marge de la minicarte au coin bas droite (px). */
     minimapMargin: 18,
   },

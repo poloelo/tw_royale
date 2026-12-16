@@ -40,6 +40,8 @@ export interface UiState {
   plannedPath: Vec[] | null;
   /** Calque de fertilité (touche F). */
   showFertility: boolean;
+  /** B5 : royaume dont le territoire est survolé (frontière soulignée), ou null. */
+  hoverLord: PlayerId | null;
   /** Royaume sélectionné (ancien panneau diplomatique, débranché jusqu'à l'étape 4). */
   kingdom: PlayerId | null;
   /** La prochaine levée emmène l'engin de siège prêt d'un château choisi (touche E). */
@@ -55,5 +57,5 @@ export interface UiState {
 export const createUiState = (): UiState => ({
   tool: { type: 'none' }, hover: null, hoverScreen: null, selected: null, picked: [], columns: [], box: null, sendPercent: 50,
   kindPct: {}, kindOff: [], targets: [], shares: [], split: CONFIG.lieux.send.split, targetMarks: [],
-  plannedPaths: [], plannedPath: null, showFertility: false, kingdom: null, guide: [], withEngine: false, spotHover: -1, showFull: true,
+  plannedPaths: [], plannedPath: null, showFertility: false, hoverLord: null, kingdom: null, guide: [], withEngine: false, spotHover: -1, showFull: true,
 });

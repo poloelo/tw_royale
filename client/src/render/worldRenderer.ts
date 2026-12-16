@@ -18,10 +18,11 @@ import { darken, drawBuilding, drawEngine, drawStructures, INK, lighten, setHold
 import { holdMastFoot } from './lieuInk';
 import { TerrainMesh } from './terrainShader';
 import { drawWallLines, wallLines, type WallLine } from './walls';
-import { contours, PoliticalMap, takeaway, type BorderLoop, type NamePlace } from './politics';
+import { contours, PoliticalMap, type BorderLoop, type NamePlace } from './politics';
 import { fertilitySprite } from './fertility';
 import { drawBlason, shieldPoly } from './blason';
 import { threatLabel, type Threat } from '../ui/threats';
+import { deName } from '../ui/relations';
 
 export interface Scene {
   view: WorldView;
@@ -977,12 +978,14 @@ export class WorldRenderer {
         if (px < 15 && z < 0.12) continue;
         let t = this.namePool[used];
         if (!t) {
-          t = new Text({ text: '', style: { fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic', fontWeight: 'bold', fill: 0xffffff, stroke: { color: 0x1d140c, width: 4 }, letterSpacing: 3 } });
+          // B5 (maquette validée par Paul) : blanc cerné d'encre, une police lisible
+          const N = CONFIG.hud.names;
+          t = new Text({ text: '', style: { fontFamily: N.font, fontWeight: '800', fill: 0xffffff, stroke: { color: N.ink, width: N.strokePx, join: 'round' }, letterSpacing: 1 } });
           t.anchor.set(0.5);
           this.names.addChild(t);
           this.namePool.push(t);
         }
-        const label = lord.name.toUpperCase();
+        const label = a.lord === s.me ? CONFIG.hud.names.mine : `Royaume ${deName(lord.name)}`;
         if (t.text !== label) t.text = label;
         // boîte mesurée sur le texte lui-même (lettres espacées, contour compris), ramenée à la taille `px`
         const cur = Number(t.style.fontSize) || px;
@@ -1002,7 +1005,7 @@ export class WorldRenderer {
         if (!at) continue;
         const fs = Math.round(px * at.scale), hw = hw0 * at.scale, hh = hh0 * at.scale;
         if (t.style.fontSize !== fs) t.style.fontSize = fs;
-        t.style.letterSpacing = Math.round(fs * 0.18);
+        t.style.letterSpacing = Math.round(fs * 0.04);
         const m0 = this.cam.toScreen(0, 0), m1 = this.cam.toScreen(CONFIG.world.size, CONFIG.world.size);
         // anti-chevauchement : le royaume le plus puissant garde sa place
         const hit = (b: Box, list: Box[]) => list.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
@@ -1022,9 +1025,8 @@ export class WorldRenderer {
         if (!box) continue;
         placed.push(box);
         used++;
-        t.style.fill = lighten(s.colorOf(a.lord), 0.45);
         t.position.set(sp.x, sp.y);
-        t.alpha = 0.85 * fade;
+        t.alpha = CONFIG.hud.names.alpha * fade;
         t.visible = true;
       }
     }
@@ -1034,25 +1036,20 @@ export class WorldRenderer {
   /** Survol d'un château ou d'un village d'un joueur (le sien ou un autre, visible) : la surface qui partirait avec
    *  lui est mise en évidence, et chaque bâtiment concerné entouré (un chantier, détruit à la prise, en rouge). */
   private drawTakeaway(s: Scene, ui: UiState) {
-    const t = s.view.territory, P = CONFIG.politics, z = this.cam.zoom;
-    // refonte « Lieux » : on prend lieu par lieu, rien ne part avec un lieu (plus d'aperçu au survol)
-    const b: BuildingView | undefined = undefined as BuildingView | undefined;
-    void ui;
-    const tk = b ? takeaway(this.politics, t, b, s.view.buildings) : null;
-    const key = b && tk ? `${t.version}:${b.id}:${Math.round(Math.log2(z) * 6)}` : '';
+    // B5 : la frontière du royaume survolé, soulignée de blanc cerné d'encre (l'ancien aperçu « ce qui part avec ce
+    // lieu » ne sert plus depuis la refonte « Lieux »)
+    const z = this.cam.zoom, lord = ui.hoverLord, N = CONFIG.hud.names;
+    const border = lord ? this.politics.borders.find((o) => o.id === lord) : undefined;
+    const key = border ? `${s.view.territory?.version}:${lord}:${Math.round(Math.log2(z) * 6)}` : '';
     if (key === this.takeawayKey) return;
     this.takeawayKey = key;
     const g = this.takeawayG;
     g.clear();
-    if (!tk) return;
-    const loops = contours(t.n, t.cell, tk.inside);
-    for (const l of loops) if (!l.hole) g.poly(l.pts, true).fill({ color: 0xfff6dc, alpha: P.takeawayFill });
-    for (const l of loops) g.poly(l.pts, true);
-    g.stroke({ width: 2.5 / z, color: 0xfff6dc, alpha: P.takeawayLine, join: 'round' });
-    for (const o of tk.buildings) {
-      const doomed = o.kind === 'castle';
-      g.circle(o.x, o.y, o.r + 7).stroke({ width: 3 / z, color: doomed ? 0xff6050 : 0xfff6dc, alpha: P.takeawayLine });
-    }
+    if (!border) return;
+    for (const l of border.loops) g.poly(l.pts, true);
+    g.stroke({ width: (N.borderPx + 3) / z, color: N.ink, alpha: 0.55, join: 'round' });
+    for (const l of border.loops) g.poly(l.pts, true);
+    g.stroke({ width: N.borderPx / z, color: 0xffffff, alpha: 0.9, join: 'round' });
   }
 
   /** Tout ce que montrent les deux dessins d'un lieu (voir la boucle des lieux dans `render`) : le corps, puis les
@@ -1354,7 +1351,7 @@ export class WorldRenderer {
       if (far && !focus && !plan) continue;
       if (castle) {
         const o = players.get(b.owner);
-        L.add(s.nameOf(b.owner), p.x, p.y - b.r * 1.75 * z - 16, lighten(s.colorOf(b.owner), 0.25), 13, focus ? 99 : 35);
+        L.add(s.nameOf(b.owner), p.x, p.y - b.r * 1.75 * z - 16, 0xffffff, 13, focus ? 99 : 35);
         if (o?.traitor) L.add('Traître', p.x, p.y - b.r * 1.75 * z - 30, 0xe0605a, 12, focus ? 98 : 58);
         if (s.debugLabels && o?.personality && !mid) L.add(PERSONALITY_NAMES[o.personality], p.x, p.y - b.r * 1.75 * z - 32, 0xd8ccb0, 11, 10);
       } else if (neutral && (!mid || focus || plan)) {

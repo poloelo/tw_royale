@@ -708,3 +708,4 @@ body.hud-b .guide { bottom: 200px; }
 .hb-radial .lb { font: 700 14px "Segoe UI", "Noto Sans", Arial, sans-serif; fill: #3b2d20; text-anchor: middle; }
 .hb-radial .off { opacity: .35; }
 body.radial-open #tooltip { display: none !important; }
+.kingdom-tip { display: flex; gap: 10px; align-items: center; font-size: 13px; }

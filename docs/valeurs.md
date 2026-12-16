@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (366 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (481 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (487 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -876,6 +876,12 @@ Interface de la partie B (maquette validée par Paul, 2026-12-16, `docs/maquette
 | `hit.lieuPx` | 34 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
 | `hit.armyPx` | 26 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
 | `hit.pad` | 1.5 | (hit) B4 : zones de clic des forts et châteaux (au moins `lieuPx` px d'écran de rayon) et des armées (au moins `armyPx` px), et au moins `pad` × leur dessin : elles grandissent quand on dézoome. Chevauchement : le plus proche du curseur gagne. Les villages gardent `lieux.pick.minRadius`. |
+| `names.font` | '"Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif' | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
+| `names.ink` | 2759952 | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
+| `names.strokePx` | 5 | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
+| `names.alpha` | 0.95 | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
+| `names.mine` | 'Mon royaume' | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
+| `names.borderPx` | 4 | (names) B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et frontière soulignée de `borderPx` px. |
 | `minimapMargin` | 18 | Marge de la minicarte au coin bas droite (px). |
 
 ### `interp`
