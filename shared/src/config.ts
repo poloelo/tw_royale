@@ -788,7 +788,7 @@ export const CONFIG = {
      *  un royaume se rallie à lui en `seconds` s, sauf pendant qu'une armée d'un autre royaume est postée dessus (le
      *  compte s'arrête). Une armée le prend toujours aussitôt. Fort pris : ses villages redeviennent neutres, puis se
      *  rallient au nouveau maître avec ce délai. */
-    villageJoin: { enabled: true, seconds: 25 },
+    villageJoin: { enabled: true, seconds: 60 },
     /** Embuscade (Paul 2026-12-15) : une armée envoyée « en embuscade » à un carrefour s'y poste au bord de la route, à
      *  `offset` u du carrefour, du côté le plus libre. Les colonnes ennemies qui passent l'ignorent (sauf celle qui la
      *  vise) ; quand une colonne ennemie qui marche a passé le carrefour sur `frac` de sa longueur, elle charge et la
@@ -851,8 +851,8 @@ export const CONFIG = {
        *  attaquants de chacun ; sur chaque front, hommes au contact comme d'habitude (`front`, `flank`). Attaqué par
        *  `minFronts` fronts ou plus, il est encerclé : sa force au contact × `encircled`. Devant un fort ou un château
        *  (`sieges`), chaque front a son front fixe au pied des murs (`siegeFront` de chaque côté) et la garnison se
-       *  répartit de même. */
-      fronts: { sameAngle: 50, minFronts: 2, encircled: 0.6, sieges: true },
+       *  répartit de même, mais sans malus : les murs protègent de tous les côtés (`siegeEncircled`, Paul, 2026-12-16). */
+      fronts: { sameAngle: 50, minFronts: 2, encircled: 0.6, siegeEncircled: 1, sieges: true },
     },
     /** Charrettes de recrues (étape 3) : un village possédé amasse ses recrues et les envoie toutes les `every` s au fort
      *  ou au château de son seigneur le plus proche par la route, à `speed` u/s (× le pont ou le gué) ; une armée ennemie

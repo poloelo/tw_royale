@@ -42,3 +42,19 @@ describe('bataille à plusieurs fronts', () => {
     expect(r.winner).toBe('A');
   });
 });
+
+describe('siège à plusieurs fronts (Paul, 2026-12-16)', () => {
+  it('deux routes : deux fronts devant les murs, mais la garnison frappe sans malus', async () => {
+    const { CONFIG } = await import('../src/config');
+    const { runSiegeFronts } = await import('../src/duels');
+    const F = CONFIG.routes.combat.fronts;
+    expect(F.siegeEncircled).toBe(1);
+    const full = runSiegeFronts(25, 25);
+    expect(full.fronts).toBe(2);
+    const keep = F.siegeEncircled;
+    F.siegeEncircled = F.encircled;
+    const weak = runSiegeFronts(25, 25);
+    F.siegeEncircled = keep;
+    expect(full.lostA).toBeGreaterThan(weak.lostA);
+  });
+});

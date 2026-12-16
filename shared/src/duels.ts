@@ -221,3 +221,55 @@ export function runConverge(nA: number, nB: number, opts: { same?: boolean; aim?
     lostA: 3 * nA - leftA, leftA, leftB, winner: leftA > 0 && leftB <= 0 ? 'A' : leftB > 0 && leftA <= 0 ? 'B' : null, fronts, encircled,
   };
 }
+
+/**
+ * Siège à plusieurs fronts (Paul, 2026-12-16) : un fort de B tenu par `nG` hommes, sur un nœud à 2 routes ou plus ;
+ * deux armées de A (`nA` hommes chacune) arrivent par deux routes différentes (`same` : par la même).
+ */
+export function runSiegeFronts(nA: number, nG: number, opts: { same?: boolean; limit?: number; seed?: number } = {}): ConvergeResult & { taken: boolean } {
+  const limit = opts.limit ?? 120;
+  const g = duelGame(opts.seed ?? 3), w = g.match.world, net = w.roadNet!, [a, b] = players(w);
+  for (const x of w.armies.values()) x.dead = true;
+  w.armies.clear();
+  const node = net.nodes.findIndex((n, i) => n.site && net.adj[i].length >= 2
+    && [...w.buildings.values()].some((f) => f.kind === 'fort' && Math.hypot(f.x - n.x, f.y - n.y) < 3));
+  const nd = net.nodes[node];
+  const f = [...w.buildings.values()].find((x) => x.kind === 'fort' && Math.hypot(x.x - nd.x, x.y - nd.y) < 3)!;
+  f.owner = b;
+  f.garrison = nG;
+  w.blockVersion++;
+  // départs à la même distance du fort par la route, pour arriver ensemble
+  const starts = net.adj[node].slice(0, 2).map((ei) => {
+    const e = net.edges[ei], pts = e.a === node ? e.pts : [...e.pts].reverse();
+    let left = 110;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (left <= d) { const t = left / d; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }; }
+      left -= d;
+    }
+    return pts[pts.length - 1];
+  });
+  for (let i = 0; i < 2; i++) {
+    const s = opts.same ? starts[0] : starts[i];
+    const A = spawnArmy(w, a, nA, s.x + (opts.same ? i * 0.1 : 0), s.y);
+    A.path = roadPath(w, s, f, a)?.slice(1) ?? [];
+    A.target = { t: 'building', id: f.id };
+  }
+  const ours = () => [...w.battles.values()].filter((bt) => bt.sides.some((sd) => sd.owner === a || sd.owner === b));
+  let first: number | null = null, last = 0, fronts = 0, encircled = false;
+  const per = CONFIG.tickRate;
+  for (let i = 0; i < (limit + 60) * per; i++) {
+    g.match.step();
+    const bts = ours();
+    if (bts.length && first === null) first = w.tick;
+    if (bts.length) last = w.tick;
+    for (const bt of bts) { const fr = battleFronts(w, bt); if (fr) { fronts = Math.max(fronts, fr.angles.length); encircled ||= fr.encircled; } }
+    if (first !== null && !bts.length && w.tick - last > per) break;
+    if (first !== null && w.tick - first > limit * per) break;
+  }
+  const leftA = menOf(w, a, f), leftB = f.owner === b ? Math.floor(f.garrison) : 0;
+  return {
+    duration: first === null ? null : (last - first) / per, ended: first !== null && !ours().length,
+    lostA: 2 * nA - leftA, leftA, leftB, winner: f.owner === a ? 'A' : f.owner === b ? 'B' : null, fronts, encircled, taken: f.owner === a,
+  };
+}

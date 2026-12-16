@@ -305,7 +305,7 @@ export const frontMen = (world: World, b: Battle, k: 0 | 1): number => roomOf(wo
  * Pertes de ce pas (rework « routes ») : part de ses hommes que perd chaque armée (`army`), et chaque camp pour sa
  * garnison et les armées sans part propre (`side`). Un seul front : chaque camp partage les coups reçus entre tous ses
  * hommes. Plusieurs fronts : le camp attaqué partage tous les coups, chaque front ceux que lui porte la part du camp
- * attaqué qui lui fait face (force × `fronts.encircled` si encerclé).
+ * attaqué qui lui fait face (force × `fronts.encircled` si encerclé en rase campagne, × `siegeEncircled` devant les murs).
  */
 function roadLosses(world: World, b: Battle, dt: number, e: { count: number }[]): { army: Map<number, number>; side: [number, number] } {
   const C = CONFIG.routes.combat, army = new Map<number, number>();
@@ -319,7 +319,7 @@ function roadLosses(world: World, b: Battle, dt: number, e: { count: number }[])
   let attPower = 0;
   plan.fronts.forEach((arm, i) => { attPower += fillPower(world, sa, plan.att[i], arm, false); });
   const coreRoom = plan.core.reduce((t, x) => t + x, 0);
-  const corePower = fillPower(world, b.sides[core], coreRoom) * (plan.encircled ? C.fronts.encircled : 1);
+  const corePower = fillPower(world, b.sides[core], coreRoom) * (plan.encircled ? (isSiege(b) ? C.fronts.siegeEncircled : C.fronts.encircled) : 1);
   const side: [number, number] = [0, 0];
   side[core] = Math.min(1, (attPower * C.kill * dt) / Math.max(1, e[core].count));
   plan.fronts.forEach((arm, i) => {
