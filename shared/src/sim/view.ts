@@ -1,5 +1,5 @@
 // Construit la vue d'un joueur : uniquement ce qu'il voit (anti-triche quand c'est le serveur qui l'envoie).
-import { armyOut, type Leg, garrisonBonus, isHold, onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
+import { armyOut, joinBlocked, type Leg, garrisonBonus, isHold, onRoads, roadArmyCount, roadArmyLimit } from './roadMove';
 import type { ArmyView, BattleView, BridgeView, BuildingView, CaravanView, CartView, GameEvent, MarchView, OfferKind, RouteView, WorldView } from '../messages';
 import { NEUTRAL, type EntityId, type PlayerId } from '../types';
 import { CONFIG } from '../config';
@@ -61,13 +61,15 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
     if (b.engine !== null) v.engine = Math.ceil(b.engine);
     if (b.encircled) v.encircled = { by: b.encircled.by, left: Math.ceil(b.garrison * CONFIG.lieux.encircle.lossEvery) };
     if (b.raise) v.raise = Math.ceil(b.raise);
+    if (b.join) v.join = { to: b.join.to, f: Math.round((b.join.t / CONFIG.routes.villageJoin.seconds) * 100) / 100, ...(joinBlocked(world, b, b.join.to) ? { paused: true } : {}) };
     if (b.rally) v.rally = { to: b.rally.to, left: Math.max(0, Math.ceil(b.rally.left)) };
     if (b.heldBy !== undefined && b.heldBy !== null) v.heldBy = b.heldBy;
     if ((b.burnUntil ?? -1) > tick) v.burning = Math.ceil((b.burnUntil! - tick) / CONFIG.tickRate);
     if (b.seat !== undefined && b.owner !== NEUTRAL) {
       v.seat = b.seat;
       const seat = onRoads(world) ? world.buildings.get(b.seat) : undefined;
-      if (b.kind === 'village' && seat && seat.owner === b.owner && seat.garrison >= lieuCap(seat)) v.idle = true;
+      // fort ou château plein : la charrette attend (vu de son maître seulement, A4)
+      if (b.kind === 'village' && mine && seat && seat.owner === b.owner && seat.garrison >= lieuCap(seat)) v.waiting = true;
     }
   }
   if (b.kind === 'field') {
@@ -81,8 +83,7 @@ function buildingView(world: World, b: Building, mine: boolean, tick: number, ba
 /** Lieu hors de vue : garnison inconnue (et ce qui la trahirait : défense diluée au-dessus du plafond, désertion). */
 function hideGarrison(bv: BuildingView, roads: boolean): BuildingView {
   const out: BuildingView = { ...bv, garrison: -1, stale: true, ...(bv.encircled ? { encircled: { by: bv.encircled.by } } : {}) };
-  // la désertion reste visible de tous, même hors de vue (Paul, 2026-12-15) ; un village grisé trahirait la garnison
-  delete out.idle;
+  // la désertion reste visible de tous, même hors de vue (Paul, 2026-12-15)
   if (roads && out.defense !== undefined && (out.kind === 'fort' || out.kind === 'castle')) out.defense = CONFIG.routes.combat.garrisonMult;
   return out;
 }
@@ -165,7 +166,7 @@ function eventVisible(world: World, e: GameEvent, pid: PlayerId, vision: Vision 
     case 'shot': return allied(world, e.owner, pid) || !vision || vision.sees(e.tx, e.ty);
     case 'convoyLooted': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     // un lieu qui change de main se voit sur la carte politique : tout le monde l'apprend
-    case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': case 'fiefFreed': return true;
+    case 'lieuTaken': case 'alliancesEnd': case 'kingdomFell': case 'fiefFreed': case 'villageJoined': return true;
     case 'pillaged': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'cut': case 'cartPillaged': case 'ambush': return e.owner === pid || e.by === pid || !vision || vision.sees(e.x, e.y);
     case 'bridgeBurnt': return e.by === pid || !vision || vision.sees(e.x, e.y);

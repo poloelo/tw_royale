@@ -154,7 +154,8 @@ export class Tooltip {
     if (built.length) s += built.map((x) => `<br>${slotText(x)}`).join('');
     if (b.kind === 'castle' && b.engine !== undefined) s += `<br><b>Engin de siège</b> ${b.engine > 0 ? `<span class="warn">en chantier : ${b.engine} s</span>` : 'prêt à partir'}`;
     if (b.battle !== undefined) s += '<br><span class="err">⚔ En bataille : ne produit plus et ne lève pas</span>';
-    if (b.idle) s += '<br><span class="warn">Son fort est plein : il ne produit plus et n’envoie pas de charrette</span>';
+    if (b.waiting) s += '<br><span class="warn">Son fort est plein : il ne produit plus, sa charrette attend</span>';
+    if (b.join) s += `<br>Se rallie à ${this.nameOf(b.join.to)}, maître du fort de son fief : ${Math.round(b.join.f * 100)} %${b.join.paused ? ' — arrêté, une armée d’un autre royaume y est postée' : ''}`;
     if (b.deserting) s += `<br><span class="err">Au-dessus du plafond : ${f(b.deserting)} homme/s désertent</span>`;
     return s;
   }

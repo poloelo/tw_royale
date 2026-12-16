@@ -365,9 +365,9 @@ export class WorldRenderer {
         } else {
           // les miens : un contour blanc sous le bâtiment (ma couleur se repère d'un coup d'œil)
           if (b.owner === s.me && b.kind !== 'field') g.circle(b.x, b.y, b.r + 4).fill({ color: 0xffffff, alpha: 0.28 }).stroke({ width: 2.2 / z, color: 0xffffff, alpha: 0.95 });
-          // village dont le fort est plein (`BuildingView.idle`) : grisé, il ne produit rien et n'envoie pas de charrette
-          const I = CONFIG.routes.look.idle;
-          drawBuilding(g, b, b.idle ? I.color : s.colorOf(b.owner), b.build ? 0.45 : b.idle ? I.alpha : 1, now / 100, s.patternOf(b.owner), z);
+          // village neutre qui se rallie (`routes.villageJoin`) : sa couleur gagne peu à peu celle du royaume
+          const color = b.join ? mixColor(s.colorOf(b.owner), s.colorOf(b.join.to), b.join.f) : s.colorOf(b.owner);
+          drawBuilding(g, b, color, b.build ? 0.45 : 1, now / 100, s.patternOf(b.owner), z);
           drawStructures(g, b, z);
         }
         if (b.build) {
@@ -401,6 +401,14 @@ export class WorldRenderer {
         const R = b.r + 8, n = 14;
         for (let k = 0; k < n; k++) { const a0 = (k / n) * Math.PI * 2; g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / n); }
         g.stroke({ width: 2.6 / Math.max(z, 0.5), color: 0xf2c84a, alpha: 0.95 });
+      }
+      if (b.join) {
+        // village neutre qui se rallie : arc fin de la couleur du royaume (en pointillé s'il est arrêté par une armée)
+        const R = b.r + CONFIG.routes.look.joinRing, c = s.colorOf(b.join.to), w = 2 / Math.max(z, 0.5);
+        if (b.join.paused) {
+          for (let k = 0; k < 16; k++) { const a0 = (k / 16) * Math.PI * 2; g.moveTo(b.x + Math.cos(a0) * R, b.y + Math.sin(a0) * R).arc(b.x, b.y, R, a0, a0 + Math.PI / 16); }
+          g.stroke({ width: w, color: c, alpha: 0.7 });
+        } else g.moveTo(b.x, b.y - R).arc(b.x, b.y, R, -Math.PI / 2, -Math.PI / 2 + Math.max(0.03, b.join.f) * Math.PI * 2).stroke({ width: w, color: c, alpha: 0.9 });
       }
       if (b.rally) {
         // village qui va passer à un autre royaume : anneau de sa couleur qui se remplit jusqu'au passage
@@ -850,6 +858,18 @@ export class WorldRenderer {
       g.ellipse(X(8), Y(-5), 3.6 * k, 2.4 * k).fill({ color: L.cartHorse });
       rect(10, -9, 2, 4).fill({ color: L.cartHorse });
     }
+    // mes villages dont le fort est plein : une charrette arrêtée, sans cheval, à côté d'eux (A4)
+    const W = L.waitCart;
+    for (const b of v.buildings) {
+      if (!b.waiting || b.owner !== s.me) continue;
+      const kk = k * W.scale, x0 = b.x + b.r * W.dx, y0 = b.y + b.r * W.dy;
+      const rect = (x: number, y: number, w: number, h: number) => g.rect(x0 + x * kk, y0 + y * kk, w * kk, h * kk);
+      g.ellipse(x0, y0 + 2 * kk, 7 * kk, 2.5 * kk).fill({ color: 0x281e0f, alpha: 0.2 * W.alpha });
+      rect(-5, -7, 10, 6).fill({ color: L.cartWood, alpha: W.alpha });
+      rect(-5, -10, 10, 3).fill({ color: s.colorOf(b.owner), alpha: W.alpha });
+      g.circle(x0 - 3 * kk, y0, 2.2 * kk).fill({ color: L.cartWheel, alpha: W.alpha }).circle(x0 + 3.5 * kk, y0, 2.2 * kk).fill({ color: L.cartWheel, alpha: W.alpha });
+      rect(5, -2, 5, 1.2).fill({ color: L.cartWood, alpha: W.alpha }); // timon posé à terre
+    }
   }
 
   private drawBattles(s: Scene, now: number) {
@@ -1046,10 +1066,10 @@ export class WorldRenderer {
     const ring = b.cap && b.garrison >= 0 && b.owner !== NEUTRAL ? `${b.cap}/${b.garrison}/${s.colorOf(b.owner)}` : '';
     const held = holder !== undefined && (b.heldBy === holder || (b.id === holder && b.heldBy !== undefined));
     const st = b.structures?.map((x) => (x ? `${x.kind}${x.level}.${x.next}.${x.left}` : '-')).join(',') ?? '';
-    const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st, b.idle ? 1 : 0].join('|');
+    const body = [z, pics ? 1 : 0, b.kind, b.town ?? '', b.x, b.y, b.r, b.owner, mine ? 1 : 0, s.colorOf(b.owner), s.patternOf(b.owner), b.level, b.build ?? '', b.growth ?? '', b.engine ?? '', st, b.join ? `${b.join.to}:${b.join.f}` : ''].join('|');
     const over = [
       z, threat || guide ? now : 0, b.x, b.y, b.r, b.kind, ring, threat ? (threat.strong ? 2 : 1) : 0, held ? 1 : 0,
-      b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0,
+      b.rally ? `${b.rally.to}:${b.rally.left}:${s.colorOf(b.rally.to)}` : '', b.join ? `${b.join.to}:${b.join.f}:${b.join.paused ? 1 : 0}` : '', b.encircled ? 1 : 0, picked ? 1 : 0, guide ? 1 : 0, selected ? 1 : 0,
     ].join('|');
     return [body, over];
   }
@@ -1278,11 +1298,6 @@ export class WorldRenderer {
     // marque du traître (`lieux.betrayal`) : ses garnisons noircies tant qu'elle dure
     const traitors = new Set(s.view.players.filter((o) => o.traitorLeft).map((o) => o.id));
     for (const b of s.view.buildings) {
-      // village dont le fort est plein : il ne produit plus (les miens, de près)
-      if (b.idle && b.owner === s.me && !mid && inView(b.x, b.y)) {
-        const p = cam.toScreen(b.x, b.y);
-        L.add('fort plein', p.x, p.y - b.r * z - 9, 0xeeeeee, 10, 35, 0x5e5850, 'pill');
-      }
       if (!garrisoned.has(b.kind) || !inView(b.x, b.y)) continue;
       const focus = (sel?.t === 'building' && sel.id === b.id) || this.hovered(ui, b);
       const neutral = b.owner === NEUTRAL;
@@ -1490,4 +1505,11 @@ function drawRoadNet(g: Graphics, net: RoadNet) {
     for (const t of [-w, w]) g.moveTo(...(corner(-half, t) as [number, number])).lineTo(...(corner(half, t) as [number, number]));
     g.stroke({ width: 2.2, color: L.rail, alpha: 1 });
   }
+}
+
+/** Mélange de deux couleurs 0xRRGGBB (`f` de 0 : `a`, à 1 : `b`). */
+function mixColor(a: number, b: number, f: number): number {
+  const t = Math.max(0, Math.min(1, f));
+  const ch = (s: number) => Math.round((((a >> s) & 255) * (1 - t)) + (((b >> s) & 255) * t));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }

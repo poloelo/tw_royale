@@ -9,7 +9,7 @@ import type { Command, GameEvent, WorldView } from '../messages';
 import { NEUTRAL, type Personality, type PlayerId } from '../types';
 import { lieuSites } from '../world/lieux';
 import { buildRoadNet } from '../world/roadNet';
-import { stepSeats } from './roadMove';
+import { stepSeats, stepVillageJoin } from './roadMove';
 import { stepBridges, stepWagons } from './wagons';
 import { startSpots, type Spot } from '../world/spots';
 import type { Terrain } from '../world/terrain';
@@ -123,6 +123,7 @@ export class Match {
     t('flèches', () => stepArrows(w, dt));
     t('ponts', () => stepBridges(w));
     t('fiefs', () => stepSeats(w));
+    t('villages', () => stepVillageJoin(w));
     t('charrettes', () => stepWagons(w, dt));
     t('lieux', () => stepLieux(w, dt));
     t('encerclement', () => stepEncirclement(w, dt));

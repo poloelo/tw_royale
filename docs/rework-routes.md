@@ -316,3 +316,19 @@ Chaque passage à gué du réseau devient un pont sur toute la largeur de l'eau 
 Il n'y a plus de gué sur les routes (tous devenus des ponts) ; une petite troupe hors route qui passe une ancienne case de gué va à × 0,55 × 0,55 (10 hommes : 18 → 20 u/s). Les charrettes restent à 66 u/s.
 
 Contrôle (graine 1, 14 bots) : fleuve, survivant unique à 26,5 min (31,8 avec A2 seul) ; archipel 29,3 (37,8) ; première élimination 6,8 et 6,7 min. Tests ajustés : le pont que brûle le bot (armée à 30 à 45 s de marche à sa vitesse) ; la décapitation (le château est pris avant 40 s, l'assertion ne regarde que les forts).
+
+### Villages : fort plein et ralliement (2026-12-15, retour de partie de Paul, A4)
+
+- **Fort plein** : le village garde la couleur de son royaume. À côté de lui, une charrette arrêtée sans cheval, vue de son maître seul (`BuildingView.waiting`, `look.waitCart`). Infobulle : « Son fort est plein : il ne produit plus, sa charrette attend ».
+- **Fief** : chaque village a pour fief le fort ou le château le plus proche par la route, quel que soit son maître, neutre compris (`Building.fief`). Recalculé chaque seconde avec `seat`.
+- **Ralliement** (`routes.villageJoin`) : un village neutre dont le fief est à un royaume se rallie à lui en `seconds` (25) s.
+  - Le compte s'arrête tant qu'une armée d'un autre royaume y est postée (immobile, à son contact).
+  - Il repart de zéro si le fief change de maître.
+  - Une armée prend toujours le village aussitôt, comme avant.
+  - Fort pris : ses villages redeviennent neutres, puis se rallient au preneur avec ce délai.
+  - Événement `villageJoined`, `stats.rallied`.
+- **Rendu** : la couleur du village passe du neutre à celle du royaume (`join.f`) ; un arc fin se remplit, en pointillé s'il est arrêté.
+- **Bot des routes** : il ne vise plus un village neutre qui se rallie déjà à lui (verdict « se rallie déjà »).
+- **Contrôle** (graine 1, 14 bots) :
+  - lieux neutres : fleuve 14, 17, puis 0 à 15 min ; archipel 12, puis 0 dès 10 min ;
+  - survivant unique : fleuve 25,1 min, archipel 19,1 min. Archipel passe sous la cible de 25 à 35 min ; la série A5 le dira.

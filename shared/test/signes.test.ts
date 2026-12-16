@@ -17,7 +17,7 @@ const game = (): Game => {
 const step = (g: Game, seconds: number) => { for (let i = 0; i < Math.round(seconds * CONFIG.tickRate); i++) g.match.step(); };
 
 describe('signes visuels des routes', () => {
-  it('un village dont le fort est plein est grisé et n’envoie pas de charrette', () => {
+  it('un village dont le fort est plein garde sa couleur, sa charrette attend (vu de son maître seul)', () => {
     const g = game(), w = g.match.world, [a, b] = [...w.players.keys()];
     const f = [...w.buildings.values()].find((x) => x.kind === 'fort')!;
     f.owner = a;
@@ -34,11 +34,12 @@ describe('signes visuels des routes', () => {
     f.garrison = lieuCap(f);
     expect(w.stats.cartsSent ?? 0).toBe(sent);
     const view = g.match.viewFor(a, []);
-    expect(view.buildings.find((x) => x.id === vil.id)!.idle).toBe(true);
-    // de la place : il n'est plus grisé, la charrette part
+    expect(view.buildings.find((x) => x.id === vil.id)!.waiting).toBe(true);
+    expect(g.match.viewFor(b, []).buildings.find((x) => x.id === vil.id)!.waiting).toBeUndefined();
+    // de la place : la charrette part
     f.garrison = 1;
     step(g, CONFIG.routes.carts.every + 1);
-    expect(g.match.viewFor(a, []).buildings.find((x) => x.id === vil.id)!.idle).toBeUndefined();
+    expect(g.match.viewFor(a, []).buildings.find((x) => x.id === vil.id)!.waiting).toBeUndefined();
     expect(w.stats.cartsSent ?? 0).toBeGreaterThan(sent);
     // la désertion d'un fort trop plein se voit de tous, même hors de vue
     f.garrison = lieuCap(f) + 30;

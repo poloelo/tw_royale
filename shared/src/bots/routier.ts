@@ -770,6 +770,7 @@ export class RoutierBot extends SeigneurBot {
       else if (enemy && b.kind === 'castle' && (view.castleTruce ?? 0) > 0) verdict = 'trêve des châteaux';
       else if ((b.burning ?? 0) > 0) verdict = 'en feu';
       else if (b.kind === 'village' && !enemy && this.allyGoing(view, b)) verdict = 'visé par un allié';
+      else if (b.kind === 'village' && !enemy && b.join?.to === this.id && !b.join.paused) verdict = 'se rallie déjà';
       else if (!Number.isFinite(u)) verdict = 'pas de route';
       else if (u > this.reach() * (b.kind === 'castle' && this.finishing(view) ? CONFIG.lieux.botFinish.reachMult : 1)) verdict = 'trop loin';
       let kind: Option['kind'] = 'take', need: number, value: number;

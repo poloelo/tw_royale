@@ -109,6 +109,10 @@ export interface Building {
   node?: number;
   /** Village (rework « routes ») : le fort ou le château de son seigneur le plus proche par la route, où vont ses recrues. */
   seat?: EntityId;
+  /** Rework « routes » (`routes.villageJoin`) : fort ou château le plus proche par la route, quel que soit son maître
+   *  (village), et ralliement en cours d'un village neutre au maître de ce fief (`t` : secondes écoulées). */
+  fief?: EntityId;
+  join?: { to: PlayerId; t: number };
   /** Village pillé (rework « routes ») : il brûle et ne produit rien jusqu'à ce tick. */
   burnUntil?: number;
   /** Recrues d'un village qui attendent la prochaine charrette (rework « routes », étape 3). */

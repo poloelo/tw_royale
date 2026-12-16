@@ -7,7 +7,8 @@ import { CONFIG, sizeSpeed } from '../config';
 import { NEUTRAL, type PlayerId, type Vec } from '../types';
 import { nearestOnNet, nodeNear, type RoadKind, type RoadNet } from '../world/roadNet';
 import { armySpeed } from './armies';
-import type { Army, World } from './state';
+import type { Army, Building, World } from './state';
+import { markTerritoryDirty } from './territory';
 
 /** Point d'un trajet : `k` dit ce que l'on foule pour y arriver (absent : ancien modèle, marche libre). */
 export type Leg = Vec & { k?: RoadKind | 'off' };
@@ -248,11 +249,79 @@ export function stepSeats(world: World) {
     }
     near.set(pid, owner);
   }
+  // fief de chaque village (`routes.villageJoin`) : le fort ou le château le plus proche par la route, quel que soit
+  // son maître (neutre compris)
+  const all: { node: number; id: number }[] = [];
+  for (const b of world.buildings.values()) if ((b.kind === 'fort' || b.kind === 'castle') && b.node !== undefined) all.push({ node: b.node, id: b.id });
+  const fief = nearestOwner(world, all);
   for (const b of world.buildings.values()) {
     if (b.kind !== 'village') continue;
     const o = b.node !== undefined ? near.get(b.owner)?.[b.node] ?? -1 : -1;
     b.seat = o >= 0 ? o : undefined;
+    const f = b.node !== undefined ? fief[b.node] : -1;
+    b.fief = f >= 0 ? f : undefined;
   }
+}
+
+/** Pour chaque nœud, la source la plus proche par la route (ponts fermés exclus) : son id, ou -1. */
+function nearestOwner(world: World, list: { node: number; id: number }[]): Int32Array {
+  const net = world.roadNet!, N = net.nodes.length;
+  const dist = new Float64Array(N).fill(Infinity), owner = new Int32Array(N).fill(-1);
+  const open: number[] = [];
+  for (const s of list) { dist[s.node] = 0; owner[s.node] = s.id; open.push(s.node); }
+  const done = new Uint8Array(N);
+  while (open.length) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+    const u = open[bi];
+    open[bi] = open[open.length - 1];
+    open.pop();
+    if (done[u]) continue;
+    done[u] = 1;
+    for (const eid of net.adj[u]) {
+      if (closed(world, eid)) continue;
+      const e = net.edges[eid], v = e.a === u ? e.b : e.a, d = dist[u] + cost(net, eid);
+      if (d < dist[v]) { dist[v] = d; owner[v] = owner[u]; open.push(v); }
+    }
+  }
+  return owner;
+}
+
+/**
+ * Ralliement des villages (`routes.villageJoin`), une fois par seconde : un village neutre dont le fief est à un
+ * royaume se rallie à lui en `seconds` s ; le compte s'arrête tant qu'une armée d'un autre royaume y est postée, et
+ * repart de zéro si le fief change de maître.
+ */
+export function stepVillageJoin(world: World) {
+  const J = CONFIG.routes.villageJoin;
+  if (!onRoads(world) || world.phase !== 'play' || world.tick % CONFIG.tickRate !== 0) return;
+  for (const b of world.buildings.values()) {
+    if (b.kind !== 'village') continue;
+    if (!J.enabled || b.owner !== NEUTRAL) { b.join = undefined; continue; }
+    const h = b.fief !== undefined ? world.buildings.get(b.fief) : undefined;
+    const to = h && h.owner !== NEUTRAL ? h.owner : null;
+    if (!to) { b.join = undefined; continue; }
+    if (!b.join || b.join.to !== to) b.join = { to, t: 0 };
+    if (joinBlocked(world, b, to)) continue;
+    b.join.t += 1;
+    if (b.join.t < J.seconds) continue;
+    b.join = undefined;
+    b.owner = to;
+    b.garrison = 0;
+    b.cartLoad = 0;
+    markTerritoryDirty(world);
+    world.stats.rallied = (world.stats.rallied ?? 0) + 1;
+    world.events.push({ e: 'villageJoined', id: b.id, x: Math.round(b.x), y: Math.round(b.y), by: to });
+  }
+}
+
+/** Une armée d'un autre royaume que `to` est postée sur le village. */
+export function joinBlocked(world: World, b: Building, to: PlayerId): boolean {
+  for (const a of world.armies.values()) {
+    if (a.dead || a.owner === to || a.owner === NEUTRAL || a.path.length > 0) continue;
+    if (Math.hypot(a.x - b.x, a.y - b.y) <= b.r + a.r + 2) return true;
+  }
+  return false;
 }
 
 /** Demi-largeur du corps d'un régiment de `count` hommes (u). */

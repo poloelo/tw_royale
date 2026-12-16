@@ -111,6 +111,7 @@ export type GameEvent =
   /** Un lieu change de main (pris à un royaume ou à des neutres) ; `garrison` : les survivants qui le tiennent. */
   | { e: 'lieuTaken'; id: EntityId; kind: BuildingKind; x: number; y: number; from: PlayerId; by: PlayerId; garrison: number }
   /** Rework « routes » : fort pris, les `villages` de son fief redeviennent neutres. */
+  | { e: 'villageJoined'; id: EntityId; x: number; y: number; by: PlayerId }
   | { e: 'fiefFreed'; id: EntityId; x: number; y: number; from: PlayerId; by: PlayerId; villages: number }
   /** Rework « routes » : village pillé (son fort tient) ; il brûle `seconds` s. */
   | { e: 'pillaged'; id: EntityId; x: number; y: number; owner: PlayerId; by: PlayerId; seconds: number }
@@ -220,12 +221,14 @@ export interface BuildingView {
   burning?: number;
   /** Rework « routes » : village, le fort ou le château où vont ses recrues (son fief). */
   seat?: EntityId;
+  /** Rework « routes » : village neutre qui se rallie à `to` (`f` : part faite, de 0 à 1 ; `paused` : une armée d'un autre royaume y est postée). */
+  join?: { to: PlayerId; f: number; paused?: boolean };
+  /** Village à moi dont le fort ou le château est plein : sa charrette attend (vu de son maître seulement). */
+  waiting?: boolean;
   /** Rework « routes » (une armée par bâtiment militaire) : fort ou château dont l'armée est dehors (son id ; mât vide). */
   out?: EntityId;
   /** Rework « routes » : fort ou château au-dessus de son plafond, hommes qui le quittent par seconde. */
   deserting?: number;
-  /** Rework « routes » : village dont le fort ou le château est plein, il ne produit rien (grisé, sans charrette). */
-  idle?: boolean;
   /** Bourg ou ville qui devient un château (visible de tous) : secondes de chantier restantes. */
   raise?: number;
 }

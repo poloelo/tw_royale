@@ -783,6 +783,12 @@ export const CONFIG = {
      *  une armée (pas de place prise), au moins `min` hommes. Elle suit l'armée (trajet recalculé), la rejoint même en
      *  bataille et fusionne avec elle ; on peut l'intercepter et la couper. Si l'armée meurt, elle rentre chez elle. */
     supply: { enabled: true, min: 3 },
+    /** Ralliement des villages (retour de partie de Paul, 2026-12-15, A4 ; remplace « un village neutre le reste jusqu'à
+     *  ce qu'on le prenne ») : un village neutre dont le fort ou le château le plus proche par la route (son fief) est à
+     *  un royaume se rallie à lui en `seconds` s, sauf pendant qu'une armée d'un autre royaume est postée dessus (le
+     *  compte s'arrête). Une armée le prend toujours aussitôt. Fort pris : ses villages redeviennent neutres, puis se
+     *  rallient au nouveau maître avec ce délai. */
+    villageJoin: { enabled: true, seconds: 25 },
     /** Embuscade (Paul 2026-12-15) : une armée envoyée « en embuscade » à un carrefour s'y poste au bord de la route, à
      *  `offset` u du carrefour, du côté le plus libre. Les colonnes ennemies qui passent l'ignorent (sauf celle qui la
      *  vise) ; quand une colonne ennemie qui marche a passé le carrefour sur `frac` de sa longueur, elle charge et la
@@ -966,7 +972,11 @@ export const CONFIG = {
         trace: { every: 0.3, seconds: 3, max: 400, rippleSpeed: 7, ford: 0xe8f4f8, dust: 0x6b5236 },
       },
       /** Village dont le fort ou le château est plein (il ne produit rien) : dessiné en `color`, opacité `alpha`. */
-      idle: { color: 0x8d877c, alpha: 0.6 },
+      /** Village à moi dont le fort ou le château est plein (A4, remplace le grisage) : une charrette arrêtée à côté de
+       *  lui (`dx`, `dy` × son rayon, × `scale` une charrette), vue de moi seul. Village neutre qui se rallie : sa
+       *  couleur passe du neutre à celle du royaume, et un arc fin (`joinRing` u au-delà de son rayon) se remplit. */
+      waitCart: { dx: 1.2, dy: 0.5, scale: 0.8, alpha: 0.85 },
+      joinRing: 9,
       fx: { arrowLen: 10, arrowTop: 26, arrowArc: 55, flame: 0xf59628, smoke: 0x5a5048, reticle: 0xc81e1e, range: 0x2a58a8, fief: 0xf2c84a, minZoom: 0.4 },
     },
   },
