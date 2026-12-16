@@ -2,6 +2,7 @@
 // l'assaut, prise des villages neutres au début, défense du château, pont brûlé devant une armée ennemie.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NEUTRAL, RoutierBot, applyCommand, assault, assaultNeed, createGame, holdNeed, roadPath, spawnArmy, type Command, type Game } from '../src';
+import { sizeSpeed } from '../src/config';
 import type { World } from '../src/sim/state';
 import { bridgeMid } from '../src/sim/wagons';
 import { playPlacement } from './helpers';
@@ -105,10 +106,11 @@ describe('bot des routes', () => {
           .sort((a, b) => Math.hypot(a.x - net.nodes[near].x, a.y - net.nodes[near].y) - Math.hypot(b.x - net.nodes[near].x, b.y - net.nodes[near].y))[0];
         if (!lieu || lieu.owner !== NEUTRAL) continue;
         void far;
-        // l'armée part assez loin pour que le bot la remarque avant qu'elle passe le pont (30 à 45 s de marche)
+        // l'armée part assez loin pour que le bot la remarque avant qu'elle passe le pont (30 à 45 s de marche, à la vitesse d'une armée de 24 hommes)
+        const v = CONFIG.speed.base * sizeSpeed(24);
         const crosses = (p: { x: number; y: number; k?: string }[]) => p.some((q) => q.k === 'bridge' && Math.hypot(q.x - m.x, q.y - m.y) < 12);
         const len = (p: { x: number; y: number }[]) => p.reduce((n, q, i) => (i ? n + Math.hypot(q.x - p[i - 1].x, q.y - p[i - 1].y) : 0), 0);
-        const from = net.nodes.find((n) => { const p = roadPath(w, n, lieu, foe); return !!p && crosses(p) && len(p) > 1800 && len(p) < 2600; });
+        const from = net.nodes.find((n) => { const p = roadPath(w, n, lieu, foe); return !!p && crosses(p) && len(p) > 30 * v && len(p) < 45 * v; });
         if (!from) continue;
         lieu.owner = me;
         if (lieu.kind === 'fort') lieu.garrison = CONFIG.lieux.kinds.fort.cap;

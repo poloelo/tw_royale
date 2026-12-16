@@ -301,3 +301,18 @@ Chaque passage à gué du réseau devient un pont sur toute la largeur de l'eau 
 - Bots (`routes.bot.supply`) : toutes les 8 s, une armée qui assiège un fort ou un château, ou se bat depuis 10 s, si son camp a au moins 0,7 × les hommes d'en face (défense comprise) ; le fort ou château le plus proche à moins de 35 s de marche envoie 60 % de son excédent au-dessus de 8 hommes (palier), au moins 6 ; un renfort en route par armée.
 - Premier essai (bataille de 10 s, 70 s de marche, sans condition de rapport de force) : 15 % des renforts arrivaient. Après réglage et la règle « il suit dans le lieu pris » : environ 75 % utiles.
 - Contrôle (graine 1, 14 bots) : fleuve 94 renforts (1 008 hommes) : 31 rejoints, 38 entrés dans le lieu pris, 15 rentrés ; survivant unique à 31,8 min. Archipel 87 : 21, 36, 19 ; à 37,8 min.
+
+### Vitesses (2026-12-15, retour de partie de Paul, A3)
+
+`routes.speedBySize` (multiplicateurs de `speed.base` = 58 u/s, inchangé) : [[1, 1,7], [2, 1,5], [5, 1,2], [10, 1], [20, 0,72], [40, 0,55], [80, 0,45]] → [[1, 1,3], [10, 1,15], [20, 1,08], [50, 1], [100, 0,95], [200, 0,9]].
+
+| Hommes | Route avant → après | Gué (× 0,45) | Hors route (× 0,55) |
+|---|---|---|---|
+| 10 | 58 → 67 | 26 → 30 | 32 → 37 |
+| 50 | 30 → 58 | 14 → 26 | (17 → 32, interdit au-dessus de 16 h.) |
+| 100 | 26 → 55 | 12 → 25 | (14 → 30) |
+| 200 | 26 → 52 | 12 → 23 | (14 → 29) |
+
+Il n'y a plus de gué sur les routes (tous devenus des ponts) ; une petite troupe hors route qui passe une ancienne case de gué va à × 0,55 × 0,55 (10 hommes : 18 → 20 u/s). Les charrettes restent à 66 u/s.
+
+Contrôle (graine 1, 14 bots) : fleuve, survivant unique à 26,5 min (31,8 avec A2 seul) ; archipel 29,3 (37,8) ; première élimination 6,8 et 6,7 min. Tests ajustés : le pont que brûle le bot (armée à 30 à 45 s de marche à sa vitesse) ; la décapitation (le château est pris avant 40 s, l'assertion ne regarde que les forts).

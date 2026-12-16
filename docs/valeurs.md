@@ -415,7 +415,7 @@ Rework « routes et régiments » (docs/rework-routes.md, Paul 2026-12-14). Le r
 | `speed.road` | 1 |  |
 | `speed.bridge` | 1 |  |
 | `speed.off` | 0.55 |  |
-| `speedBySize[]` | [80, 0.45] |  |
+| `speedBySize[]` | [200, 0.9] |  |
 | `desertion.perSecond` | 0.1 | (desertion) Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. |
 | `desertion.min` | 0.5 | (desertion) Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. |
 | `merge.at` | 24 | (merge) Fusion (Paul 2026-12-15) : deux armées d'un même royaume qui se rejoignent (l'une a reçu l'ordre de rejoindre l'autre, ou elles sont postées à moins de `at` u l'une de l'autre, au même carrefour ou village) n'en font plus qu'une : la plus grosse garde sa bannière et sa maison ; le fort ou le château de l'autre récupère sa place. Une armée dehors ne déserte pas et n'a pas de plafond, sauf `max` hommes (sécurité : au-delà, pas de fusion). |

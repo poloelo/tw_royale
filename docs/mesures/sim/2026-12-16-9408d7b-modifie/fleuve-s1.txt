@@ -1,0 +1,30 @@
+Tableau de jouabilité (fleuve, graine 1, 14 joueurs, normal)
+Fin : un seul survivant (Ingrid) à 26,5 min
+Éliminations (13) : 6,8 · 6,9 · 7,1 · 7,2 · 8,2 · 8,8 · 9,8 · 10,5 · 11,8 · 13,5 · 14,6 · 25,4 · 26,5 min
+Survivants : 25 min 3, 35 min 1, 45 min 1 ; survivant unique à 26,5 min
+Sièges (assaut au moins toutes les 60 s, 2 assauts ou plus) : 32, le plus long 2,9 min, médiane 0,7 min, plus de 3 min 0
+Lieux pris 3 fois ou plus : 58 (le plus pris : 14 fois)
+Plus grand royaume à 3 min : 10,8 % de la terre (Nerys)
+Lieux au bord de l'eau (< 150 u) : 22 sur 140 au départ ; pris à un royaume 2 (9 %), ailleurs 21 sur 118 (18 %)
+Encerclements : 0 commencés, 0 lieux tombés ainsi (dont 0 châteaux)
+Villages ralliés (passés au royaume le plus influent, sans bataille) : 0
+Ban : 0 levés, 0 lieux pris par lui (dont 0 châteaux)
+Première élimination : 6,8 min (Edmond)
+Agonie (moitié du max de lieux → élimination) : médiane 0,0 min, max 6,0 min
+Prises de lieux : 384 (14,5/min), minutes sans prise : 5 sur 26
+  par minute : 91 22 29 19 33 28 34 27 16 6 11 17 9 3 3 14 4 3 6 4 0 0 0 0 0 4 1
+Assauts reçus par royaume : max 17 (Jorund), moyenne 9,3
+  cibles : leader du moment 16 %, moitié faible 45 % (130 assauts sur des royaumes)
+  le plus attaqué (Jorund) : 23 lieux au plus, 4e sur 14 — parmi les forts
+Batailles : 360, taille médiane 36 hommes ; interceptions : 312
+Chantiers achevés : remparts I 0, remparts II 0, caserne 0 ; hommes payés 0
+Murs : 0 achevés (0 cases), 0 brèches (0 hommes perdus à les ouvrir), 0 rasés par leur maître, 0 écroulés (terres perdues)
+Châteaux élevés : commencés 0, achevés 0 ; royaumes tombés avec leur dernier château 13
+Châteaux pris : 13 (6,8 · 6,9 · 7,1 · 7,2 · 8,2 · 8,8 · 9,8 · 10,5 · 11,8 · 13,5 · 14,6 · 25,4 … min)
+Engins de siège : bâtis 0, partis 0, arrivés 0, détruits avec leur colonne 0
+Routes : flèches 1736 (tués 446), colonnes coupées 23, ponts brûlés 0 ; charrettes 6857 parties, 6364 arrivées, 438 pillées (526 recrues), 45 perdues ; fusions 132 (plus grosse armée 169) ; embuscades 16 (charges 0, coupes 0) ; batailles à plusieurs fronts 14 (14.9 s en moyenne) ; renforts 132 (1580 hommes, 31 arrivés, 57 entrés dans le lieu pris, 35 rentrés)
+Diplomatie : pactes de non-agression 3 (expirés 0), alliances 0, trahisons 1
+Assauts contre un lieu à remparts : 0, dont tombés 0 ; niveaux perdus à la prise : 0
+À la fin : 0 lieux aménagés sur 153 (rien)
+Lieux neutres restants : 3 min 19, 6 min 28, 10 min 24
+Calcul : 1,10 ms par tick

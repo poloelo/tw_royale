@@ -7,10 +7,10 @@ import { playPlacement } from './helpers';
 
 const castleOf = (w: World, pid: string) => w.buildings.get(w.players.get(pid)!.castleId!)!;
 
-function run(g: Game, bot: RoutierBot, seconds: number): Command[] {
+function run(g: Game, bot: RoutierBot, seconds: number, until = () => false): Command[] {
   const out: Command[] = [];
   const every = Math.max(1, Math.round(CONFIG.bots.perceiveInterval * CONFIG.tickRate));
-  for (let i = 0; i < seconds * CONFIG.tickRate; i++) {
+  for (let i = 0; i < seconds * CONFIG.tickRate && !until(); i++) {
     if (i % every === 0) for (const c of bot.think(g.match.viewFor(bot.id, g.match.world.events))) { out.push(c); g.match.queueCommand(bot.id, c); }
     g.match.step();
   }
@@ -32,11 +32,15 @@ describe('décapitation', () => {
     const foes = [...w.players.keys()].filter((p) => p !== me).map((p) => castleOf(w, p));
     foes.sort((a, b) => Math.hypot(a.x - mine.x, a.y - mine.y) - Math.hypot(b.x - mine.x, b.y - mine.y));
     foes[0].garrison = 3;
-    const cmds = run(g, bot, 40);
+    // jusqu'à la prise du château visé (après, les autres cibles redeviennent des opportunités)
+    const target = foes[0].id;
+    const cmds = run(g, bot, 40, () => w.buildings.get(target)?.owner === me);
     expect(bot.decap).not.toBeNull();
     expect(bot.decap!.castle.owner).not.toBe(me);
     const motifs = cmds.map((c) => bot.motifs.get(c)).filter(Boolean);
     expect(motifs.some((m) => m === 'château visé' || m === 'fort sur la route')).toBe(true);
-    expect(motifs).not.toContain('opportunité');
+    // aucune « opportunité » contre un fort ou un château (un village neutre près d'un fort pris reste permis)
+    const forts = cmds.filter((c) => bot.motifs.get(c) === 'opportunité' && (c.t === 'levy' || c.t === 'redirect') && c.target.t === 'building' && w.buildings.get(c.target.id)?.kind !== 'village');
+    expect(forts).toEqual([]);
   });
 });

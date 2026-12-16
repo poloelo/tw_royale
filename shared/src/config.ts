@@ -766,8 +766,10 @@ export const CONFIG = {
     offroadMax: 16,
     minArmy: 10,
     speed: { road: 1, bridge: 1, ford: 0.45, off: 0.55 },
-    /** Vitesse selon l'effectif : [effectif, multiplicateur], interpolé (`army.speedBySize` à l'échelle du rework). */
-    speedBySize: [[1, 1.7], [2, 1.5], [5, 1.2], [10, 1.0], [20, 0.72], [40, 0.55], [80, 0.45]] as [number, number][],
+    /** Vitesse selon l'effectif : [effectif, multiplicateur de `speed.base`], interpolé. Retour de partie de Paul
+     *  (2026-12-15, A3, remplace [[1, 1,7], [2, 1,5], [5, 1,2], [10, 1], [20, 0,72], [40, 0,55], [80, 0,45]]) : base
+     *  plus haute (× 1,15 à 10 hommes) et pénalité de taille faible, un petit groupe reste un peu plus rapide. */
+    speedBySize: [[1, 1.3], [10, 1.15], [20, 1.08], [50, 1.0], [100, 0.95], [200, 0.9]] as [number, number][],
     /** Désertion d'un fort ou d'un château au-dessus de son plafond (remplace `lieux.desertion` sur le réseau) : chaque
      *  seconde, `perSecond` des hommes en trop, au moins `min` homme ; l'excédent fond en une vingtaine de secondes. */
     desertion: { perSecond: 0.1, min: 0.5 },
