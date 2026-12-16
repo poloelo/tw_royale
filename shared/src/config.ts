@@ -715,6 +715,11 @@ export const CONFIG = {
     /** Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes
      *  (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. */
     feed: { max: 4, seconds: 8, alertMax: 3 },
+    /** B3 : clic droit maintenu `holdMs` sans bouger (au-delà de 6 px, c'est la caméra) = menu circulaire de rayon `r`
+     *  (px), centre `inner` (lâcher dedans : annuler). */
+    radial: { holdMs: 300, r: 100, inner: 30 },
+    /** B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. */
+    edgePan: { enabled: true, px: 14, speed: 0.9 },
     /** Marge de la minicarte au coin bas droite (px). */
     minimapMargin: 18,
   },

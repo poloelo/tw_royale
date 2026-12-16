@@ -2,7 +2,9 @@
 // - clic gauche : sélection ; glisser au clic gauche : cadre de sélection (outil mur : pinceau) ;
 // - clic droit : ordre ; glisser au clic droit ou à la molette enfoncée : déplacer la caméra ;
 // - molette : zoom ; Maj + molette : pourcentage d'envoi ; flèches et ZQSD/WASD : caméra.
-import type { Vec } from '@tdr/shared';
+// Partie B (B3) : clic droit maintenu `hud.radial.holdMs` sans bouger = menu circulaire (bouger avant : caméra) ;
+// souris au bord de l'écran : la caméra défile (`hud.edgePan`).
+import { CONFIG, type Vec } from '@tdr/shared';
 import type { Camera } from '../render/camera';
 import type { Box } from './state';
 
@@ -20,6 +22,10 @@ export interface InputHandlers {
   /** Pinceau au clic gauche (outil mur) : appui, glissé, lâcher (coordonnées monde) ; true si l'outil prend l'appui
    *  (pas de cadre de sélection ni de clic). */
   onPaint?(phase: 'start' | 'move' | 'end', world: Vec, shift: boolean): boolean;
+  /** Clic droit maintenu sans bouger : true si un menu circulaire s'ouvre (il reçoit alors le glissé et le lâcher). */
+  onHold?(world: Vec, screen: Vec): boolean;
+  onHoldMove?(screen: Vec): void;
+  onHoldEnd?(screen: Vec): void;
   /** Le point écran appartient-il à un élément qui gère ses propres clics (minimap) ? */
   blocked(sx: number, sy: number): boolean;
 }
@@ -35,6 +41,11 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
   let down: { x: number; y: number; button: number } | null = null;
   let dragging = false;
   let painting = false;
+  /** Menu circulaire ouvert par le clic droit maintenu. */
+  let radial = false;
+  let holdTimer = 0;
+  /** Dernière position de la souris sur le canevas (défilement au bord), null hors de la fenêtre. */
+  let last: Vec | null = null;
   const local = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -49,9 +60,18 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
     down = { ...p, button: e.button };
     dragging = false;
     painting = e.button === 0 && !!h.onPaint?.('start', cam.toWorld(p.x, p.y), e.shiftKey);
+    radial = false;
+    clearTimeout(holdTimer);
+    if (e.button === 2 && h.onHold) {
+      holdTimer = window.setTimeout(() => {
+        if (down?.button === 2 && !dragging && cam.onMap(cam.toWorld(down.x, down.y))) radial = h.onHold!(cam.toWorld(down.x, down.y), { x: down.x, y: down.y });
+      }, CONFIG.hud.radial.holdMs);
+    }
   });
   window.addEventListener('pointermove', (e) => {
     const p = local(e);
+    last = p;
+    if (radial) { h.onHoldMove?.(p); return; }
     if (down) {
       if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) > DRAG_PX) dragging = true;
       if (dragging && (down.button === 2 || down.button === 1)) cam.panBy(e.movementX, e.movementY);
@@ -65,6 +85,14 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
   window.addEventListener('pointerup', (e) => {
     if (!down) return;
     const p = local(e);
+    clearTimeout(holdTimer);
+    if (radial) {
+      radial = false;
+      down = null;
+      dragging = false;
+      h.onHoldEnd?.(p);
+      return;
+    }
     if (painting) {
       h.onPaint!('end', cam.toWorld(p.x, p.y), e.shiftKey);
       painting = false;
@@ -98,12 +126,20 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
     h.onKey(e.code, e);
   });
   window.addEventListener('keyup', (e) => held.delete(e.code));
-  window.addEventListener('blur', () => held.clear());
+  window.addEventListener('blur', () => { held.clear(); last = null; });
+  document.addEventListener('pointerleave', () => { last = null; });
+  document.documentElement.addEventListener('mouseleave', () => { last = null; });
 
   /** À appeler à chaque image : déplacement continu au clavier. */
   return (dtMs: number) => {
     let dx = 0, dy = 0;
     for (const k of held) { dx += PAN_KEYS[k][0]; dy += PAN_KEYS[k][1]; }
     if (dx || dy) cam.panBy(dx * dtMs * 0.9, dy * dtMs * 0.9);
+    // souris au bord de l'écran (aucun bouton enfoncé, pas au-dessus d'un panneau)
+    const E = CONFIG.hud.edgePan;
+    if (E.enabled && last && !down && document.hasFocus() && !h.blocked(last.x, last.y)) {
+      const ex = last.x <= E.px ? 1 : last.x >= cam.w - E.px ? -1 : 0, ey = last.y <= E.px ? 1 : last.y >= cam.h - E.px ? -1 : 0;
+      if (ex || ey) cam.panBy(ex * dtMs * E.speed, ey * dtMs * E.speed);
+    }
   };
 }

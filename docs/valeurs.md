@@ -6,7 +6,7 @@
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
 - **Modèle** (366 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (472 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Interface** (478 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
 
 ## Modèle
@@ -867,6 +867,12 @@ Interface de la partie B (maquette validée par Paul, 2026-12-16, `docs/maquette
 | `feed.max` | 4 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
 | `feed.seconds` | 8 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
 | `feed.alertMax` | 3 | (feed) Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. |
+| `radial.holdMs` | 300 | (radial) B3 : clic droit maintenu `holdMs` sans bouger (au-delà de 6 px, c'est la caméra) = menu circulaire de rayon `r` (px), centre `inner` (lâcher dedans : annuler). |
+| `radial.r` | 100 | (radial) B3 : clic droit maintenu `holdMs` sans bouger (au-delà de 6 px, c'est la caméra) = menu circulaire de rayon `r` (px), centre `inner` (lâcher dedans : annuler). |
+| `radial.inner` | 30 | (radial) B3 : clic droit maintenu `holdMs` sans bouger (au-delà de 6 px, c'est la caméra) = menu circulaire de rayon `r` (px), centre `inner` (lâcher dedans : annuler). |
+| `edgePan.enabled` | true | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
+| `edgePan.px` | 14 | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
+| `edgePan.speed` | 0.9 | (edgePan) B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. |
 | `minimapMargin` | 18 | Marge de la minicarte au coin bas droite (px). |
 
 ### `interp`

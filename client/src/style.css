@@ -698,3 +698,13 @@ body.hud-b .hb-ev.out { opacity: 0 !important; }
 /* fiche d'un royaume : à droite de la carte du royaume */
 body.hud-b #fiche { top: 18px; left: 414px; }
 body.hud-b .guide { bottom: 200px; }
+/* B3 : menu circulaire du clic droit maintenu */
+.hb-radial { position: fixed; z-index: 6; pointer-events: none; filter: drop-shadow(0 6px 14px rgba(30,20,10,.45)); }
+.hb-radial .bg { fill: rgba(244,234,211,.96); stroke: #7a5530; stroke-width: 3; }
+.hb-radial .seg { fill: transparent; stroke: #b88a55; stroke-width: 1.5; }
+.hb-radial .seg.on { fill: rgba(184,138,85,.45); }
+.hb-radial .mid { fill: #e9d6ad; stroke: #7a5530; stroke-width: 2; }
+.hb-radial .ic { font-size: 20px; text-anchor: middle; }
+.hb-radial .lb { font: 700 14px "Segoe UI", "Noto Sans", Arial, sans-serif; fill: #3b2d20; text-anchor: middle; }
+.hb-radial .off { opacity: .35; }
+body.radial-open #tooltip { display: none !important; }

@@ -36,6 +36,7 @@ import { Guide } from './ui/guide';
 import { PlacementUi } from './ui/placement';
 import { Hud, banState, engineState, type HudCallbacks } from './ui/hud';
 import { HudB } from './ui/hudB';
+import { RadialMenu, type RadialAct } from './ui/radial';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
@@ -78,6 +79,9 @@ export class GameClient {
   private hudB!: HudB;
   /** Bouton « Embuscade » du panneau : le prochain clic droit sur un carrefour y tend une embuscade. */
   private ambushArmed = false;
+  /** B3 : menu circulaire du clic droit maintenu, et le point de la carte où il s'est ouvert. */
+  private radial = new RadialMenu();
+  private radialAt: Vec | null = null;
   private panel: SelectionPanel;
   private players: PlayersPanel;
   /** Passage UI : fiche d'un royaume, bloc « Mes liens », relation de chacun avec moi. */
@@ -238,6 +242,9 @@ export class GameClient {
       onShiftWheel: (dy) => this.stepPercent(dy < 0 ? 1 : -1),
       blocked: (x, y) => this.minimap.contains(x, y) || this.hudB.covers(x, y),
       onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
+      onHold: (w, sp) => this.openRadial(w, sp),
+      onHoldMove: (sp) => this.radial.hover(this.pagePoint(sp)),
+      onHoldEnd: (sp) => this.radialDone(this.radial.close(this.pagePoint(sp))),
     });
     host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; if (e.code === 'KeyF') this.fHeld = false; if (e.code === 'KeyG') this.gHeld = false; });
@@ -1465,6 +1472,35 @@ export class GameClient {
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
     else if (code === 'Pause' && this.obs) this.hud.togglePause();
+  }
+
+  /** Point du canevas → point de la page. */
+  private pagePoint(sp: Vec): Vec {
+    const r = this.app.canvas.getBoundingClientRect();
+    return { x: r.left + sp.x, y: r.top + sp.y };
+  }
+
+  /** Clic droit maintenu : le menu circulaire s'ouvre s'il y a de quoi donner un ordre. */
+  private openRadial(w: Vec, sp: Vec): boolean {
+    const view = this.buffer.latest;
+    if (!view || this.spectate || !view.me.alive || view.phase !== 'play') return false;
+    if (!this.ui.picked.length && !this.ui.columns.length) return false;
+    this.radialAt = w;
+    const off: RadialAct[] = [];
+    if (!this.ui.columns.length) off.push('recall');
+    if (!this.nav.net) off.push('ambush');
+    this.radial.show(this.pagePoint(sp), off);
+    sfx.play('ui_click');
+    return true;
+  }
+
+  private radialDone(act: RadialAct | null) {
+    const view = this.buffer.latest, w = this.radialAt;
+    this.radialAt = null;
+    if (!view || !w || !act || act === 'cancel') { sfx.play('ui_cancel'); return; }
+    if (act === 'ambush') this.sendAmbush(view, w);
+    else if (act === 'go') this.rightClick(w);
+    else if (act === 'recall') this.recall();
   }
 
   /** Caméra sur mon château (ou mon premier lieu), qui devient le choix. */
