@@ -1,4 +1,10 @@
+import { CONFIG } from '@tdr/shared';
 import { el } from './dom';
+
+/** Partie B : une annonce qui demande d'agir (erreur, guerre, proposition, cliquable) va aux alertes du haut ; le reste
+ *  au fil des événements du bas à gauche, qui s'efface seul. */
+const ALERT = /\b(error|war|offer|big)\b/;
+const hudB = () => document.body.classList.contains('hud-b');
 
 export class Toasts {
   private root = document.getElementById('toasts')!;
@@ -6,10 +12,37 @@ export class Toasts {
   private lastAt = 0;
 
   /** Vide les messages (l'écran de fin passe devant). */
-  clear() { this.root.replaceChildren(); this.mutedUntil = performance.now() + 1500; }
+  clear() { this.root.querySelectorAll('.toast').forEach((t) => t.remove()); this.feedRoot?.replaceChildren(); this.mutedUntil = performance.now() + 1500; }
   private mutedUntil = 0;
 
   private keyed = new Map<string, HTMLElement>();
+  private feedRoot: HTMLElement | null = null;
+
+  /** Fil des événements (partie B), créé à la première ligne. */
+  private feed(): HTMLElement {
+    if (!this.feedRoot) { this.feedRoot = el('div'); this.feedRoot.id = 'feed'; document.body.append(this.feedRoot); }
+    return this.feedRoot;
+  }
+
+  /** Ligne du fil : plus vieille plus pâle, effacée au bout de `hud.feed.seconds`. */
+  private toFeed(msg: string) {
+    const F = CONFIG.hud.feed, box = this.feed();
+    const t = el('div', 'hb-ev');
+    t.textContent = msg;
+    box.append(t);
+    while (box.children.length > F.max) box.firstChild!.remove();
+    const n = box.children.length;
+    [...box.children].forEach((c, i) => ((c as HTMLElement).style.opacity = String(Math.min(1, 0.4 + (0.6 * (i + 1)) / n))));
+    setTimeout(() => t.classList.add('out'), F.seconds * 1000);
+    setTimeout(() => t.remove(), F.seconds * 1000 + 700);
+  }
+
+  /** Alertes : au plus `hud.feed.alertMax` (partie B), 5 avant. */
+  private trim() {
+    const max = hudB() ? CONFIG.hud.feed.alertMax : 5;
+    const list = [...this.root.children].filter((c) => !c.classList.contains('hb-phase'));
+    while (list.length > max) list.shift()!.remove();
+  }
 
   /** `onClick` : message cliquable (alerte qui centre la caméra sur le lieu). `key` : remplace le message précédent
    *  de même clé (alertes regroupées). */
@@ -19,6 +52,7 @@ export class Toasts {
     if (msg === this.lastMsg && now - this.lastAt < 800) return; // anti-spam
     this.lastMsg = msg;
     this.lastAt = now;
+    if (hudB() && !onClick && !ALERT.test(cls)) { this.toFeed(msg); return; }
     if (key) this.keyed.get(key)?.remove();
     const t = el('div', `toast ${cls}`);
     if (key) this.keyed.set(key, t);
@@ -29,7 +63,7 @@ export class Toasts {
       t.onclick = () => { onClick(); t.remove(); };
     }
     this.root.appendChild(t);
-    while (this.root.children.length > 5) this.root.firstChild!.remove();
+    this.trim();
     setTimeout(() => t.remove(), ms);
   }
 
@@ -55,7 +89,7 @@ export class Toasts {
     box.append(x);
     t.append(box);
     this.root.appendChild(t);
-    while (this.root.children.length > 5) this.root.firstChild!.remove();
+    this.trim();
     setTimeout(() => t.classList.add('out'), Math.max(0, ms - 500));
     setTimeout(() => t.remove(), ms);
   }

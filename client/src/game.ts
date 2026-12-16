@@ -35,6 +35,7 @@ import { el } from './ui/dom';
 import { Guide } from './ui/guide';
 import { PlacementUi } from './ui/placement';
 import { Hud, banState, engineState, type HudCallbacks } from './ui/hud';
+import { HudB } from './ui/hudB';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
@@ -59,6 +60,8 @@ type Pick = { t: 'army'; a: ArmyView } | { t: 'building'; b: BuildingView; ghost
 const isLieuView = (b: BuildingView) => isLieuKind(b.kind);
 /** Sources dont on trace le trajet prévu (les plus proches de la cible). */
 const MAX_PLANNED = 8;
+/** Dernière part d'envoi choisie, gardée d'une partie à l'autre (partie B). */
+const PCT_KEY = 'chateaux.sendPercent';
 
 /** Ajoute un id à une liste, ou l'en retire s'il y est déjà (Maj + clic). */
 const toggle = (list: EntityId[], id: EntityId) => (list.includes(id) ? list.filter((o) => o !== id) : [...list, id]);
@@ -71,6 +74,10 @@ export class GameClient {
   private renderer: WorldRenderer;
   private minimap: Minimap;
   private hud: Hud;
+  /** Interface de la partie B (maquette validée le 2026-12-16) ; l'ancien HUD reste créé mais caché. */
+  private hudB!: HudB;
+  /** Bouton « Embuscade » du panneau : le prochain clic droit sur un carrefour y tend une embuscade. */
+  private ambushArmed = false;
   private panel: SelectionPanel;
   private players: PlayersPanel;
   /** Passage UI : fiche d'un royaume, bloc « Mes liens », relation de chacun avec moi. */
@@ -185,6 +192,27 @@ export class GameClient {
       dl.onclick = this.endActions.journal;
       top.insertBefore(dl, top.querySelector('.spacer')?.nextSibling ?? null);
     }
+    this.hudB = new HudB({
+      onHome: () => this.goHome(),
+      onMast: (hold, army) => this.onMast(hold, army),
+      onLord: (p) => this.fiche.open(p),
+      setPercent: (p) => this.setPercent(p),
+      stepPercent: (d) => this.stepPercent(d),
+      onAmbush: () => { this.ambushArmed = !this.ambushArmed; sfx.play('ui_click'); },
+      onRecall: () => this.recall(),
+      onClear: () => this.clearPick(),
+      setSpeed: extra.setSpeed,
+      journal: this.endActions.journal,
+      menu: this.endActions.menu,
+    }, me, this.spectate, {
+      speed: opts.speed, mapName: opts.mapName, seed,
+      speeds: this.custom && observeOn(this.custom.settings, 'speeds') ? CONFIG.lieux.observe.speeds : undefined,
+    });
+    // #stage passe en plein écran (barres cachées) : le canevas reprend la taille de la fenêtre
+    app.resize();
+    // la dernière part choisie reste d'une partie à l'autre
+    const savedPct = Number(localStorage.getItem(PCT_KEY));
+    if (savedPct >= 1 && savedPct <= 100) this.ui.sendPercent = savedPct;
     this.panel = new SelectionPanel(this.ui, (cmd) => host.send(cmd), (p) => this.nameOf(p), (p) => this.fiche.open(p));
     this.fiche = new KingdomCard((cmd) => host.send(cmd), this.relations, (id) => this.memory.seen.get(id)?.garrison ?? null, (p) => this.centerOnLord(p), this.spectate);
     this.reservoirs = new ReservoirsBlock(this.ui, (id, add) => this.pickReservoir(id, add));
@@ -208,7 +236,7 @@ export class GameClient {
       onHover: (w, s) => { this.ui.hover = w; this.ui.hoverScreen = s; },
       onKey: (code, e) => this.key(code, e),
       onShiftWheel: (dy) => this.stepPercent(dy < 0 ? 1 : -1),
-      blocked: (x, y) => this.minimap.contains(x, y),
+      blocked: (x, y) => this.minimap.contains(x, y) || this.hudB.covers(x, y),
       onPaint: (phase, w, shift) => this.wallPaint(phase, w, shift),
     });
     host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
@@ -364,7 +392,8 @@ export class GameClient {
   private layout() {
     const { width, height } = this.app.screen;
     this.cam.resize(width, height);
-    this.minimap.place(12, height - this.minimap.size - 12);
+    const m = CONFIG.hud.minimapMargin;
+    this.minimap.place(width - this.minimap.size - m, height - this.minimap.size - m);
   }
 
   // ---- réception des états ------------------------------------------------
@@ -408,6 +437,7 @@ export class GameClient {
     }
     timed('interface : panneaux', () => {
     this.hud.update(view, this.ui);
+    this.hudB.update(view, this.ui, (p) => this.nameOf(p), this.ambushArmed);
     this.panel.update(view);
     this.reservoirs.update(view);
     this.links.update(view);
@@ -848,6 +878,7 @@ export class GameClient {
     if (!Number.isFinite(p)) return;
     // le curseur général, les touches 1–4 et Maj + molette règlent toutes les sortes à la fois
     this.ui.sendPercent = Math.max(1, Math.min(100, Math.round(p)));
+    try { localStorage.setItem(PCT_KEY, String(this.ui.sendPercent)); } catch { /* navigation privée */ }
     this.ui.kindPct = {};
     this.refreshSend();
   }
@@ -1205,7 +1236,7 @@ export class GameClient {
     const bridge = this.bridgeAt(w);
     if (CONFIG.routes.bridges.enabled && bridge >= 0 && (this.fHeld || (!this.ui.picked.length && !this.ui.columns.length))) { this.burnBridge(view, bridge); return; }
     if (CONFIG.routes.bridges.enabled && this.fHeld) { sfx.play('ui_error'); this.toasts.show('F + clic droit : visez un pont pour le brûler', 'quiet', 2500); return; }
-    if (this.gHeld) { this.sendAmbush(view, w); return; }
+    if (this.gHeld || this.ambushArmed) { this.ambushArmed = false; this.sendAmbush(view, w); return; }
     const t = this.targetAt(view, w);
     const site = t ? null : this.siteAt(w);
     if (!t && !site) { sfx.play('ui_error'); this.toasts.show('Visez un lieu (attaque, ou renfort si c’est le vôtre), une colonne ennemie ou une de vos armées (fusion)', 'quiet', 2500); return; }
@@ -1399,6 +1430,7 @@ export class GameClient {
     } else if (code === 'KeyV' && !this.spectate) {
       this.toggleBan();
     } else if (code === 'Escape') {
+      if (this.ambushArmed) { this.ambushArmed = false; sfx.play('ui_cancel'); return; }
       if (this.ui.tool.type !== 'none') { this.setTool({ type: 'none' }); return; }
       if (this.fiche.lord) { this.fiche.close(); return; }
       if (this.ui.selected || this.ui.picked.length || this.ui.columns.length) sfx.play('ui_cancel');
@@ -1413,8 +1445,7 @@ export class GameClient {
       this.sendToTargets();
     } else if (code === 'Space') {
       e.preventDefault();
-      const c = view?.buildings.find((b) => b.id === view.me.castleId) ?? view?.buildings.find((b) => b.owner === this.me && isLieuView(b));
-      if (c) { this.cam.centerOn(c.x, c.y); this.ui.picked = [c.id]; this.ui.columns = []; this.ui.kindOff = []; this.ui.selected = { t: 'building', id: c.id }; }
+      this.goHome();
     } else if (code === 'KeyA' && (e.ctrlKey || e.metaKey) && view) {
       e.preventDefault();
       this.ui.picked = view.buildings.filter((b) => b.owner === this.me && isLieuView(b)).map((b) => b.id);
@@ -1434,6 +1465,56 @@ export class GameClient {
     else if (code === 'KeyK' && this.obs) this.obs.stats.toggle();
     else if (code === 'KeyO' && this.obs) this.obs.panel.toggle();
     else if (code === 'Pause' && this.obs) this.hud.togglePause();
+  }
+
+  /** Caméra sur mon château (ou mon premier lieu), qui devient le choix. */
+  private goHome() {
+    const view = this.buffer.latest;
+    const c = view?.buildings.find((b) => b.id === view.me.castleId) ?? view?.buildings.find((b) => b.owner === this.me && isLieuView(b));
+    if (!c || this.spectate) return;
+    this.cam.centerOn(c.x, c.y);
+    this.ui.picked = [c.id]; this.ui.columns = []; this.ui.kindOff = []; this.ui.selected = { t: 'building', id: c.id };
+  }
+
+  /** Mât du HUD : l'armée dehors (caméra et choix), sinon le fort ou le château. */
+  private onMast(hold: EntityId, army: EntityId | null) {
+    const view = this.buffer.latest;
+    if (!view || this.spectate) return;
+    const a = army !== null ? view.armies.find((o) => o.id === army) : undefined;
+    if (a) {
+      this.cam.centerOn(a.x, a.y, Math.max(this.cam.zoom, 0.35));
+      this.ui.columns = [a.id]; this.ui.picked = []; this.ui.kindOff = []; this.ui.selected = null;
+      return;
+    }
+    const b = view.buildings.find((o) => o.id === hold);
+    if (!b) return;
+    this.cam.centerOn(b.x, b.y, Math.max(this.cam.zoom, 0.35));
+    this.ui.picked = [b.id]; this.ui.columns = []; this.ui.kindOff = []; this.ui.selected = { t: 'building', id: b.id };
+  }
+
+  /** « Rentrer » : chaque armée choisie retourne à son fort ou château (sinon au plus proche des miens). */
+  private recall() {
+    const view = this.buffer.latest;
+    if (!view || this.spectate) return;
+    const holds = view.buildings.filter((b) => b.owner === this.me && (b.kind === 'fort' || b.kind === 'castle'));
+    let sent = 0;
+    for (const a of view.armies.filter((o) => o.owner === this.me && this.ui.columns.includes(o.id) && o.battle === undefined)) {
+      const home = holds.find((b) => b.id === a.home)
+        ?? holds.reduce<BuildingView | null>((best, b) => (!best || Math.hypot(b.x - a.x, b.y - a.y) < Math.hypot(best.x - a.x, best.y - a.y) ? b : best), null);
+      if (!home) continue;
+      this.host.send({ t: 'redirect', armies: [a.id], target: { t: 'building', id: home.id } });
+      sent++;
+    }
+    if (sent) sfx.play('ui_confirm'); else { sfx.play('ui_error'); this.toasts.show('Aucune armée libre à rappeler (en bataille, ou plus de fort ni de château)', 'quiet', 2500); }
+  }
+
+  /** Tout lâcher (Échap, bouton « Lâcher »). */
+  private clearPick() {
+    if (this.ui.selected || this.ui.picked.length || this.ui.columns.length) sfx.play('ui_cancel');
+    this.ui.targets = []; this.ui.shares = [];
+    this.ui.selected = null; this.ui.picked = []; this.ui.columns = []; this.ui.kindOff = [];
+    this.ambushArmed = false;
+    this.refreshSend();
   }
 
   /** Observation : vision totale et garnisons exactes (la vue), voile hors de vue retiré. */

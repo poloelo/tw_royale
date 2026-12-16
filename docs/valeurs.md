@@ -5,13 +5,9 @@
 
 Chaque clé avec sa valeur par défaut et son commentaire dans `config.ts`. Une carte peut changer certaines valeurs pour sa partie (`maps`), et la partie personnalisée aussi.
 
-- **Modèle** (363 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
-- **Interface** (475 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
+- **Modèle** (366 clés) : lues par la simulation, les bots, la génération de la carte ou la vue, pendant des parties réelles (inventaire `docs/mesures/config-usage.txt`, `npm run config-usage`).
+- **Interface** (472 clés) : lues seulement par le client (rendu, sons, interface). Une partie de ce code appartient à l'ancien jeu débranché.
 - **Non lues** (422 clés) : ni par le modèle ni par le client ; le plus souvent l'ancien jeu (or, champs, tours, vassalité…).
-
-**Absentes de l'inventaire** (clés ajoutées depuis le dernier `npm run config-usage` ; à relancer pour les classer) :
-
-`hud.speeds`, `hud.rankTop`, `hud.ring.pcts`, `hud.ring.outer`, `hud.ring.inner`, `hud.feed.max`, `hud.feed.seconds`, `hud.feed.alertMax`, `hud.minimapMargin`
 
 ## Modèle
 
@@ -158,6 +154,16 @@ Refonte « Lieux, colonnes et châteaux » (docs/rework.md). Une seule ressource
 | `truce` | 150 | Trêve du début (s), après le placement : seuls les lieux neutres sont attaquables. |
 | `castleTruce` | 480 | Trêve des châteaux (Paul, 2026-12-11) : jusqu'à `castleTruce` s de partie, aucun château d'un royaume n'est attaquable (ni levée, ni ban, ni chute par encerclement) ; les autres lieux le sont dès la fin de `truce`. 360 → 480 s le 2026-12-16 (Paul : parties trop courtes après le ralliement des villages). |
 | `sendPercents` | [25, 50, 75, 100] | Pourcentages d'envoi proposés en raccourci (touches 1 à 4 ; les bots s'en tiennent aux mêmes). Le joueur peut aussi choisir toute part de 1 à 100 % (curseur, Maj + molette). |
+
+### `lieux.betrayal`
+
+Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa garnison. Visible de tous (garnisons grisées, marque sur le blason).
+
+| Clé | Valeur | Commentaire |
+|---|---|---|
+| `seconds` | 240 |  |
+| `recruitMult` | 0.5 |  |
+| `loss` | 0 |  |
 
 ### `lieux.botDiplo`
 
@@ -885,16 +891,6 @@ Ban (jouabilité 2b) : toutes les `every` s (le premier à la fin de la trêve),
 | `men` | 100 |  |
 | `afterArrival` | 90 |  |
 | `lifeMax` | 150 |  |
-
-### `lieux.betrayal`
-
-Trahison (Paul, 2026-12-12 : la rompre doit coûter et durer) : qui rompt un pacte de non-agression porte la marque du traître pendant `seconds` s : tous ses lieux recrutent × `recruitMult`, et chacun perd tout de suite `loss` de sa garnison. Visible de tous (garnisons grisées, marque sur le blason).
-
-| Clé | Valeur | Commentaire |
-|---|---|---|
-| `seconds` | 240 |  |
-| `recruitMult` | 0.5 |  |
-| `loss` | 0 |  |
 
 ### `lieux.desertion`
 

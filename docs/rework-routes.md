@@ -371,3 +371,14 @@ Archipel et fleuve 1-8, 14 bots, Normal (`docs/mesures/sim/2026-12-16-9cb0a30`, 
 | villages neutres à 10 / 15 min | 4,5 / 0 | 9,5 / 3 | | |
 
 - Vitesses inchangées (Paul). La trêve des châteaux passe à 480 s (`lieux.castleTruce`).
+
+### Partie B : interface (2026-12-16, maquette validée par Paul : `docs/maquettes/interface-b.html`)
+
+**B2, HUD** (client seulement, aucune règle ne change ; `client/src/ui/hudB.ts`, réglages `hud`). Écran vide par défaut ; les anciennes barres (haut, bas), le classement, « Mes réservoirs », « Mes liens », le panneau de sélection et le panneau « Envoi » sont cachés (code gardé). Panneaux de parchemin bordés de bois, coins arrondis, ombre douce, une police sans empattement :
+- haut gauche : carte du royaume (blason : caméra sur le château ; nom, rang, hommes, forts, villages, recrues, pactes avec leur temps, clic : fiche) et mâts, un par fort ou château (bannière : armée à la maison avec la garnison ; mât vide et jeton : armée dehors ; clic : caméra sur l'armée et la choisir, sinon sur le lieu) ;
+- haut droite : horloge, pause et vitesses, son (volume au survol), journal, menu ☰ (carte, graine, quitter) ; classement compact repliable, les `hud.rankTop` (3) premiers par lieux et moi, leader en or, clic : fiche ;
+- haut centre : alertes — trêve, trêve des châteaux, marque du traître (permanentes tant qu'elles durent), puis menaces, erreurs, guerre, propositions (au plus `hud.feed.alertMax`, 3) ; une alerte cliquable centre la caméra ;
+- bas centre, seulement avec une sélection : anneau 25/50/75/100 % cliquable (molette : ± 5), hommes qui partiront au centre, titre, consigne, grosses actions (Embuscade : le prochain clic droit sur un carrefour ; Rentrer ; Voir son armée ; Lâcher) ;
+- bas gauche : fil des événements, `hud.feed.max` (4) lignes, la plus vieille plus pâle, effacées après `hud.feed.seconds` (8 s) ;
+- bas droite : minicarte (marge `hud.minimapMargin`).
+La dernière part choisie est gardée d'une partie à l'autre. La fiche d'un royaume s'ouvre à droite de la carte du royaume. Captures : `docs/captures/b2-vide.jpg`, `b2-choix.jpg` (1920 × 1080).
