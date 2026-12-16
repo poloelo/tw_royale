@@ -727,6 +727,11 @@ export const CONFIG = {
     /** B5 : noms de royaume sur la carte, « Royaume de X » (le mien : `mine`) en blanc cerné d'encre `ink` sur
      *  `strokePx` px, opacité `alpha`. Survol d'un territoire : étiquette (blason, nom, forts, hommes, relation) et
      *  frontière soulignée de `borderPx` px. */
+    /** B6 : trajets des armées vues, trait plein de `widthPx` px à la couleur du royaume cerné d'encre (+`inkPx`),
+     *  opacité au moins `alpha`, chevrons `chevron` tous les `chevronGap` px qui avancent de `chevronSpeed` px/s ;
+     *  vers un de mes lieux : `threatPx` px, cerne +`threatInkPx`, pointe de flèche de `arrowPx` px arrêtée
+     *  `arrowBack` px avant la cible. */
+    paths: { widthPx: 5, inkPx: 3, alpha: 0.7, chevron: 0xfff3dc, chevronGap: 26, chevronSpeed: 22, threatPx: 7, threatInkPx: 6, arrowPx: 16, arrowBack: 22, threatReach: 40 },
     names: { font: '"Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif', ink: 0x2a1d10, strokePx: 5, alpha: 0.95, mine: 'Mon royaume', borderPx: 4 },
     /** Marge de la minicarte au coin bas droite (px). */
     minimapMargin: 18,

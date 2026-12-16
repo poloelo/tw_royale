@@ -1149,19 +1149,57 @@ export class WorldRenderer {
       g.circle(end.x, end.y, 6 / z).fill({ color, alpha });
     };
     if (this.net) {
-      // rework « routes » : le trajet restant de chaque armée vue, en pointillés à sa couleur, un point sur la cible
-      // (docs/prototypes/routes.html) ; mes armées choisies plus marquées
-      const R = CONFIG.routes.look;
+      // Partie B (B6, maquette validée par Paul) : le trajet restant de chaque armée vue, trait plein à sa couleur cerné
+      // d'encre, chevrons clairs qui avancent vers la cible ; plus contrasté (cerne plus large et plus sombre, pointe de
+      // flèche) quand il vise un de mes lieux, de sorte que plusieurs armées qui convergent sur lui se lisent d'un coup
+      // d'œil ; le réticule sur le lieu visé reste. Un renfort (ravitaillement) garde son pointillé fin.
+      const R = CONFIG.routes.look, B = CONFIG.hud.paths;
+      const mine = s.view.buildings.filter((b) => b.owner === s.me);
+      const phase = ((performance.now() / 1000) * B.chevronSpeed) % B.chevronGap;
       for (const a of s.armies) {
         if (!a.path || a.path.length === 0 || a.approx) continue;
         const chosen = ui.columns.includes(a.id) || (ui.selected?.t === 'army' && ui.selected.id === a.id);
         const color = s.colorOf(a.owner), al = chosen ? R.routeAlphaChosen : R.routeAlpha;
-        // une colonne de renfort (ravitaillement) : pointillé fin
-        const sup = a.supply !== undefined;
-        dashedLine(g, [a.x, a.y, ...a.path.flatMap((p) => [p.x, p.y])], (sup ? R.supplyDashPx : R.routeDashPx) / z, (sup ? R.supplyGapPx : R.routeGapPx) / z);
-        g.stroke({ width: (R.routeWidthPx * (sup ? R.supplyWidth : 1)) / z, color, alpha: al, cap: 'round' });
+        const pts = [a.x, a.y, ...a.path.flatMap((p) => [p.x, p.y])];
         const end = a.path[a.path.length - 1];
-        g.circle(end.x, end.y, R.routeDotPx / z).fill({ color, alpha: Math.min(1, al + 0.05) });
+        if (a.supply !== undefined) {
+          dashedLine(g, pts, R.supplyDashPx / z, R.supplyGapPx / z);
+          g.stroke({ width: (R.routeWidthPx * R.supplyWidth) / z, color, alpha: al, cap: 'round' });
+          g.circle(end.x, end.y, R.routeDotPx / z).fill({ color, alpha: Math.min(1, al + 0.05) });
+          continue;
+        }
+        // la vue ne donne pas la cible des armées des autres, seulement leur trajet : le bout du trajet sur un de mes lieux
+        const threat = a.owner !== s.me && mine.some((b) => Math.hypot(b.x - end.x, b.y - end.y) <= b.r + B.threatReach);
+        const w = (threat ? B.threatPx : B.widthPx) / z, alpha = threat ? 1 : Math.max(al, B.alpha);
+        g.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+        g.stroke({ width: w + (threat ? B.threatInkPx : B.inkPx) / z, color: INK, alpha: threat ? 0.75 : 0.4, cap: 'round', join: 'round' });
+        g.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+        g.stroke({ width: w, color, alpha, cap: 'round', join: 'round' });
+        // chevrons qui avancent (pas d'écran constant)
+        const gap = B.chevronGap / z, size = (w * 0.9);
+        let run = gap - phase / z;
+        for (let i = 2; i < pts.length; i += 2) {
+          const x0 = pts[i - 2], y0 = pts[i - 1], dx = pts[i] - x0, dy = pts[i + 1] - y0, len = Math.hypot(dx, dy);
+          if (len < 1e-6) continue;
+          const ux = dx / len, uy = dy / len;
+          while (run <= len) {
+            const cx = x0 + ux * run, cy = y0 + uy * run;
+            g.moveTo(cx - ux * size - uy * size, cy - uy * size + ux * size).lineTo(cx, cy).lineTo(cx - ux * size + uy * size, cy - uy * size - ux * size);
+            run += gap;
+          }
+          run -= len;
+        }
+        g.stroke({ width: Math.max(1.2 / z, w * 0.32), color: B.chevron, alpha: 0.95, cap: 'round', join: 'round' });
+        if (threat) {
+          // pointe de flèche au bout : les armées qui convergent sur un de mes lieux s'y rejoignent en étoile
+          const p0 = pts.length >= 4 ? { x: pts[pts.length - 4], y: pts[pts.length - 3] } : { x: a.x, y: a.y };
+          const d = Math.hypot(end.x - p0.x, end.y - p0.y) || 1, ux = (end.x - p0.x) / d, uy = (end.y - p0.y) / d, h = B.arrowPx / z;
+          const tip = { x: end.x - ux * B.arrowBack / z, y: end.y - uy * B.arrowBack / z };
+          g.poly([tip.x, tip.y, tip.x - ux * h - uy * h * 0.6, tip.y - uy * h + ux * h * 0.6, tip.x - ux * h + uy * h * 0.6, tip.y - uy * h - ux * h * 0.6])
+            .fill({ color, alpha: 1 }).stroke({ width: 2 / z, color: INK, alpha: 0.9, join: 'round' });
+        } else g.circle(end.x, end.y, R.routeDotPx / z).fill({ color, alpha: Math.min(1, alpha + 0.05) }).stroke({ width: 1 / z, color: INK, alpha: 0.5 });
       }
       // aperçu d'un ordre : pointillés blancs plus larges
       for (const p of [...(ui.plannedPath ? [ui.plannedPath] : []), ...ui.plannedPaths]) {
