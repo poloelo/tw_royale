@@ -600,3 +600,5 @@ body.spectate #liens { display: none; }
 .send-panel .sp-actions { display: flex; gap: 6px; margin-top: 4px; }
 .send-panel .sp-go { flex: 1; background: #7a3a22; border-color: #c9744a; font-weight: 700; }
 .send-panel .sp-hint { margin-top: 3px; font-size: 11px; }
+/* version (branche · commit · date) sous le titre du menu */
+#menu .build { font-size: 11px; opacity: 0.55; margin: -4px 0 6px; font-family: ui-monospace, monospace; }

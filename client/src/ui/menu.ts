@@ -32,6 +32,7 @@ const seg = (name: string, items: [string, string, string?][], value: string) =>
 
 /** Affiche le menu ; `onStart` reçoit les réglages choisis (déjà mémorisés). */
 export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => void) {
+  console.info(`Châteaux ${__BUILD__} — fenêtre ${window.innerWidth} × ${window.innerHeight} px CSS, devicePixelRatio ${window.devicePixelRatio}`);
   const s: GameSettings = { ...initial };
   const root = document.createElement('div');
   root.id = 'menu';
@@ -40,6 +41,7 @@ export function showMenu(initial: GameSettings, onStart: (s: GameSettings) => vo
   root.innerHTML = `
     <div class="menu-card">
       <h1>Châteaux</h1>
+      <div class="build" title="Branche · commit · construite le (heure UTC) ; fenêtre en pixels CSS et devicePixelRatio. Le commit doit être le dernier poussé.">${__BUILD__} · ${window.innerWidth} × ${window.innerHeight} @${window.devicePixelRatio}</div>
       <div class="sub">Prenez des villes, fortifiez vos châteaux, faites et défaites des alliances : le dernier royaume debout l’emporte.</div>
       <div class="menu-body">
         <div class="menu-form">

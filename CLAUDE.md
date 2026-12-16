@@ -20,6 +20,8 @@ Ce fichier est la référence pour toute décision. Lis-le au début de chaque s
 
 Stratégie médiévale .io en temps réel dans le navigateur. Monorepo TypeScript : `shared/` (logique, simulation déterministe, bots), `client/` (Vite + PixiJS), `server/` (WebSocket, scripts de mesure). Pour l'instant, la partie tourne en local contre des bots ; le multijoueur réseau n'est pas branché.
 
+**État jouable** (branche `routes`) : `git fetch origin && git checkout routes && git pull`, puis `npm install` et `npm run dev` (http://localhost:5173, se recharge seul à chaque changement) ; ou `npm run jouer` (reconstruit le client puis l'ouvre sur http://localhost:4173 : à relancer après chaque `git pull`, sinon c'est l'ancienne version). Le menu affiche sous le titre la branche, le commit et l'heure de construction, puis la taille de la fenêtre et le devicePixelRatio : le commit doit être le dernier poussé. Recharger sans cache (Ctrl+F5) si besoin, zoom du navigateur à 100 % (Ctrl+0). Les captures de Claude sont prises dans Chromium sans tête, fenêtre 1000 × 700 px CSS en ×2 jusqu'au 2026-12-15 (d'où un HUD qui paraît plus grand que sur un écran 1920 × 1080), puis 1920 × 1080 en ×1 pour la partie B.
+
 **Pitch** (`docs/vision.md`, qui remplace l'ancienne phrase de référence, décision de Paul du 2026-12-14) : « Tu es un seigneur sur une carte libre. Tu repères les faiblesses de tes voisins, tu rassembles tes troupes et tu frappes au bon moment, en choisissant avec qui faire la paix pour ne pas te battre sur tous les fronts. Le dernier royaume debout gagne. »
 
 ## La vision (critère de toute décision)
