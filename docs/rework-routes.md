@@ -390,3 +390,18 @@ La dernière part choisie est gardée d'une partie à l'autre. La fiche d'un roy
 **B5, royaumes lisibles** (client seulement ; réglages `hud.names`). Noms de royaume sur la carte en blanc cerné d'encre, police sans empattement, « Royaume de X » (« d’X » devant une voyelle) et « Mon royaume » pour le mien, toujours placés dans leur zone et triés par puissance comme avant ; le nom du seigneur au-dessus de son château passe aussi en blanc cerné d'encre (il était à sa couleur, illisible sur certaines teintes). Survol d'un territoire (rien d'autre dessous) : infobulle avec blason, nom, nombre de forts, hommes connus (garnisons vues ou dernière valeur vue, armées en vue ; « ~ » chez les autres), relation et « clic : sa fiche » ; sa frontière est soulignée de blanc cerné d'encre (`hud.names.borderPx`). Le blason sur le château existait déjà (donjon). Captures : `docs/captures/b5-noms.jpg`, `b5-survol.jpg`.
 
 **B6, trajets lisibles** (client seulement ; `drawPaths`, réglages `hud.paths`). Le trajet restant de chaque armée vue est un trait plein à la couleur de son seigneur (`widthPx` 5 px d'écran), cerné d'encre, avec des chevrons clairs qui avancent vers la cible (`chevronGap` 26 px, `chevronSpeed` 22 px/s) et un point au bout. Quand il finit sur un de mes lieux (la vue ne donne pas la cible des armées des autres, seulement leur trajet : le bout du trajet à moins de `threatReach` (40) u du lieu), il est plus épais (`threatPx` 7), cerné d'une encre plus large et plus sombre, et finit en pointe de flèche : plusieurs armées qui convergent sur lui se lisent en étoile ; le réticule et l'étiquette de menace restent. Un renfort (ravitaillement) garde son pointillé fin. Captures : `docs/captures/b6-menace.jpg` (rivaux forcés vers mon château par le script), `b6-menace-zoom.jpg`.
+
+**B7, quantité au clic droit maintenu + molette** (retour de jeu de Paul du 2026-12-17 : personne ne clique sur l'anneau ; client seulement, aucune règle ne change ; `client/src/ui/input.ts`, `gauge.ts`, `gaugeStep.ts`, réglages `hud.gauge`, `hud.radial`, `hud.ring`). Gestes de la souris :
+
+| Geste | Effet |
+|---|---|
+| Clic gauche / glissé au clic gauche | Choisir / cadre de sélection |
+| Clic droit rapide sur une cible | Envoyer la dernière quantité utilisée (gardée d'une partie à l'autre) |
+| Clic droit maintenu sur une cible + molette | Jauge au curseur (« 40 hommes · 80 % ») : la molette règle de `pctStep` (5) % en 5 %, d'un homme à la fois tant qu'il en part moins de `fineBelow` (20) ; relâcher envoie et la quantité devient la dernière utilisée ; relâcher à plus de `cancelPx` (40) px d'écran du point d'appui annule (la jauge passe en tirets, « Relâcher : annulé ») |
+| Clic droit maintenu `hud.radial.holdMs` (300 ms) sans bouger ni tourner la molette, sur un carrefour (ni lieu ni armée dessus) | Menu circulaire (Embuscade, Aller ici, Rentrer, Annuler) ; ailleurs, rien ne s'ouvre et le lâcher envoie comme un clic rapide |
+| Clic droit glissé | Caméra |
+| Molette sans bouton | Zoom |
+| Souris au bord de l'écran | La caméra défile |
+| Survol d'une cible avec une sélection | Hommes qui partiraient, au-dessus à droite du curseur (lieu, armée, carrefour ; pas le terrain nu) ; l'infobulle détaillée reste en dessous |
+
+Au clavier, toujours : Maj + clic droit (plusieurs cibles), Entrée, Échap, 1–4 et Maj + molette (part). Le panneau du bas n'a plus l'anneau à quatre parts : un indicateur rond (arc de la part, hommes au centre, « 50 % » dessous) ; un clic passe à la part suivante de `hud.ring.pcts` (25, 50, 75, 100), la molette au-dessus la règle. Les ponts ne brûlent plus (décision du 2026-12-15) : le menu circulaire ne s'ouvre donc pas sur un pont. Test : `ui-jauge.test.ts`. Captures : `docs/captures/b7-survol.jpg`, `b7-jauge.jpg`.

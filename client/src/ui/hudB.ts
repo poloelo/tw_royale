@@ -3,7 +3,8 @@
 // - haut gauche : carte du royaume (blason, nom, rang, hommes, forts, villages, recrues, pactes) et mâts (une place
 //   d'armée par fort ou château : bannière = armée à la maison, mât vide = armée dehors ; clic = caméra sur elle) ;
 // - haut droite : horloge, pause et vitesses, son, journal, menu ; classement compact (3 premiers + moi, leader en or) ;
-// - bas centre : panneau contextuel, seulement avec une sélection (anneau 25/50/75/100 %, grosses actions).
+// - bas centre : panneau contextuel, seulement avec une sélection (indicateur de la quantité courante, grosses actions ;
+//   la quantité se règle au clic droit maintenu + molette, `ui/gauge.ts`).
 import { CONFIG, NEUTRAL, type EntityId, type PlayerId, type WorldView } from '@tdr/shared';
 import { sfx } from '../audio/sfx';
 import { blasonSvg } from '../render/blason';
@@ -69,6 +70,9 @@ export class HudB {
   private keys = { realm: '', masts: '', rank: '', ctx: '' };
   private ring!: SVGSVGElement;
   private ringOut!: SVGTextElement;
+  private ringPct!: SVGTextElement;
+  private ringArc!: SVGCircleElement;
+  private ringCur = 0;
   private ctxTitle = el('div', 'hb-title');
   private ctxHint = el('div', 'hb-hint');
   private ctxActs = el('div', 'hb-acts');
@@ -147,38 +151,35 @@ export class HudB {
   }
 
   private buildCtx() {
+    // indicateur de la quantité courante (Paul, 2026-12-17) : arc de la part, hommes au centre ; un clic passe à la
+    // part suivante de `hud.ring.pcts`, la molette au-dessus la règle (le moyen principal est la jauge au clic droit)
     const NS = 'http://www.w3.org/2000/svg';
-    const R = H().ring, P = R.pcts;
+    const R = H().ring, r = R.outer - R.width / 2;
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', `${-R.outer - 4} ${-R.outer - 4} ${2 * R.outer + 8} ${2 * R.outer + 8}`);
+    svg.setAttribute('viewBox', `${-R.outer - 2} ${-R.outer - 2} ${2 * R.outer + 4} ${2 * R.outer + 4}`);
     svg.classList.add('hb-ring');
-    const pt = (r: number, a: number) => `${(r * Math.sin(a)).toFixed(2)},${(-r * Math.cos(a)).toFixed(2)}`;
-    P.forEach((p, i) => {
-      const a0 = (i / P.length) * 2 * Math.PI, a1 = ((i + 1) / P.length) * 2 * Math.PI;
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', `M${pt(R.outer, a0)} A${R.outer},${R.outer} 0 0 1 ${pt(R.outer, a1)} L${pt(R.inner, a1)} A${R.inner},${R.inner} 0 0 0 ${pt(R.inner, a0)} Z`);
-      path.dataset.pct = String(p);
-      path.classList.add('hb-seg');
-      const t = document.createElementNS(NS, 'text');
-      const am = (a0 + a1) / 2, rm = (R.outer + R.inner) / 2;
-      t.setAttribute('x', (rm * Math.sin(am)).toFixed(1));
-      t.setAttribute('y', (-rm * Math.cos(am) + 5).toFixed(1));
-      t.textContent = String(p);
-      t.dataset.pct = String(p);
-      t.classList.add('hb-seg-t');
-      svg.append(path, t);
-    });
+    const circle = (cls: string) => {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('r', String(r));
+      c.setAttribute('stroke-width', String(R.width));
+      c.setAttribute('transform', 'rotate(-90)');
+      c.classList.add(cls);
+      return c;
+    };
+    const track = circle('hb-ring-track');
+    this.ringArc = circle('hb-ring-arc');
+    this.ringArc.setAttribute('stroke-dasharray', `0 ${2 * Math.PI * r}`);
     this.ringOut = document.createElementNS(NS, 'text');
-    this.ringOut.setAttribute('y', '6');
+    this.ringOut.setAttribute('y', '4');
     this.ringOut.classList.add('hb-ring-n');
-    const sub = document.createElementNS(NS, 'text');
-    sub.setAttribute('y', '24');
-    sub.classList.add('hb-ring-s');
-    sub.textContent = 'hommes';
-    svg.append(this.ringOut, sub);
-    svg.addEventListener('click', (e) => {
-      const p = (e.target as SVGElement).dataset?.pct;
-      if (p) { this.cb.setPercent(Number(p)); sfx.play('ui_click'); }
+    this.ringPct = document.createElementNS(NS, 'text');
+    this.ringPct.setAttribute('y', '19');
+    this.ringPct.classList.add('hb-ring-s');
+    svg.append(track, this.ringArc, this.ringOut, this.ringPct);
+    svg.addEventListener('click', () => {
+      const P = R.pcts, cur = this.ringCur;
+      this.cb.setPercent(P.find((p) => p > cur) ?? P[0]);
+      sfx.play('ui_click');
     });
     svg.addEventListener('wheel', (e) => { e.preventDefault(); this.cb.stepPercent(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     this.ring = svg;
@@ -288,21 +289,28 @@ export class HudB {
     if (key === this.keys.ctx) return;
     this.keys.ctx = key;
     this.ring.classList.toggle('hidden', !holds.length);
-    this.ring.querySelectorAll<SVGElement>('[data-pct]').forEach((s) => s.classList.toggle('on', Number(s.dataset.pct) === ui.sendPercent));
+    const R = H().ring, len = 2 * Math.PI * (R.outer - R.width / 2);
+    this.ringCur = ui.sendPercent;
+    this.ringArc.setAttribute('stroke-dasharray', `${(len * ui.sendPercent) / 100} ${len}`);
     this.ringOut.textContent = String(out);
+    this.ringPct.textContent = `${ui.sendPercent} %`;
+    this.ring.querySelector('title')?.remove();
+    const tt = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    tt.textContent = `${ui.sendPercent} % des hommes partent. Pour choisir la quantité : clic droit maintenu sur la cible + molette. Clic ici : ${R.pcts.join(' / ')} %.`;
+    this.ring.append(tt);
     let title: string, hint: string;
     if (holds.length === 1 && !cols.length) {
       const b = holds[0], cap = b.cap ?? 0, name = b.kind === 'castle' ? 'Château' : b.kind === 'fort' ? 'Fort' : 'Village';
       title = `<span class="hb-big">${name}</span><span class="muted">${Math.floor(b.garrison)} / ${cap} hommes${b.garrison >= cap && cap ? ' · plein' : ''}${b.battle !== undefined ? ' · en bataille' : ''}</span>`;
-      hint = `Clic droit sur la carte : envoyer ${ui.sendPercent} % (${out} homme${out > 1 ? 's' : ''}). Clic droit sur une de vos armées : la renforcer.`;
+      hint = `Clic droit sur une cible : envoyer ${ui.sendPercent} % (${out} homme${out > 1 ? 's' : ''}). Clic droit maintenu + molette : choisir la quantité. Clic droit sur une de vos armées : la renforcer.`;
     } else if (cols.length === 1 && !holds.length) {
       const a = cols[0];
       title = `<span class="hb-big">Armée</span><span class="muted">${a.count} hommes${a.battle !== undefined ? ' · en bataille' : ''}</span>`;
-      hint = 'Clic droit : la déplacer, attaquer, ou rejoindre une autre de vos armées. Clic droit maintenu : ordres spéciaux.';
+      hint = 'Clic droit : la déplacer, attaquer, ou rejoindre une autre de vos armées. Clic droit maintenu sur un carrefour : embuscade et autres ordres.';
     } else {
       const parts = [holds.length ? `${holds.length} lieu${holds.length > 1 ? 'x' : ''}` : '', cols.length ? `${cols.length} armée${cols.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
       title = `<span class="hb-big">${parts}</span><span class="muted">${out} hommes partiront</span>`;
-      hint = 'Clic droit sur la carte : les envoyer. Clic droit maintenu : ordres spéciaux.';
+      hint = 'Clic droit sur la carte : les envoyer. Clic droit maintenu sur un carrefour : embuscade et autres ordres.';
     }
     if (ambushArmed) hint = '<b>Embuscade</b> : clic droit sur un carrefour pour s’y poster. Clic droit ailleurs ou Échap : annuler.';
     this.ctxTitle.innerHTML = title;

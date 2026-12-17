@@ -661,13 +661,11 @@ body.hud-b #stage { top: 0; bottom: 0; }
 .hb-sep { text-align: center; color: var(--pmuted); line-height: .6; }
 /* panneau contextuel */
 .hb-ctx { left: 50%; transform: translateX(-50%); bottom: 18px; width: 640px; padding: 14px 18px; display: flex; gap: 20px; align-items: center; }
-.hb-ring { width: 150px; height: 150px; flex: none; }
-.hb-seg { fill: #efe2c2; stroke: var(--wood-d); stroke-width: 2; cursor: pointer; }
-.hb-seg:hover { fill: #f7d58a; }
-.hb-seg.on { fill: var(--wood); }
-.hb-seg-t { font: 700 15px var(--hb-font); fill: var(--ink); text-anchor: middle; cursor: pointer; }
-.hb-seg-t.on { fill: #fff; }
-.hb-ring-n { font: 800 26px var(--hb-font); fill: var(--ink); text-anchor: middle; }
+.hb-ring { width: 96px; height: 96px; flex: none; cursor: pointer; }
+.hb-ring-track { fill: none; stroke: #e6d6b2; }
+.hb-ring-arc { fill: none; stroke: var(--wood); stroke-linecap: round; transition: stroke-dasharray .15s; }
+.hb-ring:hover .hb-ring-track { stroke: #f0dca8; }
+.hb-ring-n { font: 800 22px var(--hb-font); fill: var(--ink); text-anchor: middle; }
 .hb-ring-s { font: 600 12px var(--hb-font); fill: var(--pmuted); text-anchor: middle; }
 .hb-info { flex: 1; min-width: 0; }
 .hb-title { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
@@ -709,3 +707,16 @@ body.hud-b .guide { bottom: 200px; }
 .hb-radial .off { opacity: .35; }
 body.radial-open #tooltip { display: none !important; }
 .kingdom-tip { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+
+/* jauge d'envoi au curseur (clic droit maintenu + molette ; au survol : hommes qui partiraient) */
+.hb-gauge { position: fixed; z-index: 60; pointer-events: none; background: #f6ecd2; border: 2px solid var(--wood-d); border-radius: 8px;
+  padding: 3px 8px; font: 700 13px var(--hb-font); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.35); white-space: nowrap; transform: translateY(-100%); }
+body.gauge-open #tooltip { display: none !important; }
+.hb-gauge-bar, .hb-gauge-s { display: none; }
+.hb-gauge.active { padding: 6px 10px; font-size: 16px; min-width: 170px; }
+.hb-gauge.active .hb-gauge-bar { display: block; height: 7px; margin: 5px 0 4px; background: #e6d6b2; border-radius: 4px; overflow: hidden; }
+.hb-gauge-fill { height: 100%; background: var(--wood); }
+.hb-gauge.active .hb-gauge-s { display: block; font: 600 11px var(--hb-font); color: var(--pmuted); }
+.hb-gauge.cancel { opacity: .6; border-style: dashed; }
+.hb-gauge.cancel .hb-gauge-s { color: #b0402a; }
+body.radial-open .hb-gauge { display: none; }

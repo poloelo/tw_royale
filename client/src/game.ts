@@ -37,6 +37,8 @@ import { PlacementUi } from './ui/placement';
 import { Hud, banState, engineState, type HudCallbacks } from './ui/hud';
 import { HudB } from './ui/hudB';
 import { RadialMenu, type RadialAct } from './ui/radial';
+import { SendGauge } from './ui/gauge';
+import { gaugeCancelled, gaugeStep } from './ui/gaugeStep';
 import { STRUCTURE_NAMES } from './ui/panel';
 import { bindInput } from './ui/input';
 import { SelectionPanel } from './ui/panel';
@@ -82,6 +84,9 @@ export class GameClient {
   /** B3 : menu circulaire du clic droit maintenu, et le point de la carte où il s'est ouvert. */
   private radial = new RadialMenu();
   private radialAt: Vec | null = null;
+  /** Jauge d'envoi au curseur (Paul, 2026-12-17) ; `held` : clic droit maintenu + molette, en cours. */
+  private gauge = new SendGauge();
+  private held: { ref: TargetRef; w: Vec; from: Vec; at: Vec; pct: number } | null = null;
   private panel: SelectionPanel;
   private players: PlayersPanel;
   /** Passage UI : fiche d'un royaume, bloc « Mes liens », relation de chacun avec moi. */
@@ -245,6 +250,10 @@ export class GameClient {
       onHold: (w, sp) => this.openRadial(w, sp),
       onHoldMove: (sp) => this.radial.hover(this.pagePoint(sp)),
       onHoldEnd: (sp) => this.radialDone(this.radial.close(this.pagePoint(sp))),
+      onGaugeStart: (w, sp) => this.gaugeStart(w, sp),
+      onGaugeWheel: (dir) => this.gaugeWheel(dir),
+      onGaugeMove: (sp) => { if (this.held) this.held.at = sp; },
+      onGaugeEnd: (sp) => this.gaugeEnd(sp),
     });
     host.onSnapshot = (v) => timed('interface : vue reçue', () => this.onSnapshot(v));
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.renderer.labels.showAll = false; if (e.code === 'KeyF') this.fHeld = false; if (e.code === 'KeyG') this.gHeld = false; });
@@ -947,6 +956,7 @@ export class GameClient {
     if (ficheShown !== this.ficheShown) { this.ficheShown = ficheShown; sfx.play(ficheShown ? 'ui_panel_open' : 'ui_panel_close'); }
     timed('image : minicarte', () => this.minimap.draw([...view.buildings, ...scene.ghosts], armies, (p) => this.colorOf(p), view.me.alive));
     timed('image : infobulle', () => this.updateTooltip(view, armies));
+    this.updateGauge(view);
   }
 
   /** Mes colonnes choisies qui peuvent recevoir un nouvel ordre (pas en bataille). */
@@ -1498,6 +1508,79 @@ export class GameClient {
     else if (code === 'Pause' && this.obs) this.hud.togglePause();
   }
 
+  /** Un carrefour sous la souris (pas le nœud d'un lieu), et ni lieu ni armée à viser dessus. */
+  private crossroadAt(view: WorldView, w: Vec): boolean {
+    const net = this.nav.net, site = this.siteAt(w);
+    if (!net || !site || this.targetAt(view, w)) return false;
+    const n = nodeNear(net, site.x, site.y);
+    return n >= 0 && !net.nodes[n].site;
+  }
+
+  /** Cible d'un envoi sous la souris (comme le clic droit) : lieu, colonne, une de mes armées, carrefour ou point. */
+  private sendRefAt(view: WorldView, w: Vec): TargetRef | null {
+    if (this.ui.tool.type !== 'none' || this.gHeld || this.ambushArmed) return null;
+    const t = this.targetAt(view, w);
+    if (t) return t.t === 'army' ? { t: 'army', id: t.a.id } : { t: 'building', id: t.b.id };
+    return this.siteAt(w);
+  }
+
+  /** Hommes qui partiraient vers `ref` à `pct` % (toutes les sortes à cette part). */
+  private menAt(view: WorldView, ref: TargetRef, pct: number): number {
+    const keep = { p: this.ui.sendPercent, k: this.ui.kindPct };
+    this.ui.sendPercent = pct; this.ui.kindPct = {};
+    try {
+      const p = this.planFor(view, ref);
+      return p.index >= 0 ? Math.round(p.plan.perTarget[p.index] ?? 0) : 0;
+    } finally { this.ui.sendPercent = keep.p; this.ui.kindPct = keep.k; }
+  }
+
+  /** Clic droit maintenu + molette sur une cible, avec une sélection : la jauge s'ouvre à la dernière quantité. */
+  private gaugeStart(w: Vec, sp: Vec): boolean {
+    const view = this.buffer.latest;
+    if (!view || this.spectate || !view.me.alive || view.phase !== 'play') return false;
+    if (!this.ui.picked.length && !this.ui.columns.length) return false;
+    const ref = this.sendRefAt(view, w);
+    if (!ref) return false;
+    this.held = { ref, w, from: sp, at: sp, pct: this.ui.sendPercent };
+    return true;
+  }
+
+  private gaugeWheel(dir: number) {
+    const view = this.buffer.latest, h = this.held;
+    if (!view || !h) return;
+    const p = gaugeStep(h.pct, dir, (q) => this.menAt(view, h.ref, q));
+    if (p !== h.pct) { h.pct = p; sfx.play('ui_click'); }
+  }
+
+  /** Lâcher : envoyer à la quantité de la jauge, qui devient la dernière utilisée ; loin du point d'appui, annulé. */
+  private gaugeEnd(sp: Vec) {
+    const h = this.held;
+    this.held = null;
+    this.gauge.hide();
+    if (!h) return;
+    if (gaugeCancelled(h.from, sp)) { sfx.play('ui_cancel'); return; }
+    this.setPercent(h.pct);
+    this.rightClick(h.w);
+  }
+
+  /** Chaque image : la jauge en cours, sinon au survol d'une cible avec une sélection, les hommes qui partiraient. */
+  private updateGauge(view: WorldView) {
+    const h = this.held;
+    if (h) {
+      const men = this.menAt(view, h.ref, h.pct);
+      this.gauge.show(this.pagePoint(h.at), men, h.pct, true, gaugeCancelled(h.from, h.at));
+      return;
+    }
+    const w = this.ui.hover, sp = this.ui.hoverScreen;
+    const ok = w && sp && !this.spectate && view.me.alive && view.phase === 'play' && (this.ui.picked.length || this.ui.columns.length) && !this.radial.open;
+    const ref = ok ? this.sendRefAt(view, w!) : null;
+    // sur le terrain nu, rien : seulement sur un lieu, une colonne, une armée ou un carrefour
+    const shown = ref && (ref.t !== 'site' || (this.nav.net && nodeNear(this.nav.net, ref.x, ref.y) >= 0));
+    if (!shown) { this.gauge.hide(); return; }
+    const p = this.planFor(view, ref!);
+    this.gauge.show(this.pagePoint(sp!), p.index >= 0 ? Math.round(p.plan.perTarget[p.index] ?? 0) : 0, this.ui.sendPercent, false);
+  }
+
   /** Point du canevas → point de la page. */
   private pagePoint(sp: Vec): Vec {
     const r = this.app.canvas.getBoundingClientRect();
@@ -1509,6 +1592,8 @@ export class GameClient {
     const view = this.buffer.latest;
     if (!view || this.spectate || !view.me.alive || view.phase !== 'play') return false;
     if (!this.ui.picked.length && !this.ui.columns.length) return false;
+    // seulement sur un carrefour (Paul, 2026-12-17) : ailleurs, le clic droit maintenu est la jauge d'envoi
+    if (!this.crossroadAt(view, w)) return false;
     this.radialAt = w;
     const off: RadialAct[] = [];
     if (!this.ui.columns.length) off.push('recall');

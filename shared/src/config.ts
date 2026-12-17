@@ -708,15 +708,20 @@ export const CONFIG = {
     speeds: [0, 1, 2, 4],
     /** Classement compact : les `rankTop` premiers (par lieux), plus moi si je n'y suis pas. */
     rankTop: 3,
-    /** Anneau des parts envoyées (panneau contextuel) : parts cliquables (%) et rayons (px). La molette au-dessus de
-     *  l'anneau règle la part de `lieux.send.wheelStep` en `lieux.send.wheelStep` ; la dernière part est gardée
-     *  (aussi d'une partie à l'autre). */
-    ring: { pcts: [25, 50, 75, 100], outer: 70, inner: 44 },
+    /** Indicateur de la quantité courante (panneau contextuel, retour de jeu de Paul du 2026-12-17 : ce n'est plus le
+     *  moyen principal de la régler) : arc de la part en % autour des hommes qui partiraient, rayon `outer` px, trait
+     *  de `width` px. Un clic passe à la part suivante de `pcts`, la molette au-dessus règle de `hud.gauge.pctStep`. */
+    ring: { pcts: [25, 50, 75, 100], outer: 40, width: 9 },
+    /** Jauge d'envoi (Paul, 2026-12-17) : clic droit maintenu sur une cible avec une sélection, la molette règle la
+     *  quantité de `pctStep` % en `pctStep` % (d'un homme à la fois tant qu'il en part moins de `fineBelow`), lâcher
+     *  envoie ; lâcher à plus de `cancelPx` px d'écran du point d'appui annule. Clic droit rapide : la dernière
+     *  quantité. Au survol d'une cible, les hommes qui partiraient s'affichent au curseur (décalés de `offsetPx`). */
+    gauge: { pctStep: 5, fineBelow: 20, cancelPx: 40, offsetPx: 18 },
     /** Fil des événements (bas gauche) : `max` lignes au plus, chacune s'efface seule en `seconds` s. Les alertes
      *  (haut centre : attaques, propositions, trahisons, trêves) : `alertMax` au plus. */
     feed: { max: 4, seconds: 8, alertMax: 3 },
-    /** B3 : clic droit maintenu `holdMs` sans bouger (au-delà de 6 px, c'est la caméra) = menu circulaire de rayon `r`
-     *  (px), centre `inner` (lâcher dedans : annuler). */
+    /** B3 : clic droit maintenu `holdMs` ms sans bouger (au-delà de 6 px, c'est la caméra) ni tourner la molette (c'est
+     *  la jauge d'envoi), sur un carrefour : menu circulaire de rayon `r` (px), centre `inner` (lâcher dedans : annuler). */
     radial: { holdMs: 300, r: 100, inner: 30 },
     /** B3 : souris à moins de `px` du bord de l'écran, la caméra défile de `speed` px par ms. */
     edgePan: { enabled: true, px: 14, speed: 0.9 },

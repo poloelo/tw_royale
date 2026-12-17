@@ -114,8 +114,8 @@ non lues : domination.powerShare, domination.powerFrom
 ## economy : 0 lues, 12 non lues
 non lues : economy.startGold, economy.castleIncome, economy.fieldCost, economy.fieldCostGrowth, economy.fieldIncome, economy.fieldGrowTime, economy.demolishRefund, economy.recruitCost, economy.upkeep, economy.armyUpkeepMult, economy.desertPerSecond, economy.treasuryPerCastle
 
-## hud : 0 lues, 35 non lues
-non lues : hud.speeds, hud.rankTop, hud.ring.pcts, hud.ring.outer, hud.ring.inner, hud.feed.max, hud.feed.seconds, hud.feed.alertMax, hud.radial.holdMs, hud.radial.r, hud.radial.inner, hud.edgePan.enabled, hud.edgePan.px, hud.edgePan.speed, hud.hit.lieuPx, hud.hit.armyPx, hud.hit.pad, hud.paths.widthPx, hud.paths.inkPx, hud.paths.alpha, hud.paths.chevron, hud.paths.chevronGap, hud.paths.chevronSpeed, hud.paths.threatPx, hud.paths.threatInkPx, hud.paths.arrowPx, hud.paths.arrowBack, hud.paths.threatReach, hud.names.font, hud.names.ink, hud.names.strokePx, hud.names.alpha, hud.names.mine, hud.names.borderPx, hud.minimapMargin
+## hud : 0 lues, 39 non lues
+non lues : hud.speeds, hud.rankTop, hud.ring.pcts, hud.ring.outer, hud.ring.width, hud.gauge.pctStep, hud.gauge.fineBelow, hud.gauge.cancelPx, hud.gauge.offsetPx, hud.feed.max, hud.feed.seconds, hud.feed.alertMax, hud.radial.holdMs, hud.radial.r, hud.radial.inner, hud.edgePan.enabled, hud.edgePan.px, hud.edgePan.speed, hud.hit.lieuPx, hud.hit.armyPx, hud.hit.pad, hud.paths.widthPx, hud.paths.inkPx, hud.paths.alpha, hud.paths.chevron, hud.paths.chevronGap, hud.paths.chevronSpeed, hud.paths.threatPx, hud.paths.threatInkPx, hud.paths.arrowPx, hud.paths.arrowBack, hud.paths.threatReach, hud.names.font, hud.names.ink, hud.names.strokePx, hud.names.alpha, hud.names.mine, hud.names.borderPx, hud.minimapMargin
 
 ## interp : 0 lues, 4 non lues
 non lues : interp.delayTicks, interp.rateWindow, interp.correctSeconds, interp.snapTicks

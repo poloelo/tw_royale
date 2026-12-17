@@ -86,7 +86,7 @@ export class SelectionPanel {
       let body = one ? this.lieuRows(one, view.me.lieux) + this.works(one, true) : `${bar('Hommes', men, cap, 'Garnisons des lieux choisis, face à la somme de leurs plafonds.')}<div class="row" title="Recrues par seconde des lieux choisis (un lieu plein ou en bataille ne recrute pas)."><span>Recrues</span><b>+${f1(prod)}/s</b></div>`;
       body += `<div class="send"><div class="row big" title="Hommes qui partiront à la prochaine levée (clic droit sur une cible)."><span>${mixed ? 'Levée (parts par sorte)' : `Levée ${pct} % de chacun`}</span><b>${out} homme${out > 1 ? 's' : ''}</b></div>`;
       if (free.length < picked.length) body += `<div class="row err">${picked.length - free.length} en bataille : ${picked.length - free.length > 1 ? 'ils ne lèvent' : 'il ne lève'} pas</div>`;
-      body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Part : <span class="kc">1</span>–<span class="kc">4</span>, le curseur ou Maj + molette (1 à 100 %).</div></div>`;
+      body += `<div class="hint"><b>Clic droit</b> sur un lieu pour l’attaquer (le vôtre : renfort), sur une colonne ennemie pour l’intercepter. Quantité : clic droit maintenu sur la cible + molette, ou <span class="kc">1</span>–<span class="kc">4</span>, le curseur, Maj + molette (1 à 100 %).</div></div>`;
       return this.render(`p|${picked.map((b) => `${b.id}:${b.garrison}:${b.battle}:${b.build}:${JSON.stringify(b.structures)}:${b.engine}:${b.encircled?.left}`).join()}|${pct}|${out}|${mixed}|${this.wait}|${this.ui.withEngine}|${view.me.lieux}`, `<h3>${title}</h3>${body}`);
     }
     const sel = this.ui.selected;

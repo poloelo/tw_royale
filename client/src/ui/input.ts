@@ -1,9 +1,14 @@
 // Souris et clavier bruts. Refonte « Lieux » (étape 2) :
 // - clic gauche : sélection ; glisser au clic gauche : cadre de sélection (outil mur : pinceau) ;
 // - clic droit : ordre ; glisser au clic droit ou à la molette enfoncée : déplacer la caméra ;
-// - molette : zoom ; Maj + molette : pourcentage d'envoi ; flèches et ZQSD/WASD : caméra.
-// Partie B (B3) : clic droit maintenu `hud.radial.holdMs` sans bouger = menu circulaire (bouger avant : caméra) ;
-// souris au bord de l'écran : la caméra défile (`hud.edgePan`).
+// - molette : zoom ; Maj + molette : pourcentage d'envoi (toujours là, au clavier) ; flèches et ZQSD/WASD : caméra.
+// Partie B (B3) : souris au bord de l'écran : la caméra défile (`hud.edgePan`).
+// Gestes de la souris (Paul, 2026-12-17) :
+// - clic droit rapide sur une cible : envoyer la dernière quantité ;
+// - clic droit maintenu sur une cible + molette : jauge d'envoi au curseur, relâcher envoie, s'éloigner de plus de
+//   `hud.gauge.cancelPx` avant de relâcher annule ;
+// - clic droit maintenu `hud.radial.holdMs` sans bouger ni tourner la molette, sur un carrefour : menu circulaire ;
+// - clic droit glissé : caméra ; molette sans bouton : zoom.
 import { CONFIG, type Vec } from '@tdr/shared';
 import type { Camera } from '../render/camera';
 import type { Box } from './state';
@@ -26,6 +31,12 @@ export interface InputHandlers {
   onHold?(world: Vec, screen: Vec): boolean;
   onHoldMove?(screen: Vec): void;
   onHoldEnd?(screen: Vec): void;
+  /** Molette pendant un clic droit maintenu (sans glissé) : true si la jauge d'envoi s'ouvre (elle reçoit alors la
+   *  molette, le glissé et le lâcher ; plus de caméra ni de zoom). */
+  onGaugeStart?(world: Vec, screen: Vec): boolean;
+  onGaugeWheel?(dir: number): void;
+  onGaugeMove?(screen: Vec): void;
+  onGaugeEnd?(screen: Vec): void;
   /** Le point écran appartient-il à un élément qui gère ses propres clics (minimap) ? */
   blocked(sx: number, sy: number): boolean;
 }
@@ -43,6 +54,8 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
   let painting = false;
   /** Menu circulaire ouvert par le clic droit maintenu. */
   let radial = false;
+  /** Jauge d'envoi ouverte par la molette pendant le clic droit maintenu. */
+  let gauge = false;
   let holdTimer = 0;
   /** Dernière position de la souris sur le canevas (défilement au bord), null hors de la fenêtre. */
   let last: Vec | null = null;
@@ -61,10 +74,11 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
     dragging = false;
     painting = e.button === 0 && !!h.onPaint?.('start', cam.toWorld(p.x, p.y), e.shiftKey);
     radial = false;
+    gauge = false;
     clearTimeout(holdTimer);
     if (e.button === 2 && h.onHold) {
       holdTimer = window.setTimeout(() => {
-        if (down?.button === 2 && !dragging && cam.onMap(cam.toWorld(down.x, down.y))) radial = h.onHold!(cam.toWorld(down.x, down.y), { x: down.x, y: down.y });
+        if (down?.button === 2 && !dragging && !gauge && cam.onMap(cam.toWorld(down.x, down.y))) radial = h.onHold!(cam.toWorld(down.x, down.y), { x: down.x, y: down.y });
       }, CONFIG.hud.radial.holdMs);
     }
   });
@@ -72,6 +86,7 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
     const p = local(e);
     last = p;
     if (radial) { h.onHoldMove?.(p); return; }
+    if (gauge) { h.onGaugeMove?.(p); return; }
     if (down) {
       if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) > DRAG_PX) dragging = true;
       if (dragging && (down.button === 2 || down.button === 1)) cam.panBy(e.movementX, e.movementY);
@@ -91,6 +106,13 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
       down = null;
       dragging = false;
       h.onHoldEnd?.(p);
+      return;
+    }
+    if (gauge) {
+      gauge = false;
+      down = null;
+      dragging = false;
+      h.onGaugeEnd?.(p);
       return;
     }
     if (painting) {
@@ -115,8 +137,17 @@ export function bindInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandle
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (e.shiftKey && h.onShiftWheel) { h.onShiftWheel(e.deltaY || e.deltaX); return; }
     const p = local(e);
+    const dir = (e.deltaY || e.deltaX) < 0 ? 1 : -1;
+    // clic droit maintenu (sans glissé) + molette : la jauge d'envoi
+    if (gauge) { h.onGaugeWheel?.(dir); return; }
+    if (down?.button === 2 && !dragging && !radial && h.onGaugeStart?.(cam.toWorld(down.x, down.y), { x: down.x, y: down.y })) {
+      gauge = true;
+      clearTimeout(holdTimer);
+      h.onGaugeWheel?.(dir);
+      return;
+    }
+    if (e.shiftKey && h.onShiftWheel) { h.onShiftWheel(e.deltaY || e.deltaX); return; }
     cam.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
   }, { passive: false });
 
